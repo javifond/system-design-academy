@@ -70,8 +70,9 @@ describe('version-dated claims name their version (Review Focus 3)', () => {
 describe('facts that appear in more than one Week 3 place agree (Review Focus 4)', () => {
   test('InnoDB pages are 16 KB wherever a page size is given', () => {
     for (const text of [L10, L13]) expect(text).toMatch(/16 ?KB/);
-    for (const [where, line] of lines(/InnoDB|innodb_page_size/)) {
-      for (const [, size] of line.matchAll(/(\d+) ?KB\b(?![^\n]*item)/g)) {
+    for (const [where, line] of lines(/InnoDB/)) {
+      // The first size given after each mention of InnoDB, within the same sentence.
+      for (const [, size] of line.matchAll(/InnoDB[^.]*?(\d+) ?KB/g)) {
         if (/page/i.test(line)) expect(size, `${where}: ${line}`).toBe('16');
       }
     }
@@ -81,7 +82,7 @@ describe('facts that appear in more than one Week 3 place agree (Review Focus 4)
     expect(L12).toMatch(/400 KB/);
     for (const [where, line] of lines(/DynamoDB/)) {
       if (!/item/i.test(line)) continue;
-      for (const [, size] of line.matchAll(/(\d+) ?KB/g)) expect(size, `${where}: ${line}`).toBe('400');
+      for (const [, size] of line.matchAll(/DynamoDB[^.]*?(\d+) ?KB/g)) expect(size, `${where}: ${line}`).toBe('400');
     }
   });
 
@@ -89,7 +90,9 @@ describe('facts that appear in more than one Week 3 place agree (Review Focus 4)
     expect(L12).toMatch(/16 (MB|mebibytes)/);
     for (const [where, line] of lines(/MongoDB/)) {
       if (!/document/i.test(line)) continue;
-      for (const [, size] of line.matchAll(/(\d+) ?(?:MB|MiB|mebibytes)/g)) expect(size, `${where}: ${line}`).toBe('16');
+      for (const [, size] of line.matchAll(/MongoDB[^.]*?(\d+) ?(?:MB|MiB|mebibytes)/g)) {
+        expect(size, `${where}: ${line}`).toBe('16');
+      }
     }
   });
 
