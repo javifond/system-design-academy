@@ -1,6 +1,21 @@
 ---
+interface Props {
+  /** A real, named incident or system, summarised from the company's own public write-up. */
+  real?: boolean;
+}
+const { real = false } = Astro.props;
 ---
 
-<p class="scenario-badge not-prose">
-  <strong>Simplified scenario.</strong> The shape of the problem is real; names, numbers and internals are illustrative, not a description of any specific company's systems.
-</p>
+{
+  real ? (
+    <p class="scenario-badge not-prose">
+      <strong>Real case, simplified.</strong> Summarised from the company's own public write-up, cited below; anything
+      the write-up does not say is left out rather than guessed.
+    </p>
+  ) : (
+    <p class="scenario-badge not-prose">
+      <strong>Simplified scenario.</strong> The shape of the problem is real; names, numbers and internals are
+      illustrative, not a description of any specific company's systems.
+    </p>
+  )
+}
