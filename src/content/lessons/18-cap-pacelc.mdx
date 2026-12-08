@@ -1,0 +1,202 @@
+---
+summary: What CAP actually proves, why “pick two of three” misleads, and how PACELC adds the latency cost of consistency that you pay even when nothing is broken.
+milestone: 'Explain what your system does during a network partition and in normal running, in PACELC terms, and defend that choice per operation rather than per database.'
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'CAP, as proved by Gilbert and Lynch: when the network can lose messages, no system can make every read linearizable and also answer every request at every non-failing node. Partitions are not optional, so the choice is consistency or availability while one lasts.'
+    - 'Brewer (2012): “2 of 3” was always misleading. Partitions are rare; plan a partition mode (detect, limit risky operations, recover and compensate), and make the choice per operation, not per system.'
+    - 'PACELC (Abadi, 2012): if Partitioned, Availability or Consistency; Else, Latency or Consistency. The latency cost of keeping replicas consistent is paid on every request, not only in a crisis.'
+    - 'Labels like `CP`, `AP` and `PA/EL` describe default settings at a point in time, not products. Spanner is technically `CP`; asked whether it is `CA`, Brewer answers “yes” in effect, because partitions are rare on its network.'
+  sayAloud: 'During a partition I decide per operation: taking money or the last seat must refuse rather than diverge; carts and likes keep working and reconcile later. And in normal running I state the latency I pay for consistency, because that cost is there every day, not just during a partition.'
+numbers:
+  - label: Spanner availability, per Brewer (2017)
+    value: 'More than five 9s'
+    illustrative: false
+    sourceId: brewer-2017
+  - label: Network’s share of Spanner’s outages, per Brewer (2017)
+    value: 'Less than 10%'
+    illustrative: false
+    sourceId: brewer-2017
+  - label: Azure Cosmos DB write latency with strong consistency across regions
+    value: 'Twice the round trip between the two farthest regions, plus 10 ms (99th percentile)'
+    illustrative: false
+    sourceId: cosmos-levels
+  - label: Cloudflare, November 2020, partially failed switch
+    value: 'API and dashboard degraded for 6 h 33 min'
+    illustrative: false
+    sourceId: cloudflare-2020
+sources:
+  - id: brewer-2000
+    title: 'Towards Robust Distributed Systems (keynote slides, 19 July 2000)'
+    url: https://people.eecs.berkeley.edu/~brewer/cs262b-2004/PODC-keynote.pdf
+    publisher: Eric Brewer, University of California, Berkeley
+    kind: paper
+  - id: gilbert-lynch
+    title: 'Brewer’s Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services'
+    url: https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf
+    publisher: Seth Gilbert and Nancy Lynch
+    kind: paper
+  - id: brewer-2012
+    title: 'CAP Twelve Years Later: How the “Rules” Have Changed (2012)'
+    url: https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/
+    publisher: Eric Brewer (republished by InfoQ)
+    kind: paper
+  - id: abadi-2012
+    title: 'Consistency Tradeoffs in Modern Distributed Database System Design: CAP is Only Part of the Story (February 2012)'
+    url: https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf
+    publisher: Daniel Abadi
+    kind: paper
+  - id: brewer-2017
+    title: 'Inside Cloud Spanner and the CAP Theorem (February 2017)'
+    url: https://cloud.google.com/blog/products/databases/inside-cloud-spanner-and-the-cap-theorem
+    publisher: Eric Brewer, Google Cloud
+    kind: eng-blog
+  - id: kleppmann-2015
+    title: 'A Critique of the CAP Theorem (2015)'
+    url: https://arxiv.org/abs/1509.05393
+    publisher: Martin Kleppmann
+    kind: paper
+  - id: cosmos-levels
+    title: 'Consistency level choices (Azure Cosmos DB documentation, April 2026)'
+    url: https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels
+    publisher: Microsoft
+    kind: official-docs
+  - id: github-2018
+    title: 'October 21 post-incident analysis (October 2018)'
+    url: https://github.blog/news-insights/company-news/oct21-post-incident-analysis/
+    publisher: GitHub
+    kind: eng-blog
+  - id: cloudflare-2020
+    title: 'A Byzantine failure in the real world (November 2020)'
+    url: https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/
+    publisher: Cloudflare
+    kind: eng-blog
+widgets: []
+related:
+  - replication-sync-async
+  - consistency-patterns
+  - availability-patterns
+  - case-studies
+---
+
+## Real-life simile
+
+Think of a bank with two branches in different towns that keep one shared ledger by telephone.
+
+| The two branches                                                                                         | In the system                                | What it teaches you                                                                  |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| A storm cuts the phone line; each branch can still see its own customers                                 | A network partition                          | Not a choice you make: lines get cut, and both sides keep running                    |
+| Each branch refuses withdrawals until the line is back                                                    | Consistency over availability (`CP`)         | The ledger never disagrees with itself, and customers are turned away                |
+| Each branch keeps paying out, notes every withdrawal, and settles up when the line returns               | Availability over consistency (`AP`)         | Customers are served; some may overdraw, and the bank must reconcile                 |
+| The bank lets each branch pay out small sums but stops large ones, and charges a fee to anyone who overdrew | Partition mode and compensation          | The choice can differ per operation, with a plan for cleaning up afterwards          |
+| On a normal day, the cashier rings the other branch before every withdrawal                               | The latency cost of consistency (PACELC’s “else”) | You pay for agreement on every transaction, not just during storms           |
+| A cashier who never rings, and trusts the morning’s ledger                                                | Low latency, weaker consistency              | Fast, and occasionally wrong                                                         |
+
+Keep two ideas. The partition is the storm, not a setting: what you choose is how each operation behaves while it lasts. And the bigger daily cost of consistency is the phone call before every transaction, which is PACELC’s point.
+
+## Deep dive
+
+### What Brewer said, and what was proved
+
+In a keynote on 19 July 2000, Eric Brewer put three properties on a slide (consistency, availability and tolerance to network partitions) and stated: “Theorem: You can have at most two of these properties for any shared-data system” <Cite id="brewer-2000" />.
+
+Gilbert and Lynch later proved a precise version, with narrow definitions <Cite id="gilbert-lynch" />:
+
+- **Consistency** means atomic, or linearizable (Lesson 17): “there must exist a total order on all operations such that each operation looks as if it were completed at a single instant.”
+- **Availability** means “every request received by a non-failing node in the system must result in a response”. They call it “a weak definition of availability”, since it puts no bound on how long the answer takes.
+- **Partitions** are modelled as message loss: “the network will be allowed to lose arbitrarily many messages sent from one node to another.”
+
+Their theorem: in an asynchronous network, no read/write object can guarantee both availability and atomic consistency in all fair executions, including those in which messages are lost <Cite id="gilbert-lynch" />.
+
+Three consequences matter in design reviews:
+
+1. **Partition tolerance is not optional.** Networks lose messages. A “`CA`” system is one that has not had a partition yet, or that stops being either when it does.
+2. **The definitions are narrow.** “Available” in CAP means every non-failing node answers; a system whose majority side keeps working while a minority node refuses is not CAP-available, yet users may barely notice. “Consistent” means linearizable only; weaker models from Lesson 17 are outside the theorem.
+3. **CAP says nothing about latency or normal operation.** Kleppmann’s critique surveys “the confusion about the meaning of CAP, including inconsistencies and ambiguities” in its definitions, and proposes reasoning instead about how sensitive each operation’s latency is to network delay <Cite id="kleppmann-2015" />.
+
+### CAP twelve years later
+
+Brewer revisited CAP in 2012 and said plainly: “The ‘2 of 3’ formulation was always misleading because it tended to oversimplify the tensions among properties” <Cite id="brewer-2012" />. His main points:
+
+- **Partitions are rare.** “Because partitions are rare, CAP should allow perfect C and A most of the time.”
+- **Plan for partitions explicitly,** in three steps: “detect partitions, enter an explicit partition mode that can limit some operations, and initiate a recovery process” to restore consistency <Cite id="brewer-2012" />.
+- **Limit by invariant.** “Deciding which operations to limit depends primarily on the invariants that the system must maintain.” Brewer’s example is a cash machine: in partition mode, modern machines “limit the net withdrawal to at most k, where k might be $200”; after recovery, if an account went negative, “the bank compensates by charging a fee and expecting repayment” <Cite id="brewer-2012" />.
+- **Choose often, at fine grain:** “the choice between C and A can occur many times within the same system at very fine granularity” <Cite id="brewer-2012" />.
+
+### PACELC: the cost you pay every day
+
+Daniel Abadi’s 2012 article extends CAP <Cite id="abadi-2012" />: “if there is a partition (P), how does the system trade off availability and consistency (A and C); else (E), when the system is running normally in the absence of partitions, how does the system trade off latency (L) and consistency (C)?” He argues the second half matters more day to day: “Ignoring the consistency/latency tradeoff of replicated systems is a major oversight, as it is present at all times during system operation, whereas CAP is only relevant in the arguably rare case of a network partition.” The latency half “only applies to systems that replicate data” <Cite id="abadi-2012" />.
+
+Lesson 14 showed the latency half directly: a synchronous standby adds a round trip to every commit. Azure Cosmos DB states it as a number: with strong consistency across regions, write latency is twice the round trip between the two farthest regions plus 10 ms at the 99th percentile, and its documentation names PACELC as the frame for its five levels <Cite id="cosmos-levels" />.
+
+Abadi classified systems by their **default configuration in 2012**; treat these as history, since the settings are adjustable and the systems have changed since <Cite id="abadi-2012" />:
+
+| Per Abadi, 2012 | Meaning                                                              | Systems he placed there                                          |
+| --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `PA/EL`         | Partition: availability. Else: latency                               | Default Dynamo, Cassandra and Riak                                |
+| `PC/EC`         | Consistency always; pays in availability and latency                 | VoltDB and H-Store, Megastore; BigTable and HBase                |
+| `PA/EC`         | Consistent in normal running; under a partition, consistency suffers | MongoDB (with his caveat that it is not CAP-available)           |
+| `PC/EL`         | Latency first normally; no further loss of consistency in a partition | Yahoo’s `PNUTS`                                                 |
+
+Abadi himself calls `PC/EL` “admittedly somewhat confusing”, and notes that `PC` means the system does not reduce consistency below its baseline during a partition, not that it is fully consistent <Cite id="abadi-2012" />. That is the right way to hold all of these labels: as a vocabulary for trade-offs, not a scorecard.
+
+<Compare title="CAP vs PACELC">
+
+|                         | CAP                                                         | PACELC                                                                 |
+| ----------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| When it applies         | Only while the network is partitioned                       | During a partition and in normal running                               |
+| The trade-off           | Consistency or availability                                 | Partition: availability or consistency. Else: latency or consistency   |
+| Definitions             | Precise and narrow: linearizable; every non-failing node answers | Informal; “consistency” covers the levels of Lesson 17            |
+| Status                  | A proved theorem, with Gilbert and Lynch’s definitions      | A design vocabulary, not a theorem                                     |
+| Most useful for         | Explaining why a partition forces a choice                  | Explaining everyday latency and comparing database defaults            |
+
+</Compare>
+
+### What a `CP` and an `AP` store do during a partition
+
+<Compare title="During a partition: a store that chooses consistency vs one that chooses availability">
+
+|                                     | Chooses consistency (`CP`)                                             | Chooses availability (`AP`)                                              |
+| ----------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Writes on the minority side         | Refused or time out                                                    | Accepted locally                                                         |
+| Reads on the minority side          | Refused, or served only if they can be proved current                  | Served, possibly stale                                                   |
+| After the partition heals           | Nothing to reconcile; clients retry what failed                        | Replicas reconcile: last writer wins, merges, or the application decides |
+| What users see                      | Errors and spinners on one side                                        | Everything works; some changes later vanish, duplicate or reappear       |
+| Typical systems and modes           | Consensus-based stores, single-leader databases that fence the old leader, Kafka with `acks=all` and a minimum in-sync count | Dynamo-style stores with sloppy quorums, multi-leader replication, offline-first apps |
+| Fits                                | Money, stock, uniqueness, configuration that must not fork             | Carts, likes, presence, caches, anything you can merge                   |
+
+</Compare>
+
+### Spanner: technically `CP`, available in practice
+
+Google’s Spanner shows how the choice plays out when the network is engineered to rarely partition. Asked whether Spanner is a `CA` system as defined by CAP, Brewer answered in 2017: “The short answer is ‘no’ technically, but ‘yes’ in effect and its users can and do assume `CA`.” Technically it is `CP`: “during some partitions, Spanner chooses C and forfeits A” <Cite id="brewer-2017" />. In practice, he reports “more than five 9s of availability”, with the network contributing “less than 10% of Spanner’s already rare outages” <Cite id="brewer-2017" />. And he restates the 2012 point: “you only need to forfeit consistency or availability during an actual partition, and even then there are many mitigations” <Cite id="brewer-2017" />.
+
+The lesson for system design: choosing consistency costs you availability only when partitions happen, so the network’s reliability, and how fast you detect and route around a failure, decide how much it costs.
+
+### Failure modes
+
+- **Treating labels as product facts.** “Cassandra is `AP`” describes a default configuration; Abadi notes these systems have settings that change the latency-consistency trade-off, and his own classifications are dated <Cite id="abadi-2012" />.
+- **An implicit availability choice in the failover tool.** Automatic failover across regions chose availability for GitHub in 2018 before anyone chose anything (Production scenario).
+- **Partial partitions.** Real failures are often one-sided or intermittent: a node that can send but not receive, or reach some peers but not others. Simple failure detectors and consensus protocols can thrash, as Cloudflare saw in 2020 <Cite id="cloudflare-2020" />.
+- **No partition mode.** The system either fails everything or allows everything, because nobody decided which operations to limit and how to recover <Cite id="brewer-2012" />.
+- **Ignoring the latency half.** A design that is “consistent” by spreading synchronous replicas across continents pays an intercontinental round trip on every write <Cite id="cosmos-levels" />.
+
+### When not to use it
+
+- **Don’t use CAP to choose a database.** It describes one failure condition with narrow definitions; it says nothing about latency, throughput, isolation or what happens in normal running <Cite id="kleppmann-2015" />.
+- **Don’t call a system `CA`** unless it runs on one machine or one failure domain. Across a network, partitions happen; the question is what it does then.
+- **Don’t apply PACELC to a system that does not replicate:** the latency-consistency trade-off only exists for replicated data <Cite id="abadi-2012" />.
+- **Don’t stop at the label.** For a real decision, state the consistency model per operation (Lesson 17), the measured latency of each choice, and the partition mode.
+
+## Production scenario
+
+<Simplified from="GitHub’s and Cloudflare’s own incident reports" />
+
+**GitHub, 21 October 2018: choosing consistency after the fact.** Lesson 14 covered the mechanics: a 43-second loss of connectivity between GitHub’s East Coast network hub and its primary East Coast data centre led its failover tool to promote database primaries on the West Coast, and when the network returned, each side had writes the other lacked <Cite id="github-2018" />. Here is the choice.
+
+GitHub could have failed back to the East Coast quickly, giving up the West Coast’s writes, or stayed degraded while it restored and reconciled. It wrote: “our strategy was to prioritize data integrity over site usability and time to recovery”, and “We believe that the extended degradation of service was worth ensuring the consistency of our users’ data” <Cite id="github-2018" />. That is consistency over availability, chosen deliberately for 24 hours and 11 minutes. The irony is that the automatic failover had already chosen availability during those 43 seconds, by letting the far side take over writes; GitHub’s fix was to stop Orchestrator promoting primaries across regional boundaries <Cite id="github-2018" />. The lesson: make the partition decision on purpose, in the failover tooling, before the incident.
+
+**Cloudflare, 2 November 2020: when the partition is partial.** A network switch failed in “a partially operating state”: some nodes of an etcd cluster could reach each other and others could not, which “caused cluster members to have conflicting views of reality” <Cite id="cloudflare-2020" />. etcd uses the Raft consensus protocol, a consistency-first design: one node repeatedly started leader elections, each election blocked all writes until it was resolved, and the cluster became read-only until the faulty switch recovered <Cite id="cloudflare-2020" />. The cluster kept its data consistent, as designed; the systems built on it paid in availability. Cloudflare’s API and dashboard were impaired for six hours and 33 minutes, with the API’s success rate dipping as low as 75% and the dashboard up to 80 times slower than normal <Cite id="cloudflare-2020" />.
+
+Cloudflare’s reflection is worth keeping: “a simple protocol that is known to be vulnerable to a rare failure mode is safer than a complex protocol” <Cite id="cloudflare-2020" />. A consistency-first core is right for configuration that must not fork, but everything that depends on it needs a degraded mode, such as serving the last known configuration, for the hours when that core says no.

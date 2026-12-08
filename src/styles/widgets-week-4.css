@@ -1,3 +1,227 @@
 /* Week 4 widget styles. Kept in its own file so parallel weeks do not edit the same lines. */
 @layer components {
+  /* ---- Replication lag (L14) ---- */
+  .rl-choice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .rl-choice:has(:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .rl-choice:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .rl-lanes {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .rl-lane {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.35rem 0.5rem;
+    border-left: 4px solid transparent;
+    border-radius: 0.25rem;
+  }
+  .rl-lane[data-serves] {
+    border-left-color: var(--line-4);
+    background: var(--surface-2);
+  }
+  .rl-lane-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
+  }
+  .rl-strip {
+    position: relative;
+    margin-inline: 0.5rem;
+  }
+  .rl-strip svg {
+    display: block;
+    width: 100%;
+    height: 1.875rem;
+  }
+  .rl-dot {
+    position: absolute;
+    top: 50%;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin: -0.4375rem 0 0 -0.4375rem;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .rl-dot[data-kind='missing'] {
+    border: 2px dashed var(--muted);
+    background: var(--surface);
+  }
+  .rl-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--surface-2);
+    font-size: 0.875rem;
+  }
+  .rl-stats div {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .rl-stats dt {
+    color: var(--muted);
+  }
+  .rl-stats dd {
+    font-weight: 600;
+  }
+  .rl-stats dd[data-sees='old'] {
+    color: var(--danger);
+  }
+  .rl-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+  }
+  .rl-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .rl-key {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+  .rl-key-write {
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .rl-key-missing {
+    border: 2px dashed var(--muted);
+    border-radius: 999px;
+  }
+  .rl-key-ack {
+    width: 0.25rem;
+    background: var(--success);
+  }
+  .rl-key-read {
+    width: 0.25rem;
+    background: var(--line-4);
+  }
+  .rl-key-down {
+    width: 1.25rem;
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+  }
+
+  /* ---- Hash ring (L16) ---- */
+  .hr {
+    --hr-0: var(--line-1);
+    --hr-1: var(--line-2);
+    --hr-2: var(--line-3);
+    --hr-3: var(--line-4);
+    --hr-4: var(--line-5);
+    --hr-5: var(--line-6);
+    --hr-6: #0b6fa4;
+    --hr-7: #a3367a;
+    --hr-8: #5b6370;
+    --hr-9: #7a4a1c;
+  }
+  [data-theme='dark'] .hr {
+    --hr-6: #5cc3f5;
+    --hr-7: #f08ad0;
+    --hr-8: #b8bec7;
+    --hr-9: #d9a066;
+  }
+  .hr-body {
+    display: grid;
+    gap: 1.25rem;
+    align-items: start;
+  }
+  @media (min-width: 40rem) {
+    .hr-body {
+      grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    }
+  }
+  .hr-ring {
+    display: block;
+    width: 100%;
+    max-width: 20rem;
+    height: auto;
+    margin-inline: auto;
+  }
+  .hr-key {
+    transition: fill 0.4s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hr-key {
+      transition: none;
+    }
+  }
+  .hr-nodes {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .hr-node {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .hr-swatch {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 999px;
+  }
+  .hr-remove,
+  .hr-add {
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .hr-add {
+    justify-self: start;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.875rem;
+  }
+  .hr-remove:hover:not(:disabled),
+  .hr-add:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  .hr-remove:disabled,
+  .hr-add:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .hr-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--surface-2);
+    font-size: 0.875rem;
+  }
+  .hr-stats div {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .hr-stats-wide {
+    grid-column: 1 / -1;
+  }
+  .hr-stats dt {
+    color: var(--muted);
+  }
+  .hr-stats dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
 }

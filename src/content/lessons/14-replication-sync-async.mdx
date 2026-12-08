@@ -1,0 +1,279 @@
+---
+summary: Why databases keep copies, how a leader ships changes to followers, what sync and async acknowledgements cost, and how a failover loses writes.
+milestone: 'Choose how a database acknowledges writes and defend it: what a client may read afterwards, what a failover can lose, and what you would watch.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Replicate for read scale, availability and locality. One leader orders every write and ships its log to followers, which replay it in order and lag behind by an amount nobody promises.'
+    - 'Async acknowledges after the local commit: fast, but a failover can lose acknowledged writes. MySQL semi-sync waits for one replica to receive the change, not apply it, and falls back to async after a timeout. Sync waits for a standby: no loss on failover, but commits stall when it does not answer.'
+    - 'Followers serve stale reads. For read-your-writes, send a user’s reads to the leader for a while after they write, or wait until the follower has replayed past the write’s log position. For monotonic reads, pin each session to one replica.'
+    - 'Failover needs fencing so the old leader cannot keep accepting writes. Alert on lag in seconds and on log retained for slow replicas: a stuck replication slot can fill the leader’s disk.'
+  sayAloud: 'I choose the acknowledgement by what a lost write costs: async where losing the last second is acceptable, a synchronous standby or a quorum for orders and money. Then I design reads around lag: the writer reads from the leader for a moment, everyone else accepts a little staleness.'
+numbers:
+  - label: MySQL semi-sync waits this long for a replica before falling back to async
+    value: '10 s by default'
+    illustrative: false
+    sourceId: mysql-source-options
+  - label: Amazon Aurora storage copies per data item
+    value: '6 across 3 AZs; a write needs 4, a read 3'
+    illustrative: false
+    sourceId: aurora-2017
+  - label: Log a PostgreSQL replication slot may retain
+    value: 'Unlimited, unless max_slot_wal_keep_size is set'
+    illustrative: false
+    sourceId: pg-replication-config
+  - label: GitHub, October 2018, network partition that triggered a cross-country failover
+    value: '43 seconds, then 24 h 11 min of degraded service'
+    illustrative: false
+    sourceId: github-2018
+sources:
+  - id: pg-warm-standby
+    title: 'Log-Shipping Standby Servers (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/warm-standby.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-wal-config
+    title: 'Write Ahead Log settings: synchronous_commit (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/runtime-config-wal.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-replication-config
+    title: 'Replication settings: synchronous_standby_names, max_slot_wal_keep_size (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/runtime-config-replication.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-hot-standby
+    title: 'Hot Standby (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/hot-standby.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-failover
+    title: 'Failover (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/warm-standby-failover.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-logical
+    title: 'Logical Replication (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/logical-replication.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mysql-semisync
+    title: 'Semisynchronous Replication (MySQL 8.4 Reference Manual)'
+    url: https://dev.mysql.com/doc/refman/8.4/en/replication-semisync.html
+    publisher: Oracle
+    kind: official-docs
+  - id: mysql-source-options
+    title: 'Replication Source Options and Variables (MySQL 8.4 Reference Manual)'
+    url: https://dev.mysql.com/doc/refman/8.4/en/replication-options-source.html
+    publisher: Oracle
+    kind: official-docs
+  - id: kafka-design
+    title: 'Apache Kafka 4.4 documentation: Design, Replication'
+    url: https://kafka.apache.org/44/design/design/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-producer-configs
+    title: 'Apache Kafka 4.4 documentation: Producer configs (acks)'
+    url: https://kafka.apache.org/44/configuration/producer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-topic-configs
+    title: 'Apache Kafka 4.4 documentation: Topic configs'
+    url: https://kafka.apache.org/44/configuration/topic-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: aurora-2017
+    title: 'Amazon Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases (2017)'
+    url: https://www.amazon.science/publications/amazon-aurora-design-considerations-for-high-throughput-cloud-native-relational-databases
+    publisher: Verbitski et al., Amazon Web Services
+    kind: paper
+  - id: terry-session
+    title: 'Session Guarantees for Weakly Consistent Replicated Data'
+    url: https://www.cs.cornell.edu/courses/cs734/2000fa/cached%20papers/SessionGuaranteesPDIS_1.html
+    publisher: Terry, Demers, Petersen, Spreitzer, Theimer and Welch (Xerox)
+    kind: paper
+  - id: github-freno
+    title: 'Mitigating replication lag and reducing read load with freno (October 2017)'
+    url: https://github.blog/engineering/infrastructure/mitigating-replication-lag-and-reducing-read-load-with-freno/
+    publisher: GitHub Engineering
+    kind: eng-blog
+  - id: github-2018
+    title: 'October 21 post-incident analysis (October 2018)'
+    url: https://github.blog/news-insights/company-news/oct21-post-incident-analysis/
+    publisher: GitHub
+    kind: eng-blog
+  - id: gitlab-2017
+    title: 'Postmortem of database outage of January 31 (February 2017)'
+    url: https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/
+    publisher: GitLab
+    kind: eng-blog
+widgets:
+  - replication-lag
+related:
+  - choosing-a-database
+  - sharding-partitioning
+  - consistency-patterns
+  - cap-pacelc
+---
+
+import ReplicationLag from '../../widgets/replication-lag/ReplicationLag';
+
+## Real-life simile
+
+Think of a chain of shops whose head office sets every price.
+
+| The shop chain                                                                                          | In the system                       | What it teaches you                                                                         |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| Head office, the only place a price can change                                                          | The leader (primary)                | One place decides the order of every change, so copies never disagree about it              |
+| The branches, each with a copy of the price list                                                        | Followers (replicas, standbys)      | More copies serve more customers and survive a fire at one site                             |
+| The van that carries the day’s changes, in order, to every branch                                       | The replication log                 | Branches apply the same changes in the same order, some later than others                   |
+| A customer phones a branch the van has not reached yet                                                  | A stale read                        | A copy can be correct and still out of date                                                 |
+| Head office waits for one branch to phone back “got it” before telling the supplier “done”              | Synchronous acknowledgement         | Safer, slower, and stuck if that branch stops answering                                     |
+| “For the next hour, ask head office about your own order”                                               | Read-your-writes                    | The person who made the change must see it, even if others see it a little later            |
+| Head office burns down; the most up-to-date branch takes over; changes still in the van are gone         | Failover, and lost writes           | With async acknowledgement, “done” could mean “done at head office only”                    |
+| The old head office reopens and starts changing prices again, unaware it was replaced                   | Split brain, and fencing            | You must lock the old leader out before you trust the new one                               |
+
+Keep two ideas from the simile. A branch copy is always slightly in the past, and the questions are how far and who notices. And “done” is a promise whose meaning you choose: done at head office, or done at head office and one branch.
+
+## Deep dive
+
+### Why keep copies
+
+You replicate a database for three reasons:
+
+- **Read scale.** Many followers can answer reads; only one machine has to take writes.
+- **Availability and durability.** When the leader’s machine dies, a follower already holds the data and can take over in seconds rather than hours of restoring backups.
+- **Locality.** A follower in another region answers nearby users without a round trip across an ocean.
+
+What replication does not give you is a backup. A mistaken `DELETE` or `DROP TABLE` reaches every follower as quickly as any other change. You still need backups you have restored from recently, as GitLab found out in 2017 (Production scenario, below).
+
+### Leader and followers
+
+In the common design, **one leader** takes every write. It records each change in a log, applies it, and ships the log to its **followers**, which replay it in the same order. Clients may read from any copy; only the leader accepts writes. PostgreSQL’s streaming replication, MySQL replication, Kafka partitions and most managed databases work this way.
+
+The followers are behind by the time it takes to ship and replay the log: the <Term id="replication-lag">replication lag</Term>. Usually that is milliseconds, but nothing bounds it. PostgreSQL’s documentation is plain about the consequence: “Running the same query nearly simultaneously on both primary and standby might therefore return differing results. We say that data on the standby is _eventually consistent_ with the primary.” A change becomes visible on a standby once its commit record has been replayed there <Cite id="pg-hot-standby" />.
+
+What travels in the log comes in two kinds:
+
+- **Physical replication** ships the storage engine’s own log, the <Term id="wal">WAL</Term> in PostgreSQL: “exact block addresses and byte-by-byte replication” <Cite id="pg-logical" />. The follower is an exact copy of the whole server, so it must run the same major version.
+- **Logical replication** ships row changes identified by a key, usually the primary key <Cite id="pg-logical" />. It can copy only some tables, replicate between major versions, and feed changes to other systems, which is how change data capture pipelines work.
+
+<Compare title="Physical vs logical replication">
+
+|                        | Physical (log shipping)                                       | Logical (row changes)                                                         |
+| ---------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| What is shipped        | The storage engine’s log: which bytes changed on which pages  | Inserted, updated and deleted rows, identified by a key                        |
+| What the follower is   | An exact, read-only copy of the whole server                  | A normal database that receives some tables; it can have its own tables too    |
+| Versions               | Same major version, same platform                             | Can cross major versions and platforms <Cite id="pg-logical" />                |
+| Typical use            | Standbys for failover and read replicas                       | Upgrades, partial copies, feeding analytics or search, change data capture     |
+| Catch                  | Copies everything, including mistakes and bloat               | Schema changes and tables without a key need care                              |
+
+</Compare>
+
+### When does the client hear “committed”?
+
+The leader can answer the client at different moments, and each moment is a different promise.
+
+**Asynchronous.** The leader commits locally and answers at once; followers catch up when they can. It is the default: “PostgreSQL streaming replication is asynchronous by default” <Cite id="pg-warm-standby" />, and so is MySQL’s. The cost appears at failover: “With asynchronous replication, if the source crashes, transactions that it has committed might not have been transmitted to any replica” <Cite id="mysql-semisync" />. The client was told “done”; the new leader has never heard of it.
+
+**Semi-synchronous (MySQL).** The leader waits until at least one replica has received the change, written it to its relay log and flushed it to disk, then commits and answers. The replica has stored the change but not applied it, so a read on that replica can still be stale <Cite id="mysql-semisync" />. In return, “if the source crashes, all the transactions that it has committed have been transmitted to at least one replica” <Cite id="mysql-semisync" />. The catch: “If a timeout occurs without any replica having acknowledged the transaction, the source reverts to asynchronous replication” <Cite id="mysql-semisync" />, after 10 seconds by default <Cite id="mysql-source-options" />. The guarantee lapses exactly when a replica is slow, which is when you need it.
+
+**Synchronous (PostgreSQL).** You name synchronous standbys in `synchronous_standby_names`, and `synchronous_commit` decides what the leader waits for <Cite id="pg-warm-standby" /> <Cite id="pg-wal-config" />:
+
+- `remote_write`: the standby has received the commit and handed it to its file system.
+- `on` (the default): the standby has flushed it to durable storage.
+- `remote_apply`: the standby has also applied it, “so that it has become visible to queries on the standby”. Only this level makes a read on that standby see the write the client was just told about <Cite id="pg-wal-config" />.
+
+The price is availability. If the only synchronous standby stops answering, commits wait: the documentation warns that commits “may never be completed if any one of the synchronous standbys should crash”, and its remedy is to wait for fewer standbys <Cite id="pg-warm-standby" />. A quorum softens this: `ANY 1 (s1, s2)` waits for whichever of two standbys answers first <Cite id="pg-replication-config" />.
+
+**The same choice elsewhere.** A Kafka partition leader tracks its in-sync replicas. With the producer setting `acks=all`, a write waits for all of them <Cite id="kafka-producer-configs" />, and the topic setting `min.insync.replicas` sets how many, counting the leader, must exist for a write to succeed at all <Cite id="kafka-topic-configs" />. Kafka’s documentation calls this “a trade-off between consistency and availability”: fewer replicas than the minimum, and the partition refuses writes rather than risk losing them <Cite id="kafka-design" />. Amazon Aurora takes another route: its storage keeps six copies of each item across three <Term id="az">AZs</Term>, a write needs four of them and a read three, so it can lose a whole AZ and still accept writes <Cite id="aurora-2017" />. That is a quorum rather than a leader and followers, which Lesson 17 covers.
+
+Try it. Start with **Lagging follower**, then switch on read-your-writes; then choose **Failover** and flip between async and sync.
+
+<ReplicationLag client:visible />
+
+Things to notice: with async acknowledgement the client hears “done” at 50 ms whatever the lags are, so every millisecond of follower 1’s lag is a window in which a crash loses an acknowledged write. Switch to sync and the acknowledgement moves to follower 1’s apply time: the same crash now leaves the client with an error instead of a false “done”. Read-your-writes fixes the stale read for the writer only; another user reading follower 2 still sees the old value.
+
+<Compare title="Async vs semi-sync vs sync acknowledgement">
+
+|                                  | Async                                       | Semi-sync (MySQL)                                                | Sync (PostgreSQL `on` / `remote_apply`)                                  |
+| -------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Client hears “done” when         | The leader has committed                    | One replica has received and flushed the change                  | The standby has flushed it (`on`) or applied it (`remote_apply`)         |
+| Commit latency                   | Local disk only                             | Plus one round trip to the nearest replica                       | Plus a round trip and the standby’s flush, or its replay                 |
+| Acknowledged write lost on failover? | Possible                               | Not while semi-sync holds; possible after it falls back to async | No, if you promote that standby                                          |
+| Read on that replica right after | May be stale                                | May be stale: received is not applied                            | Stale with `on`; fresh with `remote_apply`                               |
+| When the replica stops answering | Nothing changes                             | Waits for the timeout, then silently becomes async               | Commits wait until it returns or you reconfigure                         |
+
+</Compare>
+
+### What users see when followers lag
+
+Lag turns into bugs users can describe. Terry and colleagues named the guarantees a single user’s session needs from replicated data <Cite id="terry-session" />. Two matter most here (Lesson 17 has all four):
+
+- **<Term id="read-your-writes">Read-your-writes</Term>:** if a read follows a write in the same session, the server that answers it must include that write <Cite id="terry-session" />. Violated when you save your profile, the page reloads from a follower, and your change is not there yet.
+- **Monotonic reads:** later reads never see an older state than earlier ones. Violated when two refreshes hit two followers with different lag, and a comment appears, disappears and appears again. The paper’s own example: “A user may read some value for a data item and then later read an older value” <Cite id="terry-session" />.
+
+GitHub describes the same problem from production: “The higher the replication lag on a host, the more stale its data becomes”, and on a lagging replica “someone may make a change and then not see it reflected” <Cite id="github-freno" />.
+
+The usual fixes, cheapest first:
+
+1. **Read your own recent writes from the leader.** After a user writes, send that user’s reads to the leader for a short window, or always read their own profile and settings from the leader and everything else from followers.
+2. **Read from a follower only once it has caught up.** Remember the leader’s log position after the write (PostgreSQL calls it a log sequence number) and use a follower only when it has replayed past that point; otherwise wait or go to the leader. GitHub’s tooling routes a read to a replica when “the read is known to be safe” <Cite id="github-freno" />.
+3. **Pin each session to one follower,** for example by hashing the user ID, so successive reads never go back in time.
+4. **Keep lag small.** Throttle bulk jobs when replicas fall behind: GitHub built a service for exactly that, throttling application writes by replica lag <Cite id="github-freno" />.
+
+### Failover
+
+When the leader dies, something has to notice, pick a follower, promote it, and point clients at it. PostgreSQL leaves the first part to you: it “does not provide the system software required to identify a failure on the primary and notify the standby database server” <Cite id="pg-failover" />. A separate failover tool, such as the Orchestrator that GitHub ran with MySQL, or your cloud provider, does the rest. Three things go wrong:
+
+- **Lost acknowledged writes.** With async replication, the promoted follower may be missing the last writes the old leader acknowledged. MySQL’s advice after a semi-sync failover goes further: the old source “should not be reused as the replication source, and should be discarded”, because it may hold transactions no replica ever received <Cite id="mysql-semisync" />.
+- **<Term id="split-brain">Split brain</Term>.** The old leader was only unreachable, not dead, and comes back still believing it leads. PostgreSQL’s documentation says you need a mechanism to tell it otherwise, “to avoid situations where both systems think they are the primary, which will lead to confusion and ultimately data loss” <Cite id="pg-failover" />. The fix is **fencing**: cut the old leader off from the network or storage, or make everything downstream reject writes from an outdated leadership term.
+- **The wrong trigger.** Fail over too eagerly and a brief network blip becomes a cross-region move, as GitHub saw in 2018. Too cautiously and a dead leader means minutes of refused writes.
+
+Kafka makes the last-resort choice explicit. If every in-sync replica is lost, it can wait for one of them to return, or promote a replica that is behind and accept data loss; since version 0.11.0.0 it waits by default <Cite id="kafka-design" />.
+
+### Failure modes
+
+- **Acknowledged writes lost on async failover,** because the promoted follower never received them <Cite id="mysql-semisync" />.
+- **Semi-sync quietly becoming async** after its timeout, so the guarantee you designed for is absent during the incident <Cite id="mysql-semisync" />.
+- **Commits stalling** because the only synchronous standby is down <Cite id="pg-warm-standby" />.
+- **Stale reads for hours.** After GitHub’s 2018 failover, “dozens of database read replicas” were hours behind, and users saw inconsistent data <Cite id="github-2018" />.
+- **A disk filled by a replication slot.** A slot makes the leader keep its log until a replica has received it; with the default `max_slot_wal_keep_size` of `-1`, there is no limit, so a dead replica’s slot grows until the disk is full <Cite id="pg-replication-config" /> <Cite id="pg-warm-standby" />.
+- **A replica that falls off the end of the log.** Without slots or an archive, the leader deletes log segments a lagging replica still needs, and the replica must be rebuilt from scratch: the start of GitLab’s 2017 outage <Cite id="gitlab-2017" />.
+- **Split brain** after a partition, with writes on both sides <Cite id="pg-failover" /> <Cite id="github-2018" />.
+
+### When not to use it
+
+- **Read replicas do not scale writes.** Every follower replays every write, so a write-bound database stays write-bound. Partition the data instead (Lesson 15).
+- **Don’t read from followers where staleness is a bug** without a read-your-writes rule: a balance after a transfer, stock at checkout, a permission just revoked.
+- **Don’t make a cross-region standby synchronous** for latency-sensitive writes: every commit pays the round trip across regions. Keep the synchronous standby in the same region, another AZ, and the far copy async.
+- **Don’t treat replicas as backups.** They copy mistakes instantly.
+- **Don’t reach for multi-leader or leaderless replication** to avoid a failover tool. They accept writes in several places at once, so concurrent writes conflict and you must resolve them (Lesson 17).
+
+<Compare title="Leader-follower vs multi-leader vs leaderless">
+
+|                        | Leader-follower                                  | Multi-leader                                            | Leaderless (quorums)                                        |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------- |
+| Who accepts writes     | One leader                                       | A leader in each region or device                       | Any replica; the client or a coordinator writes to several  |
+| Conflicting writes     | Impossible: one order                            | Normal; must be merged or one must win                  | Normal; resolved with versions on read or in the background |
+| Failover               | Needed, with the risks above                     | Each region keeps writing locally                       | No failover; a quorum keeps working                         |
+| Typical example        | PostgreSQL, MySQL, Kafka partitions              | Offline-first and collaborative apps, multi-region writes | Dynamo-style stores (Lessons 16 and 17)                  |
+
+</Compare>
+
+## Production scenario
+
+<Simplified from="GitHub’s October 2018 post-incident analysis" />
+
+**GitHub, 21 October 2018.** During routine maintenance to replace failing optical equipment, GitHub lost connectivity between its East Coast network hub and its primary East Coast data centre. Connectivity “was restored in 43 seconds” <Cite id="github-2018" />. That was long enough.
+
+GitHub ran MySQL with Orchestrator handling failover, using Raft consensus to decide who was in charge. During the partition, Orchestrator nodes outside the cut-off data centre formed a quorum and began “failing over clusters to direct writes” to the West Coast data centre <Cite id="github-2018" />. When the network came back:
+
+1. **Both sides had writes the other lacked.** The East Coast primaries held several seconds of writes that had not reached the West Coast; the West Coast had then taken application writes for nearly 40 minutes. In GitHub’s words, the clusters in both data centres “contained writes that were not present in the other data center” <Cite id="github-2018" />. That is split brain created by an automated failover, with asynchronous replication supplying the missing seconds.
+2. **Failing back was not safe.** The applications in the East Coast could not cope with a cross-country round trip on most database calls, but moving the primaries back would have discarded the West Coast’s writes <Cite id="github-2018" />.
+3. **GitHub chose data over uptime.** It restored the East Coast clusters from backups and brought the replicas back in sync rather than discard either side’s writes, and stated the choice plainly: “our strategy was to prioritize data integrity over site usability and time to recovery” <Cite id="github-2018" />. Restoring multiple terabytes took hours. Meanwhile dozens of read replicas were hours behind, so users saw inconsistent data <Cite id="github-2018" />.
+4. **The outcome.** Degraded service for 24 hours and 11 minutes. GitHub reported that no user data was lost, with manual reconciliation of a few seconds of writes still in progress when it published. Among its fixes: configure Orchestrator so it cannot promote primaries across regional boundaries <Cite id="github-2018" />.
+
+The design lessons: a 43-second partition should not move your primary across a continent; asynchronous replication means a failover can strand writes on the old leader; and every failover plan needs an answer to “what about writes the new leader never saw?”
+
+**A second way it goes wrong: GitLab, 31 January 2017.** Under heavy load, GitLab’s PostgreSQL secondary “started to lag behind”. Replication then broke because the log segments the secondary needed had already been removed from the primary, and with no log archiving the secondary had to be rebuilt by hand <Cite id="gitlab-2017" />. During that rebuild an engineer wiped the database directory “errantly thinking they were doing so on the secondary. Unfortunately this process was executed on the primary instead.” About 300 GB was gone before it was stopped. The newest usable copy was a snapshot taken by hand roughly six hours earlier; GitLab estimated the loss affected about 5,000 projects, 5,000 comments and 700 new user accounts <Cite id="gitlab-2017" />. Lag started it; a replica that could not catch up, an operator under pressure and backups nobody had restored from turned it into data loss.

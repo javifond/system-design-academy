@@ -1,0 +1,251 @@
+---
+summary: 'From linearizable to eventual: what each consistency model promises a reader, how quorums and versions deliver it, and what real databases offer.'
+milestone: 'For each feature of a product, choose the weakest consistency it can live with, say what a user could see go wrong, and name the mechanism that prevents it.'
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Linearizable: every operation appears to take effect at one instant, so everyone sees one order. Session guarantees (read-your-writes, monotonic reads, monotonic writes, writes follow reads) cover one user. Eventual: if writes stop, replicas converge.'
+    - 'Quorums: N copies, a write waits for W, a read for R. R + W > N makes read and write sets overlap, at the latency of the slowest replica you wait for; sloppy quorums, concurrent writes and clocks still break the picture.'
+    - 'Concurrent writes need a rule: last writer wins (simple, silently drops one), application merge (the Dynamo cart: adds survive, deletes can come back) or a data type built to merge.'
+    - 'Read the fine print: DynamoDB reads are eventually consistent by default; S3 has been strongly consistent for objects since December 2020; MongoDB needs majority reads and writes in a causal session for all four session guarantees.'
+  sayAloud: 'I pick consistency per feature, not per database: uniqueness and money get a single leader or a conditional write; a user’s own edits get read-your-writes; counters and feeds can be eventual. Then I say what a user could see, and how long it lasts.'
+numbers:
+  - label: Dynamo’s common configuration of replicas, read quorum and write quorum
+    value: '3, 2, 2'
+    illustrative: false
+    sourceId: dynamo-2007
+  - label: DynamoDB eventually consistent read
+    value: 'Half the cost of a strongly consistent read'
+    illustrative: false
+    sourceId: dynamodb-read-consistency
+  - label: DynamoDB global tables with multi-Region strong consistency
+    value: 'Exactly 3 Regions: 3 replicas, or 2 replicas and a witness'
+    illustrative: false
+    sourceId: dynamodb-global-tables
+  - label: S3 strong read-after-write consistency
+    value: 'Since 1 December 2020, all Regions'
+    illustrative: false
+    sourceId: s3-2020
+  - label: Azure Cosmos DB consistency levels
+    value: '5: strong, bounded staleness, session, consistent prefix, eventual'
+    illustrative: false
+    sourceId: cosmos-levels
+sources:
+  - id: linearizability-typo
+    title: 'Linearizability: A Typo (2021)'
+    url: https://arxiv.org/abs/2105.06737
+    publisher: Sela, Herlihy and Petrank
+    kind: paper
+  - id: herlihy-wing
+    title: 'Linearizability: A Correctness Condition for Concurrent Objects (1990)'
+    url: https://www.cs.columbia.edu/~wing/publications/HerlihyWing90.pdf
+    publisher: Herlihy and Wing
+    kind: paper
+  - id: terry-session
+    title: 'Session Guarantees for Weakly Consistent Replicated Data'
+    url: https://www.cs.cornell.edu/courses/cs734/2000fa/cached%20papers/SessionGuaranteesPDIS_1.html
+    publisher: Terry, Demers, Petersen, Spreitzer, Theimer and Welch (Xerox)
+    kind: paper
+  - id: vogels-2008
+    title: 'Eventually Consistent, Revisited (December 2008)'
+    url: https://www.allthingsdistributed.com/2008/12/eventually_consistent.html
+    publisher: Werner Vogels, Amazon
+    kind: eng-blog
+  - id: dynamo-2007
+    title: 'Dynamo: Amazon’s Highly Available Key-value Store (2007)'
+    url: https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf
+    publisher: DeCandia et al., Amazon
+    kind: paper
+  - id: cassandra-dynamo
+    title: 'Dynamo architecture: tunable consistency (Cassandra documentation)'
+    url: https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: dynamodb-read-consistency
+    title: 'DynamoDB read consistency (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: dynamodb-global-tables
+    title: 'How DynamoDB global tables work: consistency modes (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-2020
+    title: 'Amazon S3 now delivers strong read-after-write consistency automatically for all applications (December 2020)'
+    url: https://aws.amazon.com/about-aws/whats-new/2020/12/amazon-s3-now-delivers-strong-read-after-write-consistency-automatically-for-all-applications/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-consistency
+    title: 'Amazon S3 data consistency model (S3 User Guide)'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: mongodb-causal
+    title: 'Causal Consistency and Read and Write Concerns (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongodb-linearizable
+    title: 'Read Concern "linearizable" (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/reference/read-concern-linearizable/
+    publisher: MongoDB
+    kind: official-docs
+  - id: cosmos-levels
+    title: 'Consistency level choices (Azure Cosmos DB documentation, April 2026)'
+    url: https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels
+    publisher: Microsoft
+    kind: official-docs
+  - id: crdt-2011
+    title: 'Conflict-free Replicated Data Types (2011)'
+    url: https://www.cs.tufts.edu/~nr/cs257/archive/marc-shapiro/CRDTs_SSS-2011.pdf
+    publisher: Shapiro, Preguiça, Baquero and Zawirski
+    kind: paper
+  - id: incidentio-replica
+    title: 'Don’t add a read replica until you’ve read this (July 2026)'
+    url: https://incident.io/blog/dont-add-a-read-replica-until-youve-read-this
+    publisher: incident.io
+    kind: eng-blog
+widgets: []
+related:
+  - replication-sync-async
+  - consistent-hashing
+  - cap-pacelc
+  - acid-isolation-levels
+---
+
+## Real-life simile
+
+Think of a sports club with a noticeboard in each of its three clubhouses. Volunteers copy every new notice to the other boards.
+
+| At the club                                                                                         | In the system                    | What it teaches you                                                                      |
+| --------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------- |
+| One board in one hall, read by everyone at the same moment                                          | Linearizability                  | Simple to reason about; everyone queues at one board                                     |
+| Volunteers carry copies round; every board ends up the same once people stop posting                | Eventual consistency             | Cheap and always open; boards disagree for a while                                       |
+| You always see the notices you pinned yourself, and your board never goes back in time              | Session guarantees               | One member’s view stays sensible even when boards differ                                 |
+| A reply is never pinned anywhere before the notice it answers                                       | Causal consistency               | Effects never show up before their causes                                                |
+| Pin each notice on two of the three boards, and check two boards before acting                      | Quorum writes and reads          | Any two boards share at least one, so you see the latest notice                          |
+| A clubhouse is locked, so you pin its copy in the corridor with “for clubhouse B” written on it     | Sloppy quorum and hinted handoff | The notice is accepted now and delivered later, but “two of the three right boards” no longer holds |
+| Two members change the same fixture on different boards; the later timestamp wins                   | Last writer wins                 | Simple, and one change disappears without anyone being told                              |
+| A sign-up sheet where both boards’ names are merged into one list                                   | A merging data type              | Nothing is lost, but crossing a name out is harder than adding one                       |
+
+Keep two ideas. “Consistency” is a promise about what readers may see, and there are several strengths of promise. And every promise is paid for in waiting: the more boards you must check or update, the slower and less available you are.
+
+## Deep dive
+
+### A spectrum, not a switch
+
+**Linearizability** is the strongest common model. Herlihy and Wing defined it formally in 1990 <Cite id="herlihy-wing" />; informally, in Herlihy’s later words with Sela and Petrank, a concurrent execution is correct if “operations on shared objects appear to take effect instantaneously during the operation execution time” <Cite id="linearizability-typo" />. For a database that means: once a write has completed, every later read, from anyone, anywhere, sees it or something newer. Reading from the leader of a single-leader database normally gives it to you, and it is what you need for uniqueness checks, locks and balances. The cost is coordination: replicas must agree before answering, which adds latency and, during a network partition, makes some requests fail (Lesson 18).
+
+**<Term id="causal-consistency">Causal consistency</Term>** keeps cause before effect: a reply never appears before the message it answers, a comment never before its post. Vogels’ version: if one process has told another it updated an item, the second process’s accesses “will return the updated value, and a write is guaranteed to supersede the earlier write” <Cite id="vogels-2008" />. Unrelated writes may still be seen in different orders by different readers.
+
+**Session guarantees** are promises to one user’s session, from Terry and colleagues <Cite id="terry-session" />:
+
+- **Read your writes:** “read operations reflect previous writes.”
+- **Monotonic reads:** “successive reads reflect a non-decreasing set of writes.”
+- **Writes follow reads:** “writes are propagated after reads on which they depend.”
+- **Monotonic writes:** “writes are propagated after writes that logically precede them.”
+
+They are cheap because they only constrain what one client sees, which is why products build on them: Azure Cosmos DB calls session consistency “the most widely used consistency level for single-region and globally distributed applications” <Cite id="cosmos-levels" />.
+
+**Eventual consistency** is the weakest useful promise. Vogels defines it as a form of weak consistency in which, “if no new updates are made to the object, eventually all accesses will return the last updated value”; the time until then is the inconsistency window <Cite id="vogels-2008" />. It promises convergence, not freshness or order: Cosmos DB warns that a client “might read values older than those values it read in the past” <Cite id="cosmos-levels" />.
+
+<Compare title="Strong vs session or causal vs eventual consistency">
+
+|                               | Linearizable (strong)                                | Session or causal                                                 | Eventual                                                  |
+| ----------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
+| Promise                       | One order; a completed write is visible to everyone  | You see your own writes in order; effects never before causes     | Replicas converge once writes stop                        |
+| A user can see                | Only the latest state                                | Other users’ changes late, but never their own vanish             | Stale values, values going backwards, others’ changes late |
+| What it costs                 | Coordination on every operation; refuses requests during a partition | Tracking per session (a token or a log position)  | Almost nothing at write time                              |
+| Use it for                    | Uniqueness, balances, locks, inventory you cannot oversell | A user’s own profile, settings, cart, conversation        | Like counts, view counts, feeds, search indexes           |
+| Example                       | Single-leader reads, Cosmos DB strong, MongoDB `"linearizable"` reads | Cosmos DB session, MongoDB causal sessions       | DynamoDB default reads, Cosmos DB eventual, async replicas |
+
+</Compare>
+
+Between those, products offer named middle levels. Cosmos DB lists five, from strongest to weakest: strong, bounded staleness (never more than K versions or T time behind), session, consistent prefix (reads never see a transaction’s writes out of order) and eventual <Cite id="cosmos-levels" />.
+
+### Quorums: N, R and W
+
+Leaderless stores, in the style of Amazon’s Dynamo, keep each item on N replicas and let the client or a coordinator talk to several at once <Cite id="dynamo-2007" />:
+
+- **W** is the number of replicas that must acknowledge a write.
+- **R** is the number of replicas that must answer a read.
+- “Setting R and W such that R + W > N yields a quorum-like system” <Cite id="dynamo-2007" />: any read set and any write set share at least one replica, so a read meets at least one copy of the latest acknowledged write. Vogels says the same with the letters swapped: “If W+R > N, then the write set and the read set always overlap and one can guarantee strong consistency” <Cite id="vogels-2008" />.
+
+The trade-off is latency and availability: “the latency of a get (or put) operation is dictated by the slowest of the R (or W) replicas”, so R and W are usually set below N <Cite id="dynamo-2007" />. Dynamo’s common configuration was N = 3, R = 2, W = 2 <Cite id="dynamo-2007" />. Cassandra exposes the same choice as consistency levels per request, such as `ONE`, `QUORUM` (a majority of replicas), `LOCAL_QUORUM` (a majority in the local datacentre) and `ALL`; writes always go to all replicas, and the level only sets how many must acknowledge <Cite id="cassandra-dynamo" />.
+
+<Compare title="Quorum settings with N = 3, and what each buys">
+
+| W and R             | Read sees the latest acknowledged write? | Writes survive one replica down? | Reads survive one replica down? | Cost                                                         |
+| ------------------- | ---------------------------------------- | -------------------------------- | ------------------------------- | ------------------------------------------------------------ |
+| W = 1, R = 1        | Not guaranteed (1 + 1 is not more than 3) | Yes                             | Yes                             | Fastest; stale reads, and an acknowledged write may sit on one replica only |
+| W = 2, R = 2        | Yes, if the quorum is strict             | Yes                              | Yes                             | Both paths wait for the second-fastest replica               |
+| W = 3, R = 1        | Yes                                      | No: one replica down stops writes | Yes                            | Fast reads, fragile writes                                   |
+| W = 1, R = 3        | Yes                                      | Yes                              | No: one replica down stops reads | Fast writes, fragile reads; an acknowledged write may sit on one replica |
+
+</Compare>
+
+### Why R + W > N is not the whole story
+
+- **Sloppy quorums.** To stay writable when replicas are down, Dynamo does not enforce strict quorum membership: it uses a “sloppy quorum”, in which reads and writes go to the first N healthy nodes in the key’s preference list, which may not be the key’s usual replicas <Cite id="dynamo-2007" />. My inference, which the paper does not spell out: while that happens, a read quorum and a write quorum can miss each other entirely, and R + W > N no longer guarantees overlap.
+- **<Term id="hinted-handoff">Hinted handoff</Term>.** The stand-in node keeps the write with “a hint in its metadata that suggests which node was the intended recipient”, and hands it over when that node recovers <Cite id="dynamo-2007" />. Until then, the intended replica is stale.
+- **Concurrent writes.** Two writers can each reach a write quorum with different values. Quorums do not order them. Dynamo keeps both versions, tracked with vector clocks, and leaves conflicting ones for the reader to reconcile <Cite id="dynamo-2007" />.
+- **Repair is background work.** Replicas that missed a write are fixed by read repair, when a read notices a stale replica and updates it, and by anti-entropy using Merkle trees, which let two replicas find their differences without comparing every key <Cite id="dynamo-2007" />.
+
+So a quorum store with R + W > N gives you a good chance of fresh reads, not a linearizable database. If you need the latter, use a leader or a consensus-based write path.
+
+### Concurrent writes: last writer wins, or merge
+
+When two replicas accept different writes to the same item, something must decide.
+
+- **<Term id="last-writer-wins">Last writer wins</Term>.** Keep the write with the latest timestamp, drop the other. DynamoDB global tables in their default mode resolve simultaneous writes in several Regions this way, by “the latest internal timestamp on a per-item basis” <Cite id="dynamodb-global-tables" />; S3 does the same when two `PUT` requests hit one key at once <Cite id="s3-consistency" />. Simple and convergent, but the losing write vanishes without an error.
+- **Application merge.** Dynamo returns all conflicting versions and lets the application merge them. Its shopping cart merges carts so that “an ‘add to cart’ operation is never lost. However, deleted items can resurface” <Cite id="dynamo-2007" />: a removal on one replica loses to an add on another.
+- **Data types designed to merge.** <Term id="crdt">CRDTs</Term> (conflict-free replicated data types), formalised by Shapiro and colleagues, are types such as counters, registers and sets whose replicas are guaranteed to converge once they have received the same updates, without coordination, provided updates are eventually delivered <Cite id="crdt-2011" />. That is the property collaborative and offline-first apps want: every edit survives, and no replica needs to ask another before accepting one.
+
+### What real systems offer
+
+**DynamoDB.** Reads are eventually consistent by default; set `ConsistentRead` and you get “the most up-to-date data, reflecting the updates from all prior write operations that were successful”, at twice the price, since eventually consistent reads are “half the cost” <Cite id="dynamodb-read-consistency" />. Reads from global secondary indexes and streams are always eventually consistent <Cite id="dynamodb-read-consistency" />. Global tables come in two modes, and you cannot change a table’s mode after creating it <Cite id="dynamodb-global-tables" />:
+
+- **Multi-Region eventual consistency,** the default: changes replicate “typically within a second or less”, simultaneous writes are settled by last writer wins, and a strongly consistent read may return stale data if the item was last updated in another Region <Cite id="dynamodb-global-tables" />.
+- **Multi-Region strong consistency:** a write is synchronously replicated to at least one other Region before it succeeds, and strongly consistent reads on any replica return the latest version. As the documentation stood in December 2026, such a table must span exactly three Regions (three replicas, or two plus a witness), a write to an item being modified in another Region fails with `ReplicatedWriteConflictException` and can be retried, and the mode supports neither time-to-live deletion, local secondary indexes nor transactions <Cite id="dynamodb-global-tables" />.
+
+**<Term id="s3">S3</Term>.** Since December 2020, “Amazon S3 now delivers strong read-after-write consistency automatically for all applications” <Cite id="s3-2020" />. Any `GET` or `LIST` that starts after a successful `PUT` response returns the new data. Limits remain: concurrent `PUT` requests to one key are settled by the latest timestamp, there are no atomic updates across keys, and bucket configuration is eventually consistent; after enabling versioning, the guide recommends waiting 15 minutes before writing <Cite id="s3-consistency" />.
+
+**MongoDB.** You choose a read concern and a write concern per operation, and causal consistency comes through client sessions. Only `"majority"` reads with `"majority"` writes guarantee all four session guarantees with durable data <Cite id="mongodb-causal" />. For linearizable reads there is a `"linearizable"` read concern, on the primary only, which the manual says to always pair with `maxTimeMS` in case a majority is unavailable <Cite id="mongodb-linearizable" />.
+
+**Azure Cosmos DB.** Its five levels above are set per account and can be relaxed per request; accounts with several write regions cannot use strong consistency <Cite id="cosmos-levels" />.
+
+### Failure modes
+
+- **Read-your-writes broken by a replica or a queue.** A job or page reads from a follower before the write arrives (the production scenario).
+- **Lost updates under last writer wins:** two concurrent edits, one silently dropped <Cite id="dynamodb-global-tables" />.
+- **Whole-object writes from stale reads.** A client reads an old copy, changes one field and writes the whole object back, undoing someone else’s newer change.
+- **Resurrected deletes** when merges favour adds <Cite id="dynamo-2007" />.
+- **Assuming a quorum is linearizable,** then building a uniqueness check or a counter on it.
+- **Strong mode that is stronger on paper than in the code path:** reads from an index or a stream that are eventually consistent even when the table read is strong <Cite id="dynamodb-read-consistency" />.
+
+### When not to use it
+
+- **Don’t use strong consistency everywhere.** Every strongly consistent operation pays for coordination, and refuses requests when replicas cannot agree. Counters, feeds and analytics rarely need it.
+- **Don’t use eventual consistency for invariants:** uniqueness, balances, stock you must not oversell, permissions just revoked. Put them behind a single leader, a conditional write or a transaction.
+- **Don’t reach for last writer wins on data people edit together.** It loses work silently; merge per field or use a data type that merges.
+- **Don’t design a custom quorum scheme** when the database offers named levels; pick one and test what it actually guarantees.
+
+## Production scenario
+
+<Hypothetical />
+
+A fitness app stores profiles in a database replicated across two regions, each accepting writes, with last writer wins per item. Support gets a steady trickle of “I saved my profile and it reverted”. The pattern in the logs: a user edits their bio on the phone, which writes to the nearest region; less than a second later, a background sync on their laptop, routed to the other region, writes back the whole profile it had cached that morning. Both writes succeed. The laptop’s write is later, so it wins, and the bio goes back to the morning’s version on every replica.
+
+What went wrong, and the fixes, in order of effort:
+
+1. **Whole-object writes from stale data.** The sync wrote fields it had not changed. Send only changed fields, so the two writes touch different attributes and both survive.
+2. **No conflict detection.** Add a version number and make writes conditional on it. Note that in DynamoDB’s default global table mode a conditional write is checked against the item’s version in the local Region only <Cite id="dynamodb-global-tables" />, so either send all of a user’s writes to one home region, or use a mode where writes coordinate across Regions, and accept its latency.
+3. **No read-your-writes across devices.** Route a user’s reads and writes to their home region, so every device sees the latest profile before editing it.
+4. **For fields edited concurrently by design,** such as a shared list, use a merging data type instead of last writer wins <Cite id="crdt-2011" />.
+
+<Simplified from="incident.io’s engineering blog post" />
+
+**incident.io and the read replica, 2026.** incident.io set out to move its database reads to a read replica, “everything” included <Cite id="incidentio-replica" />. Background workers then started to report occasional `NotFoundError` failures: a worker would receive a message about a row the primary had just written and look it up on the replica, which had not received it yet. The cause, in their words: the time between publishing a message and a worker picking it up could “be shorter than the replication lag” <Cite id="incidentio-replica" />. It hit between 0.1% and 0.5% of messages, and they were retried automatically <Cite id="incidentio-replica" />.
+
+The fix is read-your-writes by log position, the pattern from Lesson 14: each message carries the primary’s log position after the write, and the worker checks the replica against it. If the replica is “at or after” that position, the read is safe; if not, the message goes back on the queue to try again later <Cite id="incidentio-replica" />. The general lesson: a queue is a second, faster path between writer and reader, and it overtakes replication.

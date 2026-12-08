@@ -1,0 +1,264 @@
+---
+summary: Splitting data so no single machine holds or serves it all, how to pick the key that decides where each row lives, and what it costs when it is wrong.
+milestone: 'Choose a shard key for a real table and defend it: how requests find their shard, what crosses shards, how you add capacity, and what happens to the busiest key.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Partitioning splits a table into parts; sharding puts the parts on different machines; replication copies each part. Partition on one server first: pruning and dropping old partitions often fix a big table without new machines.'
+    - 'The shard key decides everything: pick one with many values, evenly used, present in the hot queries, and not monotonic. Range keeps order but piles new rows on one shard; hash spreads load but turns range queries into fan-out.'
+    - 'Route through the application, a proxy such as Vitess, or a lookup directory. Keep hot transactions inside one shard: cross-shard queries fan out, and cross-shard commits are best-effort unless you pay for two-phase commit.'
+    - 'Plan resharding from day one: many more logical shards than machines, moved whole. Hot keys still break even sharding; split them with a suffix and merge on read.'
+  sayAloud: 'I shard only when one machine, its replicas and partitioning can’t carry the writes or the data. Then I pick the key from the hottest queries, usually the tenant or the owning entity, use many logical shards per machine so I can move them later, and I name my plan for the biggest tenant before it arrives.'
+numbers:
+  - label: DynamoDB, maximum throughput of one partition
+    value: '3,000 read units and 1,000 write units per second'
+    illustrative: false
+    sourceId: dynamodb-partition-key
+  - label: MongoDB, default size of a chunk (range) before it is split
+    value: '128 MB'
+    illustrative: false
+    sourceId: mongodb-partitioning
+  - label: PostgreSQL rule of thumb for when partitioning pays off
+    value: 'The table would be bigger than the server’s memory'
+    illustrative: false
+    sourceId: pg-partitioning
+  - label: Notion, 2021
+    value: '480 logical shards on 32 physical databases, 15 each'
+    illustrative: false
+    sourceId: notion-2021
+sources:
+  - id: pg-partitioning
+    title: 'Table Partitioning (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/ddl-partitioning.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mongodb-shard-key
+    title: 'Shard Keys (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/sharding-shard-key/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongodb-ranged
+    title: 'Ranged Sharding (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/ranged-sharding/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongodb-hashed
+    title: 'Hashed Sharding (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/hashed-sharding/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongodb-partitioning
+    title: 'Data Partitioning with Chunks (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/sharding-data-partitioning/
+    publisher: MongoDB
+    kind: official-docs
+  - id: citus-modeling
+    title: 'Choosing Distribution Column (Citus documentation)'
+    url: https://docs.citusdata.com/en/stable/sharding/data_modeling.html
+    publisher: Citus Data (Microsoft)
+    kind: official-docs
+  - id: vitess-keyspace
+    title: 'Keyspace (Vitess documentation)'
+    url: https://vitess.io/docs/concepts/keyspace/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: vitess-vindexes
+    title: 'Vindexes (Vitess documentation)'
+    url: https://vitess.io/docs/reference/features/vindexes/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: vitess-transactions
+    title: 'Distributed Transactions (Vitess documentation)'
+    url: https://vitess.io/docs/reference/features/distributed-transaction/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: vitess-reshard
+    title: 'Reshard (Vitess documentation)'
+    url: https://vitess.io/docs/reference/vreplication/reshard/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: elasticsearch-shards
+    title: 'Clusters, nodes, and shards (Elasticsearch documentation)'
+    url: https://www.elastic.co/docs/deploy-manage/distributed-architecture/clusters-nodes-shards
+    publisher: Elastic
+    kind: official-docs
+  - id: couchbase-vbuckets
+    title: 'vBuckets (Couchbase Server documentation)'
+    url: https://docs.couchbase.com/server/current/learn/buckets-memory-and-storage/vbuckets.html
+    publisher: Couchbase
+    kind: official-docs
+  - id: dynamodb-partition-key
+    title: 'Best practices for designing and using partition keys effectively (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: dynamodb-write-sharding
+    title: 'Using write sharding to distribute workloads evenly (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: dynamodb-adaptive
+    title: 'Burst and adaptive capacity (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: notion-2021
+    title: 'Herding elephants: lessons learned from sharding Postgres at Notion (October 2021)'
+    url: https://www.notion.com/blog/sharding-postgres-at-notion
+    publisher: Notion (Garrett Fidalgo)
+    kind: eng-blog
+widgets: []
+related:
+  - replication-sync-async
+  - consistent-hashing
+  - document-wide-column-key-value
+  - choosing-a-database
+---
+
+## Real-life simile
+
+Think of a city library that has outgrown its building.
+
+| The library                                                                                    | In the system                     | What it teaches you                                                                      |
+| ---------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
+| Splitting the shelves into rooms by decade, all in the same building                           | Partitioning on one server        | You can skip whole rooms when you know the decade, and close a room to clear it out      |
+| Moving the collection into several buildings across town                                       | Sharding                          | Each building holds and serves only part of the books                                    |
+| Photocopying each building’s books into a second building                                      | Replication (Lesson 14)           | Copies survive a fire; they do not add shelf space                                       |
+| Deciding by the author’s surname which building a book goes in                                 | The shard key                     | The rule you choose decides which questions are quick and which mean visiting every building |
+| Surnames A–F in building one, G–L in building two…                                              | Range sharding                    | Browsing a range is easy, but if every new author is called Smith, one building overflows |
+| A code computed from the title decides the building                                            | Hash sharding                     | Books spread evenly, but “all authors from A to C” means asking every building            |
+| A front desk with a card index: “this book is in building four”                                | A lookup directory                | Total flexibility, as long as the front desk never closes                                |
+| One building has the bestseller and a queue round the block                                    | A hot shard or hot key            | Even splits of books are not even splits of readers                                      |
+| Moving shelves to a new building while the library stays open                                  | Resharding                        | The hardest part, so plan for it before you need it                                      |
+
+Keep two ideas. The split rule decides which questions stay cheap; choose it from the questions you ask most. And the rule must allow you to move shelves later without closing the library.
+
+## Deep dive
+
+### Three words people mix up
+
+<Compare title="Partitioning vs sharding vs replication">
+
+|                         | Partitioning (one server)                            | Sharding                                                   | Replication                                             |
+| ----------------------- | ---------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| What it does            | Splits one table into smaller tables                 | Puts different rows on different machines                  | Keeps the same rows on several machines                 |
+| Scales                  | Maintenance and query speed on a big table           | Writes, storage and reads                                  | Reads and availability; not writes                      |
+| Each machine holds      | Everything                                           | A fraction                                                 | Everything (per shard, if sharded too)                  |
+| Cost                    | Little: the database routes for you                  | Routing, cross-shard queries and transactions, resharding  | Lag and failover (Lesson 14)                            |
+| Example                 | PostgreSQL declarative partitioning                  | Vitess, MongoDB sharded clusters, Citus                     | PostgreSQL standbys, MySQL replicas                     |
+
+</Compare>
+
+In practice you combine them: each shard is replicated, and tables inside a shard may be partitioned. Some products call shards “partitions” (DynamoDB, Kafka), so ask whether the parts live on different machines.
+
+### Partitioning on one server first
+
+PostgreSQL’s declarative partitioning splits a table by **range** (for example by month), by **list** of values, or by **hash** of a key <Cite id="pg-partitioning" />. Two benefits do most of the work:
+
+- **Partition pruning.** A query that filters on the partition key skips partitions that cannot match <Cite id="pg-partitioning" />. A query for last week reads last week’s partition only.
+- **Cheap deletes.** Dropping or detaching a partition “is far faster than a bulk operation” and avoids the `VACUUM` overhead of a bulk `DELETE` <Cite id="pg-partitioning" />. Keeping 90 days of events becomes “drop the oldest partition each night”.
+
+The documentation’s rule of thumb is that partitioning pays off when the table would otherwise be bigger than the server’s memory <Cite id="pg-partitioning" />. Note what it does not do: every partition still lives on the same server, sharing its disk and processors. Partitions can be foreign tables on other servers, but the documentation leaves it to you to keep them consistent <Cite id="pg-partitioning" />, so in practice this is a tool for one machine, not a sharding system. Reach for it before sharding: it is far cheaper to run.
+
+### The shard key
+
+Every sharded system needs a rule that maps each row to a shard, and that rule reads one or more columns: the **<Term id="shard-key">shard key</Term>**. MongoDB defines it as the field or fields “that determines the distribution of the collection’s documents among the cluster’s shards” <Cite id="mongodb-shard-key" />. What makes a good one:
+
+- **Many distinct values.** The key can only be split as finely as it has values. Citus says to “choose a column with high cardinality” <Cite id="citus-modeling" />, and DynamoDB recommends many distinct values relative to the number of items <Cite id="dynamodb-partition-key" />. A boolean or a country code makes a handful of shards at most.
+- **Even use.** Many values that are each used about equally. One giant tenant on one key value makes one giant shard.
+- **Present in the hot queries.** A query that carries the key goes to one shard; a query without it goes to all of them.
+- **Not monotonic** if you shard by range. With a timestamp or an auto-increment ID, every new row lands in the last range, so MongoDB notes that one shard receives most inserts, which “reduces or removes the advantage of distributed writes” <Cite id="mongodb-hashed" />.
+- **Shared by related tables.** Citus calls this co-location: if every table has the same distribution column, “rows with the same distribution column value are always on the same machine”, so joins and transactions on one tenant stay local <Cite id="citus-modeling" />.
+
+For a business-to-business product the answer is usually the tenant or workspace ID: almost every query is about one customer, and one customer’s data rarely needs to meet another’s.
+
+### Range, hash or directory
+
+There are three ways to turn a key into a shard.
+
+- **Range.** Contiguous key ranges map to shards. Rows with close keys sit together, so range scans touch one shard <Cite id="mongodb-ranged" />. Risk: hot spots when new keys arrive in order.
+- **Hash.** Hash the key, then split the hash space. Data spreads evenly, but rows with close keys are scattered, so a range query becomes a broadcast to every shard <Cite id="mongodb-hashed" />. Lesson 16 shows how to hash so that adding a shard moves few rows.
+- **Directory.** A lookup table records which shard each key, or each group of keys, lives on. You can move any tenant anywhere, at the cost of a lookup and a service that must never be down or wrong.
+
+<Compare title="Range vs hash vs directory sharding">
+
+|                            | Range                                            | Hash                                                  | Directory (lookup)                                          |
+| -------------------------- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------- |
+| Range queries on the key   | One or few shards                                | Every shard                                           | Depends on how keys were placed                             |
+| Spread of data and load    | Uneven if keys cluster or arrive in order        | Even, apart from hot single keys                      | Whatever you decide, key by key                             |
+| Moving data                | Split a range in two                             | Move hash ranges or buckets                           | Update the directory after copying                          |
+| Extra moving parts         | None                                             | None                                                  | The directory: a lookup per request and a critical service  |
+| Good for                   | Time series with time-bounded reads, sorted scans | Even spread of independent keys                       | Tenants of very different sizes; moving one tenant at will  |
+
+</Compare>
+
+### Routing: who knows where a row lives
+
+A request has to reach the right shard. Three common places to decide:
+
+- **In the application,** through a library that computes the shard from the key. Notion took this route <Cite id="notion-2021" />. Simple and fast; every service that touches the data needs the same library and the same map.
+- **In a proxy.** Vitess puts a routing layer in front of MySQL. Its terms: a **keyspace** is “a logical database” that, when sharded, maps to multiple MySQL databases <Cite id="vitess-keyspace" />; a **vindex** maps a column value to a keyspace ID, and each shard covers a range of keyspace IDs <Cite id="vitess-vindexes" />. Applications talk to what looks like one database.
+- **In a directory service** that the application or proxy consults, as above.
+
+### Queries and transactions that cross shards
+
+A query that does not carry the shard key must ask every shard and merge the answers: **<Term id="scatter-gather">scatter-gather</Term>**. It is as slow as the slowest shard, and its cost grows with the number of shards (Lesson 4’s tail latency at work).
+
+Writes that touch two shards are harder. Vitess offers three modes <Cite id="vitess-transactions" />:
+
+- `single`: “Transactions limited to one shard”; anything else is an error.
+- `multi`, the default: “Can span multiple shards with best-effort commits”. If one shard commits and another fails, you get half a transaction.
+- `twopc`: “Atomic commits across multiple shards”, using two-phase commit. Vitess warns that it “will impact commit latency” and “does not provide isolation in the traditional ACID sense” <Cite id="vitess-transactions" />.
+
+The lesson is to shape the data so that the operations that must be atomic, such as an order and its line items, share a shard key and stay on one shard.
+
+### Resharding
+
+Sooner or later a shard is too big or too busy, and data must move while the system keeps running. Three strategies:
+
+- **Many fixed partitions, moved whole.** Create far more partitions than machines and move whole partitions when machines join. Elasticsearch fixes the number of primary shards when an index is created and balances shard copies across nodes automatically <Cite id="elasticsearch-shards" />. Couchbase hashes each key to one of 1,024 vBuckets (with its default storage engine) and redistributes vBuckets across nodes during a rebalance <Cite id="couchbase-vbuckets" />.
+- **Split ranges as they grow.** MongoDB divides key ranges into chunks, 128 MB by default, splits them and moves them between shards. A chunk that represents a single key value cannot be split: a “jumbo chunk” <Cite id="mongodb-partitioning" />. Since version 5.0 MongoDB can also reshard a collection onto a new shard key <Cite id="mongodb-partitioning" />.
+- **Copy, verify, switch.** Vitess reshards by copying data to new shards with its replication tooling, then switching traffic with `SwitchTraffic`, then removing the old shards with `complete` <Cite id="vitess-reshard" />.
+
+Logical shards are the trick that makes the first strategy work with an ordinary database: create hundreds of logical shards (schemas or databases) on a few physical servers, and later move whole logical shards to new servers without changing any row’s shard. Notion’s production scenario below uses exactly that.
+
+### Hot keys
+
+Even sharding of rows is not even sharding of traffic. One celebrity account, one viral product or today’s date can take more traffic than any single shard can serve. DynamoDB states the limit plainly: each partition is designed for at most 3,000 read units and 1,000 write units per second <Cite id="dynamodb-partition-key" />. Adaptive capacity raises throughput for busy partitions automatically and can move frequently accessed items apart <Cite id="dynamodb-adaptive" />, but it cannot make one key faster than one partition.
+
+The fix is **write sharding**: spread one logical key over several physical ones. DynamoDB’s example adds a random number between 1 and 200 to a date key, so one day’s writes land on 200 keys; the price is that reading the whole day means querying all 200 and merging the results <Cite id="dynamodb-write-sharding" />. A suffix computed from another attribute, such as the order ID, keeps single-item reads direct <Cite id="dynamodb-write-sharding" />. Caching hot reads (Lesson 20) is the read-side equivalent.
+
+### Failure modes
+
+- **A hot shard from a monotonic key:** every insert goes to the newest range <Cite id="mongodb-hashed" />.
+- **A hot shard from one huge tenant or key,** which you cannot split because it is one key value <Cite id="mongodb-partitioning" />.
+- **Scatter-gather everywhere** because the common queries do not carry the shard key; latency follows the slowest shard.
+- **Half-committed writes** across shards in best-effort mode <Cite id="vitess-transactions" />.
+- **Uniqueness and lookups across shards.** A unique email address or a lookup by a second key needs its own table sharded by that key, kept in step with the main one.
+- **Resharding that goes wrong:** missed writes during copy, a switch without verification, or a destructive clean-up step run too early <Cite id="vitess-reshard" />.
+
+### When not to use it
+
+- **When one server still fits.** A bigger machine, read replicas (Lesson 14) and partitioning on one server are each far cheaper to run than shards. Shard for write throughput or data size that one primary cannot carry, not for reads.
+- **When the core operations cross any key you could choose,** such as a graph where everything relates to everything, or reports that join all customers. Sharding turns those into scatter-gather and cross-shard transactions.
+- **Before you know the access patterns.** A wrong shard key is the most expensive mistake to undo; a managed database that shards for you (DynamoDB, a distributed relational database) may be the better first step.
+- **Don’t confuse DynamoDB-style automatic partitioning with freedom from key design:** the hot-key limits above still apply.
+
+## Production scenario
+
+<Simplified from="Notion’s 2021 engineering post on sharding Postgres" />
+
+**Notion, 2021.** Notion ran on what it calls “our trusty Postgres monolith”, one database holding every table, until the symptoms piled up: on-call engineers “often woke up to database CPU spikes”, PostgreSQL’s `VACUUM` “began to stall consistently”, and transaction ID wraparound became, in Notion’s words, “an existential threat to the product” <Cite id="notion-2021" />.
+
+The decisions, in the order Notion describes them <Cite id="notion-2021" />:
+
+1. **Shard key: the workspace.** Notion sharded every table reachable from its block table through foreign keys, keyed by workspace ID; each block belongs to exactly one workspace. The reason: “Since users typically query data within a single workspace at a time, we avoid most cross-shard joins.”
+2. **Logical shards, decided once.** Notion created “480 logical shards evenly distributed across 32 physical databases”: each physical database holds 15 logical shards, each one a PostgreSQL schema. The number 480 was chosen because it “is divisible by a lot of numbers”, which gives flexibility to add or remove physical hosts: 480 shards spread evenly over 40, 48, 60 or 96 machines, among others.
+3. **Routing in the application.** The application computes the shard from the workspace ID and sends the query there. Notion considered Citus and Vitess and passed because “the actual clustering logic is opaque, and we wanted control over the distribution of our data.”
+4. **Migration without losing writes:**
+   - **Double write:** new writes went to both the old and new databases, recorded through an audit log.
+   - **Backfill:** a script copied the old data; the final run took about three days.
+   - **Verify:** compare the data, then send reads to both databases (“dark reads”), compare the answers and log differences.
+   - **Switch over:** “we took Notion down for five minutes of scheduled maintenance” to make the new databases the source of truth.
+
+What to copy from it: choose the key from the product’s unit of ownership; make the number of logical shards large and highly divisible, so capacity changes are moves, not re-splits; and treat migration as a sequence you can verify step by step, ending in a short, planned cut-over.
