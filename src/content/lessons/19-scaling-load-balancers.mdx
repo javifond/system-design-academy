@@ -1,0 +1,317 @@
+---
+summary: When to buy a bigger machine and when to add more, and how L4 and L7 load balancers, health checks and autoscaling spread the load.
+milestone: 'Choose between scaling up and scaling out, pick an L4 or L7 load balancer for a service, and explain how a request finds a healthy server that has room.'
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Scale up while you can: no code changes and no distributed problems, but there is a ceiling, a restart to resize and one machine to lose. Scaling out needs stateless servers, with sessions and files in shared stores.'
+    - 'An L4 balancer forwards connections by address and port: fast, protocol-agnostic, blind to paths and headers. An L7 balancer terminates the connection, reads each request and routes on its content, at the cost of more work and a second connection to the backend.'
+    - 'When requests vary, prefer least outstanding requests or the power of two choices to round robin. Drain a server before removing it, and let health checks fail open when most servers look unhealthy at once.'
+    - 'Autoscaling lags: new servers take minutes to start and warm up, so scale ahead of known peaks. Sticky sessions keep existing users on the old, hot servers after you scale out.'
+  sayAloud: 'I keep app servers stateless so I can scale out behind an L7 balancer that sends each request to a healthy server with the fewest requests in flight. I drain before removing, scale ahead of known peaks, and make sure a bad health check cannot take the whole fleet out at once.'
+numbers:
+  - label: Largest AWS instance (U8inh), as AWS listed it in December 2026
+    value: '2,064 vCPUs and 48 TB of memory'
+    illustrative: false
+    sourceId: aws-u8i
+  - label: AWS load balancer deregistration delay, default
+    value: '300 s (range 0 to 3,600 s)'
+    illustrative: false
+    sourceId: aws-alb-target-groups
+  - label: Envoy panic threshold, default
+    value: 'Below 50% healthy hosts, ignore health status'
+    illustrative: false
+    sourceId: envoy-panic
+  - label: Envoy least request, default choices per pick
+    value: '2 random hosts; the one with fewer active requests wins'
+    illustrative: false
+    sourceId: envoy-lb
+  - label: Kubernetes Horizontal Pod Autoscaler, scale-down stabilisation window
+    value: '300 s by default; none for scaling up'
+    illustrative: false
+    sourceId: k8s-hpa
+  - label: Kubernetes Horizontal Pod Autoscaler, tolerance
+    value: '0.1 by default: no change while the ratio is within 10% of 1.0'
+    illustrative: false
+    sourceId: k8s-hpa
+sources:
+  - id: twelve-factor
+    title: 'The Twelve-Factor App, VI. Processes'
+    url: https://12factor.net/processes
+    publisher: The Twelve-Factor App (Adam Wiggins, Heroku)
+    kind: official-docs
+  - id: aws-u8i
+    title: 'Amazon EC2 High Memory U8inh Instances'
+    url: https://aws.amazon.com/ec2/instance-types/u8i/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-alb-intro
+    title: 'What is an Application Load Balancer?'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: aws-nlb-intro
+    title: 'What is a Network Load Balancer?'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: aws-nlb-target-groups
+    title: 'Target groups for your Network Load Balancers: client IP preservation'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-target-groups.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: aws-alb-xff
+    title: 'X-Forwarded headers and Application Load Balancers'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: aws-alb-tg-attributes
+    title: 'Edit target group attributes for your Application Load Balancer: routing algorithms, deregistration delay, sticky sessions'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: aws-alb-target-groups
+    title: 'Target groups for your Application Load Balancers: attributes'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: gcp-choose-lb
+    title: 'Choose a load balancer: proxy and passthrough load balancers'
+    url: https://docs.cloud.google.com/load-balancing/docs/choosing-load-balancer
+    publisher: Google Cloud documentation
+    kind: official-docs
+  - id: envoy-lb
+    title: 'Supported load balancers: weighted least request (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers
+    publisher: Envoy Project
+    kind: official-docs
+  - id: mitzenmacher-2001
+    title: 'The power of two choices in randomized load balancing (abstract)'
+    url: https://www.eecs.harvard.edu/~michaelm/abstracts/tpds2001.html
+    publisher: Michael Mitzenmacher, Harvard University
+    kind: paper
+  - id: envoy-health
+    title: 'Health checking (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/health_checking
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-outlier
+    title: 'Outlier detection (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-panic
+    title: 'Panic threshold (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/panic_threshold
+    publisher: Envoy Project
+    kind: official-docs
+  - id: aws-target-tracking
+    title: 'Target tracking scaling policies for Amazon EC2 Auto Scaling'
+    url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-warmup
+    title: 'Set the default instance warmup for an Auto Scaling group'
+    url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: k8s-hpa
+    title: 'Horizontal Pod Autoscaling: algorithm details'
+    url: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: maglev-2016
+    title: 'Maglev: A Fast and Reliable Software Network Load Balancer (2016)'
+    url: https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/eisenbud
+    publisher: Eisenbud et al., Google
+    kind: paper
+  - id: github-glb
+    title: 'GLB: GitHub’s open source load balancer (August 2018)'
+    url: https://github.blog/engineering/infrastructure/glb-director-open-source-load-balancer/
+    publisher: GitHub Blog (Theo Julienne)
+    kind: eng-blog
+  - id: cloudflare-unimog
+    title: 'Unimog, Cloudflare’s edge load balancer (September 2020)'
+    url: https://blog.cloudflare.com/unimog-cloudflares-edge-load-balancer/
+    publisher: Cloudflare Blog
+    kind: eng-blog
+  - id: aws-2025-summary
+    title: 'Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region (October 2025)'
+    url: https://aws.amazon.com/message/101925/
+    publisher: Amazon Web Services
+    kind: eng-blog
+related:
+  - client-server-request-lifecycle
+  - consistent-hashing
+  - availability-patterns
+  - resiliency-circuit-breakers
+---
+
+## Real-life simile
+
+Think of a supermarket at the Saturday rush. Load balancing researchers even call one of their models “the supermarket model” <Cite id="mitzenmacher-2001" />.
+
+| At the supermarket                                                                         | In the system                         | What it teaches you                                                                      |
+| ------------------------------------------------------------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Replace the cashier with a faster one                                                      | Vertical scaling: a bigger machine    | Simple, until there is no faster cashier; and when they go on break, the shop stops      |
+| Open more checkouts                                                                        | Horizontal scaling: more machines     | Only works if any cashier can serve any customer                                         |
+| Each regular’s loyalty points kept in one cashier’s drawer                                 | Session state in one server’s memory  | That customer must queue at that till, however long the queue: a sticky session          |
+| A greeter who waves trolleys to tills by counting them, without reading any list           | <Term id="l4">L4</Term> load balancer | Fast and needs no knowledge of what you buy, but cannot send you to the pharmacy counter |
+| A concierge who reads your list and sends you to the pharmacy, the deli or a till          | <Term id="l7">L7</Term> load balancer | Routes on what you want, at the cost of reading every list                               |
+| Glance at two random tills and join the shorter queue                                      | Power of two choices                  | Nearly as good as checking every till, and the crowd does not all rush the same one      |
+| A supervisor who checks each till’s light; a till marked “closing” that finishes its queue | Health checks and draining            | Never send customers to a closed till; never close one with people still in line         |
+| The manager phones in extra staff, who arrive 20 minutes later                             | Autoscaling with warm-up              | Extra capacity comes late, so call people in before the rush you know about              |
+
+Keep two lessons. Adding checkouts only helps if customers are free to use any of them. And the person directing the queue needs to see which tills are open and how long their queues are, not just count trolleys.
+
+## Deep dive
+
+### Scaling up and scaling out
+
+**Vertical scaling** (scaling up) means a bigger machine: more cores, more memory, faster disks. It needs no change to the code and introduces none of the problems of distributed systems: no network between the parts, no partial failure, no consistency questions. The ceiling is high. In December 2026 Amazon’s largest instance type, U8inh, offered “up to 2,064 vCPUs and support up to 48TB of memory”, which AWS calls the most of any of its instances <Cite id="aws-u8i" />, although that family is aimed at very large in-memory databases rather than web servers. The costs are elsewhere: a resize usually means a restart, the machine is still one machine (a <Term id="spof">SPOF</Term>), and at some point there is no bigger one to buy.
+
+**Horizontal scaling** (scaling out) means more machines behind a <Term id="load-balancer">load balancer</Term>. Capacity grows by adding instances, one failure takes out a fraction, and you can add and remove servers as traffic changes. The precondition is statelessness, which Lesson 1 introduced. The Twelve-Factor App states it as a rule: “Twelve-factor processes are stateless and share-nothing” <Cite id="twelve-factor" />. Anything that must outlive a request goes to a backing service; it suggests “a datastore that offers time-expiration, such as Memcached or Redis” for session state <Cite id="twelve-factor" />.
+
+Most systems do both. Stateless app servers scale out early because it is cheap for them. Databases scale up for as long as they can, because scaling out a database means replication and sharding (Lessons 14 and 15), which are much harder.
+
+<Compare title="Vertical vs horizontal scaling">
+
+|                   | Vertical (scale up)                                      | Horizontal (scale out)                                                          |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| What changes      | A bigger machine                                         | More machines behind a load balancer                                            |
+| Code changes      | None                                                     | Servers must be stateless; sessions, uploads and caches move to shared stores   |
+| Ceiling           | The largest machine you can buy                          | Usually a shared dependency, such as the database, long before the server count |
+| Failure           | One machine: it is up or the service is down             | One of many: capacity drops by a fraction                                       |
+| Changing capacity | Usually a restart                                        | Add or remove instances while serving                                           |
+| New problems      | None                                                     | Load balancing, health checks, deploys across many servers, shared state        |
+| Typical use       | Databases, and anything stateful, for as long as it fits | Web and API servers, workers, caches                                            |
+
+</Compare>
+
+### What a load balancer does
+
+A load balancer gives clients one stable address and spreads their traffic over a pool of servers. It decides which server gets each connection or request, stops sending to servers that fail health checks, and lets you add or remove servers without clients noticing. Where it sits in the network decides how much it can see, and so what it can do.
+
+### L4 and L7
+
+An **L4** (transport layer) balancer sees addresses, ports and the protocol, not the request inside. Amazon’s <Term id="nlb">NLB</Term> works at that layer, “can handle millions of requests per second” <Cite id="aws-nlb-intro" />, and for TCP picks a target “using a flow hash algorithm based on the protocol, source IP address, source port, destination IP address, destination port, and TCP sequence number” <Cite id="aws-nlb-intro" />. Every packet of a connection goes to the same server, and the balancer never needs to understand what is being said.
+
+An **L7** (application layer) balancer terminates the client’s connection, reads each HTTP request and routes it on its content. Amazon’s <Term id="alb">ALB</Term> supports “routing based on fields in the request, such as HTTP header conditions and methods, query parameters, and source IP addresses” <Cite id="aws-alb-intro" />. Reading HTTPS means decrypting it, so an L7 balancer has to terminate TLS and hold the certificates; it may encrypt again on the way to the backend.
+
+Google’s documentation draws the same line as proxy against passthrough. Proxy load balancers “terminate incoming client connections at the load balancer and then open new connections from the load balancer to the backends” <Cite id="gcp-choose-lb" />. Passthrough load balancers do not: “Responses from the backend VMs go directly to the clients, not back through the load balancer. The term for this is direct server return.” <Cite id="gcp-choose-lb" />
+
+**Where did the client go?** A proxy opens its own connection, so the backend sees the proxy’s address: “Proxy load balancers don’t preserve client IP addresses by default” <Cite id="gcp-choose-lb" />. An L7 balancer passes the original address in a header; on Amazon’s, “The X-Forwarded-For request header helps you identify the IP address of a client when you use an HTTP or HTTPS load balancer” <Cite id="aws-alb-xff" />. Trust that header only from your own balancer, since a client can send one too. An L4 balancer may or may not keep the address. On Amazon’s, it depends on the target group: client IP preservation “is disabled if the target group type is IP address and the target group protocol is TCP or TLS. Otherwise, the default is enabled.” <Cite id="aws-nlb-target-groups" /> Check before you build rate limiting or fraud rules on the source address.
+
+<Compare title="L4 vs L7 load balancing">
+
+|                  | L4 (transport layer)                                                   | L7 (application layer)                                                       |
+| ---------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Sees             | Addresses, ports, protocol                                             | The whole request: method, path, headers, cookies, body                      |
+| Balances         | Connections: one backend for a connection’s life                       | Requests: each request on a connection can go to a different backend         |
+| Can route on     | Address and port only                                                  | Path, host, headers, query parameters, cookies                               |
+| TLS              | Usually passed through to the backend                                  | Terminated at the balancer, which holds the certificates                     |
+| Client’s address | Often kept (passthrough), depending on product and settings            | Lost at the proxy; passed on in `X-Forwarded-For`                            |
+| Cost per request | Low: no parsing                                                        | Higher: TLS, parsing, a second connection to the backend                     |
+| Extras           | Any protocol over TCP or UDP                                           | Retries, redirects, header rewriting, sticky cookies, per-request metrics    |
+| Examples         | Amazon’s Network Load Balancer, Google’s passthrough balancers, Maglev | Amazon’s Application Load Balancer, Envoy, HAProxy, Google’s proxy balancers |
+
+</Compare>
+
+One trap follows from the first row. An L4 balancer balances connections, so clients that hold a few long-lived connections, such as gRPC over HTTP/2, can pin their load to a few backends while new ones sit idle. Lesson 7 covers why gRPC balances per call instead.
+
+### Choosing a server
+
+Once the balancer knows which servers are healthy, it needs a rule for picking one.
+
+- **Round robin** sends requests to each server in turn. Amazon’s documentation suggests it when requests “are similar in complexity” and targets “are similar in processing capability” <Cite id="aws-alb-tg-attributes" />. When a few requests are much slower than the rest, round robin keeps feeding the server that is stuck on them.
+- **Least outstanding requests** “routes requests to the targets with the lowest number of in progress requests”, and suits requests that “vary in complexity” <Cite id="aws-alb-tg-attributes" />. Its weakness, in a fleet of balancers each with its own view, is that they can all see the same idle server and pile onto it.
+- **The power of two choices** picks two servers at random and sends the request to the one with fewer requests in flight. Mitzenmacher’s analysis found that two choices give “exponential improvements” over one random choice, “whereas having d=3 choices is only a constant factor better than d=2” <Cite id="mitzenmacher-2001" />. Envoy’s least request balancer works this way by default: it “selects N random available hosts as specified in the configuration (2 by default) and picks the host which has the fewest active requests”, and Envoy values it for “its resistance to herding behavior” <Cite id="envoy-lb" />.
+- **Hashing** sends the same key to the same server, to keep its cache warm (Lesson 16).
+
+### Health checks and draining
+
+A balancer learns which servers are healthy in two ways. **Active** health checks probe each server on a schedule. **Passive** checks watch real traffic: Envoy’s outlier detection is “the process of dynamically determining whether some number of hosts in an upstream cluster are performing unlike the others and removing them from the healthy load balancing set” <Cite id="envoy-outlier" />, and the two can run together <Cite id="envoy-health" />.
+
+Health checks remove bad servers, and they can also remove good ones. A check that fails under load, or one that tests a shared dependency, can mark every server unhealthy at once. Envoy guards against this with a panic threshold: “if the percentage of available hosts in the cluster becomes too low, Envoy will disregard health status and balance either amongst all hosts or no hosts”. The default is 50%, and it exists “to avoid a situation in which host failures cascade throughout the cluster as load increases” <Cite id="envoy-panic" />. Lesson 21 returns to health checks that fail open.
+
+Removing a server needs the opposite care. Amazon’s balancers move a deregistering target to `draining`, stop sending it new requests, and by default wait 300 seconds “which can help in-flight requests to the target to complete”; if the target has no requests in flight and no open connections, deregistration finishes at once <Cite id="aws-alb-tg-attributes" />. Set the delay longer than your slowest normal request, and shorter than your patience during a deploy.
+
+### Sticky sessions
+
+Sticky sessions (session affinity) send a client back to the same server every time, usually with a cookie. Amazon describes the feature as a way to “bind a user’s session to a specific target” <Cite id="aws-alb-tg-attributes" />. They make in-memory sessions work, and they cost you three things:
+
+1. **Uneven load after scaling.** Amazon’s own documentation warns: “When scaling up, if the number of targets increase considerably, there is potential for unequal distribution of load due to stickiness.” <Cite id="aws-alb-tg-attributes" /> Existing users stay on the old servers; only new users reach the new ones.
+2. **Lost sessions when a server goes.** A crash, a deploy or a scale-in logs out everyone pinned to that server.
+3. **A blocked path to statelessness.** Twelve-Factor is blunt: “Sticky sessions are a violation of twelve-factor and should never be used or relied upon.” <Cite id="twelve-factor" />
+
+Affinity still has honest uses: a WebSocket, which Amazon notes is “inherently sticky” <Cite id="aws-alb-tg-attributes" />, and hashing a key to keep a server’s local cache warm. Neither should hold the only copy of a user’s session.
+
+### Autoscaling
+
+Autoscaling adds and removes servers as a metric moves. With Amazon’s target tracking, “you select a metric and a target value to represent the ideal average utilization or throughput level for your application” <Cite id="aws-target-tracking" />. Kubernetes’ Horizontal Pod Autoscaler computes the number of replicas from the ratio of the current metric to the target: desired replicas = ceil(current replicas × current value ÷ desired value), and it does nothing while that ratio is within 0.1 of 1.0 <Cite id="k8s-hpa" />.
+
+<Illustrative block>
+
+Four pods average 90% CPU against a target of 60%. The ratio is 1.5, outside the tolerance, so the autoscaler asks for ceil(4 × 90 ÷ 60) = 6 pods.
+
+</Illustrative>
+
+Three details decide whether autoscaling helps on the day:
+
+- **Warm-up.** A new server is not useful the moment it starts. Amazon does not count an instance in the group’s metrics “until its specified warmup time has expired”, and recommends configuring a default warm-up, which “is not enabled or configured by default” <Cite id="aws-target-tracking" /> <Cite id="aws-warmup" />.
+- **Asymmetry.** Scale up fast and down slowly. Kubernetes has no stabilisation window for scaling up, and for scaling down considers every recommendation from the past 300 seconds, to avoid removing pods “only to trigger recreating an equivalent Pod just moments later” <Cite id="k8s-hpa" />.
+- **Lead time.** Booting, pulling images and warming caches take minutes. For a peak you know about, such as a launch or a sale, add capacity beforehand rather than trusting the autoscaler to react.
+
+### At the edge: L4 load balancers at very large scale
+
+Very large services put their own L4 layer in front of everything, and three companies have described theirs.
+
+- **Google’s Maglev** (in service “since 2008”): routers spread packets over Maglev machines using <Term id="ecmp">ECMP</Term>, and each Maglev machine forwards them to service endpoints, with “consistent hashing and connection tracking features” to limit the damage when machines change <Cite id="maglev-2016" />. Lesson 16 covers its hashing.
+- **GitHub’s director** is “a Layer 4 load balancer which scales a single IP address across a large number of physical machines while attempting to minimise connection disruption during any change in servers” <Cite id="github-glb" />. GitHub explains the problem with routers alone: when a server is added, the router moves a third of the connections to it, and “for those 1/3 connections that were already in progress, the packets are now arriving on a server that doesn’t know about the connection, and so they fail.” Its fix keeps no shared connection state: “For each incoming connection, we pick a primary and secondary server that could handle that connection”, from a forwarding table “generated identically on each director server” <Cite id="github-glb" />.
+- **Cloudflare’s Unimog** starts from the same observation, that “ECMP is vulnerable to changes in the set of active servers”, which “break connections to all the servers in an ECMP group”. Its answer: “Unimog makes every server into a load balancer.” <Cite id="cloudflare-unimog" />
+
+The shared lesson: at this layer the hard part is not spreading load but keeping existing connections alive while the set of servers changes.
+
+### Failure modes
+
+- **The load balancer as a single point of failure.** Run several, across zones, behind <Term id="anycast">anycast</Term>, <Term id="dns">DNS</Term> or ECMP.
+- **Health checks that remove healthy servers,** by testing a shared dependency, failing under load, or flapping. The production scenario below is a real case.
+- **Sticky sessions after a scale-out,** leaving new servers idle while old ones overload.
+- **Scaling on the wrong metric.** If the bottleneck is the database, adding app servers adds connections to it and makes things worse (Lesson 1’s pool exhaustion).
+- **No draining,** so every deploy or scale-in cuts off requests in flight.
+- **Connection-level balancing of long-lived connections,** which leaves new servers idle until clients reconnect.
+
+### When not to use it
+
+- **Don’t scale out what fits on one machine,** especially stateful systems. A bigger database server is cheaper than a sharded one until it isn’t (Lesson 13).
+- **Don’t put an L7 balancer in front of traffic it cannot read or does not need to,** such as non-HTTP protocols or very high packet rates; use L4 and let the servers do the work.
+- **Don’t rely on autoscaling for a spike you can see coming.** Scale before the launch; let the autoscaler handle the surprises.
+- **Don’t use sticky sessions to avoid moving session state.** Move it to a shared store.
+
+## Production scenario
+
+<Hypothetical />
+
+A ticketing site sells a stadium tour at 10:00. Its app servers keep sessions in memory, so the load balancer uses sticky cookies. An autoscaling group tracks 60% CPU.
+
+<Illustrative block>
+
+At 09:59 six servers handle 2,000 requests a second. At 10:00 traffic jumps to 20,000. The autoscaler reacts within a minute and launches twelve more servers, which take four minutes to boot and warm up. Meanwhile the six original servers run at 100% CPU and their latency climbs from 80 ms to several seconds. When the new servers arrive, the users already on the site stay pinned to the old six by their cookies; only newcomers reach the new twelve, which sit at 30%. The health check on each server calls the database, so on the overloaded servers it times out; the balancer removes two of them, and their users, logged out, return as newcomers.
+
+</Illustrative>
+
+The fixes, in the order the team ships them:
+
+1. **Move sessions to a shared store** and turn stickiness off, so every request can go to any server.
+2. **Use least outstanding requests,** so slow servers get fewer new requests.
+3. **Scale before the sale.** A scheduled change raises the minimum to twenty servers at 09:30.
+4. **Split health checks.** A cheap liveness check that does not touch the database decides whether a server receives traffic; dependency checks feed dashboards and alerts.
+5. **Admit users at the rate the system can serve** with a queue page, rather than letting everyone in at 10:00 (load shedding, Lesson 21).
+
+<Simplified from="AWS’s summary of the 19–20 October 2025 disruption in us-east-1" />
+
+**Amazon’s Network Load Balancer, 20 October 2025.** Overnight, a DNS failure in DynamoDB had set off problems across us-east-1, and by early morning a backlog meant newly launched instances were not getting their network configuration in time. The load balancer fleet’s health checking subsystem brought new instances into service “while the network state for those instances had not yet fully propagated”, so health checks failed “even though the underlying NLB node and backend targets were healthy”. In AWS’s words, “This resulted in health checks alternating between failing and healthy”, and nodes and targets were removed from DNS, then returned when the next check passed <Cite id="aws-2025-summary" />.
+
+Then the checks fed on themselves: “The alternating health check results increased the load on the health check subsystem, causing it to degrade, resulting in delays in health checks and triggering automatic AZ DNS failover to occur.” For load balancers in several zones, “this resulted in capacity being taken out of service”, and applications saw connection errors where the remaining capacity could not carry the load. Some customers saw more connection errors between 05:30 and 14:09, Pacific time. At 09:36 engineers “disabled automatic health check failovers for NLB, allowing all available healthy NLB nodes and backend targets to be brought back into service” <Cite id="aws-2025-summary" />. AWS says it is adding “a velocity control mechanism to limit the capacity a single NLB can remove when health check failures cause AZ failover” <Cite id="aws-2025-summary" />.
+
+The lesson: a health check is a control loop that can remove capacity, and here it removed healthy capacity faster than anything else was failing. Cap how much it may remove at once, or fail open past a threshold, as Envoy’s panic threshold does <Cite id="envoy-panic" />.
