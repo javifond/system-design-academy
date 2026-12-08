@@ -31,4 +31,13 @@ export const GLOSSARY_WEEK_3: GlossaryDraft[] = [
       'The technique behind PostgreSQL’s serializable level since version 9.1. Transactions read from snapshots and never block each other for reads; the database tracks which transaction read what another then changed, and when it sees a dangerous pattern it aborts one with a serialization failure (error code `40001`). The application must retry it.',
     lesson: 'acid-isolation-levels',
   },
+  {
+    id: 'bson',
+    term: 'BSON',
+    expansion: 'Binary JSON',
+    short: 'The binary encoding MongoDB uses to store documents: JSON-like, with extra types such as dates.',
+    definition:
+      'MongoDB’s storage and wire format for documents. It encodes the same nested objects and arrays as JSON, adds types such as dates and binary data, and is what MongoDB’s 16 mebibyte document limit is measured in.',
+    lesson: 'document-wide-column-key-value',
+  },
 ];

@@ -1,0 +1,308 @@
+---
+summary: Key-value, wide-column and document stores from their source papers; designing keys from access patterns; size limits, hot partitions and what Redis can lose.
+milestone: 'Model a feature in a non-relational store: list its access patterns, choose partition and sort keys, keep every item bounded, and say what a hot key or a lost write would cost.'
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Key-value: get and put by key, nothing else. Wide-column: a partition key spreads data across nodes and a sort (clustering) key orders rows inside each partition. Document: one self-contained record, read and written whole.'
+    - 'Design from access patterns: list the questions first, then choose keys that answer each with one partition. A question the keys cannot answer means a scan, a new index or a new table.'
+    - 'Keep everything bounded: DynamoDB items at most 400 KB, MongoDB documents 16 mebibytes, Cassandra partitions under about 100 MB. Bucket anything that grows forever, by time or by count.'
+    - 'One partition has a throughput ceiling (DynamoDB: 3,000 reads and 1,000 writes a second). Spread hot keys, cache and coalesce reads. Global secondary indexes lag the table. Redis with `appendfsync everysec` can lose about a second.'
+  sayAloud: 'I pick a non-relational store when I know the access patterns and need scale or availability a single relational database can’t give. I write the queries down first, choose a partition key with many values and even traffic, bound every partition, and accept that a new question may need a new table.'
+numbers:
+  - label: DynamoDB maximum item size, attribute names included
+    value: '400 KB'
+    illustrative: false
+    sourceId: ddb-limits
+  - label: MongoDB maximum document size
+    value: '16 mebibytes'
+    illustrative: false
+    sourceId: mongo-limits
+  - label: Cassandra partition size, rule of thumb
+    value: 'Under 100,000 values and 100 MB'
+    illustrative: false
+    sourceId: cassandra-modeling
+  - label: DynamoDB throughput per partition
+    value: '3,000 read units and 1,000 write units a second'
+    illustrative: false
+    sourceId: ddb-partition-keys
+  - label: Redis with appendfsync everysec (the default) can lose
+    value: 'About 1 second of writes'
+    illustrative: false
+    sourceId: redis-persistence
+  - label: Discord message cluster, Cassandra in 2022 vs ScyllaDB after migration
+    value: '177 nodes vs 72'
+    illustrative: false
+    sourceId: discord-2023
+sources:
+  - id: dynamo-2007
+    title: 'Dynamo: Amazon’s Highly Available Key-value Store (DeCandia et al., 2007)'
+    url: https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html
+    publisher: Symposium on Operating Systems Principles 2007, copy on Werner Vogels’ site
+    kind: paper
+  - id: bigtable-2006
+    title: 'Bigtable: A Distributed Storage System for Structured Data (Chang et al., 2006)'
+    url: https://www.usenix.org/legacy/event/osdi06/tech/chang/chang_html/index.html
+    publisher: USENIX, Operating Systems Design and Implementation 2006
+    kind: paper
+  - id: ddb-nosql-design
+    title: 'NoSQL design for DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-general-nosql-design.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-partition-keys
+    title: 'Best practices for designing and using partition keys effectively in DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-sharding
+    title: 'Using write sharding to distribute workloads evenly in DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-adaptive
+    title: 'DynamoDB burst and adaptive capacity'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-limits
+    title: 'Constraints in Amazon DynamoDB: item size'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-gsi
+    title: 'Using global secondary indexes in DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-transactions
+    title: 'Amazon DynamoDB Transactions: how it works'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cassandra-modeling
+    title: 'Apache Cassandra documentation: Introduction to data modeling'
+    url: https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/intro.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: cassandra-rdbms
+    title: 'Apache Cassandra documentation: Data modeling, relational vs Cassandra'
+    url: https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/data-modeling_rdbms.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: cassandra-dml
+    title: 'Apache Cassandra documentation: Data manipulation (lightweight transactions)'
+    url: https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: cassandra-dynamo
+    title: 'Apache Cassandra documentation: Dynamo (consistency levels and compare-and-swap)'
+    url: https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: mongo-embedding
+    title: 'MongoDB manual: Embedded data versus references'
+    url: https://www.mongodb.com/docs/manual/data-modeling/concepts/embedding-vs-references/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongo-limits
+    title: 'MongoDB manual: Limits and thresholds, document size'
+    url: https://www.mongodb.com/docs/manual/reference/limits/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongo-transactions
+    title: 'MongoDB manual: Transactions'
+    url: https://www.mongodb.com/docs/manual/core/transactions/
+    publisher: MongoDB
+    kind: official-docs
+  - id: redis-types
+    title: 'Redis data types'
+    url: https://redis.io/docs/latest/develop/data-types/
+    publisher: Redis
+    kind: official-docs
+  - id: redis-persistence
+    title: 'Redis persistence'
+    url: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+    publisher: Redis
+    kind: official-docs
+  - id: discord-2017
+    title: 'How Discord Stores Billions of Messages (January 2017)'
+    url: https://discord.com/blog/how-discord-stores-billions-of-messages
+    publisher: Discord
+    kind: eng-blog
+  - id: discord-2023
+    title: 'How Discord Stores Trillions of Messages (March 2023)'
+    url: https://discord.com/blog/how-discord-stores-trillions-of-messages
+    publisher: Discord
+    kind: eng-blog
+related:
+  - relational-model-indexes
+  - choosing-a-database
+  - sharding-partitioning
+  - consistency-patterns
+---
+
+## Real-life simile
+
+Picture the back office of a big hotel. Different jobs keep their records in different ways, each built around the one question it must answer fast.
+
+| In the hotel                                                                       | In data stores                                   | What it teaches you                                                                    |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| The coat check: hand over a ticket, get your coat back                             | Key-value store                                  | Instant by ticket; useless for “show me every red coat”                                |
+| A folder per guest with everything about their stay                                | Document store                                   | One grab gets it all; the restaurant’s phone number is copied into many folders        |
+| The restaurant’s bookings: one book per day, each sorted by time                   | Wide-column store: partition key and sort key    | Find the right book, then read in order; a book that never closes gets too heavy       |
+| Starting a new book every day instead of one book for ever                         | Bucketing a partition by time                    | Bounded partitions stay fast and can be spread out                                     |
+| Every guest queueing at the single coat-check counter by the main door             | Hot partition                                    | One counter has a speed limit, however many counters the hotel has                     |
+| The lost-property list, updated by a clerk once an hour                            | A secondary index updated asynchronously         | Something handed in a minute ago may not be on the list yet                            |
+| The accounts office, with ledgers that cross-reference each other                  | Relational database (Lessons 10 and 11)          | Any question, joins and transactions, at the cost of one place doing all the work      |
+
+Each office is fast because it knows its questions in advance. Ask the coat check a question it was not built for and someone has to walk the racks.
+
+## Deep dive
+
+### Four data models, from the source papers
+
+**Key-value.** Amazon’s Dynamo paper describes a store with “simple read and write operations to a data item that is uniquely identified by a key” <Cite id="dynamo-2007" />. Amazon built it because many services “only need primary-key access to a data store”, among them “best seller lists, shopping carts, customer preferences, session management, sales rank, and product catalog”, and for them “the common pattern of using a relational database would lead to inefficiencies and limit scale and availability” <Cite id="dynamo-2007" />. Dynamo targets “an ‘always writeable’ data store (i.e., a data store that is highly available for writes)”: “the shopping cart service must allow customers to add and remove items from their shopping cart even amidst network and server failures” <Cite id="dynamo-2007" />. The price is consistency: “Dynamo is designed to be an eventually consistent data store; that is all updates reach all replicas eventually”, and when versions of a cart are merged, “deleted items can resurface” <Cite id="dynamo-2007" />. Lessons 14 and 17 cover replication and consistency in depth.
+
+<Term id="redis">Redis</Term> is the key-value store you are most likely to meet. Its docs call it “a data structure server”: values are not only strings but hashes, lists, sets, sorted sets, streams and more, each with its own operations <Cite id="redis-types" />.
+
+**Wide-column.** Google’s Bigtable paper defines the model: “A Bigtable is a sparse, distributed, persistent multi-dimensional sorted map. The map is indexed by a row key, column key, and a timestamp; each value in the map is an uninterpreted array of bytes.” Rows are kept “in lexicographic order by row key”, and “each row range is called a tablet, which is the unit of distribution and load balancing” <Cite id="bigtable-2006" />. Apache Cassandra, which also borrows from Dynamo <Cite id="cassandra-dynamo" />, gives the same idea two named parts: the **partition key** decides which nodes hold a row, and the **clustering keys** “are used to sort data within a partition” <Cite id="cassandra-modeling" />.
+
+**Document.** A document store such as MongoDB keeps each record as a self-contained document, JSON-like with nested objects and arrays. You read and write a whole document by its key, and you can index fields inside it. “In MongoDB, an operation on a single document is atomic”, which is why its data model “supports embedding related data within a single document” <Cite id="mongo-transactions" />.
+
+<Compare title="Relational vs document vs wide-column vs key-value">
+
+|                               | Relational                                   | Document                                         | Wide-column                                                | Key-value                                         |
+| ----------------------------- | -------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------- |
+| Unit of storage               | Rows in tables                               | A document with nested fields                    | Rows grouped into partitions, sorted inside each           | An opaque value, or a data structure, per key     |
+| How you query                 | Any question in SQL; the planner decides     | By key, or by indexed fields                     | By partition key, then a range of sort keys                | By key only                                       |
+| Joins                         | Yes                                          | Limited; you usually embed instead               | No; you duplicate data per query                           | No                                                |
+| Schema                        | Declared and enforced                        | Flexible per document                            | Declared columns, sparse rows                              | None                                              |
+| Transactions                  | Multi-row, multi-table                       | Single-document atomic; multi-document costs more | Single-partition compare-and-swap                         | Single key; some offer more                       |
+| Scales out by                 | Read replicas; partitioning is extra work    | Sharding on a chosen key                         | Built in: partitions spread across nodes                   | Built in: keys spread across nodes                |
+| Examples                      | PostgreSQL, MySQL                            | MongoDB                                          | Cassandra, ScyllaDB, Bigtable                              | Redis, DynamoDB (also document-like)              |
+| Best when                     | Questions change; integrity matters          | Records read whole, shape varies                 | Huge write volume, time-ordered reads per key              | Lookups by id: sessions, carts, caches            |
+
+</Compare>
+
+DynamoDB sits across two columns: its keys work like a wide-column store’s (a partition key, and optionally a sort key), and each item is a document of attributes.
+
+### Design from access patterns, not from entities
+
+In Lesson 10 you modelled the data first and added indexes for the queries later. These stores turn that round. DynamoDB’s guide: “you shouldn’t start designing your schema for DynamoDB until you know the questions it will need to answer”, and “the first step in designing your DynamoDB application is to identify the specific query patterns that the system must satisfy” <Cite id="ddb-nosql-design" />. Cassandra’s docs say the same: “data modeling is query-driven”, and “in Cassandra you don’t start with the data model; you start with the query model” <Cite id="cassandra-modeling" /> <Cite id="cassandra-rdbms" />.
+
+The method, for a chat app’s messages:
+
+1. **Write down the questions.** “The latest 50 messages in a channel.” “Older messages, page by page.” “A message by its id, to edit it.”
+2. **Choose keys that answer each question from one partition.** Cassandra’s stated goal is “to minimize the number of partitions that must be searched in order to satisfy a given query” <Cite id="cassandra-rdbms" />. Here: partition by channel, sort by message id, newest first.
+3. **Duplicate data for a question that needs a different key,** such as “messages by this user”, in a second table, and keep both up to date.
+
+```sql
+-- Cassandra (CQL). The double parentheses make (channel_id, bucket) the partition key.
+CREATE TABLE messages (
+  channel_id bigint,
+  bucket     int,
+  message_id bigint,
+  author_id  bigint,
+  content    text,
+  PRIMARY KEY ((channel_id, bucket), message_id)
+) WITH CLUSTERING ORDER BY (message_id DESC);
+```
+
+That is Discord’s actual key, and the `bucket` is why it works; more in the production scenario <Cite id="discord-2017" />.
+
+### Partitions: the unit of scale and of trouble
+
+A partition lives on one set of nodes. Its key decides where every item goes, so two properties matter: **many distinct values**, so data spreads across the cluster, and **even traffic**, so no partition does all the work.
+
+**Keep every partition bounded.** “Having a large partition also means the data in it cannot be distributed around the cluster” <Cite id="discord-2017" />. Each store has a limit, a hard one or a rule of thumb:
+
+- DynamoDB: “The maximum item size in DynamoDB is 400 KB”, and attribute names count towards it <Cite id="ddb-limits" />.
+- MongoDB: “The maximum <Term id="bson">BSON</Term> document size is 16 mebibytes”; larger files go in its separate file store, GridFS <Cite id="mongo-limits" />.
+- Cassandra: “keep number of values per partition to below 100,000 and disk space per partition to below 100MB” <Cite id="cassandra-modeling" />.
+
+Anything that grows without limit, such as messages in a channel, events for a device or comments on a post, must be split: by time (a bucket per day or per ten days), or by count.
+
+**Hot partitions.** Partitions have a throughput ceiling. “Every partition in a DynamoDB table is designed to deliver a maximum capacity of 3,000 read units per second and 1,000 write units per second” <Cite id="ddb-partition-keys" />; those are read and write capacity units, DynamoDB’s measures of throughput. Adaptive capacity, “enabled automatically for every DynamoDB table, at no additional cost”, moves busy items apart and can give one hot item the whole partition maximum, but no more <Cite id="ddb-adaptive" />. A key that one celebrity, one viral post or one global counter hammers will hit that ceiling however big the table is.
+
+The fixes:
+
+- **Write sharding:** “add a random number to the end of the partition key values”, so one logical key becomes, say, ten physical ones. The cost is on reads: “to read all the items for a given day, you would have to query the items for all the suffixes and then merge the results” <Cite id="ddb-sharding" />.
+- **Cache and coalesce hot reads** in front of the store. Discord’s data services do this: “If multiple users are requesting the same row at the same time, we’ll only query the database once” <Cite id="discord-2023" />.
+- **Choose a key with more spread,** for example a user id rather than a country code.
+
+### Secondary indexes lag the table
+
+You can query by another attribute with a secondary index, but in DynamoDB a global secondary index (<Term id="gsi">GSI</Term>) is a separate structure with its own partitions. When you write to the table, “any global secondary indexes on that table are updated asynchronously, using an eventually consistent model”; these indexes “support eventually consistent reads” only, and “your applications need to anticipate and handle situations where a query on a global secondary index returns results that are not up to date” <Cite id="ddb-gsi" />.
+
+So a user who creates an order and immediately lists “my orders” through an index may not see it. Read the new item by its primary key, show what the client just wrote, or design that screen to tolerate a short delay (Lesson 17 covers read-your-writes).
+
+### Embedding vs referencing
+
+In a document store you decide what lives inside one document. MongoDB’s guide: embed when “your application queries pieces of information together”, because “keeping related data together will lead to a simpler data model and code” <Cite id="mongo-embedding" />. Reference another document instead when “the child side of the relationship has high cardinality” or when “your embedded data grows without bounds” <Cite id="mongo-embedding" />.
+
+It is the normalised vs denormalised trade-off from Lesson 10 with a size limit attached. An order with its five line items: embed. A product with its two million reviews: reference, or the document hits its 16 mebibyte ceiling.
+
+### Transactions where they exist
+
+- **MongoDB:** single-document writes are atomic. Multi-document transactions exist (the docs list replica set support from 4.0 and sharded clusters from 4.2), but “a distributed transaction incurs a greater performance cost over single document writes, and the availability of distributed transactions should not be a replacement for effective schema design” <Cite id="mongo-transactions" />.
+- **DynamoDB:** `TransactWriteItems` “groups up to 100 write actions in a single all-or-nothing operation” <Cite id="ddb-transactions" />, and conditional writes give you the version check from Lesson 11.
+- **Cassandra:** “single partition compare and swap functionality via the lightweight transaction” feature <Cite id="cassandra-dynamo" />; a write with `IF NOT EXISTS` “will incur a non-negligible performance cost, because Paxos is used” <Cite id="cassandra-dml" />. Cassandra also lets each operation choose how many replicas must answer, “a per-operation tradeoff between consistency and availability” <Cite id="cassandra-dynamo" />, which Week 4 covers.
+
+### Redis persistence: what each setting can lose
+
+Redis keeps data in memory, and how much you lose in a crash depends on configuration <Cite id="redis-persistence" />:
+
+- **Snapshots** take “point-in-time snapshots of your dataset at specified intervals”. Typically every five minutes or more, so “you should be prepared to lose the latest minutes of data”.
+- **The append-only file** “logs every write operation received by the server”. Its `appendfsync` setting decides how often it is forced to disk (Lesson 13 explains `fsync`).
+- **Both,** if you want “a degree of data safety comparable to what PostgreSQL can provide you”.
+
+<Compare title="Redis persistence settings: what a crash can cost">
+
+| Setting                        | What it does                                                                | What a crash can lose                                                    |
+| ------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Snapshots only                 | Saves the whole dataset at intervals                                        | “The latest minutes of data”                                              |
+| `appendfsync always`           | Forces the log to disk after each batch of commands                         | Nothing acknowledged; “very very slow, very safe”                        |
+| `appendfsync everysec` (default) | Forces the log to disk once a second                                      | “You may lose 1 second of data if there is a disaster”                   |
+| `appendfsync no`               | Leaves flushing to the operating system                                     | Whatever the kernel had not flushed; Linux “normally” every 30 seconds   |
+
+</Compare>
+
+All quotes in the table are from the Redis docs <Cite id="redis-persistence" />. Redis as a cache can lose everything and rebuild it. Redis as the only copy of carts, sessions or rate-limit counters needs a deliberate choice from this table.
+
+### Failure modes
+
+- **Unbounded partitions or documents:** a channel’s full history in one partition, every comment in one document. Fine for months, then slow, then over the limit <Cite id="discord-2017" /> <Cite id="mongo-limits" />.
+- **Hot keys:** one partition at its ceiling while the rest of the cluster idles <Cite id="ddb-partition-keys" /> <Cite id="discord-2023" />.
+- **Reading your own write through a global secondary index** and not finding it <Cite id="ddb-gsi" />.
+- **A new question the keys cannot answer:** a full scan in production, or a new table and a backfill.
+- **Deletes that are not free:** Cassandra records deletes as tombstones; Discord saw a channel with one visible message force reads over millions of them <Cite id="discord-2017" />. Lesson 13 covers why.
+- **Redis as a primary store on snapshots only,** losing minutes of writes on a crash <Cite id="redis-persistence" />.
+- **Multi-document transactions used everywhere,** paying distributed-transaction costs for what a better document shape would do in one write <Cite id="mongo-transactions" />.
+
+### When not to use it
+
+- **When you don’t know the questions yet.** Early in a product, access patterns change weekly; a relational database with indexes adapts, while these stores make you rebuild tables.
+- **For ad hoc queries, reports and joins across entities.** Use a relational database or an analytics store.
+- **For invariants that span many records,** such as moving money between accounts, unless the store’s transactions cover it (DynamoDB’s cover up to 100 items) <Cite id="ddb-transactions" />.
+- **Key-value for anything you will need to find by something other than its key.**
+- **For scale you don’t have.** One well-indexed PostgreSQL server goes a long way; Lesson 13 covers choosing.
+
+## Production scenario
+
+<Simplified from="Discord’s 2017 and 2023 engineering posts" />
+
+**2015 to 2017: outgrowing one database.** Discord stored everything “in a single MongoDB replica set”, messages included, with one compound index on channel and creation time. By November 2015 it held 100 million messages, and “the data and the index could no longer fit” in memory, so latency became unpredictable <Cite id="discord-2017" />. Discord wrote down its requirements first: linear scalability without manual re-sharding, automatic failover, low maintenance, a proven technology and predictable performance, and concluded that Cassandra “was the only database that fulfilled all of our requirements” <Cite id="discord-2017" />.
+
+**The key design.** The access pattern is “recent messages in a channel, then older ones”, so the partition key starts with the channel. But a channel can live for years, and “having a large partition also means the data in it cannot be distributed around the cluster”. So Discord decided “to bucket our messages by time”: about ten days per bucket kept the largest channels under 100 MB, and the bucket can be computed from the message id. The primary key became `((channel_id, bucket), message_id)`. Reading recent messages means reading the current bucket, then earlier ones, until enough messages are found <Cite id="discord-2017" />.
+
+**A surprise from deletes.** A channel with a single visible message took far too long to load: Cassandra had to scan millions of tombstones left by deleted messages, generating garbage faster than the runtime could collect it. Discord shortened how long tombstones are kept, from 10 days to 2, because it runs nightly repairs, and changed its queries to skip buckets known to be empty <Cite id="discord-2017" />.
+
+**2023: trillions of messages.** By early 2022 the cluster “had 177 nodes with trillions of messages”. “Lots of concurrent reads as users interact with servers can hotspot a partition, which we refer to imaginatively as a ‘hot partition’”, and a hot partition “frequently affected latency across our entire database cluster”. Garbage-collection pauses caused latency spikes, the cluster was “prone to falling behind on compactions”, and the on-call team was “frequently paged for issues with the database” <Cite id="discord-2023" />. Two changes fixed it. A layer of data services in front of the database coalesces identical requests, so a hot channel is read once, not thousands of times. And Discord moved to ScyllaDB, “a Cassandra-compatible database written in C++”, which is “void of a garbage collector”, “going from running 177 Cassandra nodes to just 72 ScyllaDB nodes” <Cite id="discord-2023" />. The 2023 post still describes messages partitioned “by the channel they’re sent in, along with a bucket, which is a static time window” <Cite id="discord-2023" />.
+
+**What to take from it.**
+
+1. **The access pattern chose the key,** and a bucket bounded it; that design was still in place six years and a thousandfold growth later.
+2. **Bounded partitions are not enough on their own:** read concurrency can make one partition hot. Put coalescing or caching in front of the store.
+3. **Deletes and compaction are part of the design,** not an afterthought. Lesson 13 covers how log-structured engines handle them.
+4. **Know the questions first,** and write the requirements down before choosing the store, as Discord did.
