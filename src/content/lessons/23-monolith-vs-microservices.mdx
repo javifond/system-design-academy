@@ -1,0 +1,223 @@
+---
+summary: What a microservice is, what splitting a system into services really costs, the modular monolith in between, and how teams migrate in both directions.
+milestone: Choose between a monolith, a modular monolith and microservices for a given product and organisation, and say which costs you are accepting.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Lewis and Fowler’s 2014 definition: small services, each in its own process, built around business capabilities and deployed independently. The goal is independent change; the price is a distributed system.'
+    - 'Every split turns function calls into network calls: added latency, partial failure, no transaction across services, data owned by exactly one service, versioned contracts, and much more to operate and debug.'
+    - 'A modular monolith keeps one deployable and enforces boundaries inside it (Shopify built Packwerk to reject changes that break them). Extract a module into a service when it needs its own release cadence, scaling or ownership.'
+    - 'Migrate with a strangler fig: a facade routes one capability at a time to the new service, then the old code is deleted. Teams also move back: Segment merged more than 140 services into one.'
+  sayAloud: 'I would start with a modular monolith: one deployable, strict boundaries inside. I split a module into a service when a team needs to ship it on its own schedule or it has to scale differently, and I say out loud that I am trading function calls for network calls, transactions for compensations, and one deploy for many.'
+numbers:
+  - label: Uber critical microservices, July 2020
+    value: 'About 2,200, grouped into 70 domains'
+    illustrative: false
+    sourceId: uber-doma
+  - label: Segment services merged back into one, July 2018
+    value: 'Over 140'
+    illustrative: false
+    sourceId: segment-2018
+  - label: Prime Video monitoring service moved into one process, March 2023
+    value: 'Infrastructure cost down by over 90%'
+    illustrative: false
+    sourceId: prime-video-2023
+  - label: Shopify core monolith, September 2020
+    value: 'Over 2.8 million lines of Ruby in 37 components'
+    illustrative: false
+    sourceId: shopify-2020
+sources:
+  - id: fowler-microservices
+    title: 'Microservices: a definition of this new architectural term (March 2014)'
+    url: https://martinfowler.com/articles/microservices.html
+    publisher: James Lewis and Martin Fowler
+    kind: eng-blog
+  - id: conway-1968
+    title: 'How Do Committees Invent? (Datamation, April 1968)'
+    url: https://www.melconway.com/Home/Committees_Paper.html
+    publisher: Melvin E. Conway (reprint on the author’s site)
+    kind: paper
+  - id: dora-teams
+    title: 'Loosely coupled teams (last updated October 2025)'
+    url: https://dora.dev/capabilities/loosely-coupled-teams/
+    publisher: DevOps Research and Assessment, Google Cloud
+    kind: official-docs
+  - id: azure-data
+    title: 'Data considerations for microservices (last updated November 2025)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/microservices/design/data-considerations
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-strangler
+    title: 'Strangler Fig pattern (last updated June 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: shopify-2019
+    title: 'Deconstructing the Monolith: Designing Software that Maximizes Developer Productivity (February 2019)'
+    url: https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity
+    publisher: Shopify Engineering (Kirsten Westeinde)
+    kind: eng-blog
+  - id: shopify-2020
+    title: 'Under Deconstruction: The State of Shopify’s Monolith (September 2020)'
+    url: https://shopify.engineering/shopify-monolith
+    publisher: Shopify Engineering (Philip Müller)
+    kind: eng-blog
+  - id: ghemawat-2023
+    title: 'Towards Modern Development of Cloud Applications (HotOS 2023)'
+    url: https://doi.org/10.1145/3593856.3595909
+    publisher: Ghemawat, Grandl, Petrovic, Whittaker, Patel, Posva and Vahdat, Google
+    kind: paper
+  - id: uber-doma
+    title: 'Introducing Domain-Oriented Microservice Architecture (July 2020)'
+    url: https://www.uber.com/blog/microservice-architecture/
+    publisher: Uber Engineering (Adam Gluck)
+    kind: eng-blog
+  - id: prime-video-2023
+    title: 'Scaling up the Prime Video audio/video monitoring service and reducing costs by 90% (March 2023; archived copy)'
+    url: https://web.archive.org/web/2023/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90
+    publisher: Prime Video Tech (Marcin Kolny)
+    kind: eng-blog
+  - id: segment-2018
+    title: 'Goodbye Microservices: From 100s of problem children to 1 superstar (July 2018)'
+    url: https://www.twilio.com/en-us/blog/developers/best-practices/goodbye-microservices
+    publisher: Segment (Alexandra Noonan), now hosted by Twilio
+    kind: eng-blog
+related:
+  - api-gateways-bff
+  - event-driven-queues
+  - structural-design-patterns
+  - case-studies
+---
+
+## Real-life simile
+
+Think of a restaurant that grows from one kitchen into a food court.
+
+| The restaurant                                                                                          | In the system                                  | What it teaches you                                                                              |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| One kitchen, one head chef, every dish cooked under one roof                                            | A monolith                                     | Simple to run and to change in one go, until too many cooks crowd the same stove                 |
+| The same kitchen split into stations (grill, pastry, salads) with clear rules about who touches what     | A modular monolith                             | Most of the order and ownership of separate kitchens, without the walking between them           |
+| A food court: separate stalls with their own staff, stock and opening hours                              | Microservices                                  | Each stall changes its menu without asking the others, but a combined order now crosses the hall |
+| A runner carrying a tray from the noodle stall to the drinks stall                                       | A network call between services                | Slower than passing a plate, and sometimes the runner trips                                      |
+| Each stall keeps its own stock and will not let others take from its fridge                               | Each service owns its data                     | No shared fridge, so a combined order cannot be all-or-nothing; you refund if one stall runs out |
+| Opening the new stall next to the old kitchen and moving one dish at a time across                       | Strangler fig migration                        | You never close for a rebuild; the old kitchen shrinks until it is gone                          |
+
+Keep two ideas from the simile. Separate stalls are about letting groups of people work without waiting on each other, not about cooking faster. And every dish that needs two stalls now has a runner in the middle, with all the ways a runner can fail.
+
+## Deep dive
+
+### What a microservice is
+
+The most quoted description comes from James Lewis and Martin Fowler in 2014. They do not claim to have coined the term, which they say “has sprung up over the last few years”, and they offer their definition while noting there is “no precise definition” <Cite id="fowler-microservices" />:
+
+> In short, the microservice architectural style is an approach to developing a single application as a suite of small services, each running in its own process and communicating with lightweight mechanisms, often an HTTP resource API. These services are built around business capabilities and independently deployable by fully automated deployment machinery.
+
+Three parts of that sentence do the work. **Its own process** means every call between services crosses a network. **Built around business capabilities** means a service is “payments” or “search”, not “the database layer”. **Independently deployable** is the reason to bother: one team can release without coordinating with the others. Their list of common characteristics also includes decentralised data management and designing for failure, both of which are costs as much as features <Cite id="fowler-microservices" />.
+
+A monolith is the opposite on the axis that matters: one deployable unit. It may be well structured or a tangle; “monolith” describes how it ships, not how good the code is.
+
+### Conway’s law: architecture follows the organisation
+
+In 1968 Melvin Conway put it this way: “organizations which design systems (in the broad sense used here) are constrained to produce designs which are copies of the communication structures of these organizations” <Cite id="conway-1968" />. The paper never calls this a law; the name came later.
+
+Microservices are mostly an organisational tool. Google’s DevOps Research and Assessment programme describes the goal as teams that “deploy and release their product or service on demand, independently of the services it depends on or of other services that depend on it”, and warns that “many so-called service-oriented architectures don’t permit testing and deploying services independently of each other, and thus won’t let teams achieve higher software delivery performance” <Cite id="dora-teams" />. Services that must be released together give you the costs of distribution without the benefit.
+
+The practical reading: draw service boundaries where you want team boundaries, around business capabilities. Split by technical layer (a frontend service, a logic service, a data service) and every feature crosses every team.
+
+### What a split costs
+
+Each item below is something a function call inside a monolith gave you for free.
+
+- **Latency.** A call that took nanoseconds now takes a network round trip, serialisation and a load balancer hop (Lesson 1). Chains of synchronous calls add up, and the slowest link sets the pace.
+- **Partial failure.** Lewis and Fowler: “applications need to be designed so that they can tolerate the failure of services”, which they call “a disadvantage compared to a monolithic design as it introduces additional complexity to handle it” <Cite id="fowler-microservices" />. Timeouts, retries and circuit breakers stop being optional (Lessons 21 and 22). Uber found that “A latency spike in the nth dependency can cause a cascade of issues upstream” <Cite id="uber-doma" />.
+- **Data ownership.** “Two services shouldn't share a data store.” Microsoft’s guidance is precise about what that means: “Services can safely share the same physical database server. Problems occur when services share the same schema, or they read and write to the same set of database tables.” <Cite id="azure-data" />
+- **No transaction across services.** “Distributed transactions are notoriously difficult to implement and as a consequence microservice architectures emphasize transactionless coordination between services, with explicit recognition that consistency may only be eventual consistency and problems are dealt with by compensating operations.” <Cite id="fowler-microservices" /> An order and its stock reservation are no longer one commit; Lesson 24 covers the outbox and compensations.
+- **Contracts.** A function signature changes in one commit; an API between services is used by code you do not deploy, so it must stay backwards compatible while old and new versions run side by side. Ghemawat and colleagues at Google list this among the ways microservices backfire: they hurt performance and correctness, are hard to manage, freeze APIs and slow down development <Cite id="ghemawat-2023" />.
+- **Operations and debugging.** Every service needs its own pipeline, dashboards, alerts and on-call owner. At Uber, investigating one problem meant engineers “had to work through around 50 services across 12 different teams” <Cite id="uber-doma" />.
+
+### The modular monolith
+
+Between the two sits the modular monolith: one deployable, with boundaries inside it that are enforced rather than hoped for. Shopify’s definition: “A modular monolith is a system where all of the code powers a single application and there are strictly enforced boundaries between different domains.” <Cite id="shopify-2019" />
+
+Shopify chose it deliberately in 2019. Microservices “would address the problems we experienced” but bring others, and “communicating between services means crossing the network, which adds latency and decreases reliability with every call” <Cite id="shopify-2019" />. So “we would keep all of the code in one codebase, but ensure that boundaries were defined and respected between different components” <Cite id="shopify-2019" />.
+
+Boundaries need a machine to enforce them. By 2020 Shopify’s core monolith had “over 2.8 million lines of Ruby code and 500,000 commits”, and the team had built Packwerk, a static analysis tool fast enough to run on every pull request: “This allows us to reject changes that break the dependency graph or component encapsulation before they get merged.” <Cite id="shopify-2020" /> The post is candid that the work was unfinished: 37 components, with Packwerk restricting dependencies on about a third of them, as of September 2020 <Cite id="shopify-2020" />.
+
+The idea underneath is that **logical boundaries** (how code is organised and who owns it) and **physical boundaries** (how it is deployed and where it runs) are separate decisions. Ghemawat and colleagues argue that microservices conflate the two, and propose writing an application as a logical monolith of components and letting a runtime decide how to place them <Cite id="ghemawat-2023" />. You can get most of the ownership benefits with logical boundaries alone, and add physical ones where they pay.
+
+<Compare title="Monolith vs modular monolith vs microservices">
+
+|                               | Monolith                                         | Modular monolith                                                   | Microservices                                                          |
+| ----------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Deployable units              | One                                              | One                                                                | One per service                                                        |
+| Boundaries between parts      | By convention, if at all                         | Enforced in the build: public entry points, checked dependencies    | Enforced by the network and by data ownership                          |
+| Calls between parts           | Function calls                                   | Function calls through a component’s public interface              | Network calls: latency, timeouts, partial failure                      |
+| Transactions across parts     | Yes, one database                                | Yes, if components share a database; better to keep data per component | No; eventual consistency and compensations                         |
+| Teams releasing independently | No: one shared release                           | Partly: independent work, shared release train                     | Yes, if contracts stay compatible and tests run per service            |
+| Scaling                       | The whole application together                   | The whole application together                                     | Each service on its own                                                |
+| Operational load              | One thing to run                                 | One thing to run                                                   | Many pipelines, dashboards and on-call rotations                       |
+| Fits                          | Small teams, early products, unclear domains     | Growing teams that need ownership without the network tax          | Many teams with clear domains and the automation to run it             |
+
+</Compare>
+
+### Moving back, stated precisely
+
+Two widely shared stories went from services back towards one deployable. Both are narrower than the headlines.
+
+**Prime Video, 2023.** One team at Prime Video built a service that inspects the audio and video quality of live streams, with a target to “monitor thousands of concurrent streams and grow that number over time” <Cite id="prime-video-2023" />. It was built from distributed serverless components orchestrated by AWS Step Functions, and the way they were used hit “a hard scaling limit at around 5% of the expected load”; orchestration and passing data between components through S3 were the largest costs. The team “packed all of the components into a single process”, and “Moving our service to a monolith reduced our infrastructure cost by over 90%.” <Cite id="prime-video-2023" /> This is one monitoring service, not Prime Video’s architecture, and its own conclusion is that the choice “has to be made on a case-by-case basis” <Cite id="prime-video-2023" />. The post has moved since publication; the copy cited is archived.
+
+**Segment, 2018.** Over 140 services merged into one. The Production scenario tells that story.
+
+### Uber: grouping services into domains
+
+Going the other way at scale, Uber described in 2020 how “around 2,200 critical microservices” had produced costs it had not expected <Cite id="uber-doma" />. One symptom it names is worth remembering: “Networked monoliths can form, where services that appear to be independent all have to be deployed together to safely perform any change.” <Cite id="uber-doma" />
+
+Its answer, a domain-oriented microservice architecture, groups services rather than merging them: a domain is “a collection of one or more microservices tied to a logical grouping of functionality”, domains sit in layers that limit what they may depend on, and each domain has a single entry point it calls a gateway <Cite id="uber-doma" />. Uber classified its 2,200 services into 70 domains, of which roughly half had been implemented when it wrote the post <Cite id="uber-doma" />. The gateway is the facade pattern from Lesson 25 at the scale of an organisation.
+
+### Migrating: the strangler fig
+
+Rewriting a system from scratch and switching over in one go is the riskiest migration there is. The strangler fig pattern replaces it piece by piece. Microsoft’s description: “A façade (proxy) intercepts requests that go to the back-end legacy system. The façade routes these requests either to the legacy application or to the new services.” Users “continue to use the same interface and are unaware that a migration is in progress” <Cite id="azure-strangler" />.
+
+1. Put a facade, often the API gateway from Lesson 8, in front of the old system. At first it routes everything to the old system.
+2. Choose one capability with a clear boundary and its own data. Build it as a service.
+3. Move its data ownership: the new service becomes the only writer, and the old system reads through its API or a copy of its events.
+4. Route that capability’s traffic to the new service, behind a flag you can turn back.
+5. Delete the old code path. A migration that never deletes anything has doubled the system.
+
+Two warnings from the same guidance: “Make sure that the façade doesn't become a single point of failure or a performance bottleneck”, and use an anti-corruption layer (an adapter, in Lesson 25’s terms) where the new service must call the old one <Cite id="azure-strangler" />. The same pattern works in reverse, to fold services back into a monolith.
+
+### Failure modes
+
+- **The distributed monolith.** Services that must be released together, share a database or call each other for every request: all the costs of distribution, none of the independence. Uber’s “networked monoliths” <Cite id="uber-doma" />.
+- **Chatty services.** “If two services continually exchange information with each other and create chatty APIs, you might need to redraw your service boundaries. Merge the two services or refactor their functionality.” <Cite id="azure-data" />
+- **A dual write without a transaction.** Order saved, stock reservation lost in between, and nothing notices. Fix with an outbox and compensations (Lesson 24), and reconcile.
+- **Cascading failure** from one slow dependency, without timeouts, bulkheads or circuit breakers (Lessons 21 and 22).
+- **Version skew.** Old and new versions of two services run side by side during every deploy; a contract change that is not backwards compatible breaks one of the pairs.
+- **Operational load that outgrows the team.** Segment’s overhead “increased linearly with each added destination” <Cite id="segment-2018" />.
+- **The monolith’s own failure modes:** one bad change takes everything down, builds and tests slow to a crawl, and boundaries erode because nothing enforces them. Shopify cites high coupling, tests “difficult to write, and very slow to run” <Cite id="shopify-2019" />.
+
+### When not to use it
+
+Do not split into microservices when:
+
+- **The team is small** (one or two teams). There is no coordination problem for services to solve, and every service adds a pipeline and an on-call rotation.
+- **The domain is still moving.** Boundaries drawn before you understand the product end up in the wrong place, and moving a boundary between services is far harder than moving one between modules.
+- **You lack the automation.** Lewis and Fowler’s definition includes “fully automated deployment machinery” <Cite id="fowler-microservices" />. Without automated deploys, monitoring and tracing, each service is a manual burden.
+- **The operations need strong consistency across entities** that would end up in different services, such as a ledger and its balances.
+
+And do not stay with a single undivided monolith when many teams queue behind one release, when one part needs to scale or fail independently of the rest, or when a regulated component needs a hard boundary of its own. The usual answer is the middle column first: modules with enforced boundaries, then services where they pay.
+
+## Production scenario
+
+<Simplified from="Segment’s ‘Goodbye Microservices’ (July 2018)" />
+
+Segment ingests events from its customers and forwards them to partner tools’ APIs, which it calls server-side destinations; it had over a hundred types of them. Its 2018 post explains how that part of the product went to microservices and back <Cite id="segment-2018" />.
+
+1. **Why it split.** All events shared one queue. When one destination was slow or down, its retries filled the queue: “if one destination slowed or went down, retries would flood the queue, resulting in delays across all our destinations”. To isolate them, the team “created a separate service and queue for each destination” <Cite id="segment-2018" />.
+2. **What it cost.** Shared libraries were meant to keep the destinations consistent, but “Eventually, all of them were using different versions of these shared libraries.” Each service had its own load pattern to tune, and “our operational overhead increased linearly with each added destination.” Productivity fell until the team had “3 full-time engineers spending most of their time just keeping the system alive” <Cite id="segment-2018" />.
+3. **The move back.** “The first item on the list was to consolidate the now over 140 services into a single service.” The team moved the code into one repository and committed to a single version of each of its 120 unique dependencies <Cite id="segment-2018" />. It did not simply return to the original problem: it built a new system, Centrifuge, which “would replace all our individual queues”, so one slow destination no longer blocked the rest <Cite id="segment-2018" />.
+4. **The outcome and the price.** In the year before the move, the team made 32 improvements to its shared libraries; in the year after, 46. It lists what it gave up: “Fault isolation is difficult”, in-memory caching is less effective, and updating a dependency can break several destinations at once <Cite id="segment-2018" />.
+
+Segment’s conclusion is careful: “In some parts of our infrastructure, microservices work well but our server-side destinations were a perfect example of how this popular trend can actually hurt productivity and performance.” <Cite id="segment-2018" /> The problem the split solved, isolating one destination from another, was real. Separate services were one way to solve it, and an expensive one for a small team: the isolation could live inside one service, in how work is queued.
+
+The lessons for your own designs: name the problem a split solves before you split; check whether a cheaper mechanism (separate queues, bulkheads, modules) solves it; and count the operational cost per service, because it grows with every one you add.
