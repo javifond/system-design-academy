@@ -1,0 +1,292 @@
+---
+summary: Timeouts, retries with backoff and budgets, circuit breakers, bulkheads and fallbacks, and how they stop one failing dependency taking everything down.
+milestone: 'Protect a service from a slow or failing dependency: set timeouts, decide what to retry and how often, and place circuit breakers and bulkheads where they help.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Every remote call needs a timeout, chosen from the dependency’s latency (for example its p99.9), with each layer giving up before its caller does. Retry only transient errors, only idempotent requests or ones with an idempotency key, at one layer, with capped exponential backoff and full jitter.'
+    - 'Cap retries with a budget: Google allows up to three attempts per request and retries only while retries are under 10% of a client’s requests; gRPC throttles retries once failures pass a token threshold.'
+    - 'A circuit breaker stops calling a dependency that keeps failing, fails fast while open, and probes it in half-open. Resilience4j’s documented defaults: 50% failure rate, a 100-call window, a minimum of 100 calls, 60 s open, 10 trial calls.'
+    - 'Bulkheads give each dependency its own pool so one cannot exhaust them all. Fallbacks are code paths that rarely run: test them or avoid them. Retries can keep a system down after the trigger has gone.'
+  sayAloud: 'Every call gets a timeout inside the caller’s budget; I retry only safe, transient failures at one layer, with jittered backoff and a retry budget; a circuit breaker and a separate pool per dependency stop one bad dependency from eating all my threads; and I test the degraded paths, because the path you never run is the one that breaks.'
+numbers:
+  - label: Resilience4j documented defaults, failure rate threshold and window
+    value: '50%; count-based window of 100 calls; minimum 100 calls'
+    illustrative: false
+    sourceId: r4j-circuitbreaker
+  - label: Resilience4j documented defaults, open state and half-open
+    value: '60 s (60,000 ms) open; 10 permitted calls in half-open; moves to half-open only on a call'
+    illustrative: false
+    sourceId: r4j-circuitbreaker
+  - label: Retry amplification, up to 3 attempts at each of 5 layers
+    value: '243× load at the bottom (3⁵)'
+    illustrative: false
+    sourceId: aws-timeouts
+  - label: Google retry budgets, per request and per client
+    value: 'Up to 3 attempts; retries only while under 10% of requests'
+    illustrative: false
+    sourceId: sre-overload
+  - label: Load growth under overload, per-request budget alone vs with the 10% client budget
+    value: 'Just below 3× vs about 1.1×'
+    illustrative: false
+    sourceId: sre-overload
+  - label: Envoy retry budget, default
+    value: '20% of active and pending requests, at least 3 concurrent retries'
+    illustrative: false
+    sourceId: envoy-cb-proto
+  - label: Envoy outlier detection defaults
+    value: '5 consecutive 5xx to eject; 30 s base ejection; at most 10% of hosts'
+    illustrative: false
+    sourceId: envoy-outlier-proto
+sources:
+  - id: aws-timeouts
+    title: 'Timeouts, retries, and backoff with jitter (December 2019)'
+    url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+    publisher: Amazon Builders’ Library (Marc Brooker)
+    kind: eng-blog
+  - id: aws-backoff-blog
+    title: 'Exponential Backoff And Jitter (March 2015, updated 2023)'
+    url: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+    publisher: AWS Architecture Blog (Marc Brooker)
+    kind: eng-blog
+  - id: sre-overload
+    title: 'Handling Overload: deciding to retry (Site Reliability Engineering, chapter 21)'
+    url: https://sre.google/sre-book/handling-overload/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-cascading
+    title: 'Addressing Cascading Failures (Site Reliability Engineering, chapter 22)'
+    url: https://sre.google/sre-book/addressing-cascading-failures/
+    publisher: Google
+    kind: eng-blog
+  - id: grpc-a6
+    title: 'A6: gRPC Retry Design, throttling retry attempts and hedged RPCs'
+    url: https://github.com/grpc/proposal/blob/master/A6-client-retries.md
+    publisher: gRPC proposals
+    kind: spec
+  - id: r4j-circuitbreaker
+    title: 'CircuitBreaker (Resilience4j documentation)'
+    url: https://resilience4j.readme.io/docs/circuitbreaker
+    publisher: Resilience4j
+    kind: official-docs
+  - id: r4j-config
+    title: 'CircuitBreakerConfig.java: slidingWindow (Resilience4j source)'
+    url: https://github.com/resilience4j/resilience4j/blob/master/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/CircuitBreakerConfig.java
+    publisher: Resilience4j source repository
+    kind: official-docs
+  - id: r4j-state-machine
+    title: 'CircuitBreakerStateMachine.java: OpenState (Resilience4j source)'
+    url: https://github.com/resilience4j/resilience4j/blob/master/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerStateMachine.java
+    publisher: Resilience4j source repository
+    kind: official-docs
+  - id: r4j-bulkhead
+    title: 'Bulkhead (Resilience4j documentation)'
+    url: https://resilience4j.readme.io/docs/bulkhead
+    publisher: Resilience4j
+    kind: official-docs
+  - id: azure-circuit-breaker
+    title: 'Circuit Breaker pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-bulkhead
+    title: 'Bulkhead pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: hystrix-readme
+    title: 'Hystrix README: Hystrix Status'
+    url: https://github.com/Netflix/Hystrix
+    publisher: Netflix
+    kind: official-docs
+  - id: hystrix-how
+    title: 'How it Works: Circuit Breaker (Hystrix wiki)'
+    url: https://github.com/Netflix/Hystrix/wiki/How-it-Works
+    publisher: Netflix
+    kind: official-docs
+  - id: envoy-circuit-breaking
+    title: 'Circuit breaking (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-cb-proto
+    title: 'CircuitBreakers.Thresholds and RetryBudget (Envoy API reference)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-outlier-proto
+    title: 'OutlierDetection (Envoy API reference)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/outlier_detection.proto
+    publisher: Envoy Project
+    kind: official-docs
+  - id: aws-fallback
+    title: 'Avoiding fallback in distributed systems (December 2019)'
+    url: https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: metastable-2021
+    title: 'Metastable Failures in Distributed Systems (2021)'
+    url: https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf
+    publisher: Bronson, Aghayev, Charapko and Zhu
+    kind: paper
+  - id: chaos-principles
+    title: 'Principles of Chaos Engineering'
+    url: https://principlesofchaos.org/
+    publisher: principlesofchaos.org (Netflix chaos engineers and community)
+    kind: official-docs
+  - id: chaos-monkey
+    title: 'Chaos Monkey README'
+    url: https://github.com/Netflix/chaosmonkey
+    publisher: Netflix
+    kind: official-docs
+  - id: aws-kinesis-2020
+    title: 'Summary of the Amazon Kinesis Event in the Northern Virginia (US-EAST-1) Region (November 2020)'
+    url: https://aws.amazon.com/message/11201/
+    publisher: Amazon Web Services
+    kind: eng-blog
+widgets:
+  - circuit-breaker
+related:
+  - client-server-request-lifecycle
+  - graphql-vs-grpc
+  - api-gateways-bff
+  - availability-patterns
+---
+
+import CircuitBreaker from '../../widgets/circuit-breaker/CircuitBreaker';
+
+## Real-life simile
+
+Think of a restaurant kitchen that orders from suppliers by phone.
+
+| In the kitchen                                                                      | In the system                       | What it teaches you                                                                  |
+| ----------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
+| If the bakery has not answered after two minutes, hang up                           | A timeout                           | Waiting forever on one call ties up the person making it                             |
+| Call back, waiting longer each time, and staff do not all redial at the same second | Exponential backoff with jitter     | Instant, synchronised redials jam the line for everyone                              |
+| Quote the order number when calling back, so the bakery does not bake twice         | An idempotency key                  | A retry is safe only if a repeat does no extra harm                                  |
+| After five unanswered calls, stop calling for an hour; then one person tries once   | A circuit breaker (open, half-open) | Stop wasting effort on a supplier that is down, but keep checking whether it is back |
+| A separate phone line for each supplier                                             | A bulkhead                          | A jammed line to the bakery does not stop the fish order                             |
+| Rice instead of bread when the bread does not come                                  | A fallback                          | Only helps if the kitchen has actually cooked the rice before                        |
+| Fire drills on a quiet afternoon                                                    | Chaos engineering                   | You learn whether the plan works before the real fire                                |
+
+Keep two ideas. Every call to another system can hang, fail or half-succeed, so you decide in advance how long to wait and what to do next. And the remedies interact: retries without limits turn a small failure into a large one, which is what breakers and budgets are for.
+
+## Deep dive
+
+### Timeouts come first
+
+A call without a timeout holds a thread, a connection and memory until something else gives up. Amazon’s rule: “A best practice in Amazon is to set a timeout on any remote call, and generally on any call across processes even on the same box. This includes both a connection timeout and a request timeout.” <Cite id="aws-timeouts" /> To pick the value, Amazon chooses “an acceptable rate of false timeouts (such as 0.1%)” and sets the timeout at the matching latency percentile of the dependency, p99.9 in that example <Cite id="aws-timeouts" />.
+
+Timeouts also form a budget across layers. Lesson 8 set the rule: each layer gets a little less time than the layer calling it, so inner layers give up first and their callers can still answer. Lesson 7 showed gRPC deadlines, which carry the remaining time down the chain. A timeout longer than the caller’s is wasted: the caller has already given up and, often, retried.
+
+### Retries: what, where and how often
+
+A retry turns a transient failure into a success, and turns an overload into a worse one. Amazon is direct: “Retries can amplify the load on a dependent system. If calls to a system are timing out, and that system is overloaded, retries can make the overload worse instead of better.” <Cite id="aws-timeouts" />
+
+**What to retry.** Transient failures only: a dropped connection, `503`, gRPC’s `UNAVAILABLE` (Lesson 7). Never a validation error. And only requests that are safe to repeat: idempotent methods, or writes carrying an idempotency key (Lessons 1 and 6).
+
+**Where to retry.** At one layer. Lesson 1’s arithmetic: up to three attempts at each of five layers multiplies to 3⁵ = 243 times the load at the bottom. In Amazon’s words, “If each layer retries independently, the load on the database will increase 243x, making it unlikely to ever recover.” <Cite id="aws-timeouts" /> Google’s rule is that “requests should only be retried at the layer immediately above the layer that is rejecting them” <Cite id="sre-overload" />.
+
+**How to wait.** Back off exponentially, cap the wait, and add jitter. Marc Brooker’s comparison writes plain exponential backoff as `sleep = min(cap, base * 2 ** attempt)` and “Full Jitter” as `sleep = random_between(0, min(cap, base * 2 ** attempt))`, and finds that “The no-jitter exponential backoff approach is the clear loser” <Cite id="aws-backoff-blog" />. Jitter “adds some amount of randomness to the backoff to spread the retries around in time” <Cite id="aws-timeouts" />, so clients that failed together do not retry together. His simulation modelled clients contending to update the same record with optimistic concurrency control, not an overloaded web service, so read its exact numbers in that light. Google’s summary is shorter: “Always use randomized exponential backoff when scheduling retries.” <Cite id="sre-cascading" />
+
+**How many, in total.** Backoff spaces retries out; a budget caps them.
+
+- Google uses “a per-request retry budget of up to three attempts” and a per-client budget: “A request will only be retried as long as this ratio is below 10%.” Under overload, the first alone lets requests grow “to somewhere just below 3X”; adding the second keeps it to about 1.1x <Cite id="sre-overload" />.
+- gRPC throttles retries and hedges per server: every failed call takes a token, every success returns a fraction of one (`tokenRatio`), and once `token_count` is at or below half of `maxTokens`, calls are not retried until it recovers <Cite id="grpc-a6" />. Its example, `maxTokens` 10 and `tokenRatio` 0.1, throttles when failures exceed about 10% of successes <Cite id="grpc-a6" />.
+- Envoy recommends “retry budgets” over static limits <Cite id="envoy-circuit-breaking" />; its budget defaults to 20% of active and pending requests, with at least 3 retries allowed at once <Cite id="envoy-cb-proto" />.
+- Amazon prefers “limiting retries locally using a token bucket” <Cite id="aws-timeouts" />, the same idea as gRPC’s.
+
+### Circuit breakers
+
+A circuit breaker sits in front of a dependency and watches the results. While failures stay low it is **closed** and passes calls through. When the failure rate crosses a threshold it **opens** and rejects calls at once, without calling the dependency, which spares the dependency and frees the caller’s threads. After a wait it goes **half-open** and lets a few trial calls through to decide whether to close again.
+
+Resilience4j, the common Java library, is precise about the rules <Cite id="r4j-circuitbreaker" />:
+
+- **Windows.** “The count-based sliding window aggregrates the outcome of the last N calls”; a time-based window covers the last N seconds instead.
+- **Opening.** The state changes from `CLOSED` to `OPEN` “when the failure rate is equal or greater than a configurable threshold”, and also when the share of slow calls is.
+- **A minimum before judging.** No failure rate is computed until `minimumNumberOfCalls` calls have been recorded: “If only 9 calls have been evaluated the CircuitBreaker will not trip open even if all 9 calls have failed.”
+- **Open to half-open.** Open rejects calls with a `CallNotPermittedException`; after the wait it permits a configurable number of trial calls, rejecting others “until all permitted calls have completed”. By default (`automaticTransitionFromOpenToHalfOpenEnabled` is false), “the transition to `HALF_OPEN` only happens if a call is made, even after waitDurationInOpenState is passed”.
+- **Half-open to closed or open.** If the trial calls’ failure rate is at or above the threshold it opens again; below it, it closes.
+
+Two details live in the source rather than the guide. With a count-based window, a minimum above the window size “will be equal to” the window size <Cite id="r4j-config" />. And the open state moves on only when the current time is strictly after the end of the wait, so a call that arrives exactly as the wait ends is still rejected <Cite id="r4j-state-machine" />.
+
+The documented defaults are `failureRateThreshold` 50%, a count-based `slidingWindowSize` of 100 calls, `minimumNumberOfCalls` 100, `waitDurationInOpenState` 60,000 ms (60 s), `permittedNumberOfCallsInHalfOpenState` 10, and a slow call threshold of 60,000 ms <Cite id="r4j-circuitbreaker" />. Note what the defaults imply: a breaker cannot open until it has seen 100 calls, so on a low-traffic dependency it may never open at all.
+
+The widget below uses smaller, illustrative values so that a minute of calls shows every state. Pick a pattern and change the settings.
+
+<CircuitBreaker client:visible />
+
+Things to notice. In **Long outage**, the breaker opens after five failures, then probes every few seconds; most failing calls are never made, and it closes soon after the dependency recovers. In **Short blip**, four failures in a window of ten stay under 50%, so it never opens. In **Flapping dependency**, it opens on every outage but stays open for a while after each recovery, turning away calls that would have worked: a breaker trades some good calls for protection. Raise the minimum number of calls above the window size, and notice that it counts as the window size.
+
+**Other breakers behave differently.** Azure’s pattern counts failures in a time period, and in half-open “If any request fails … it reverts to the Open state”, closing only after a number of consecutive successes <Cite id="azure-circuit-breaker" />. Netflix’s Hystrix lets “the next single request” through after its sleep window <Cite id="hystrix-how" />. Hystrix itself “is no longer in active development, and is currently in maintenance mode”; Netflix points new projects to libraries such as Resilience4j and towards adaptive concurrency limits <Cite id="hystrix-readme" />.
+
+**Envoy uses the words differently.** Its “circuit breaking” is a set of concurrency limits per upstream cluster (connections, pending requests, requests, retries), “enabled by default” with “modest default values, e.g. 1024 connections per cluster” <Cite id="envoy-circuit-breaking" />; there is no open or half-open state. The closer equivalent of a breaker is outlier detection, which ejects a host after 5 consecutive `5xx` responses by default, for 30 seconds times the number of ejections, and by default ejects at most 10% of the cluster, though always at least one host <Cite id="envoy-outlier-proto" />.
+
+**Breakers are not free.** Amazon notes that they “introduce modal behavior into systems that can be difficult to test, and can introduce significant addition time to recovery” <Cite id="aws-timeouts" />. A breaker that opens on a brief error spike keeps rejecting for the whole wait, and a breaker per client process can open on some clients and not others.
+
+### Bulkheads
+
+A bulkhead gives each dependency its own limited pool of threads, connections or concurrent calls: “Isolate the elements of an application into pools so that if one element fails, the others continue to function.” Microsoft’s example: “a consumer that calls multiple services might be assigned a connection pool for each service. If a service begins to fail, it only affects the connection pool assigned for that service.” <Cite id="azure-bulkhead" /> Without one, a single slow dependency holds every thread in the shared pool, and requests that never touch that dependency fail too. Resilience4j offers a semaphore bulkhead and a fixed thread-pool bulkhead; the semaphore one allows 25 concurrent calls by default <Cite id="r4j-bulkhead" />. Its breaker documentation points there too: “If you want to restrict the number of concurrent threads, please use a Bulkhead.” <Cite id="r4j-circuitbreaker" />
+
+<Compare title="Timeout vs retry vs circuit breaker vs bulkhead vs load shedding">
+
+|                 | Timeout                                 | Retry                                              | Circuit breaker                                            | Bulkhead                                       | Load shedding (Lesson 21)                    |
+| --------------- | --------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
+| Protects        | The caller from waiting forever         | The user from a transient failure                  | The caller and the dependency from repeated failing calls  | Everything else from one dependency’s slowness | The server from more work than it can finish |
+| Acts on         | One call                                | One failed call                                    | All calls to one dependency, based on recent results       | Concurrency per dependency                     | Incoming requests, before doing the work     |
+| Where it lives  | Caller                                  | Caller, at one layer only                          | Caller (or a proxy in front of the dependency)             | Caller                                         | Server                                       |
+| Risk if misused | Too short: healthy calls fail and retry | Amplifies overload; duplicates non-idempotent work | Modal behaviour; rejects good calls after recovery         | Pools too small waste capacity                 | Hides overload from autoscaling and averages |
+| Pair it with    | A budget that shrinks at each layer     | Backoff, jitter, a budget, idempotency keys        | Timeouts (a hung call is not a failure until it times out) | Timeouts and breakers                          | Priorities and client-side throttling        |
+
+</Compare>
+
+### Fallbacks, and why they can hurt
+
+A fallback is what you do instead when a call fails: serve a cached value, a default, or a simpler answer. Hystrix builds them in: it “tried to revert to your fallback whenever a command execution fails” <Cite id="hystrix-how" />. Amazon takes the opposite view: “This article covers fallback strategies and why we almost never use them at Amazon.” Its reasons: they are harder to test, they can fail themselves, and “Distributed fallback strategies often make the outage worse. In our experience, fallback strategies increase the scope of impact of failures as well as increasing recovery times.” <Cite id="aws-fallback" /> Its example from Amazon retail around 2001: when the caches holding shipping speeds all failed at once, the fallback sent every web server straight to the supply chain database, which locked up. It “turned a partial website outage (not being able to display shipping speeds) into a full-site outage (no pages loaded at all)” <Cite id="aws-fallback" />.
+
+The two views meet on one point: a fallback that does more work, or calls something else, under failure is dangerous; a degraded answer that does less work, designed and tested in advance, is graceful degradation (Lesson 21). Amazon’s alternative is to let the caller handle the failure, “by retrying, for example” <Cite id="aws-fallback" />.
+
+### Metastable failures: when retries keep a system down
+
+Some outages outlive their cause. Bronson and colleagues call them metastable failures: they “occur in open systems with an uncontrolled source of load where a trigger causes the system to enter a bad state that persists even when the trigger is removed” <Cite id="metastable-2021" />. Their warning for postmortems: “It is common for an outage that involves a metastable failure to be initially blamed on the trigger, but the true root cause is the sustaining effect.” And the most common sustaining effect is retries <Cite id="metastable-2021" />.
+
+Their example: a database answers in under 100 ms below 300 queries a second and far slower above it; the application sends 280 a second, each with one retry if no reply comes within 1 second. A 10-second network blip causes a surge of queued requests and retries; latency rises; now every query times out and is retried, so the database receives 560 a second, and it “will remain there until the load is significantly reduced or the retry policy is changed” <Cite id="metastable-2021" />. Their list of mitigations reads like this lesson: retry budgets, smaller queues, priorities, load shedding, “or even use the Circuit Breaker pattern to block all requests” <Cite id="metastable-2021" />.
+
+### Chaos engineering
+
+You only know these mechanisms work by making failures happen. “Chaos Engineering is the discipline of experimenting on a system in order to build confidence in the system’s capability to withstand turbulent conditions in production.” <Cite id="chaos-principles" /> The method: define a steady state, a measurable output that indicates normal behaviour; hypothesise that it holds while you inject a failure; try to disprove it; and minimise the blast radius while you do <Cite id="chaos-principles" />. The weaknesses it looks for include “improper fallback settings when a service is unavailable; retry storms from improperly tuned timeouts” <Cite id="chaos-principles" />. Netflix’s Chaos Monkey is the best-known tool: it “randomly terminates virtual machine instances and containers that run inside of your production environment” <Cite id="chaos-monkey" />.
+
+### Failure modes
+
+- **No timeout,** so a hung dependency holds every thread.
+- **Retries at several layers, or without jitter,** multiplying load and synchronising clients.
+- **Retrying non-idempotent writes** without a key: double charges (Lesson 1).
+- **A breaker that never opens,** because its minimum number of calls is higher than the dependency’s traffic, or one that opens on any blip and rejects good calls for the whole wait.
+- **One shared pool for every dependency,** so the slowest one takes everything down.
+- **A fallback or buffer with a latent bug,** found only during a long outage. The scenario below is one.
+- **Retries that sustain an overload** after the trigger has gone: a metastable failure.
+
+### When not to use it
+
+- **Don’t retry what cannot succeed:** validation errors, authorisation failures, or a dependency that has told you it is overloaded.
+- **Don’t add a breaker where failing fast does not help,** for example a batch job that can simply wait and retry later with backoff.
+- **Don’t build a fallback you will not test.** Prefer failing clearly, or a degraded mode exercised regularly.
+- **Don’t treat breakers as capacity.** If a dependency is overloaded every day at peak, fix its capacity or your call pattern.
+
+## Production scenario
+
+<Simplified from="AWS’s summary of the Amazon Kinesis event of 25 November 2020" />
+
+**Amazon Kinesis, 25 November 2020.** AWS added capacity to the Kinesis front-end fleet, the servers that authenticate, throttle and route requests to the back-end clusters holding the data. Each front-end server keeps a thread for every other front-end server, so the new capacity “had caused all of the servers in the fleet to exceed the maximum number of threads allowed by an operating system configuration” <Cite id="aws-kinesis-2020" />. Front-end servers could no longer build their routing maps, Kinesis returned errors from early morning, Pacific time, and was fully back to normal only late that evening.
+
+**The cascade.** Services that used Kinesis failed in their own ways <Cite id="aws-kinesis-2020" />:
+
+1. **Cognito**, Amazon’s user sign-in service, sent API access data to Kinesis on a best-effort basis. “Data is buffered locally, allowing the service to cope with latency or short periods of unavailability of the Kinesis Data Stream service. Unfortunately, the prolonged issue with Kinesis Data Streams triggered a latent bug in this buffering code that caused the Cognito webservers to begin to block on the backlogged Kinesis Data Stream buffers.” Customers’ users could not sign in. Adding capacity to buffer more calls helped at first, then errors rose again; a change to reduce the dependency on Kinesis brought them down.
+2. **CloudWatch** processes metrics and logs through Kinesis, so most metrics went unprocessed and alarms moved to `INSUFFICIENT_DATA`.
+3. **Reactive autoscaling policies** that rely on CloudWatch metrics were delayed, and **Lambda**, which publishes metrics as part of each invocation, was affected too.
+
+**Recovery was slow on purpose.** Restarting front-end servers too fast would leave them too busy building routing maps to serve requests, and “these slow front-end servers could be deemed unhealthy and removed from the fleet”, so AWS added them back a few hundred an hour <Cite id="aws-kinesis-2020" />.
+
+**What AWS changed.** Cognito’s web servers now “sustain Kinesis API errors without exhausting their buffers”; CloudWatch keeps three hours of metric data locally so that it, and services such as autoscaling, do not depend on Kinesis for recent metrics; and Kinesis is speeding up the cellularisation of its front-end fleet (Lesson 21) <Cite id="aws-kinesis-2020" />.
+
+The lessons map onto this lesson. A best-effort dependency must be treated as one: bounded buffers, timeouts, and a breaker so that its failure cannot block the request path. The buffering code was a fallback that ran only during a long outage, which is when its latent bug appeared. And the dependents’ own resilience features, autoscaling included, shared a dependency with the thing that failed.
