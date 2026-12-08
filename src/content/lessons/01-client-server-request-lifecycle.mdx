@@ -98,6 +98,16 @@ sources:
     url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
     publisher: Amazon Builders’ Library (Marc Brooker)
     kind: eng-blog
+  - id: chromium-hostcache
+    title: 'net/dns/host_cache.h'
+    url: https://chromium.googlesource.com/chromium/src/+/main/net/dns/host_cache.h
+    publisher: Chromium source code
+    kind: official-docs
+  - id: java-inetaddress
+    title: 'InetAddress, Address Caching (Java SE 21)'
+    url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/net/InetAddress.html
+    publisher: Oracle
+    kind: official-docs
 widgets:
   - request-lifecycle
 related:
@@ -112,16 +122,16 @@ import RequestLifecycle from '../../widgets/request-lifecycle/RequestLifecycle';
 
 Think of a web request as a dinner out. You (the diner) want one thing, a meal, but a surprising amount happens before anyone starts cooking, and most of the waiting is travel and setup rather than cooking.
 
-| At the restaurant | In the system | What it teaches you |
-| --- | --- | --- |
-| The diner | The client: a browser or mobile app | Starts every exchange, and can change their mind, leave, or order twice |
-| Looking up the address | DNS lookup | You must find the place before you can travel; you remember the address for a while (its TTL) |
-| Walking in and being seated | TCP and TLS handshakes | Setup before you can order. A regular who stays seated skips it next time: a reused connection |
-| The waiter and the order pad | HTTP request and response | A fixed format for asking and answering, so any waiter can serve any diner |
-| The host at the door | <Term id="load-balancer">Load balancer</Term> | Sends you to a table whose waiter has capacity, and avoids the closed section |
-| The kitchen | App server | Does the real work. If recipes live in a book rather than one cook’s head, any cook can take any order: a stateless server |
-| The pantry | Database | The source of truth, slower to reach, shared by every cook |
-| The counter of ready-made dishes near the door | Cache and CDN | Popular items prepared in advance, close to the diner |
+| At the restaurant                              | In the system                                 | What it teaches you                                                                                                        |
+| ---------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The diner                                      | The client: a browser or mobile app           | Starts every exchange, and can change their mind, leave, or order twice                                                    |
+| Looking up the address                         | DNS lookup                                    | You must find the place before you can travel; you remember the address for a while (its TTL)                              |
+| Walking in and being seated                    | TCP and TLS handshakes                        | Setup before you can order. A regular who stays seated skips it next time: a reused connection                             |
+| The waiter and the order pad                   | HTTP request and response                     | A fixed format for asking and answering, so any waiter can serve any diner                                                 |
+| The host at the door                           | <Term id="load-balancer">Load balancer</Term> | Sends you to a table whose waiter has capacity, and avoids the closed section                                              |
+| The kitchen                                    | App server                                    | Does the real work. If recipes live in a book rather than one cook’s head, any cook can take any order: a stateless server |
+| The pantry                                     | Database                                      | The source of truth, slower to reach, shared by every cook                                                                 |
+| The counter of ready-made dishes near the door | Cache and CDN                                 | Popular items prepared in advance, close to the diner                                                                      |
 
 Keep two lessons from the simile. First, the cooking (your server code) is often the smallest part of the wait; travel and seating are the rest. Second, the diner is not under your control: they can walk out mid-order and come back to order again, and the kitchen has to cope.
 
@@ -177,12 +187,12 @@ Your code was 50 ms of that 385. That is why the first fixes for a slow first lo
 
 <Compare title="New (cold) vs reused (warm) connection">
 
-|  | New connection | Reused connection |
-| --- | --- | --- |
-| DNS lookup | Needed unless cached | Already resolved |
-| TCP handshake | 1 round trip | None |
-| TLS handshake | 1 round trip (TLS 1.3), 2 (TLS 1.2) | None |
-| Typical cause | First visit, idle connection closed, new server | Browser keep-alive, server-side connection pools |
+|                          | New connection                                                            | Reused connection                                                             |
+| ------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| DNS lookup               | Needed unless cached                                                      | Already resolved                                                              |
+| TCP handshake            | 1 round trip                                                              | None                                                                          |
+| TLS handshake            | 1 round trip (TLS 1.3), 2 (TLS 1.2)                                       | None                                                                          |
+| Typical cause            | First visit, idle connection closed, new server                           | Browser keep-alive, server-side connection pools                              |
 | How to shift the balance | Fewer distinct hostnames and longer keep-alive mean fewer new connections | Connection pools to databases and upstream services keep connections in reuse |
 
 </Compare>
@@ -199,14 +209,14 @@ A server is **stateless** when it keeps nothing between requests that another se
 
 <Compare title="Stateless vs stateful app servers">
 
-|  | Stateless | Stateful |
-| --- | --- | --- |
-| Where session data lives | Shared store such as Redis or the database | The server’s own memory |
-| Load balancing | Any instance can serve any request | Sticky sessions: each user is pinned to one server |
-| Scaling out and in | Add or remove instances freely | Removing a server logs its users out unless you drain it |
-| Losing a server | Users barely notice | Its users lose their sessions |
-| Cost | An extra network hop per request, and a shared store that must be replicated and monitored | Simpler and faster per request; harder to operate at scale |
-| Choose it when | You run more than one instance, which is almost always | One instance, or state that is expensive to move, such as a game server or a WebSocket hub |
+|                          | Stateless                                                                                  | Stateful                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Where session data lives | Shared store such as Redis or the database                                                 | The server’s own memory                                                                    |
+| Load balancing           | Any instance can serve any request                                                         | Sticky sessions: each user is pinned to one server                                         |
+| Scaling out and in       | Add or remove instances freely                                                             | Removing a server logs its users out unless you drain it                                   |
+| Losing a server          | Users barely notice                                                                        | Its users lose their sessions                                                              |
+| Cost                     | An extra network hop per request, and a shared store that must be replicated and monitored | Simpler and faster per request; harder to operate at scale                                 |
+| Choose it when           | You run more than one instance, which is almost always                                     | One instance, or state that is expensive to move, such as a game server or a WebSocket hub |
 
 </Compare>
 
@@ -214,7 +224,7 @@ A server is **stateless** when it keeps nothing between requests that another se
 
 Each hop above can make a request slow or fail. These are the ones that cause real incidents.
 
-- **DNS TTL.** Resolvers keep an answer until its TTL runs out <Cite id="rfc1034" />. Move a service to new addresses with a one-day TTL and some users will keep hitting the old ones for up to a day. Lower the TTL well before a planned move. Some clients and libraries also cache answers longer than the TTL says <Verify note="Common operational experience (for example language runtimes with their own DNS cache); no primary source collected yet.">so plan for stragglers</Verify>.
+- **DNS TTL.** Resolvers keep an answer until its TTL runs out <Cite id="rfc1034" />. Move a service to new addresses with a one-day TTL and some users will keep hitting the old ones for up to a day. Lower the TTL well before a planned move. Some clients also keep answers longer than the TTL says: Chromium holds DNS entries for at least a minute <Cite id="chromium-hostcache" />, and Java 21 and earlier cache successful lookups forever when a security manager is installed <Cite id="java-inetaddress" />. Plan for stragglers (Lesson 3).
 - **Expired certificates.** When a certificate expires, clients reject it during every new TLS handshake. Browsers show a full-page warning instead of the site, and on sites that use HTTP Strict Transport Security they offer no way past it at all <Cite id="rfc6797" />. API clients and mobile apps usually just fail the request. Automate renewal and alert on expiry dates well ahead.
 - **<Term id="connection-pool">Connection pool</Term> exhaustion.** An app server holds a fixed number of database connections. If queries slow down, requests hold connections longer, new requests queue for one, and then they time out. A slow dependency becomes a full outage of the app, even though the app’s own code is fine.
 - **Missing or badly chosen timeouts.** A network call without a timeout can wait forever, holding a thread and a connection while it does. A timeout shorter than the dependency’s normal latency fails healthy requests and triggers retries. Base timeouts on the latency you measure, not on a round number.

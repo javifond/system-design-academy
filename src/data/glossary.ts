@@ -221,6 +221,169 @@ const DRAFT: Draft[] = [
     lesson: 'resiliency-circuit-breakers',
   },
   {
+    id: 'ca',
+    term: 'CA',
+    expansion: 'Certificate authority',
+    aliases: ['certificate authority'],
+    short:
+      'An organisation trusted by browsers and operating systems to issue certificates that prove who runs a domain.',
+    definition:
+      'An organisation whose root certificates ship in browsers and operating systems. After checking that an applicant controls a domain, it signs a certificate binding the domain name to a public key. Publicly trusted CAs follow the CA/Browser Forum’s Baseline Requirements, which also set maximum certificate lifetimes.',
+    lesson: 'http-https',
+  },
+  {
+    id: 'sni',
+    term: 'SNI',
+    expansion: 'Server Name Indication',
+    short:
+      'A TLS extension where the client names the host it wants, so one address can serve many sites and certificates.',
+    definition:
+      'An extension to the TLS handshake (RFC 6066) in which the client sends the host name it is connecting to. The server uses it to choose the right certificate, which is what lets CDNs and shared hosting serve many HTTPS sites from the same addresses.',
+    lesson: 'http-https',
+  },
+  {
+    id: 'alpn',
+    term: 'ALPN',
+    expansion: 'Application-Layer Protocol Negotiation',
+    short:
+      'A TLS extension that agrees on the application protocol, such as HTTP/2, during the handshake.',
+    definition:
+      'An extension to the TLS handshake (RFC 7301) in which the client lists the protocols it supports and the server picks one, for example `h2` for HTTP/2. No extra round trip is needed to switch protocols.',
+    lesson: 'http-https',
+  },
+  {
+    id: 'hsts',
+    term: 'HSTS',
+    expansion: 'HTTP Strict Transport Security',
+    short:
+      'A response header telling browsers to use only HTTPS for a site for a set time, with no way past certificate errors.',
+    definition:
+      'A policy (RFC 6797) sent in the `Strict-Transport-Security` header over HTTPS. For `max-age` seconds the browser rewrites any HTTP request to the site to HTTPS before sending it and refuses to let users bypass certificate errors. `includeSubDomains` extends it to every subdomain.',
+    lesson: 'http-https',
+  },
+  {
+    id: 'tld',
+    term: 'TLD',
+    expansion: 'Top-level domain',
+    short: 'The last label of a domain name, such as .com or .uk, run by its own set of servers.',
+    definition:
+      'The label at the right-hand end of a domain name, such as `.com`, `.org` or `.uk`. The root servers refer resolvers to each TLD’s name servers, which in turn refer them to the authoritative servers for each domain registered under it.',
+    lesson: 'dns',
+  },
+  {
+    id: 'cname',
+    term: 'CNAME',
+    expansion: 'Canonical name record',
+    short: 'A DNS record saying a name is an alias for another name.',
+    definition:
+      'A DNS record that makes one name an alias for another, the canonical name, which the resolver then looks up. A name with a `CNAME` may hold no other records, so a `CNAME` cannot sit at the zone apex, where `NS` and `SOA` records always live; providers offer alias records or CNAME flattening instead.',
+    lesson: 'dns',
+  },
+  {
+    id: 'recursive-resolver',
+    term: 'Recursive resolver',
+    aliases: ['recursive resolvers'],
+    short:
+      'The DNS server that walks from the root to the authoritative servers for you and caches every answer.',
+    definition:
+      'A DNS server, run by a network, a company or a public service, that answers a client’s question in full: from its cache if it can, otherwise by following referrals from the root down to the authoritative servers. It caches answers for up to their TTL, which is why DNS changes take time to reach users.',
+    lesson: 'dns',
+  },
+  {
+    id: 'anycast',
+    term: 'Anycast',
+    short:
+      'Announcing one address from many sites, so each packet goes to whichever site the network routes it to.',
+    definition:
+      'The practice of making one service address available from several locations at once (RFC 4786). Internet routing sends each packet to one of them, usually a nearby one. Root servers, public resolvers and CDNs use it for low latency and to absorb attacks; withdrawing the route announcements takes the address offline everywhere at once.',
+    lesson: 'dns',
+  },
+  {
+    id: 'bgp',
+    term: 'BGP',
+    expansion: 'Border Gateway Protocol',
+    short: 'The protocol networks use to announce to each other which addresses they can reach.',
+    definition:
+      'The routing protocol between networks on the internet. Each network announces the address ranges it can deliver to; if those announcements are withdrawn, the rest of the internet no longer knows how to reach the addresses, even when the servers behind them are healthy.',
+    lesson: 'dns',
+  },
+  {
+    id: 'dnssec',
+    term: 'DNSSEC',
+    expansion: 'DNS Security Extensions',
+    short: 'Signatures on DNS records that let resolvers check an answer has not been forged.',
+    definition:
+      'Extensions that add cryptographic signatures to DNS records, chained from the root through each zone by `DS` records in the parent. Validating resolvers reject answers whose signatures do not check out, returning `SERVFAIL`, so a broken chain makes a domain unresolvable for them.',
+    lesson: 'dns',
+  },
+  {
+    id: 'ddos',
+    term: 'DDoS',
+    expansion: 'Distributed denial of service',
+    short:
+      'An attack that floods a service with traffic from many machines at once to knock it offline.',
+    definition:
+      'An attack in which many machines, often a botnet of compromised devices, send traffic to one target until it cannot serve legitimate users. Defences include anycast to spread the load, traffic filtering and scrubbing, and enough spare capacity to absorb a surge.',
+    lesson: 'dns',
+  },
+  {
+    id: 'sli',
+    term: 'SLI',
+    expansion: 'Service level indicator',
+    short: 'A precisely defined measure of service, such as the share of requests that succeed.',
+    definition:
+      'A quantitative measure of some aspect of the service users get, defined precisely enough to compute: for example the share of valid requests that succeed, or the share answered within 300 ms. SLOs set targets for SLIs.',
+    lesson: 'availability-sla-math',
+  },
+  {
+    id: 'slo',
+    term: 'SLO',
+    expansion: 'Service level objective',
+    short: 'A target for an SLI over a window, such as 99.9% of requests succeeding over 30 days.',
+    definition:
+      'A target value for an SLI over a time window, such as 99.9% of checkout requests succeeding over a rolling 30 days. The error budget is 100% minus the SLO. Unlike an SLA, missing an SLO has no contractual penalty; it changes the team’s priorities.',
+    lesson: 'availability-sla-math',
+  },
+  {
+    id: 'mtbf',
+    term: 'MTBF',
+    expansion: 'Mean time between failures',
+    short: 'The average time a component runs between one failure and the next.',
+    definition:
+      'The average time between failures of a component or system. With MTTR it gives an availability estimate: MTBF ÷ (MTBF + MTTR). For distributed systems it is an average from history or a forecast, not a guarantee.',
+    lesson: 'availability-sla-math',
+  },
+  {
+    id: 'mttr',
+    term: 'MTTR',
+    expansion: 'Mean time to repair (or recover)',
+    short: 'The average time from a failure to the service working again.',
+    definition:
+      'The average time from the start of a failure to full recovery, including noticing it, diagnosing it and fixing it. Halving MTTR improves availability as much as doubling MTBF, and is usually easier: faster detection, automated rollback, practised runbooks.',
+    lesson: 'availability-sla-math',
+  },
+  {
+    id: 'az',
+    term: 'AZ',
+    expansion: 'Availability Zone',
+    aliases: ['Availability Zone', 'Availability Zones'],
+    short:
+      'One or more data centres in a cloud region with their own power and networking, isolated from the other zones.',
+    definition:
+      'A cloud provider’s failure domain inside a region: one or more data centres with independent power, cooling and networking, far enough from the other zones to avoid shared physical failures and close enough for synchronous replication. Spreading copies across zones protects against a building failing, not against a fault in a service the whole region shares.',
+    lesson: 'availability-sla-math',
+  },
+  {
+    id: 'sre',
+    term: 'SRE',
+    expansion: 'Site reliability engineering',
+    short:
+      'Running production systems with software engineering: objectives, error budgets, monitoring, automation.',
+    definition:
+      'An approach to operations that Google described in its Site Reliability Engineering book (2016): reliability targets set as service level objectives, an error budget for the unreliability you accept, monitoring of the four golden signals (latency, traffic, errors, saturation), and automation instead of manual toil. Also the job title of the engineers who do it.',
+    lesson: 'availability-sla-math',
+  },
+  {
     id: 'redis',
     term: 'Redis',
     short: 'An in-memory data store often used for caches, shared sessions, counters and queues.',

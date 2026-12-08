@@ -1,8 +1,47 @@
 ---
-import Placeholder from '../components/pages/Placeholder.astro';
+import BaseLayout from '../components/layout/BaseLayout.astro';
+import { LESSONS, lessonBySlug } from '../data/curriculum';
+import { GLOSSARY } from '../data/glossary';
+import { FLASHCARDS } from '../data/load';
+import FlashcardDeck from '../islands/flashcards/FlashcardDeck';
+import type { DeckCard } from '../lib/deck';
+import { glossaryCards } from '../lib/glossary-cards';
+import { renderMarkdown } from '../lib/markdown';
+import { href } from '../lib/url';
+import { isWritten } from '../lib/written-lessons';
+
+// Lesson cards then glossary cards, in curriculum order; new cards are shown in this order.
+const order = (slug: string): number => lessonBySlug(slug)?.number ?? Number.MAX_SAFE_INTEGER;
+const sources = [...Object.values(FLASHCARDS).flat(), ...glossaryCards(GLOSSARY)].sort(
+  (a, b) => order(a.lesson) - order(b.lesson),
+);
+const cards: DeckCard[] = await Promise.all(
+  sources.map(async (card) => ({
+    id: card.id,
+    lesson: card.lesson,
+    kind: card.kind,
+    front: await renderMarkdown(card.front, { source: `flashcards/${card.id}`, inline: true, tooltips: false }),
+    back: await renderMarkdown(card.back, { source: `flashcards/${card.id}` }),
+  })),
+);
+const lessons = LESSONS.map((lesson) => ({
+  slug: lesson.slug,
+  number: lesson.number,
+  title: lesson.title,
+  href: href(`/lessons/${lesson.slug}`),
+  written: isWritten(lesson.slug),
+}));
 ---
 
-<Placeholder
-  title="Flashcards"
-  arrives="Spaced-repetition review of each lesson’s cards and the glossary arrives with Week 1, in the next phase."
-/>
+<BaseLayout title="Flashcards" description="Spaced-repetition review of each finished lesson’s cards and glossary terms.">
+  <div class="mx-auto grid max-w-[44rem] gap-6">
+    <header class="grid gap-2">
+      <h1 class="text-3xl font-semibold tracking-tight">Flashcards</h1>
+      <p class="font-serif text-lg text-muted">
+        Cards you know come back less often; cards you miss come back tomorrow. Each lesson’s cards and glossary
+        terms join the deck when you submit its quiz.
+      </p>
+    </header>
+    <FlashcardDeck client:load cards={cards} lessons={lessons} />
+  </div>
+</BaseLayout>

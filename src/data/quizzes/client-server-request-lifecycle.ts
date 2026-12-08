@@ -48,27 +48,32 @@ The double debits have the same root. The first debit often succeeded after the 
     rubric: [
       {
         id: 'retry-storm',
-        criterion: 'Names the retry storm: immediate retries turn one request into up to four and keep the overloaded API slow.',
+        criterion:
+          'Names the retry storm: immediate retries turn one request into up to four and keep the overloaded API slow.',
         points: 2,
       },
       {
         id: 'lost-response',
-        criterion: 'Explains the double debit: the first debit succeeded after the client timed out, and the retry was not tied to it.',
+        criterion:
+          'Explains the double debit: the first debit succeeded after the client timed out, and the retry was not tied to it.',
         points: 2,
       },
       {
         id: 'idempotency',
-        criterion: 'Proposes idempotency keys on debits, stored with the result and replayed on retry.',
+        criterion:
+          'Proposes idempotency keys on debits, stored with the result and replayed on retry.',
         points: 2,
       },
       {
         id: 'backoff',
-        criterion: 'Replaces immediate retries with backoff and jitter, capped attempts or a retry limit.',
+        criterion:
+          'Replaces immediate retries with backoff and jitter, capped attempts or a retry limit.',
         points: 1,
       },
       {
         id: 'order',
-        criterion: 'Stops amplification and duplicate debits before adding capacity, and reconciles affected players.',
+        criterion:
+          'Stops amplification and duplicate debits before adding capacity, and reconciles affected players.',
         points: 1,
       },
     ],
@@ -86,17 +91,20 @@ The double debits have the same root. The first debit often succeeded after the 
     rubric: [
       {
         id: 'cdn-static',
-        criterion: 'Serves the static shell and assets from a CDN close to users, with long cache lifetimes.',
+        criterion:
+          'Serves the static shell and assets from a CDN close to users, with long cache lifetimes.',
         points: 2,
       },
       {
         id: 'no-cache-dynamic',
-        criterion: 'Keeps price and stock out of long-lived shared caches (no-store, private or a very short TTL) and re-checks them at checkout.',
+        criterion:
+          'Keeps price and stock out of long-lived shared caches (no-store, private or a very short TTL) and re-checks them at checkout.',
         points: 2,
       },
       {
         id: 'why-distance',
-        criterion: 'Explains why distance dominates: each round trip is long, and a new connection pays several.',
+        criterion:
+          'Explains why distance dominates: each round trip is long, and a new connection pays several.',
         points: 1,
       },
       {
@@ -106,7 +114,8 @@ The double debits have the same root. The first debit often succeeded after the 
       },
       {
         id: 'next-step',
-        criterion: 'Names a next step with its trade-off, such as a regional read replica or API and its replication lag.',
+        criterion:
+          'Names a next step with its trade-off, such as a regional read replica or API and its replication lag.',
         points: 1,
       },
     ],

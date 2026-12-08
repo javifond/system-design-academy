@@ -1,0 +1,342 @@
+---
+summary: Latency is how long one request takes; throughput is how many finish per second. How queues, percentiles, fan-out and batching connect the two.
+milestone: Explain why latency climbs as a system nears its throughput limit, read percentiles instead of averages, and size concurrency with Little’s Law.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Latency is the time for one request; throughput is completed requests per second. Adding servers raises throughput but does not make one request faster. Little’s Law ties them: requests in flight = arrival rate × time in the system.'
+    - 'Systems degrade before 100% utilisation, as queues make each request wait longer, so plan for headroom and alert on rising latency, an early sign of saturation.'
+    - 'Read percentiles, not averages. In a fan-out, the slowest call sets the pace: if each of 100 servers is slow 1 time in 100, 63% of requests are slow. Hedged requests cut the tail for about 5% more load.'
+    - 'Batching trades latency for throughput: Nagle’s algorithm in TCP, `linger.ms` in Kafka. Measure load tests at a fixed request rate, or coordinated omission hides the slow periods.'
+  sayAloud: 'Throughput tells me how much the system can do; latency tells me what each user feels, and the tail is what most users hit once a page fans out. I size concurrency with Little’s Law, keep headroom below saturation, and watch the 99th percentile, not the average.'
+numbers:
+  - label: Requests slow when a call fans out to 100 servers that are each slow 1 time in 100
+    value: '63%'
+    illustrative: false
+    sourceId: tail-at-scale
+  - label: Extra load from hedged requests in Google’s experience
+    value: 'About 5%'
+    illustrative: false
+    sourceId: tail-at-scale
+  - label: Little’s Law
+    value: 'Items in the system = arrival rate × time in the system (L = λW)'
+    illustrative: false
+    sourceId: little-2011
+  - label: Main memory reference / round trip within a data centre (2009 figures)
+    value: '100 ns / 0.5 ms'
+    illustrative: false
+    sourceId: dean-2009
+  - label: Disk seek / packet California to Netherlands and back (2009 figures)
+    value: '10 ms / 150 ms'
+    illustrative: false
+    sourceId: dean-2009
+  - label: Largest TCP window without window scaling
+    value: '64 KiB'
+    illustrative: false
+    sourceId: rfc7323
+  - label: Most one TCP connection can carry
+    value: 'Window (bytes) × 8 ÷ RTT (s) bits per second'
+    illustrative: false
+    sourceId: rfc6349
+  - label: Kafka producer `linger.ms` default, from Kafka 4.0
+    value: '5 ms (was 0)'
+    illustrative: false
+    sourceId: kafka-producer
+sources:
+  - id: tail-at-scale
+    title: 'The Tail at Scale (Jeffrey Dean and Luiz André Barroso, 2013)'
+    url: https://cacm.acm.org/research/the-tail-at-scale/
+    publisher: Communications of the ACM
+    kind: paper
+  - id: little-2011
+    title: 'Little’s Law as Viewed on Its 50th Anniversary (John D. C. Little, 2011)'
+    url: https://doi.org/10.1287/opre.1110.0940
+    publisher: Operations Research, INFORMS
+    kind: paper
+  - id: sre-monitoring
+    title: 'Monitoring Distributed Systems (Site Reliability Engineering, chapter 6)'
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    publisher: Google
+    kind: official-docs
+  - id: sre-slo
+    title: 'Service Level Objectives (Site Reliability Engineering, chapter 4)'
+    url: https://sre.google/sre-book/service-level-objectives/
+    publisher: Google
+    kind: official-docs
+  - id: sre-cascading
+    title: 'Addressing Cascading Failures (Site Reliability Engineering, chapter 22)'
+    url: https://sre.google/sre-book/addressing-cascading-failures/
+    publisher: Google
+    kind: official-docs
+  - id: dean-2009
+    title: 'Designs, Lessons and Advice from Building Large Distributed Systems (Jeff Dean, LADIS 2009 keynote), slide 24'
+    url: https://www.cs.cornell.edu/projects/ladis2009/talks/dean-keynote-ladis2009.pdf
+    publisher: Google, at LADIS 2009
+    kind: paper
+  - id: rfc1122
+    title: 'RFC 1122: Requirements for Internet Hosts, Communication Layers'
+    url: https://www.rfc-editor.org/rfc/rfc1122
+    publisher: IETF
+    kind: rfc
+  - id: rfc9293
+    title: 'RFC 9293: Transmission Control Protocol (TCP)'
+    url: https://www.rfc-editor.org/rfc/rfc9293
+    publisher: IETF
+    kind: rfc
+  - id: rfc6349
+    title: 'RFC 6349: Framework for TCP Throughput Testing'
+    url: https://www.rfc-editor.org/rfc/rfc6349
+    publisher: IETF
+    kind: rfc
+  - id: rfc7323
+    title: 'RFC 7323: TCP Extensions for High Performance'
+    url: https://www.rfc-editor.org/rfc/rfc7323
+    publisher: IETF
+    kind: rfc
+  - id: kafka-producer
+    title: 'Producer Configs (Kafka 4.1): linger.ms and batch.size'
+    url: https://kafka.apache.org/41/configuration/producer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: wrk2
+    title: 'wrk2 README: a note about latency measurement'
+    url: https://github.com/giltene/wrk2
+    publisher: Gil Tene
+    kind: official-docs
+  - id: aws-load-shedding
+    title: 'Using load shedding to avoid overload (David Yanacek)'
+    url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: slack-2021
+    title: 'Slack’s Outage on January 4th 2021'
+    url: https://slack.engineering/slacks-outage-on-january-4th-2021/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: aws-2021-12
+    title: 'Summary of the AWS Service Event in the Northern Virginia (US-EAST-1) Region'
+    url: https://aws.amazon.com/message/12721/
+    publisher: Amazon Web Services
+    kind: eng-blog
+related:
+  - client-server-request-lifecycle
+  - availability-sla-math
+  - caching-strategies-eviction
+---
+
+## Real-life simile
+
+Think of a motorway with a toll plaza.
+
+| On the motorway                                                                              | In a system                   | What it teaches you                                                              |
+| -------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------- |
+| How long one car takes from junction to junction                                             | Latency                       | What each user feels                                                             |
+| How many cars pass the toll each hour                                                        | Throughput                    | What the system delivers in total                                                |
+| Opening more lanes                                                                           | Adding servers or parallelism | More cars per hour, but no single car goes faster                                |
+| Toll booths at 95% busy: one slow payment and the queue backs up past the junction           | Utilisation near 100%         | Queues grow long before the booths are “full”, and every car behind waits        |
+| A coach trip that leaves only when the last of 40 pupils is back                             | Fan-out and tail latency      | The slowest one sets the pace for everyone                                       |
+| A minibus that waits a few minutes to fill before it leaves                                  | Batching                      | Fewer trips and more people moved per hour, but the first passenger waits longer |
+| Counting journey times only for cars that reached the toll, not those stuck on the slip road | Coordinated omission          | A measurement that skips the worst moments says everything is fine               |
+
+Keep two ideas from the simile. First, lanes and speed are different levers: you can double the lanes and every driver’s trip takes as long as before. Second, the slow moments are what people remember: an average journey time that ignores the jam tells you nothing about the drivers in it.
+
+## Deep dive
+
+### Two different questions
+
+**Latency** is “the time it takes to service a request” <Cite id="sre-monitoring" />. Measure it from the caller’s side, and separate successful requests from failed ones: a fast error is not a fast success <Cite id="sre-monitoring" />.
+
+**Throughput** is how much work completes per unit of time: requests per second, messages per second, bytes per second. Two neighbours are easy to confuse with it:
+
+- **Traffic** is the demand placed on the system <Cite id="sre-monitoring" />. When demand is above capacity, traffic keeps rising while throughput does not.
+- **Goodput** is “the subset of the throughput that is handled without errors and with low enough latency for the client to make use of the response” <Cite id="aws-load-shedding" />. A server that answers every request after the client has given up has high throughput and zero goodput.
+
+**Bandwidth** is the capacity of a link, the most it could carry. Throughput is what you actually get, and it is often far less, as the section on the bandwidth-delay product shows.
+
+<Compare title="Latency vs throughput vs bandwidth vs goodput">
+
+|                     | Latency                                                    | Throughput                                               | Bandwidth                       | Goodput                                   |
+| ------------------- | ---------------------------------------------------------- | -------------------------------------------------------- | ------------------------------- | ----------------------------------------- |
+| Question it answers | How long did this request take?                            | How many requests finished per second?                   | How much could this link carry? | How many finished in time to be useful?   |
+| Unit                | Milliseconds, as a distribution                            | Requests, messages or bytes per second                   | Bits per second                 | Same as throughput                        |
+| Improved by         | Less distance, fewer round trips, less work, less queueing | More parallelism, batching, efficiency                   | Buying a bigger link            | Shedding load you cannot serve in time    |
+| Misleading when     | Reported as an average                                     | Measured past saturation, where it includes useless work | Mistaken for what you get       | Rarely: it is the number users care about |
+
+</Compare>
+
+### Little’s Law ties them together
+
+“The average number of items in a queuing system, denoted L, equals the average arrival rate of items to the system, λ, multiplied by the average waiting time of an item in the system, W. Thus, L = λW” <Cite id="little-2011" />. It holds “under remarkable general conditions” <Cite id="little-2011" />: it is about long-run averages, and it needs a stable system, one where arrivals do not keep outrunning service.
+
+<Illustrative block>
+
+A service receives 2,000 requests per second and each spends 50 ms inside it. On average 2,000 × 0.05 = **100 requests are in flight**: 100 threads, connections or event-loop slots busy at once. If a dependency slows down and the time in the system rises to 500 ms at the same arrival rate, you need **1,000** in flight. A pool sized at 100 runs out, and the queue for it grows.
+
+</Illustrative>
+
+This is the link between latency and throughput that bites in production. A server’s concurrency limit (threads, connections, memory) caps its throughput at limit ÷ latency. When latency rises, the same server serves fewer requests per second, which is how a slow dependency becomes an outage for its callers (Lesson 1’s pool exhaustion).
+
+### Queues: why latency climbs before 100%
+
+Every server has a queue in front of it, even if only in the network stack. When requests arrive faster than they are served for a while, they wait. Google’s SRE book is blunt: “many systems degrade in performance before they achieve 100% utilization, so having a utilization target is essential” <Cite id="sre-monitoring" />. When there is not enough capacity, “the server will saturate its queues. This means that latency increases (the requests are queued for longer amounts of time) and the queue uses more memory” <Cite id="sre-cascading" />.
+
+<Illustrative block>
+
+In the simplest queueing model (one server, random arrivals, random service times), the average time in the system is the service time ÷ (1 − utilisation) <Verify note="Standard M/M/1 result from queueing theory; no primary source collected for this lesson.">for that model</Verify>. With a 10 ms service time:
+
+| Utilisation | Average time in the system |
+| ----------- | -------------------------- |
+| 50%         | 20 ms                      |
+| 70%         | 33 ms                      |
+| 80%         | 50 ms                      |
+| 90%         | 100 ms                     |
+| 95%         | 200 ms                     |
+| 99%         | 1,000 ms                   |
+
+Going from 50% to 90% busy multiplies latency by 5; the last few percent multiply it again.
+
+</Illustrative>
+
+Real systems are not that model, and their curves differ, but the direction matches Google’s experience that performance degrades before 100% utilisation <Cite id="sre-monitoring" />. Two consequences:
+
+- **Run with headroom.** Pick a utilisation target well below 100% for the resource that saturates first, and scale before you reach it.
+- **Alert on latency, not only on utilisation.** “Latency increases are often a leading indicator of saturation”, and the 99th percentile over a short window, such as a minute, gives “a very early signal” <Cite id="sre-monitoring" />.
+
+### Percentiles, not averages
+
+“Averaging request latencies may seem attractive, but obscures an important detail: it’s entirely possible for most of the requests to be fast, but for a long tail of requests to be much, much slower” <Cite id="sre-slo" />. Use percentiles: “a high-order percentile, such as the 99th or 99.9th, shows you a plausible worst-case value, while using the 50th percentile (also known as the median) emphasizes the typical case” <Cite id="sre-slo" />. A 99th percentile (p99) of 800 ms means 1 request in 100 takes at least 800 ms. Percentiles do not average: the mean of two servers’ p99s is not the p99 of their combined traffic, so aggregate the raw distributions (histograms), not the summaries.
+
+**Fan-out makes the tail everyone’s problem.** Take a server that “typically responds in 10ms” but is slow, one second, for 1 request in 100. “If a user request must collect responses from 100 such servers in parallel, then 63% of user requests will take more than one second” <Cite id="tail-at-scale" />. The arithmetic is 1 − 0.99¹⁰⁰ ≈ 63%. At 10 servers it is about 10%; at 50, about 40%. As the SRE book puts it, “the 99th percentile of one backend can easily become the median response of your frontend” <Cite id="sre-monitoring" />.
+
+You cannot remove every source of slowness, so the paper suggests working around it:
+
+- **Hedged requests.** Send the request to one replica; if no answer arrives within a short delay, send it to a second and use whichever answers first. Waiting before the second copy “limits the additional load to approximately 5% while substantially shortening the tail latency” <Cite id="tail-at-scale" />. In one of Google’s examples, hedging reduced tail latency for retrieving 1,000 values “from 1,800ms to 74ms while sending just 2% more requests” <Cite id="tail-at-scale" />.
+- **Tied requests.** Send to two servers at once, each “tagged with the identity of the other server”; whichever starts first tells the other to cancel <Cite id="tail-at-scale" />. That avoids duplicate work while still skipping a busy queue.
+
+Only hedge requests that are safe to send twice, such as reads, or writes with an idempotency key (Lesson 1).
+
+<Compare title="Average vs median (p50) vs p99">
+
+|                                   | Average                   | Median (p50)          | p99                                            |
+| --------------------------------- | ------------------------- | --------------------- | ---------------------------------------------- |
+| Tells you                         | Total time ÷ requests     | The typical request   | The slow requests, a plausible worst case      |
+| Moved by a few very slow requests | Yes, but they get diluted | No                    | Yes: this is where they show                   |
+| Can be combined across servers    | Yes (weighted)            | No                    | No: merge the histograms instead               |
+| Use for                           | Capacity and cost         | Day-to-day experience | Objectives, alerts, and anything that fans out |
+
+</Compare>
+
+### Batching: trading latency for throughput
+
+Sending many small messages costs more per message than sending a few large ones: each carries its own headers, system calls and acknowledgements. Batching waits a moment to collect more work, then sends it together. You get more throughput, and each item may wait longer.
+
+- **Nagle’s algorithm in TCP** holds back small segments while earlier data is unacknowledged, to coalesce them. Hosts “SHOULD implement the Nagle Algorithm”, and there “MUST be a way for an application to disable” it per connection <Cite id="rfc1122" /> <Cite id="rfc9293" />. Combined with delayed acknowledgements, it “can result in poor application performance” for request-response traffic, and “many applications simply disable Nagle” with a socket option <Cite id="rfc9293" />.
+- **Kafka producers** wait up to `linger.ms` to fill a batch of up to `batch.size` bytes. Setting `linger.ms=50` reduces the number of requests but “would add up to 50ms of latency to records sent in the absence of load” <Cite id="kafka-producer" />. Kafka 4.0 changed the default from 0 to 5 ms because larger batches “typically result in similar or lower producer latency despite the increased linger” <Cite id="kafka-producer" />: under load, batching can lower latency too, because fewer, larger requests queue less.
+
+<Compare title="Send immediately vs batch">
+
+|                      | Send each item immediately                                                | Batch (wait up to N ms or until full)    |
+| -------------------- | ------------------------------------------------------------------------- | ---------------------------------------- |
+| Latency at low load  | Lowest                                                                    | Up to N ms more                          |
+| Throughput           | Lower: per-item overhead dominates                                        | Higher: overhead shared across the batch |
+| Latency at high load | Can rise, as many small requests queue                                    | Often similar or lower                   |
+| Use for              | Interactive traffic: keystrokes, game input, small request-response calls | Logs, metrics, events, bulk writes       |
+
+</Compare>
+
+### Bandwidth is not throughput
+
+A TCP sender can only have a window’s worth of unacknowledged data in flight, so one connection carries at most `window × 8 ÷ RTT` bits per second <Cite id="rfc6349" />. The amount of data needed to keep a link full is the **bandwidth-delay product**: the link’s capacity times its round-trip time <Cite id="rfc6349" />. Without window scaling, the largest window is 64 KiB, so on paths where that product is larger, the window, not the link, caps throughput <Cite id="rfc7323" />.
+
+<Illustrative block>
+
+With a 64 KiB window and a 100 ms round trip, one connection carries at most 65,536 × 8 ÷ 0.1 ≈ **5.2 Mbit/s**, whether the link is 10 Mbit/s or 10 Gbit/s. Filling 1 Gbit/s at 100 ms needs about 12.5 megabytes in flight.
+
+</Illustrative>
+
+Modern stacks scale the window, but the lesson stands: on long paths, latency limits throughput. That is one more reason to serve from close to users (Lesson 1).
+
+### Numbers to keep in your head
+
+In 2009 Jeff Dean put a slide called “Numbers Everyone Should Know” in a talk <Cite id="dean-2009" />. The hardware has changed, but the orders of magnitude still guide design:
+
+| Operation (2009 figures)                           | Time   |
+| -------------------------------------------------- | ------ |
+| Main memory reference                              | 100 ns |
+| Read 1 megabyte sequentially from memory           | 250 µs |
+| Round trip within the same data centre             | 500 µs |
+| Disk seek                                          | 10 ms  |
+| Read 1 megabyte sequentially from disk             | 20 ms  |
+| Packet from California to the Netherlands and back | 150 ms |
+
+A memory reference is thousands of times faster than a round trip inside the same data centre, which is hundreds of times faster than a round trip across an ocean. That is why caching pays, why chatty services hurt, and why a cross-ocean call in a request path costs more than almost any code.
+
+### Estimating on the back of an envelope
+
+In an interview or an early design review you rarely have measurements. Turn users into requests per second, then use Little’s Law to turn requests per second into concurrency.
+
+<Illustrative block>
+
+Ten million people use the product each day and each makes 20 requests: 200 million requests a day. A day has 86,400 seconds, so that is about **2,300 requests per second** on average. Traffic is not flat, so assume a peak of three times the average: about **7,000 per second**. At 50 ms each, Little’s Law gives 7,000 × 0.05 = **350 requests in flight** at peak. If one server comfortably handles 50 at once, you need at least 7, plus spares for failures and deploys.
+
+</Illustrative>
+
+Round hard, write every assumption down (the peak ratio above is a guess to check against real traffic), keep units in every line, and sanity-check the result against the numbers you know.
+
+### Measuring it honestly
+
+Most load generators send the next request only after the previous one returns. When the server stalls, they stop sending, so the stall barely appears in the results. Gil Tene calls this **coordinated omission**: “high latency responses result in the load generator coordinating with the server to avoid measurement during high latency periods” <Cite id="wrk2" />. His wrk2 tool instead measures latency “from the time the transmission _should_ have occurred according to the constant throughput configured for the run” <Cite id="wrk2" />.
+
+- Load test at a **fixed request rate**, not a fixed number of looping clients, and measure from when each request should have been sent.
+- Watch the four golden signals: “latency, traffic, errors, and saturation” <Cite id="sre-monitoring" />.
+- Record histograms, and report p50, p99 and p99.9 per minute, not daily averages.
+
+### Failure modes
+
+- **Slow network, saturated servers, wrong scaling signal.** On 4 January 2021, an overloaded network gateway at Slack’s cloud provider caused widespread packet loss. “The increased packet loss led to much higher latency for calls from the web tier to its backends, which saturated system resources in our web tier” <Cite id="slack-2021" />. The web tier scaled on CPU and on busy worker threads; threads spent their time waiting rather than computing, which skewed the signals, and the provisioning service that should have added servers was itself slowed by the same network <Cite id="slack-2021" />.
+- **Latency turns into retries, retries into more latency.** On 7 December 2021, an automated scaling activity in an Amazon Web Services region caused “a large surge of connection activity” that overwhelmed network devices. “These delays increased latency and errors for services communicating between these networks, resulting in even more connection attempts and retries.” The congestion also cut off the monitoring the operators needed <Cite id="aws-2021-12" />.
+- **A pool sized for good days.** Little’s Law says in-flight work grows with latency. A dependency that slows down tenfold needs ten times the concurrency, so the caller’s pools and queues fill and it fails too <Cite id="sre-cascading" />.
+- **Work done for nobody.** Requests queue in buffers so long that “by the time the server reads the requests from its buffers, the client has already timed out” <Cite id="aws-load-shedding" />. Throughput looks healthy; goodput is zero.
+- **An average that hides a regression.** A change that makes 2% of requests ten times slower raises the mean by about 18% but multiplies the p99 by ten. Alert on percentiles <Cite id="sre-slo" />.
+- **Small writes stalled by Nagle.** Request-response protocols that write a request in pieces can wait on delayed acknowledgements; disable Nagle for interactive traffic <Cite id="rfc9293" />.
+
+### When not to use it
+
+- **Batching on interactive paths.** Keystrokes, game input and small request-response calls need each item sent now <Cite id="rfc1122" />.
+- **Hedging requests that change state.** A duplicate charge is worse than a slow one. Hedge reads, or writes protected by an idempotency key.
+- **Throughput as a target near saturation.** Many systems degrade before they reach 100% utilisation, so running at the limit costs latency and leaves no headroom <Cite id="sre-monitoring" />. Shed or reject excess load early instead <Cite id="aws-load-shedding" />.
+- **Averages in objectives or alerts.** Use percentiles <Cite id="sre-slo" />.
+- **Little’s Law on a system that is falling behind.** It describes long-run averages of a stable system <Cite id="little-2011" />. When arrivals outrun service, the queue just keeps growing.
+
+## Production scenario
+
+<Hypothetical />
+
+A marketplace’s search page queries its index in parallel and waits for every shard before rendering. Last quarter the index grew from 10 shards to 50. Since then, the page feels slow, yet the shard dashboard shows an average latency of about 19 ms, the same as before.
+
+<Illustrative block>
+
+Each shard answers in about 15 ms, but 1 request in 100 takes 400 ms, during compactions and other background work. The average is 0.99 × 15 + 0.01 × 400 ≈ 19 ms. With 10 shards, about 10% of searches wait for at least one slow shard. With 50, about 40% do: four searches in ten now take at least 400 ms.
+
+</Illustrative>
+
+```mermaid
+flowchart LR
+  U[Search request] --> A[Aggregator]
+  A --> S1[Shard 1: 15 ms]
+  A --> S2[Shard 2: 15 ms]
+  A --> S3[Shard 3: 400 ms]
+  A --> S4[Shards 4 to 50: 15 ms]
+  S1 --> R[Results after the slowest shard: 400 ms]
+  S2 --> R
+  S3 --> R
+  S4 --> R
+```
+
+Nothing got slower per shard. The fan-out grew, and the dashboard averaged away the tail. The fix, in order:
+
+1. **Measure what users get.** Add page-level latency percentiles per minute, and per-shard p99 and p99.9 from histograms. The averages were answering the wrong question <Cite id="sre-slo" />.
+2. **Hedge the reads.** If a shard has not answered within 50 ms, well above its usual 15 ms, send the same query to a replica and take the first answer. Only the 1% of calls that stall get a second copy, so the extra load is about 1%, and a stall now costs about 65 ms instead of 400 ms, unless the replica stalls too <Cite id="tail-at-scale" />.
+3. **Bound the wait.** Give each shard call a deadline and render partial results if one is late; for search, a page missing one shard’s results beats a slow page.
+4. **Remove the cause.** Find what makes shards slow 1% of the time, such as compactions or garbage-collection pauses, and schedule or throttle it.
+5. **Check before you grow fan-out.** Before the next re-shard, work out 1 − (1 − slow fraction)<sup>shards</sup> and decide whether the tail is acceptable.

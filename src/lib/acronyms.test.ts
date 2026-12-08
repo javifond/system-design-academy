@@ -45,3 +45,8 @@ describe('findTerms', () => {
     expect(tokens('HTTP/2')).toEqual([{ token: 'HTTP', id: 'http' }]);
   });
 });
+
+test('RFC requirement keywords quoted verbatim are not acronyms', () => {
+  const index = buildTermIndex([]);
+  expect(findTerms('Clients MUST NOT and SHOULD, MAY, SHALL, REQUIRED, RECOMMENDED, OPTIONAL', index)).toEqual([]);
+});

@@ -14,7 +14,9 @@ test('returns copied when the clipboard write succeeds', async () => {
 });
 
 test('returns manual when the clipboard write is rejected', async () => {
-  const clipboard = { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) };
+  const clipboard = {
+    writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')),
+  };
   await expect(copyText('hello', clipboard)).resolves.toBe('manual');
 });
 

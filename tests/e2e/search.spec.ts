@@ -30,7 +30,9 @@ test('a missing search index shows how to build it', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => document.querySelector('[data-search-ready]') !== null);
   await page.keyboard.press('Control+K');
-  await expect(page.getByRole('dialog', { name: 'Search' })).toContainText('Search index not built yet. Run pnpm build.');
+  await expect(page.getByRole('dialog', { name: 'Search' })).toContainText(
+    'Search index not built yet. Run pnpm build.',
+  );
 });
 
 test.describe('on a touch-size screen', () => {

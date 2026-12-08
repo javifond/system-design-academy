@@ -96,6 +96,17 @@ export const FlashcardSchema = z.object({
   kind: z.enum(['concept', 'number', 'trade-off']),
 });
 
+export const PlanTaskSchema = z.object({
+  id: z.string().regex(/^w[1-6]-[a-z0-9-]+$/),
+  week: z.number().int().min(1).max(6),
+  /** Day of the week, 1–7; lessons take the first days. */
+  day: z.number().int().min(1).max(7),
+  /** Markdown, rendered at build. */
+  title: z.string().min(1),
+  /** Site path the task links to. */
+  path: z.string().startsWith('/'),
+});
+
 export type Source = z.infer<typeof SourceSchema>;
 export type CheatsheetNumber = z.infer<typeof CheatsheetNumberSchema>;
 export type LessonFrontmatter = z.infer<typeof LessonFrontmatterSchema>;
@@ -105,3 +116,4 @@ export type QuizOption = z.infer<typeof QuizOptionSchema>;
 export type RubricItem = z.infer<typeof RubricItemSchema>;
 export type Quiz = z.infer<typeof QuizSchema>;
 export type Flashcard = z.infer<typeof FlashcardSchema>;
+export type PlanTask = z.infer<typeof PlanTaskSchema>;

@@ -10,7 +10,10 @@ test('unparseable JSON yields the default state flagged corrupt', () => {
 });
 
 test('unknown version yields the default state flagged corrupt', () => {
-  expect(parseStored(JSON.stringify({ version: 99 }))).toEqual({ state: defaultState(), corrupt: true });
+  expect(parseStored(JSON.stringify({ version: 99 }))).toEqual({
+    state: defaultState(),
+    corrupt: true,
+  });
 });
 
 test('a valid state round-trips', () => {
@@ -31,6 +34,8 @@ test('migrate rejects a wrong shape with ImportError naming the path', () => {
 
 test('migrate explains when a file is not a progress export at all', () => {
   for (const input of [{}, { name: 'package' }, [], 'text', null]) {
-    expect(() => migrate(input)).toThrow("This file isn't a System Design Academy progress export.");
+    expect(() => migrate(input)).toThrow(
+      "This file isn't a System Design Academy progress export.",
+    );
   }
 });

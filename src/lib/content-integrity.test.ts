@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import type { Flashcard, GlossaryEntry, LessonFrontmatter, Quiz } from '../data/schemas';
 import { GLOSSARY } from '../data/glossary';
-import { checkCurriculumAcronyms, checkIntegrity, countVerifyMarkers, type IntegrityInput } from './content-integrity';
+import {
+  checkCurriculumAcronyms,
+  checkIntegrity,
+  countVerifyMarkers,
+  type IntegrityInput,
+} from './content-integrity';
 import { TEST_QUIZ } from './test-quiz';
 
 const L1 = 'client-server-request-lifecycle';
@@ -13,20 +18,58 @@ const frontmatter: LessonFrontmatter = {
   minutes: 30,
   cheatsheet: { bullets: ['a', 'b', 'c'], sayAloud: 'x' },
   numbers: [],
-  sources: [{ id: 'rfc9110', title: 'HTTP Semantics', url: 'https://www.rfc-editor.org/rfc/rfc9110', publisher: 'IETF', kind: 'rfc' }],
+  sources: [
+    {
+      id: 'rfc9110',
+      title: 'HTTP Semantics',
+      url: 'https://www.rfc-editor.org/rfc/rfc9110',
+      publisher: 'IETF',
+      kind: 'rfc',
+    },
+  ],
   widgets: [],
   related: [L2],
 };
 
-const dnsEntry: GlossaryEntry = { id: 'dns', term: 'DNS', expansion: 'Domain Name System', short: 'Names to addresses.', definition: 'd', lesson: 'dns', aliases: [], seeAlso: [] };
-const tcpEntry: GlossaryEntry = { id: 'tcp', term: 'TCP', short: 'Reliable transport.', definition: 'd', lesson: L1, aliases: [], seeAlso: [] };
+const dnsEntry: GlossaryEntry = {
+  id: 'dns',
+  term: 'DNS',
+  expansion: 'Domain Name System',
+  short: 'Names to addresses.',
+  definition: 'd',
+  lesson: 'dns',
+  aliases: [],
+  seeAlso: [],
+};
+const tcpEntry: GlossaryEntry = {
+  id: 'tcp',
+  term: 'TCP',
+  short: 'Reliable transport.',
+  definition: 'd',
+  lesson: L1,
+  aliases: [],
+  seeAlso: [],
+};
 const glossary: GlossaryEntry[] = [dnsEntry, tcpEntry];
 
-const card = (id: string, lesson = L1): Flashcard => ({ id, lesson, front: 'Front about DNS', back: 'Back', kind: 'concept' });
+const card = (id: string, lesson = L1): Flashcard => ({
+  id,
+  lesson,
+  front: 'Front about DNS',
+  back: 'Back',
+  kind: 'concept',
+});
 
 function valid(): IntegrityInput {
   return {
-    lessons: [{ id: L1, fileNumber: 1, data: structuredClone(frontmatter), body: 'Text <Cite id="rfc9110" /> and <Term id="tcp">TCP</Term>.' }],
+    lessons: [
+      {
+        id: L1,
+        fileNumber: 1,
+        data: structuredClone(frontmatter),
+        body: 'Text <Cite id="rfc9110" /> and <Term id="tcp">TCP</Term>.',
+      },
+    ],
     quizzes: { [L1]: { ...structuredClone(TEST_QUIZ), lesson: L1 } },
     flashcards: { [L1]: [card('c1')] },
     glossary: structuredClone(glossary),
@@ -52,7 +95,12 @@ describe('checkIntegrity', () => {
 
   test('lesson must be in the curriculum', () => {
     const input = valid();
-    input.lessons.push({ id: 'made-up', fileNumber: 2, data: structuredClone(frontmatter), body: '' });
+    input.lessons.push({
+      id: 'made-up',
+      fileNumber: 2,
+      data: structuredClone(frontmatter),
+      body: '',
+    });
     input.quizzes['made-up'] = { ...TEST_QUIZ, lesson: 'made-up' };
     input.flashcards['made-up'] = [card('c9', 'made-up')];
     expectOneError(input, /"made-up" is not in the curriculum/);
@@ -137,8 +185,20 @@ describe('checkIntegrity', () => {
     const cases: [string, (input: IntegrityInput) => void][] = [
       ['summary', (i) => (firstLesson(i).data.summary = 'About ZZQ.')],
       ['milestone', (i) => (firstLesson(i).data.milestone = 'Explain ZZQ.')],
-      ['numbers', (i) => (firstLesson(i).data.numbers = [{ label: 'ZZQ handshake', value: '1', illustrative: true }])],
-      ['numbers', (i) => (firstLesson(i).data.numbers = [{ label: 'Handshake', value: '1 ZZQ', illustrative: true }])],
+      [
+        'numbers',
+        (i) =>
+          (firstLesson(i).data.numbers = [
+            { label: 'ZZQ handshake', value: '1', illustrative: true },
+          ]),
+      ],
+      [
+        'numbers',
+        (i) =>
+          (firstLesson(i).data.numbers = [
+            { label: 'Handshake', value: '1 ZZQ', illustrative: true },
+          ]),
+      ],
     ];
     for (const [field, breakIt] of cases) {
       const input = valid();
@@ -158,6 +218,12 @@ describe('checkIntegrity', () => {
     input.flashcards[L1] = [{ ...card('c1'), back: 'About ZZQ' }];
     expectOneError(input, /Flashcard "c1": unknown acronym "ZZQ"/);
   });
+
+  test('flashcard text inside inline code is not checked, as the Markdown pipeline skips it', () => {
+    const input = valid();
+    input.flashcards[L1] = [{ ...card('c1'), back: 'The `ZZQ` record, and `ZZR` too' }];
+    expect(checkIntegrity(input)).toEqual([]);
+  });
 });
 
 test('countVerifyMarkers counts Verify components', () => {
@@ -171,6 +237,8 @@ describe('checkCurriculumAcronyms', () => {
   });
 
   test('reports the title and the unknown acronym', () => {
-    expect(checkCurriculumAcronyms([])).toContainEqual(expect.stringMatching(/Lesson 3 title "DNS": unknown acronym "DNS"/));
+    expect(checkCurriculumAcronyms([])).toContainEqual(
+      expect.stringMatching(/Lesson 3 title "DNS": unknown acronym "DNS"/),
+    );
   });
 });

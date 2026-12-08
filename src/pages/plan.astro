@@ -1,8 +1,73 @@
 ---
-import Placeholder from '../components/pages/Placeholder.astro';
+import BaseLayout from '../components/layout/BaseLayout.astro';
+import { WEEKS, lessonBySlug } from '../data/curriculum';
+import { PLAN_TASKS, PLAN_WEEKS } from '../data/plan';
+import PlanChecklist, { type PlanWeekProps } from '../islands/plan/PlanChecklist';
+import { renderMarkdown } from '../lib/markdown';
+import { href } from '../lib/url';
+import { isWritten } from '../lib/written-lessons';
+
+const LINK_LABEL: Record<string, string> = {
+  '/flashcards': 'Flashcards',
+  '/cheatsheet': 'Cheat sheet',
+  '/mock': 'Mock interviews',
+};
+
+const weeks: PlanWeekProps[] = await Promise.all(
+  PLAN_WEEKS.map(async (week) => ({
+    number: week.number,
+    title: WEEKS.find((w) => w.number === week.number)?.title ?? '',
+    items: await Promise.all(
+      week.items.map(async (item) => {
+        if (item.kind === 'lesson') {
+          const lesson = lessonBySlug(item.id);
+          const text = `Lesson ${String(lesson?.number)}: ${lesson?.title ?? item.id}`;
+          return {
+            ...item,
+            html: await renderMarkdown(text, {
+              source: `plan/${item.id}`,
+              inline: true,
+              tooltips: false,
+            }),
+            href: isWritten(item.id) ? href(`/lessons/${item.id}`) : undefined,
+            linkLabel: undefined,
+          };
+        }
+        const task = PLAN_TASKS.find((t) => t.id === item.id);
+        const lessonPath = task?.path.startsWith('/lessons/')
+          ? lessonBySlug(task.path.slice('/lessons/'.length))
+          : undefined;
+        return {
+          ...item,
+          html: await renderMarkdown(task?.title ?? item.id, {
+            source: `plan/${item.id}`,
+            inline: true,
+            // Rows are links and checkbox labels: a focusable tooltip inside would tick the box.
+            tooltips: false,
+          }),
+          href: task ? href(task.path) : undefined,
+          linkLabel: lessonPath
+            ? `Lesson ${String(lessonPath.number)}`
+            : LINK_LABEL[task?.path ?? ''],
+        };
+      }),
+    ),
+  })),
+);
 ---
 
-<Placeholder
+<BaseLayout
   title="Six-week plan"
-  arrives="A day-by-day checklist for the six weeks, with your start date, arrives with Week 1, in the next phase."
-/>
+  description="A six-week checklist with a day for every lesson and practice task."
+>
+  <div class="mx-auto grid max-w-[48rem] gap-6">
+    <header class="grid gap-2">
+      <h1 class="text-3xl font-semibold tracking-tight">Six-week plan</h1>
+      <p class="font-serif text-lg text-muted">
+        One lesson a day on weekdays, practice at the end of each week. Lessons tick themselves when
+        you submit their quiz; tick practice tasks yourself.
+      </p>
+    </header>
+    <PlanChecklist client:load weeks={weeks} />
+  </div>
+</BaseLayout>

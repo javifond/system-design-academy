@@ -1,0 +1,269 @@
+---
+summary: SLIs, SLOs and SLAs, nines turned into downtime, and why dependencies multiply while redundancy only helps when failures are independent.
+milestone: Turn an availability target into a downtime budget, compute a system’s availability from its parts, and explain why that number is a best case.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'SLI: what you measure. SLO: your target for it. SLA: a contract with consequences if you miss. Error budget = 100% − SLO: spend it on change, slow down when it runs out.'
+    - 'Downtime a year: 99.9% ≈ 8 h 46 min, 99.99% ≈ 53 min, 99.999% ≈ 5 min. Each extra nine allows a tenth of the downtime and costs more to reach.'
+    - 'Hard dependencies in series multiply: three 99.99% services give 99.97%. Independent replicas fail together only by chance: two 99.9% replicas give 99.9999%.'
+    - 'Both formulas assume independent failures. Shared regions, dependencies, deploys and configuration break that, so the result is a best case. An SLA credit is a share of your bill, not of your losses.'
+  sayAloud: 'I start from the SLO users actually need and turn it into minutes of error budget. Then I check the request path can meet it: dependencies multiply, and I only count redundancy if the copies share nothing important. A vendor’s SLA is a refund policy, not my availability.'
+numbers:
+  - label: Downtime a year at 99.9% / 99.99% / 99.999% (365-day year)
+    value: '8 h 46 min / 52 min 34 s / 5 min 15 s'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Error budget for a 99.9% SLO over 30 days
+    value: '43.2 minutes'
+    illustrative: false
+    sourceId: sre-workbook-slos
+  - label: Three hard dependencies at 99.99% each
+    value: '99.97%'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Two independent replicas at 99.9% each
+    value: '99.9999%'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Availability from failure and repair times
+    value: 'MTBF ÷ (MTBF + MTTR); 150 days and 1 hour give 99.97%'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Page when a 99.9% SLO burns this much budget in 1 hour (burn rate 14.4)
+    value: '2%'
+    illustrative: false
+    sourceId: sre-workbook-alerting
+  - label: Amazon’s compute SLA, multi-zone in one region / single instance (May 2022)
+    value: '99.99% / 99.5% monthly uptime'
+    illustrative: false
+    sourceId: aws-compute-sla
+  - label: Service credit under that SLA, region level
+    value: '10% of the monthly bill below 99.99%, 30% below 99.0%, 100% below 95.0%'
+    illustrative: false
+    sourceId: aws-compute-sla
+sources:
+  - id: sre-slo
+    title: 'Service Level Objectives (Site Reliability Engineering, chapter 4)'
+    url: https://sre.google/sre-book/service-level-objectives/
+    publisher: Google
+    kind: official-docs
+  - id: sre-risk
+    title: 'Embracing Risk (Site Reliability Engineering, chapter 3)'
+    url: https://sre.google/sre-book/embracing-risk/
+    publisher: Google
+    kind: official-docs
+  - id: sre-intro
+    title: 'Introduction (Site Reliability Engineering)'
+    url: https://sre.google/sre-book/introduction/
+    publisher: Google
+    kind: official-docs
+  - id: sre-workbook-slos
+    title: 'Implementing SLOs (The Site Reliability Workbook)'
+    url: https://sre.google/workbook/implementing-slos/
+    publisher: Google
+    kind: official-docs
+  - id: sre-workbook-alerting
+    title: 'Alerting on SLOs (The Site Reliability Workbook)'
+    url: https://sre.google/workbook/alerting-on-slos/
+    publisher: Google
+    kind: official-docs
+  - id: aws-availability
+    title: 'Availability (AWS Well-Architected Framework, Reliability Pillar; marked for historical reference)'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-beyond
+    title: 'Availability and Beyond: Distributed system availability'
+    url: https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/distributed-system-availability.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-az
+    title: 'Availability Zones (AWS Fault Isolation Boundaries)'
+    url: https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-compute-sla
+    title: 'Amazon Compute Service Level Agreement (last updated 25 May 2022)'
+    url: https://aws.amazon.com/compute/sla/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-dynamodb-2025
+    title: 'Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region'
+    url: https://aws.amazon.com/message/101925/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: aws-kinesis-2020
+    title: 'Summary of the Amazon Kinesis Event in the Northern Virginia (US-EAST-1) Region'
+    url: https://aws.amazon.com/message/11201/
+    publisher: Amazon Web Services
+    kind: eng-blog
+widgets:
+  - availability-calculator
+related:
+  - latency-vs-throughput
+  - availability-patterns
+  - resiliency-circuit-breakers
+---
+
+import AvailabilityCalculator from '../../widgets/availability-calculator/AvailabilityCalculator';
+
+## Real-life simile
+
+Think of getting to work by train.
+
+| On the way to work                                                          | In a system                 | What it teaches you                                                             |
+| --------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| “A train counts as on time if it arrives within 5 minutes of the timetable” | SLI                         | Decide exactly what counts as good before you count it                          |
+| “95% of trains on time this month”                                          | SLO                         | A target, set below 100% on purpose                                             |
+| Part of your ticket refunded if punctuality falls below 90%                 | SLA                         | A promise with consequences, sized to the ticket, not to the meeting you missed |
+| A journey with three connections, every one of which must run               | Hard dependencies in series | Each connection adds a chance of failure, so the chances multiply               |
+| Two different routes to the office                                          | Redundancy                  | You are late only if both fail at once                                          |
+| Both routes cross the same bridge                                           | Correlated failure          | Two routes on paper, one point of failure in practice                           |
+| Engineering works allowed on a few weekends a year                          | Error budget                | Planned unreliability you spend on improvements                                 |
+
+Keep two ideas from the simile. First, the refund is not your loss: a train company that pays back a ticket has not paid for your missed interview. Second, redundancy is only as good as what the two routes do not share.
+
+## Deep dive
+
+### SLI, SLO, SLA
+
+Google’s SRE book separates three terms that people often blur <Cite id="sre-slo" />:
+
+- An **SLI** is “a carefully defined quantitative measure of some aspect of the level of service that is provided”: the share of requests that succeed, or the share answered within 300 ms.
+- An **SLO** is “a target value or range of values for a service level that is measured by an SLI”: 99.9% of requests succeed over 30 days.
+- An **SLA** is “an explicit or implicit contract with your users that includes consequences of meeting (or missing) the SLOs they contain”. The consequences are usually financial, a rebate or a penalty. The test: “if there is no explicit consequence, then you are almost certainly looking at an SLO”.
+
+An SLO matters even with no contract behind it. Without one, “users often develop their own beliefs about desired performance”, which may not match yours <Cite id="sre-slo" />. Set your internal SLO tighter than any SLA you sign, so you notice trouble before it costs money.
+
+<Compare title="SLI vs SLO vs SLA">
+
+|                  | SLI                                     | SLO                                  | SLA                                                 |
+| ---------------- | --------------------------------------- | ------------------------------------ | --------------------------------------------------- |
+| What it is       | A measurement                           | A target for a measurement           | A contract built on targets                         |
+| Example          | Share of checkout requests that succeed | 99.9% succeed over a rolling 30 days | Below 99.5% a month, the customer gets a 10% credit |
+| Who owns it      | Engineering                             | Engineering with product             | Legal and sales, with engineering                   |
+| When you miss it | Nothing: it is just a number            | The team changes priorities          | You pay                                             |
+| Typical level    | Not applicable                          | Tighter than the SLA                 | Looser than the SLO, so misses are rare             |
+
+</Compare>
+
+### Measuring availability
+
+There are two common definitions <Cite id="sre-risk" /> <Cite id="aws-availability" />:
+
+- **Time-based:** the share of time the service is up, uptime ÷ (uptime + downtime). Simple, but “up” is hard to define for a service that is half broken.
+- **Request-based:** the share of valid requests that succeed. At 2.5 million requests a day, a 99.99% target allows 250 failures <Cite id="sre-risk" />. Periods with no requests count as fully available <Cite id="aws-availability" />.
+
+<Compare title="Time-based vs request-based availability">
+
+|                 | Time-based                                          | Request-based                                                      |
+| --------------- | --------------------------------------------------- | ------------------------------------------------------------------ |
+| Formula         | Uptime ÷ (uptime + downtime)                        | Successful requests ÷ valid requests                               |
+| Partial outages | Hard: is 10% of requests failing “down”?            | Counted exactly                                                    |
+| Quiet periods   | Count fully                                         | Count little: an outage at 4 am costs less budget than one at noon |
+| Good for        | Contracts, components with a clear up or down state | User-facing services with steady traffic                           |
+
+</Compare>
+
+Another way to estimate it is from how often things break and how fast you fix them: availability ≈ MTBF ÷ (MTBF + MTTR). With a failure every 150 days and an hour to repair, that is 99.97% <Cite id="aws-availability" />. Both are averages, and for a distributed system any forward-looking figure “will always be derived from some type of prediction or forecast”, which is “not a guarantee of uptime or downtime” <Cite id="aws-beyond" />. The formula does say where to push: halving repair time buys as much as doubling the time between failures, and repair time is usually easier to cut.
+
+### Nines into downtime
+
+Each nine cuts the allowed downtime by ten:
+
+| Availability | Downtime a year | Downtime a month (365/12 days) |
+| ------------ | --------------- | ------------------------------ |
+| 99%          | 3 d 16 h        | 7 h 18 min                     |
+| 99.9%        | 8 h 46 min      | 43 min 48 s                    |
+| 99.95%       | 4 h 23 min      | 21 min 54 s                    |
+| 99.99%       | 52 min 34 s     | 4 min 23 s                     |
+| 99.999%      | 5 min 15 s      | 26 s                           |
+
+Amazon’s guidance gives typical uses for each level: 99% for batch and data jobs, 99.9% for internal tools, 99.95% for online commerce and point of sale, 99.99% for video delivery and broadcast, and 99.999% for cash machine transactions and telecommunications (its table rounds the downtimes down) <Cite id="aws-availability" />. Look at the last rows: at 99.99%, one bad deploy that takes 10 minutes to roll back uses more than two months of budget. At 99.999% there is no time for a person to notice and fix a failure: detection and recovery must be automatic. And higher availability “typically results in increased cost” <Cite id="aws-availability" />.
+
+That is why “100% is the wrong reliability target for basically everything” <Cite id="sre-intro" />. The right target is the level your users need, not the highest you can buy.
+
+### Error budgets
+
+The error budget is “100% minus the SLO” <Cite id="sre-workbook-slos" />. A 99.9% SLO over 30 days allows 43.2 minutes of full outage, or 0.1% of requests failing. The budget turns an argument (ship faster or be more careful?) into a measurement: while there is budget left, release; when it runs out, slow down <Cite id="sre-risk" />.
+
+A budget only works with a policy agreed in advance, saying “what to do when your service runs out of budget” <Cite id="sre-workbook-slos" />. The Workbook’s examples: the team gives top priority to reliability bugs, works only on reliability until the service is back within its SLO, or freezes certain changes <Cite id="sre-workbook-slos" />.
+
+**Alert on how fast you spend it.** “Burn rate is how fast, relative to the SLO, the service consumes the error budget” <Cite id="sre-workbook-alerting" />. A burn rate of 1 uses exactly the whole budget over the SLO window. For a 99.9% SLO, the Workbook recommends paging when 2% of a 30-day budget goes in one hour (burn rate 14.4) or 5% in six hours (burn rate 6), and opening a ticket for 10% in three days. Each alert also checks a short window, such as the last 5 minutes for the one-hour alert, so it stops firing once the burning stops <Cite id="sre-workbook-alerting" />.
+
+### Composing availability
+
+**Hard dependencies multiply.** If a request needs every one of several services, it succeeds only when all of them do: “the invoking system’s availability is the product of the dependent systems’ availabilities”. Three services at 99.99% give 99.99% × 99.99% × 99.99% = 99.97% <Cite id="aws-availability" />. Your service can never be more available than its least available hard dependency, and every dependency you add lowers the ceiling.
+
+**Independent redundancy multiplies the failures instead.** If any one of several copies is enough, the request fails only when all fail at once. For independent copies, availability is “100% minus the product of the component failure rates”: two copies at 99.9% each give 100% − (0.1% × 0.1%) = 99.9999% <Cite id="aws-availability" />.
+
+<Compare title="Hard dependencies in series vs redundant copies">
+
+|                 | Hard dependencies in series                                   | Independent redundant copies                                          |
+| --------------- | ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Succeeds when   | Every one works                                               | Any one works                                                         |
+| Formula         | A₁ × A₂ × … × Aₙ                                              | 1 − (1 − A₁) × (1 − A₂) × …                                           |
+| Two at 99.9%    | 99.8%                                                         | 99.9999%                                                              |
+| Adding one more | Always lowers availability                                    | Raises it, while failures stay independent                            |
+| How to improve  | Remove dependencies, or make them soft: cache, queue, degrade | Make copies truly independent: separate zones, deploys, configuration |
+
+</Compare>
+
+Try it below. Load the example request path, then add a replica to the app server and the database, and watch which stage limits the total.
+
+<AvailabilityCalculator client:visible />
+
+### The independence assumption
+
+Both formulas assume that failures are independent. Real failures often are not: copies share a region, a network, a deploy pipeline, a configuration file, a certificate, a dependency.
+
+Cloud providers split regions into **<Term id="az">Availability Zones</Term>** for this reason. An Availability Zone is “one or more discrete data centers with independent and redundant power infrastructure, networking, and connectivity”, and zones in a region are “meaningfully distant from each other” to “prevent correlated failures”, yet close enough for synchronous replication with “single-digit millisecond latency” <Cite id="aws-az" />. Copies in different zones survive the loss of a building. They do not survive a failure in something every zone in the region depends on.
+
+### Reading an SLA
+
+A provider’s SLA tells you what they pay when they miss, not how available they will be. Amazon’s compute SLA, last updated in May 2022, commits to 99.99% monthly uptime for instances spread over two or more zones in a region, and 99.5% for a single instance <Cite id="aws-compute-sla" />. Miss that and you get a credit: 10% of that service’s monthly bill below 99.99%, 30% below 99.0%, 100% below 95.0%. The SLA states it is your “sole and exclusive” remedy, and credits “will not entitle you to any refund or other payment” <Cite id="aws-compute-sla" />.
+
+<Illustrative block>
+
+A region at 99.5% for a month is about 3.6 hours down, against about 4 minutes allowed at 99.99%. If your compute bill is £20,000 a month, the credit is £2,000, however much revenue you lost in those 3.6 hours.
+
+</Illustrative>
+
+So treat a vendor’s SLA as a floor for your planning and a refund policy, not as their availability, and never promise your own customers more than your dependencies, multiplied, can deliver.
+
+### Failure modes
+
+- **A shared dependency takes out “independent” services.** On 19 and 20 October 2025, “a latent race condition in the DynamoDB DNS management system” removed all IP addresses for DynamoDB’s regional endpoint in us-east-1 <Cite id="aws-dynamodb-2025" />. DynamoDB was down for about three hours, but services that depend on it internally failed with it, some for much longer: instance launches, network load balancer health checks, Lambda, container services, sign-in, Amazon Connect and Redshift among them <Cite id="aws-dynamodb-2025" />. Spreading across zones did not help, because the fault was in a regional component every zone used.
+- **A minor dependency takes down the alarm and the status page.** On 25 November 2020, adding capacity to Amazon Kinesis pushed every front-end server past an operating-system thread limit <Cite id="aws-kinesis-2020" />. CloudWatch relied on Kinesis for metrics and logs, and Cognito used it for analysing request patterns, so both degraded. The tool Amazon uses to post status updates itself used Cognito, so for a while it could not update its own status page <Cite id="aws-kinesis-2020" />.
+- **The math done on the boxes, not on the request.** A diagram with two of everything looks highly available, but if one request needs a single-instance cache or a third-party call, the product is capped by that one link <Cite id="aws-availability" />.
+- **An SLA signed above the SLO.** Sales promises 99.99% when the system’s own target and history are 99.9%. Every month is a likely payout.
+- **An error budget without a policy.** The budget is spent by the 10th of the month and nothing changes. The number only works if everyone agreed beforehand what happens when it runs out <Cite id="sre-workbook-slos" />.
+
+### When not to use it
+
+- **100% as a target.** It is unreachable and makes every change a risk; pick the level users need <Cite id="sre-intro" />.
+- **The redundancy formula across copies that share a failure domain.** Same zone, same deploy, same config, same dependency: count them as one <Cite id="aws-az" />.
+- **A vendor’s SLA as your availability input.** Use their measured history and your own monitoring; the SLA is a refund policy <Cite id="aws-compute-sla" />.
+- **Time-based availability for a service with partial failures.** Count requests instead <Cite id="sre-risk" />.
+- **More nines than the business needs.** Each nine allows a tenth of the downtime and costs more to reach; buy only what users need <Cite id="aws-availability" />.
+
+## Production scenario
+
+<Hypothetical />
+
+An enterprise customer asks for a 99.95% monthly SLA on your checkout API. Sales wants to say yes. You map one checkout request: a load balancer, one app server deployment, one database primary, and a call to the payment provider. Every one of them is a hard dependency.
+
+<Illustrative block>
+
+Using each part’s measured availability: 99.99% × 99.9% × 99.95% × 99.9% ≈ **99.74%**, or about 22 h 45 min of downtime a year. The promise of 99.95% allows about 4 h 23 min. You are five times over budget before anything unusual happens. Load the example path in the calculator above to see the same numbers.
+
+</Illustrative>
+
+The fix, in order:
+
+1. **Do not sign yet.** Tell the customer what you can meet today and what you will meet after the work below. An SLA above your measured availability is a monthly payout.
+2. **Make copies of what you own.** Run the app server in at least two zones and the database with a standby in another zone. Two 99.9% app replicas become 99.9999%, two 99.95% database copies 99.999975%, while failures stay independent <Cite id="aws-availability" />. The path is now about 99.89%: the payment provider is the limit.
+3. **Turn the payment call into a soft dependency.** Accept the order, then charge the card asynchronously from a queue, with an idempotency key (Lesson 1). A payment outage now delays charges instead of failing checkouts, and the path without it is about 99.99%.
+4. **Hunt for what the copies share.** Same region, same deploy, same configuration, same DNS provider. Each shared piece breaks the independence the numbers relied on <Cite id="aws-dynamodb-2025" />. Stagger deploys across zones, and decide whether the SLA needs a second region.
+5. **Set the SLO above the SLA.** For example an internal SLO of 99.97% against a contractual 99.95%, with burn-rate alerts on the SLO so you act before the contract is at risk <Cite id="sre-workbook-alerting" />.

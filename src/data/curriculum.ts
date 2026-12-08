@@ -13,7 +13,11 @@ export interface Week {
   lessons: readonly CurriculumLesson[];
 }
 
-type WeekDraft = { number: WeekNumber; title: string; lessons: ReadonlyArray<[slug: string, title: string]> };
+type WeekDraft = {
+  number: WeekNumber;
+  title: string;
+  lessons: ReadonlyArray<[slug: string, title: string]>;
+};
 
 const DRAFT: readonly WeekDraft[] = [
   {

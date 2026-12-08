@@ -10,8 +10,14 @@ async function openQuiz(page: Page): Promise<void> {
 
 async function answerAll(page: Page): Promise<void> {
   await page.getByRole('radio', { name: /^B\)/ }).check();
-  await page.getByRole('textbox', { name: 'Your answer' }).nth(0).fill('Immediate retries caused a retry storm; add an idempotency key.');
-  await page.getByRole('textbox', { name: 'Your answer' }).nth(1).fill('Use a CDN for the static shell; never cache price or stock.');
+  await page
+    .getByRole('textbox', { name: 'Your answer' })
+    .nth(0)
+    .fill('Immediate retries caused a retry storm; add an idempotency key.');
+  await page
+    .getByRole('textbox', { name: 'Your answer' })
+    .nth(1)
+    .fill('Use a CDN for the static shell; never cache price or stock.');
 }
 
 test('lesson 1 shows the template sections in order', async ({ page }) => {
@@ -29,7 +35,10 @@ test('lesson 1 shows the template sections in order', async ({ page }) => {
   ]);
 });
 
-test('quiz hides answers until all three are submitted, then reveals and unlocks', async ({ page, context }) => {
+test('quiz hides answers until all three are submitted, then reveals and unlocks', async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(L1);
   await openQuiz(page);
@@ -43,7 +52,9 @@ test('quiz hides answers until all three are submitted, then reveals and unlocks
   await page.reload();
   await openQuiz(page);
   await expect(page.getByRole('radio', { name: /^B\)/ })).toBeChecked();
-  await expect(page.getByRole('textbox', { name: 'Your answer' }).nth(0)).toHaveValue(/retry storm/);
+  await expect(page.getByRole('textbox', { name: 'Your answer' }).nth(0)).toHaveValue(
+    /retry storm/,
+  );
 
   await page.getByRole('button', { name: 'Submit answers' }).click();
   await expect(page.getByText('Correct', { exact: true })).toBeVisible();
@@ -52,7 +63,13 @@ test('quiz hides answers until all three are submitted, then reveals and unlocks
 
   const score = page.locator('[data-rubric-score]').first();
   const before = await score.textContent();
-  await page.locator('[data-model-answer]').first().locator('xpath=following-sibling::fieldset[1]').getByRole('checkbox').first().check();
+  await page
+    .locator('[data-model-answer]')
+    .first()
+    .locator('xpath=following-sibling::fieldset[1]')
+    .getByRole('checkbox')
+    .first()
+    .check();
   await expect(score).not.toHaveText(before ?? '');
 
   await page.getByRole('button', { name: 'Copy for review' }).click();
@@ -65,17 +82,23 @@ test('quiz hides answers until all three are submitted, then reveals and unlocks
   await openQuiz(page);
   await expect(page.locator('[data-quiz-state="submitted"]')).toBeVisible();
   await expect(page.locator('[data-unlock-banner]')).toContainText('Lesson 2 unlocked');
-  await expect(page.getByRole('complementary', { name: 'Curriculum' }).locator('[data-lesson-slug="http-https"]')).toHaveAttribute(
-    'data-status',
-    'open',
-  );
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Curriculum' })
+      .locator('[data-lesson-slug="http-https"]'),
+  ).toHaveAttribute('data-status', 'open');
 });
 
 test('lesson 2 is locked in the sidebar on a fresh visit', async ({ page }) => {
   await page.goto(L1);
   const sidebar = page.getByRole('complementary', { name: 'Curriculum' });
-  await expect(sidebar.locator('[data-lesson-slug="http-https"]')).toHaveAttribute('data-status', 'locked');
-  await expect(sidebar.locator('[data-lesson-slug="client-server-request-lifecycle"]')).toHaveAttribute('data-status', 'open');
+  await expect(sidebar.locator('[data-lesson-slug="http-https"]')).toHaveAttribute(
+    'data-status',
+    'locked',
+  );
+  await expect(
+    sidebar.locator('[data-lesson-slug="client-server-request-lifecycle"]'),
+  ).toHaveAttribute('data-status', 'open');
 });
 
 test('sources are listed and citations link to them', async ({ page }) => {
@@ -91,13 +114,21 @@ test('sources are listed and citations link to them', async ({ page }) => {
 test('a draft typed just before a reload is kept', async ({ page }) => {
   await page.goto(L1);
   await openQuiz(page);
-  await page.getByRole('textbox', { name: 'Your answer' }).nth(0).fill('Typed right before leaving');
+  await page
+    .getByRole('textbox', { name: 'Your answer' })
+    .nth(0)
+    .fill('Typed right before leaving');
   await page.reload(); // no wait: the debounce has not fired
   await openQuiz(page);
-  await expect(page.getByRole('textbox', { name: 'Your answer' }).nth(0)).toHaveValue('Typed right before leaving');
+  await expect(page.getByRole('textbox', { name: 'Your answer' }).nth(0)).toHaveValue(
+    'Typed right before leaving',
+  );
 });
 
-test('when the clipboard is blocked, Copy for review shows the text selected for manual copy', async ({ context, page }) => {
+test('when the clipboard is blocked, Copy for review shows the text selected for manual copy', async ({
+  context,
+  page,
+}) => {
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -142,6 +173,8 @@ test.describe('at 375 px', () => {
     expect(size.svgWidth).toBeGreaterThan(600);
     expect(size.scrollWidth).toBeGreaterThan(size.clientWidth);
     await expect(box).toHaveAttribute('tabindex', '0');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375,
+    );
   });
 });

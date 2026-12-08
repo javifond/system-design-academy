@@ -111,7 +111,9 @@ function checkFlashcards(flashcards: Record<string, Flashcard[]>, index: TermInd
   for (const card of Object.values(flashcards).flat()) {
     if (seen.has(card.id)) errors.push(`Flashcard id "${card.id}" is duplicated.`);
     seen.add(card.id);
-    const unknown = unknownAcronym(`${card.front}\n${card.back}`, index);
+    // Cards render through the Markdown pipeline, which skips inline code, so this check does too.
+    const prose = `${card.front}\n${card.back}`.replace(/`[^`]*`/g, ' ');
+    const unknown = unknownAcronym(prose, index);
     if (unknown) errors.push(`Flashcard "${card.id}": unknown acronym "${unknown}".`);
   }
   return errors;

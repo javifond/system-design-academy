@@ -1,0 +1,311 @@
+---
+summary: What HTTP gives every request, what HTTPS adds, how HTTP/1.1, 2 and 3 differ, and cache headers that are fast without leaking data.
+milestone: Explain what HTTPS adds, pick between HTTP/1.1, 2 and 3, and choose cache headers that are fast without leaking private data.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'HTTP/1.1 returns responses in order, one at a time per connection, so browsers open several. HTTP/2 multiplexes streams on one TCP connection, but one lost packet stalls them all. HTTP/3 runs over QUIC, where a loss stalls only the streams in that packet.'
+    - 'HTTPS is HTTP over TLS: the server is authenticated by a certificate, and traffic is confidential and tamper-evident. HSTS stops browsers trying plain HTTP. Public certificates will last at most 47 days from March 2029, so renewal must be automated.'
+    - '`no-store`: never store. `no-cache`: store, but revalidate before every reuse. `private`: browsers may store it, shared caches such as a CDN may not. Fingerprinted files: `max-age=31536000, immutable`.'
+    - 'A `304 Not Modified` saves the body, not the round trip. Only `max-age` freshness saves the round trip, and only for content that is the same for everyone or kept in the browser.'
+  sayAloud: 'HTTP/2 fixed head-of-line blocking in HTTP but not in TCP; HTTP/3 moves to QUIC to fix that too. And before I put a CDN in front of anything, I decide which responses are public, which are private, and how long each may be reused.'
+numbers:
+  - label: Longest a publicly trusted TLS certificate may be valid, issued from 15 March 2026
+    value: '200 days'
+    illustrative: false
+    sourceId: cabforum-br
+  - label: The same, issued from 15 March 2027 / from 15 March 2029
+    value: '100 days / 47 days'
+    illustrative: false
+    sourceId: cabforum-br
+  - label: Chromium’s default HTTP/1.1 connections per host
+    value: '6 (a tunable default, not a standard)'
+    illustrative: false
+    sourceId: chromium-pool
+  - label: Heuristic freshness when a response sets no expiry
+    value: 'Typically at most 10% of the time since `Last-Modified`'
+    illustrative: false
+    sourceId: rfc9111
+  - label: HSTS preload list minimum `max-age`
+    value: '31,536,000 s (1 year)'
+    illustrative: false
+    sourceId: hstspreload
+sources:
+  - id: rfc9110
+    title: 'RFC 9110: HTTP Semantics'
+    url: https://www.rfc-editor.org/rfc/rfc9110
+    publisher: IETF
+    kind: rfc
+  - id: rfc9111
+    title: 'RFC 9111: HTTP Caching'
+    url: https://www.rfc-editor.org/rfc/rfc9111
+    publisher: IETF
+    kind: rfc
+  - id: rfc9112
+    title: 'RFC 9112: HTTP/1.1'
+    url: https://www.rfc-editor.org/rfc/rfc9112
+    publisher: IETF
+    kind: rfc
+  - id: rfc9113
+    title: 'RFC 9113: HTTP/2'
+    url: https://www.rfc-editor.org/rfc/rfc9113
+    publisher: IETF
+    kind: rfc
+  - id: rfc9114
+    title: 'RFC 9114: HTTP/3'
+    url: https://www.rfc-editor.org/rfc/rfc9114
+    publisher: IETF
+    kind: rfc
+  - id: rfc9000
+    title: 'RFC 9000: QUIC, a UDP-Based Multiplexed and Secure Transport'
+    url: https://www.rfc-editor.org/rfc/rfc9000
+    publisher: IETF
+    kind: rfc
+  - id: rfc9001
+    title: 'RFC 9001: Using TLS to Secure QUIC'
+    url: https://www.rfc-editor.org/rfc/rfc9001
+    publisher: IETF
+    kind: rfc
+  - id: rfc9846
+    title: 'RFC 9846: The Transport Layer Security (TLS) Protocol Version 1.3'
+    url: https://www.rfc-editor.org/rfc/rfc9846
+    publisher: IETF
+    kind: rfc
+  - id: rfc6066
+    title: 'RFC 6066: Transport Layer Security (TLS) Extensions: Extension Definitions'
+    url: https://www.rfc-editor.org/rfc/rfc6066
+    publisher: IETF
+    kind: rfc
+  - id: rfc7301
+    title: 'RFC 7301: Transport Layer Security (TLS) Application-Layer Protocol Negotiation Extension'
+    url: https://www.rfc-editor.org/rfc/rfc7301
+    publisher: IETF
+    kind: rfc
+  - id: rfc6797
+    title: 'RFC 6797: HTTP Strict Transport Security'
+    url: https://www.rfc-editor.org/rfc/rfc6797
+    publisher: IETF
+    kind: rfc
+  - id: rfc7838
+    title: 'RFC 7838: HTTP Alternative Services'
+    url: https://www.rfc-editor.org/rfc/rfc7838
+    publisher: IETF
+    kind: rfc
+  - id: rfc9460
+    title: 'RFC 9460: Service Binding and Parameter Specification via the DNS (SVCB and HTTPS Resource Records)'
+    url: https://www.rfc-editor.org/rfc/rfc9460
+    publisher: IETF
+    kind: rfc
+  - id: rfc8246
+    title: 'RFC 8246: HTTP Immutable Responses'
+    url: https://www.rfc-editor.org/rfc/rfc8246
+    publisher: IETF
+    kind: rfc
+  - id: rfc5861
+    title: 'RFC 5861: HTTP Cache-Control Extensions for Stale Content'
+    url: https://www.rfc-editor.org/rfc/rfc5861
+    publisher: IETF
+    kind: rfc
+  - id: rfc6265
+    title: 'RFC 6265: HTTP State Management Mechanism'
+    url: https://www.rfc-editor.org/rfc/rfc6265
+    publisher: IETF
+    kind: rfc
+  - id: cabforum-br
+    title: 'Baseline Requirements for the Issuance and Management of Publicly-Trusted TLS Server Certificates, version 2.3.2, section 6.3.2'
+    url: https://cabforum.org/working-groups/server/baseline-requirements/requirements/
+    publisher: CA/Browser Forum
+    kind: spec
+  - id: letsencrypt-64
+    title: '64-Day Certificate Lifetimes Coming Feb 2027'
+    url: https://letsencrypt.org/2026/10/07/64-day-certs
+    publisher: Let’s Encrypt
+    kind: eng-blog
+  - id: letsencrypt-45
+    title: 'Decreasing Certificate Lifetimes to 45 Days'
+    url: https://letsencrypt.org/2025/12/02/from-90-to-45
+    publisher: Let’s Encrypt
+    kind: eng-blog
+  - id: letsencrypt-dst
+    title: 'DST Root CA X3 Expiration (September 2021)'
+    url: https://letsencrypt.org/docs/dst-root-ca-x3-expiration-september-2021/
+    publisher: Let’s Encrypt
+    kind: official-docs
+  - id: hstspreload
+    title: 'HSTS Preload List Submission'
+    url: https://hstspreload.org/
+    publisher: Chromium project
+    kind: official-docs
+  - id: chrome-push
+    title: 'Remove HTTP/2 Server Push from Chrome'
+    url: https://developer.chrome.com/blog/removing-push
+    publisher: Chrome for Developers
+    kind: official-docs
+  - id: chromium-pool
+    title: 'client_socket_pool_manager.cc (default connections per host)'
+    url: https://chromium.googlesource.com/chromium/src/+/refs/heads/main/net/socket/client_socket_pool_manager.cc
+    publisher: Chromium source code
+    kind: official-docs
+  - id: steam-2015
+    title: 'Update on Christmas Issues'
+    url: https://store.steampowered.com/news/19852
+    publisher: Valve, Steam News
+    kind: eng-blog
+related:
+  - client-server-request-lifecycle
+  - dns
+  - rest-design-status-codes
+---
+
+## Real-life simile
+
+Think of HTTP as the postal system’s letter format, and of the versions as different ways of moving the post.
+
+| At the post office                                                                                        | In HTTP                                | What it teaches you                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A letter in a fixed format: addressee, sender, subject line, body                                         | A request: method, path, headers, body | The format is the protocol. Any courier can carry it and any office can read it                                                                        |
+| A postcard vs a sealed, tamper-evident envelope handed over only after checking the clerk’s identity card | HTTP vs HTTPS                          | Without the seal, everyone on the route can read and change the message. The identity card is the certificate, issued by an authority both sides trust |
+| One courier, one letter per trip, delivered strictly in order                                             | An HTTP/1.1 connection                 | One slow letter holds up the queue behind it, so you hire several couriers: several connections                                                        |
+| One van carrying many letters, interleaved                                                                | HTTP/2 on one TCP connection           | Far fewer trips, but one flat tyre stops every letter in the van                                                                                       |
+| Several motorbikes sharing one route plan                                                                 | HTTP/3 over QUIC                       | A breakdown delays only the letters on that bike                                                                                                       |
+| Copies kept at the local post office with a use-by date                                                   | Caches and `max-age`                   | Fast, but only if you say what may be copied, by whom, and for how long                                                                                |
+
+Keep two ideas from the simile. First, the letter format stayed the same while the delivery changed three times; the versions change transport, not meaning. Second, copies are where privacy leaks happen: a copy of a private letter at a public counter is a breach, however fast it is to hand out.
+
+## Deep dive
+
+### What every version shares
+
+HTTP defines the meaning of a request and a response: methods, status codes, headers, bodies. It “is defined as a stateless protocol, meaning that each request message’s semantics can be understood in isolation” <Cite id="rfc9110" />. Anything that must carry across requests, such as a login, travels explicitly, usually in a cookie: servers use cookies to “maintain a stateful session over the mostly stateless HTTP protocol” <Cite id="rfc6265" />. Mark session cookies `Secure` (sent only over HTTPS) and `HttpOnly` (hidden from page scripts) <Cite id="rfc6265" />.
+
+That shared meaning is why one origin can speak HTTP/1.1, HTTP/2 and HTTP/3 at once: “HTTP/3 supports the same semantics over a new transport protocol” <Cite id="rfc9114" />. Lesson 6 covers status codes and API design; this lesson is about how the bytes travel and who may keep a copy.
+
+### HTTP/1.1, HTTP/2, HTTP/3
+
+**HTTP/1.1** keeps connections open by default, so several requests can reuse one connection <Cite id="rfc9112" />. But on a single connection the responses come back in order: even with pipelining, a server “MUST send the corresponding responses in the same order that the requests were received” <Cite id="rfc9112" />. One slow response holds up everything behind it. This is application-layer head-of-line blocking, and the workaround is more connections: clients “use multiple connections to a server to make concurrent requests” <Cite id="rfc9113" />. The standard sets no number <Cite id="rfc9112" />; Chromium defaults to 6 per host <Cite id="chromium-pool" />.
+
+**HTTP/2** splits messages into binary frames and gives each request its own stream on one connection. Streams are “largely independent of each other, so a blocked or stalled request or response does not prevent progress on other streams” <Cite id="rfc9113" />. Headers are compressed, which matters when every request repeats the same cookies. The catch is underneath: “TCP head-of-line blocking is not addressed by this protocol” <Cite id="rfc9113" />. TCP delivers one ordered byte stream, so “a lost or reordered packet causes all active transactions to experience a stall” <Cite id="rfc9114" />. On a clean network HTTP/2 is a clear win. On a lossy mobile link, one connection can do worse than six.
+
+HTTP/2 also defined server push, where the server sends resources before they are asked for. The spec itself warns that push “is difficult to use effectively” <Cite id="rfc9113" />, and Chrome disabled it by default in version 106 because measurements showed no clear gain and frequent regressions; it points to `103 Early Hints` instead <Cite id="chrome-push" />.
+
+**HTTP/3** keeps the semantics and replaces TCP with QUIC, which runs over UDP and implements streams itself. When a packet is lost, “only streams with data in that packet are blocked waiting for a retransmission”, while others carry on <Cite id="rfc9000" />. Three more properties matter in practice:
+
+- **One handshake.** QUIC combines the transport and TLS handshakes, so a new connection is ready sooner than TCP followed by TLS (Lesson 1) <Cite id="rfc9000" />.
+- **Connection migration.** A QUIC connection is identified by connection identifiers, not by addresses, which lets it “survive changes to endpoint addresses”, such as a phone moving from Wi-Fi to mobile data <Cite id="rfc9000" />.
+- **0-RTT resumption.** A returning client can send data in its first flight. That data “can be replayed by an attacker” <Cite id="rfc9001" />, and TLS itself gives no inherent replay protection for it <Cite id="rfc9846" />. Send only requests that are safe to repeat in early data.
+
+A browser learns that a server speaks HTTP/3 from an `Alt-Svc` response header <Cite id="rfc9114" /> <Cite id="rfc7838" /> or from an HTTPS record in DNS <Cite id="rfc9460" />. Some networks block UDP, so clients “SHOULD attempt to use TCP-based versions of HTTP” when QUIC fails <Cite id="rfc9114" />. HTTP/3 is an addition to your stack, never a replacement for HTTP/1.1 and HTTP/2.
+
+<Compare title="HTTP/1.1 vs HTTP/2 vs HTTP/3">
+
+|                                      | HTTP/1.1                         | HTTP/2                                           | HTTP/3                                      |
+| ------------------------------------ | -------------------------------- | ------------------------------------------------ | ------------------------------------------- |
+| Transport                            | TCP (+ TLS)                      | TCP (+ TLS)                                      | QUIC over UDP, TLS built in                 |
+| Requests in flight on one connection | One response at a time, in order | Many, as interleaved streams                     | Many, as independent streams                |
+| Head-of-line blocking                | In HTTP and in TCP               | In TCP only: one lost packet stalls every stream | Only for streams in the lost packet         |
+| New connection setup                 | TCP, then TLS                    | TCP, then TLS                                    | One combined handshake; 0-RTT on resumption |
+| Survives a network change            | No                               | No                                               | Yes, by connection identifier               |
+| Where it struggles                   | Many small requests              | Lossy networks                                   | Networks that block or throttle UDP         |
+
+</Compare>
+
+### What HTTPS adds
+
+HTTPS is HTTP sent over TLS. TLS gives three properties: the server is always authenticated (the client optionally), data “is only visible to the endpoints”, and it “cannot be modified by attackers without detection” <Cite id="rfc9846" />. The server proves its name with a certificate from a <Term id="ca">certificate authority</Term> that browsers trust, under rules set by the CA/Browser Forum <Cite id="cabforum-br" />.
+
+Two TLS extensions make HTTPS practical at scale:
+
+- **<Term id="sni">SNI</Term>** lets the client name the host it wants, so one address can serve many sites, each with its own certificate <Cite id="rfc6066" />.
+- **<Term id="alpn">ALPN</Term>** picks the application protocol inside the TLS handshake, which is how client and server agree on HTTP/2 (`h2`) without an extra round trip <Cite id="rfc7301" /> <Cite id="rfc9113" />.
+
+**<Term id="hsts">HSTS</Term>** closes the gap a redirect leaves. With `Strict-Transport-Security: max-age=31536000; includeSubDomains`, the browser treats the site as HTTPS-only for that many seconds and never sends a plain HTTP request to it <Cite id="rfc6797" />. The browser only accepts the header over HTTPS, so the very first visit is still exposed. The preload list built into browsers fixes that, but its own maintainers now say preloading “is not recommended” for most sites, that removal “takes months”, and that Chrome and Safari already upgrade navigations to HTTPS anyway <Cite id="hstspreload" />.
+
+**Certificates are getting much shorter-lived.** Under the CA/Browser Forum’s Baseline Requirements, a public TLS certificate issued from 15 March 2026 may be valid for at most 200 days, from 15 March 2027 for 100 days, and from 15 March 2029 for 47 days <Cite id="cabforum-br" />. Let’s Encrypt moves its default from 90 to 64 days on 10 February 2027 <Cite id="letsencrypt-64" /> and to 45 days in 2028, and suggests renewing about two-thirds of the way through a certificate’s life <Cite id="letsencrypt-45" />. Renewing by hand, or with a calendar reminder, is no longer viable. Issue and renew automatically, and alert on any certificate within a couple of weeks of expiry.
+
+**Where TLS ends.** In most deployments TLS terminates at the CDN or load balancer, which then opens a separate connection to your servers. That inner hop is a new connection with its own security: encrypt it too, or you have HTTPS to the edge and plain text inside.
+
+<Compare title="Redirect to HTTPS vs HSTS">
+
+|                            | Redirect from HTTP to HTTPS                                    | HSTS                                                                          |
+| -------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| First request              | Goes out in plain HTTP, then is redirected                     | Same on the very first visit, unless preloaded                                |
+| Later visits               | Every typed or old `http://` link goes out in plain HTTP first | The browser rewrites to HTTPS before sending anything                         |
+| An attacker on the network | Can intercept the plain request and keep the user on HTTP      | Has no plain request to intercept                                             |
+| Certificate errors         | The user may be able to click past a warning                   | No way past the warning                                                       |
+| Risk                       | Low                                                            | A subdomain that cannot serve HTTPS becomes unreachable for `max-age` seconds |
+
+</Compare>
+
+You need both: the redirect for first visits and old links, HSTS for everything after <Cite id="rfc6797" />.
+
+### Caching: fast and correct
+
+A cache reuses a stored response instead of asking the server. Browsers have a private cache for one user; CDNs and proxies are shared caches for everyone. The response headers decide who may store what and for how long <Cite id="rfc9111" />.
+
+- **Freshness.** `max-age=N` makes a response reusable for N seconds without asking the server; `s-maxage` overrides it for shared caches only <Cite id="rfc9111" />. If you set neither, caches may guess: with a `Last-Modified` date they may reuse the response for some fraction of its age, typically up to 10% <Cite id="rfc9111" />. A page last changed a year ago can then be reused for over a month. Always set explicit headers.
+- **Validation.** When a stored response is stale, the cache asks “has it changed?” with `If-None-Match` and the stored `ETag`. If not, the server answers `304 Not Modified` with no body <Cite id="rfc9110" />. That saves bandwidth, not latency: it is still a full round trip.
+- **Never revalidate.** Name static files by a hash of their content (`app.3f9a1c.js`) and serve them with `max-age=31536000, immutable`. Clients then skip revalidation even on reload <Cite id="rfc8246" />. A new version gets a new name, so there is nothing to invalidate.
+- **Serve stale while refreshing.** `stale-while-revalidate=60` lets a cache serve a stale copy for up to 60 more seconds while it fetches a fresh one in the background <Cite id="rfc5861" />.
+- **The cache key.** By default a cached response is keyed by method and URL <Cite id="rfc9111" />. If the response depends on a request header, list it in `Vary`, which “expands the cache key” <Cite id="rfc9110" />. Varying on something with many values, such as `Cookie`, fragments a shared cache into one entry per user and the hit rate collapses.
+
+<Compare title="no-store vs no-cache vs private vs max-age">
+
+|                                  | `no-store`                        | `no-cache`                                                | `private`                             | `public, max-age=N`                   |
+| -------------------------------- | --------------------------------- | --------------------------------------------------------- | ------------------------------------- | ------------------------------------- |
+| Browser may store it             | No                                | Yes                                                       | Yes                                   | Yes                                   |
+| CDN or proxy may store it        | No                                | Yes                                                       | No                                    | Yes                                   |
+| Reused without asking the server | Never                             | Never: revalidated every time                             | Yes, while fresh, in the browser only | Yes, for N seconds, by anyone         |
+| Typical use                      | One-time or highly sensitive data | Content that may change at any moment but usually has not | Personalised pages and responses      | Content that is the same for everyone |
+
+</Compare>
+
+`no-cache` is the one people get wrong: it does not mean “do not cache” but “do not reuse without checking”, which RFC 9111 states as not using the response for another request “without forwarding it for validation and receiving a successful response” <Cite id="rfc9111" />. And `no-store` is about caches, not secrecy: the standard itself says it “is not a reliable or sufficient mechanism for ensuring privacy” <Cite id="rfc9111" />.
+
+### Failure modes
+
+- **A shared cache serves one user’s page to another.** On Christmas Day 2015, under a denial-of-service attack, caching rules managed by Valve’s web caching partner were deployed, and a second configuration “incorrectly cached web traffic for authenticated users”. Store pages for about 34,000 users, including billing addresses and purchase history, may have been shown to other users <Cite id="steam-2015" />. Anything personalised must be `private` or `no-store`, and a CDN rule must never override that.
+- **Deploys that break cached pages.** A cached page that references `app.3f9a1c.js` keeps asking for it after a deploy. If the deploy deleted the old file, users get a page with no scripts. Keep old fingerprinted files available for at least as long as any page referencing them may be cached.
+- **A root, not a leaf, expires.** On 30 September 2021 the old root certificate behind Let’s Encrypt’s chain, `DST Root CA X3`, expired. Older devices that did not trust the newer root started showing certificate warnings, and some OpenSSL 1.0 clients failed even though they trusted the newer root <Cite id="letsencrypt-dst" />. Monitor the whole chain your clients see, not only your own certificate’s date.
+- **Over-reaching HSTS.** `includeSubDomains` on a domain with one forgotten subdomain that cannot serve HTTPS makes that subdomain unreachable in every browser that saw the header, for the whole `max-age` <Cite id="rfc6797" />. Start with a short `max-age` and raise it once every subdomain is ready.
+- **UDP blocked.** Some corporate and hotel networks block UDP, so HTTP/3 fails there; clients fall back to TCP <Cite id="rfc9114" />, and you must keep serving HTTP/1.1 and HTTP/2.
+- **Replayed early data.** A non-idempotent request sent as 0-RTT data can be replayed, charging twice <Cite id="rfc9001" />. Only accept safe requests in early data.
+
+### When not to use it
+
+- **Server push.** Disabled in Chrome; use `103 Early Hints` or preload hints instead <Cite id="chrome-push" />.
+- **HTTP/3 as your only protocol.** Keep TCP-based HTTP for networks that block UDP <Cite id="rfc9114" />.
+- **Shared caching for personalised responses.** Split the page: a public, cacheable shell and personalised data fetched with `private` or `no-store`.
+- **`no-store` as a security control.** It keeps responses out of caches; it does not protect data in transit or at rest <Cite id="rfc9111" />.
+- **Plain HTTP for anything user-facing.** Browsers increasingly upgrade navigations to HTTPS on their own <Cite id="hstspreload" />, and with TLS 1.3 the cost is one round trip on a new connection and none on a reused one (Lesson 1).
+
+## Production scenario
+
+<Simplified />
+
+An online shop expects twenty times its normal traffic for a one-day sale. To protect the origin, the team adds a CDN rule: “cache every response for 60 seconds, ignoring the origin’s headers”. Product pages fly. Within minutes, support hears from customers who see someone else’s name in the header and someone else’s basket.
+
+The account and basket pages were personalised by a session cookie, and the origin correctly sent `Cache-Control: private`. The rule overrode it. The CDN stored the first visitor’s page under the URL `/basket` and served it to everyone who asked for `/basket` in the next 60 seconds.
+
+```mermaid
+sequenceDiagram
+  participant A as Customer A
+  participant C as CDN edge
+  participant O as Origin
+  participant B as Customer B
+  A->>C: GET /basket (A's session cookie)
+  C->>O: Cache miss, forward
+  O-->>C: A's basket, Cache-Control private
+  C-->>A: A's basket, stored for 60 s by the rule
+  B->>C: GET /basket (B's session cookie)
+  C-->>B: A's basket, from cache
+```
+
+The fix, in order:
+
+1. **Stop the leak.** Remove the rule for every authenticated path and purge the CDN. Speed is irrelevant while one customer can see another’s data.
+2. **Classify every route.** Public (the same for everyone), private (per user) or sensitive (never stored). Product pages are public; basket and account are private; payment pages are sensitive.
+3. **Let the origin decide.** Each class gets its headers at the origin: public routes get `max-age` and `stale-while-revalidate`, private routes `private`, sensitive routes `no-store`. Configure the CDN to honour origin headers rather than override them, so a mistake in one rule cannot override a whole class.
+4. **Split the page.** Serve the product page as a public, cacheable shell, and fetch the basket count and name from a `private` endpoint. The page stays fast; the personal part never enters a shared cache.
+5. **Test for it.** Add an automated check that requests from two different test users never receive each other’s responses through the CDN.
+
+Then handle the incident itself: find which users’ pages were served to others and tell them. Valve kept its store offline until every caching configuration had been reviewed and all cached data on the edge servers purged <Cite id="steam-2015" />.

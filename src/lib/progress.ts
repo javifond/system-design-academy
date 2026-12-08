@@ -1,5 +1,6 @@
 import { atom, type ReadableAtom, type WritableAtom } from 'nanostores';
 import { LESSONS, lessonBySlug, type WeekNumber } from '../data/curriculum';
+import { schedule, type Grade } from './srs';
 import { createSafeStorage, type SafeStorage } from './storage';
 import {
   STATE_KEY,
@@ -138,6 +139,29 @@ export function setSelfScore(slug: string, question: 'q2' | 'q3', rubricIds: str
     if (!submitted) return s;
     const selfScore = { ...submitted.selfScore, [question]: [...rubricIds] };
     return { ...s, lessons: { ...s.lessons, [slug]: { submitted: { ...submitted, selfScore } } } };
+  });
+}
+
+export function reviewCard(cardId: string, grade: Grade, today: string): void {
+  update((s) => ({ ...s, cards: { ...s.cards, [cardId]: schedule(s.cards[cardId], grade, today) } }));
+}
+
+/** Sets the plan's first day (YYYY-MM-DD), or clears it with undefined. Other text is ignored. */
+export function setPlanStart(date: string | undefined): void {
+  if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  update((s) => {
+    const plan: AppState['plan'] = { manualChecked: s.plan.manualChecked };
+    if (date !== undefined) plan.startDate = date;
+    return { ...s, plan };
+  });
+}
+
+export function togglePlanTask(id: string): void {
+  update((s) => {
+    const checked = s.plan.manualChecked.includes(id)
+      ? s.plan.manualChecked.filter((other) => other !== id)
+      : [...s.plan.manualChecked, id];
+    return { ...s, plan: { ...s.plan, manualChecked: checked } };
   });
 }
 

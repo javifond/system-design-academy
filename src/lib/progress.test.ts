@@ -79,7 +79,9 @@ describe('mutations', () => {
     progress.saveDraft(L1, { q2: 'draft' });
     progress.submitQuiz(L1, answers);
     progress.setSelfScore(L1, 'q2', ['a', 'b']);
-    const stored = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as ReturnType<typeof defaultState>;
+    const stored = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as ReturnType<
+      typeof defaultState
+    >;
     expect(stored.lessons[L1]?.submitted?.selfScore.q2).toEqual(['a', 'b']);
   });
 
@@ -134,7 +136,9 @@ describe('loading and syncing', () => {
       expect(progress.$state.get().settings.skipLock).toBe(true);
       // A later local change must not roll the other page's change back.
       progress.saveDraft(L1, { q1: 'A' });
-      const saved = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as { settings: { skipLock: boolean } };
+      const saved = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as {
+        settings: { skipLock: boolean };
+      };
       expect(saved.settings.skipLock).toBe(true);
     } finally {
       vi.unstubAllGlobals();
@@ -168,5 +172,46 @@ describe('loading and syncing', () => {
     vi.resetModules();
     const again = await import('./progress');
     expect(again.$state).toBe(progress.$state);
+  });
+});
+
+describe('flashcard reviews', () => {
+  test('reviewCard schedules the card and persists it', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.reviewCard('l1-stateless', 'good', '2026-12-08');
+    expect(progress.$state.get().cards['l1-stateless']).toEqual({
+      ef: 2.5,
+      interval: 1,
+      reps: 1,
+      due: '2026-12-09',
+    });
+    const saved = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as {
+      cards: Record<string, unknown>;
+    };
+    expect(saved.cards['l1-stateless']).toBeDefined();
+  });
+});
+
+describe('plan', () => {
+  test('setPlanStart stores a calendar date and clears it with undefined', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.setPlanStart('2026-12-07');
+    expect(progress.$state.get().plan.startDate).toBe('2026-12-07');
+    progress.setPlanStart(undefined);
+    expect('startDate' in progress.$state.get().plan).toBe(false);
+  });
+
+  test('setPlanStart ignores text that is not a YYYY-MM-DD date', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.setPlanStart('7 Dec');
+    expect(progress.$state.get().plan.startDate).toBeUndefined();
+  });
+
+  test('togglePlanTask ticks and unticks a task', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.togglePlanTask('w1-drill');
+    expect(progress.$state.get().plan.manualChecked).toEqual(['w1-drill']);
+    progress.togglePlanTask('w1-drill');
+    expect(progress.$state.get().plan.manualChecked).toEqual([]);
   });
 });

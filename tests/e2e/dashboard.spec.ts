@@ -28,41 +28,71 @@ async function seed(page: Page, state: unknown): Promise<void> {
   await page.reload();
 }
 
+// Week 1 (lessons 1–5) is written; lesson 6 is the first one that is not.
+const WEEK_1 = [L1, 'http-https', 'dns', 'latency-vs-throughput', 'availability-sla-math'];
+const submittedWeek1 = {
+  ...submittedL1,
+  lessons: Object.fromEntries(WEEK_1.map((slug) => [slug, submittedL1.lessons[L1]])),
+};
+
 const progress = (page: Page) => page.locator('[data-overall-progress]');
 const skipLock = (page: Page) => page.getByRole('switch', { name: 'Skip lock' });
 
 test('a fresh visit shows 0/26 and Continue goes to lesson 1', async ({ page }) => {
   await page.goto('/');
   await expect(progress(page)).toContainText('0/26');
-  await expect(page.getByRole('link', { name: /^Continue/ })).toHaveAttribute('href', `/lessons/${L1}`);
+  await expect(page.getByRole('link', { name: /^Continue/ })).toHaveAttribute(
+    'href',
+    `/lessons/${L1}`,
+  );
 });
 
-test('when the next lesson is not written yet, Continue is disabled and says so', async ({ page }) => {
+test('after lesson 1, Continue goes to lesson 2', async ({ page }) => {
   await seed(page, submittedL1);
   await expect(progress(page)).toContainText('1/26');
+  await expect(page.getByRole('link', { name: /^Continue/ })).toHaveAttribute(
+    'href',
+    '/lessons/http-https',
+  );
+});
+
+test('when the next lesson is not written yet, Continue is disabled and says so', async ({
+  page,
+}) => {
+  await seed(page, submittedWeek1);
+  await expect(progress(page)).toContainText('5/26');
   await expect(page.getByRole('button', { name: /^Continue/ })).toBeDisabled();
-  await expect(page.getByText('Lesson 2 arrives in a later phase')).toBeVisible();
+  await expect(page.getByText('Lesson 6 arrives in a later phase')).toBeVisible();
 });
 
 test('the milestone map shows each lesson state', async ({ page }) => {
   await seed(page, submittedL1);
   const map = page.getByRole('region', { name: 'Your route' });
   await expect(map.locator(`[data-map-lesson="${L1}"]`)).toHaveAttribute('data-state', 'done');
-  await expect(map.locator('[data-map-lesson="http-https"]')).toHaveAttribute('data-state', 'unwritten');
+  await expect(map.locator('[data-map-lesson="http-https"]')).toHaveAttribute('data-state', 'open');
+  await expect(map.locator('[data-map-lesson="dns"]')).toHaveAttribute('data-state', 'locked');
+  await expect(map.locator('[data-map-lesson="rest-design-status-codes"]')).toHaveAttribute(
+    'data-state',
+    'unwritten',
+  );
   await map.locator(`[data-map-lesson="${L1}"]`).focus();
   await expect(page.getByRole('tooltip')).toContainText('Narrate a request');
 });
 
 test('Skip lock opens lesson 2 in the sidebar', async ({ page }) => {
   await page.goto('/');
-  const lesson2 = page.getByRole('complementary', { name: 'Curriculum' }).locator('[data-lesson-slug="http-https"]');
+  const lesson2 = page
+    .getByRole('complementary', { name: 'Curriculum' })
+    .locator('[data-lesson-slug="http-https"]');
   await expect(lesson2).toHaveAttribute('data-status', 'locked');
   await skipLock(page).click();
   await expect(skipLock(page)).toHaveAttribute('aria-checked', 'true');
   await expect(lesson2).toHaveAttribute('data-status', 'open');
 });
 
-test('export, reset, rejected import, then import restores progress', async ({ page }, testInfo) => {
+test('export, reset, rejected import, then import restores progress', async ({
+  page,
+}, testInfo) => {
   await seed(page, submittedL1);
   await expect(progress(page)).toContainText('1/26');
 
@@ -99,6 +129,9 @@ test('export, reset, rejected import, then import restores progress', async ({ p
 test('cancelling a reset keeps progress', async ({ page }) => {
   await seed(page, submittedL1);
   await page.getByRole('button', { name: 'Reset progress' }).click();
-  await page.getByRole('dialog', { name: 'Reset all progress?' }).getByRole('button', { name: 'Cancel' }).click();
+  await page
+    .getByRole('dialog', { name: 'Reset all progress?' })
+    .getByRole('button', { name: 'Cancel' })
+    .click();
   await expect(progress(page)).toContainText('1/26');
 });

@@ -22,7 +22,10 @@ test('focusing a glossary term shows its tooltip', async ({ page }) => {
 });
 
 test('tapping a term toggles the tooltip on touch screens', async ({ browser }) => {
-  const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 812 } });
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 375, height: 812 },
+  });
   const page = await context.newPage();
   await page.goto('/glossary');
   const term = page.locator('abbr.term').first();

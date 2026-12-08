@@ -24,6 +24,8 @@ if (diagrams.length > 0) {
       securityLevel: 'strict',
       theme: 'base',
       fontFamily: "'IBM Plex Sans', ui-sans-serif, sans-serif",
+      // Narrower actor boxes and gaps (defaults 150 and 50) let a five-actor sequence fit the column.
+      sequence: { width: 120, actorMargin: 30 },
       themeVariables: {
         background: token('--surface'),
         primaryColor: token('--surface-2'),
