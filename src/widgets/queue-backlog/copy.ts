@@ -14,6 +14,6 @@ export const COPY = {
   consumersLabel: 'Consumers in the group',
   burstToggle: 'A burst from 10 s to 30 s',
   burstLabel: 'Burst rate',
-  graphLabel: 'Lag over 3 minutes',
+  graphLabel: 'Lag in messages, over 3 minutes',
   consumersHeading: 'Who reads what',
 } as const;

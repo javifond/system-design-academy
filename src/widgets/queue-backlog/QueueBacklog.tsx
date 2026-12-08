@@ -81,7 +81,7 @@ function LagGraph({ input, result }: { input: QueueInput; result: QueueResult })
   return (
     <div className="qb-graph" aria-hidden="true">
       <p className="qb-graph-y text-muted text-xs tabular-nums">
-        <span>{count(yMax)} messages</span>
+        <span>{count(yMax)}</span>
         <span>0</span>
       </p>
       <div className="qb-graph-plot">

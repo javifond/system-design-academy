@@ -47,36 +47,39 @@ const themes = { light: 'github-light', dark: 'github-dark' } as const;
 const lessonUrl = href('/lessons/structural-design-patterns');
 ---
 
+<!-- Only the prompt is prose; everything else opts out, so lists in the prompt keep their markers. -->
 <section
-  class="lld not-prose"
+  class="lld"
   id={exercise.id}
   data-lld={exercise.id}
   aria-labelledby={`${exercise.id}-title`}
 >
-  <header class="grid gap-1">
+  <header class="not-prose grid gap-1">
     <p class="text-muted text-sm">Exercise · {PATTERN_LABEL[exercise.pattern]}</p>
     <h4 id={`${exercise.id}-title`} class="text-lg font-semibold tracking-tight">
       {exercise.title}
     </h4>
   </header>
   <div class="prose prose-sda max-w-none font-serif" set:html={prompt} />
-  <div class="grid gap-2" data-lld-starter>
+  <div class="not-prose grid gap-2" data-lld-starter>
     <p class="text-sm font-medium">Starter code</p>
     <Code code={exercise.starter} lang="ts" themes={themes} defaultColor={false} class="lld-code" />
   </div>
-  <LldExerciseIsland
-    client:visible={{ rootMargin: '400px' }}
-    exercise={exercise}
-    html={{ rubric, followUps }}
-    lessonUrl={lessonUrl}
-  >
-    <Code
-      slot="solution"
-      code={solution}
-      lang="ts"
-      themes={themes}
-      defaultColor={false}
-      class="lld-code"
-    />
-  </LldExerciseIsland>
+  <div class="not-prose">
+    <LldExerciseIsland
+      client:visible={{ rootMargin: '400px' }}
+      exercise={exercise}
+      html={{ rubric, followUps }}
+      lessonUrl={lessonUrl}
+    >
+      <Code
+        slot="solution"
+        code={solution}
+        lang="ts"
+        themes={themes}
+        defaultColor={false}
+        class="lld-code"
+      />
+    </LldExerciseIsland>
+  </div>
 </section>

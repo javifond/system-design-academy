@@ -145,6 +145,10 @@ test('code exercise: the draft survives a reload, the solution opens, the rubric
   let exercise = await openExercise(page, 'payment-adapter');
   const answer = () => exercise.getByRole('textbox', { name: /Your answer/ });
   await expect(answer()).toHaveValue(/export interface PaymentGateway/);
+  // The prompt keeps prose styling: its requirements read as a numbered list.
+  expect(
+    await exercise.locator('ol').first().evaluate((el) => getComputedStyle(el).listStyleType),
+  ).toBe('decimal');
 
   await answer().fill('export class LarkPayAdapter {}\n');
   // Typed just before the reload, inside the save delay: kept by the flush on pagehide.
