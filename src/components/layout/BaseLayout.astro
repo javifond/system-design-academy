@@ -1,0 +1,70 @@
+---
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-serif/400.css';
+import '@fontsource/ibm-plex-serif/400-italic.css';
+import '@fontsource/ibm-plex-serif/600.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '../../styles/global.css';
+import Header from './Header.astro';
+import Sidebar from './Sidebar.astro';
+import ThemeScript from './ThemeScript.astro';
+
+interface Props {
+  title: string;
+  description?: string | undefined;
+  currentSlug?: string | undefined;
+}
+
+const {
+  title,
+  description = 'A six-week system design study path for HLD and LLD interviews.',
+  currentSlug,
+} = Astro.props;
+const pageTitle = title === 'System Design Academy' ? title : `${title} | System Design Academy`;
+---
+
+<!doctype html>
+<html lang="en-GB" data-theme="light" data-theme-pref="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{pageTitle}</title>
+    <ThemeScript />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Header currentSlug={currentSlug}>
+      <slot name="header-actions" slot="actions" />
+    </Header>
+    <div id="storage-banner" role="status" hidden class="border-b border-border bg-warn-soft text-sm">
+      <div class="mx-auto max-w-[90rem] px-3 py-2 sm:px-5">
+        <p data-persist-message hidden>
+          Progress can't be saved in this browser. Export it from the dashboard before closing.
+        </p>
+        <p data-notice hidden class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span data-notice-text></span>
+          <button type="button" class="underline underline-offset-2">Dismiss</button>
+        </p>
+      </div>
+    </div>
+    <div class="mx-auto max-w-[90rem] lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+      <aside
+        aria-label="Curriculum"
+        class="sticky top-14 hidden h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-border px-3 py-5 lg:block"
+      >
+        <Sidebar idPrefix="d" currentSlug={currentSlug} />
+      </aside>
+      <main id="main" tabindex="-1" class="min-w-0 px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-8">
+        <slot />
+      </main>
+    </div>
+    <script>
+      import './storage-banner';
+      import './term-tooltip';
+      import './sidebar-status';
+    </script>
+  </body>
+</html>

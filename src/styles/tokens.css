@@ -1,0 +1,60 @@
+/* Semantic design tokens. Components use these, never raw colours. */
+:root,
+[data-theme='light'] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #edf0f4;
+  --fg: #18202b;
+  --muted: #556070;
+  --border: #d8dde5;
+  --accent: #2346c8;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3e8fb;
+  --success: #1d7348;
+  --success-soft: #dff1e7;
+  --warn: #8f5400;
+  --warn-soft: #fbefd9;
+  --danger: #b42318;
+  --danger-fg: #ffffff;
+  --danger-soft: #fbe5e3;
+  --focus: #2346c8;
+
+  /* One colour per week: the curriculum is drawn as six route lines. */
+  --line-1: #2346c8;
+  --line-2: #0d7566;
+  --line-3: #9a5800;
+  --line-4: #8338b3;
+  --line-5: #bf2449;
+  --line-6: #4a6a12;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #0e131a;
+  --surface: #151b24;
+  --surface-2: #1c2430;
+  --fg: #e4e8ee;
+  --muted: #99a4b3;
+  --border: #2b3542;
+  --accent: #8ea5ff;
+  --accent-fg: #0e131a;
+  --accent-soft: #1e2a4f;
+  --success: #52c58e;
+  --success-soft: #12301f;
+  --warn: #f0ad45;
+  --warn-soft: #34260d;
+  --danger: #ff7d6e;
+  --danger-fg: #2a0b07;
+  --danger-soft: #3a1a17;
+  --focus: #8ea5ff;
+
+  --line-1: #8ea5ff;
+  --line-2: #3cc5ae;
+  --line-3: #f0a43c;
+  --line-4: #c58ff0;
+  --line-5: #ff7594;
+  --line-6: #a5c75c;
+
+  color-scheme: dark;
+}

@@ -1,0 +1,19 @@
+---
+// Resolves the theme before first paint to avoid a flash. Must stay inline and dependency-free.
+---
+
+<script is:inline>
+  (function () {
+    var pref = 'system';
+    try {
+      var saved = JSON.parse(window.localStorage.getItem('sda:v1') || 'null');
+      var theme = saved && saved.settings && saved.settings.theme;
+      if (theme === 'light' || theme === 'dark') pref = theme;
+    } catch (e) {
+      /* storage blocked or corrupt: follow the system */
+    }
+    var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.themePref = pref;
+  })();
+</script>

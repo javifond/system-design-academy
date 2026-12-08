@@ -1,0 +1,154 @@
+import { atom, type ReadableAtom, type WritableAtom } from 'nanostores';
+import { LESSONS, lessonBySlug, type WeekNumber } from '../data/curriculum';
+import { createSafeStorage, type SafeStorage } from './storage';
+import {
+  STATE_KEY,
+  defaultState,
+  parseStored,
+  type AppState,
+  type Answers,
+  type Settings,
+  type SubmittedAnswers,
+} from './state-schema';
+
+interface ProgressSingleton {
+  state: WritableAtom<AppState>;
+  persistent: WritableAtom<boolean>;
+  notice: WritableAtom<string | null>;
+  initialised: boolean;
+  lastWritten: string | null;
+}
+
+// Islands and vanilla scripts may be bundled into separate chunks; a globalThis singleton
+// guarantees they all share one store on a page.
+const holder = globalThis as { __sdaProgress?: ProgressSingleton };
+const store: ProgressSingleton = (holder.__sdaProgress ??= {
+  state: atom(defaultState()),
+  persistent: atom(true),
+  notice: atom(null),
+  initialised: false,
+  lastWritten: null,
+});
+
+export const $state: WritableAtom<AppState> = store.state;
+export const $persistent: ReadableAtom<boolean> = store.persistent;
+export const $notice: ReadableAtom<string | null> = store.notice;
+
+export const CORRUPT_NOTICE =
+  'Your saved progress was unreadable, so it has been reset. A backup copy was kept in this browser.';
+
+export function initProgress(storage: SafeStorage = createSafeStorage()): void {
+  if (store.initialised) return;
+  store.initialised = true;
+
+  const raw = storage.get(STATE_KEY);
+  const { state, corrupt } = parseStored(raw);
+  if (corrupt && raw !== null) {
+    storage.set(`${STATE_KEY}:corrupt:${new Date().toISOString()}`, raw);
+    store.notice.set(CORRUPT_NOTICE);
+  }
+  store.state.set(state);
+  if (corrupt) {
+    store.lastWritten = JSON.stringify(state);
+    storage.set(STATE_KEY, store.lastWritten);
+  }
+  store.persistent.set(storage.persistent);
+
+  store.state.listen((next) => {
+    const json = JSON.stringify(next);
+    if (json === store.lastWritten) return;
+    store.lastWritten = json;
+    storage.set(STATE_KEY, json);
+    store.persistent.set(storage.persistent);
+  });
+
+  if (typeof window !== 'undefined') {
+    // A page restored from the back/forward cache missed changes made by other pages in this tab
+    // (no storage event reaches it). Re-read before anything here writes the stale copy back.
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      const parsed = parseStored(storage.get(STATE_KEY));
+      if (parsed.corrupt) return;
+      store.lastWritten = JSON.stringify(parsed.state);
+      store.state.set(parsed.state);
+    });
+    window.addEventListener('storage', (event) => {
+      const { key, newValue } = event;
+      if (key !== STATE_KEY || newValue === null) return;
+      const parsed = parseStored(newValue);
+      if (parsed.corrupt) return;
+      store.lastWritten = JSON.stringify(parsed.state);
+      store.state.set(parsed.state);
+    });
+  }
+}
+
+export function dismissNotice(): void {
+  store.notice.set(null);
+}
+
+// ---- selectors ----
+
+export function isSubmitted(state: AppState, slug: string): boolean {
+  return state.lessons[slug]?.submitted !== undefined;
+}
+
+export function isUnlocked(state: AppState, slug: string): boolean {
+  const lesson = lessonBySlug(slug);
+  if (!lesson) return false;
+  if (state.settings.skipLock || lesson.number === 1) return true;
+  const previous = LESSONS[lesson.number - 2];
+  return previous !== undefined && isSubmitted(state, previous.slug);
+}
+
+export function nextLessonSlug(state: AppState): string | undefined {
+  return LESSONS.find((l) => !isSubmitted(state, l.slug))?.slug;
+}
+
+export function weekCompletion(state: AppState, week: WeekNumber): { done: number; total: number } {
+  const lessons = LESSONS.filter((l) => l.week === week);
+  return { done: lessons.filter((l) => isSubmitted(state, l.slug)).length, total: lessons.length };
+}
+
+// ---- mutations ----
+
+function update(recipe: (state: AppState) => AppState): void {
+  $state.set(recipe($state.get()));
+}
+
+export function saveDraft(slug: string, answers: Answers): void {
+  update((s) => {
+    const lesson = s.lessons[slug];
+    if (lesson?.submitted) return s;
+    return { ...s, lessons: { ...s.lessons, [slug]: { ...lesson, draft: answers } } };
+  });
+}
+
+export function submitQuiz(slug: string, answers: SubmittedAnswers, at: Date = new Date()): void {
+  update((s) => {
+    if (s.lessons[slug]?.submitted) return s;
+    const submitted = { at: at.toISOString(), answers, selfScore: { q2: [], q3: [] } };
+    return { ...s, lessons: { ...s.lessons, [slug]: { submitted } } };
+  });
+}
+
+export function setSelfScore(slug: string, question: 'q2' | 'q3', rubricIds: string[]): void {
+  update((s) => {
+    const submitted = s.lessons[slug]?.submitted;
+    if (!submitted) return s;
+    const selfScore = { ...submitted.selfScore, [question]: [...rubricIds] };
+    return { ...s, lessons: { ...s.lessons, [slug]: { submitted: { ...submitted, selfScore } } } };
+  });
+}
+
+export function updateSettings(patch: Partial<Settings>): void {
+  update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+}
+
+export function replaceState(next: AppState): void {
+  $state.set(next);
+}
+
+export function resetState(): void {
+  $state.set(defaultState());
+}

@@ -1,0 +1,42 @@
+---
+import { LESSONS } from '../../data/curriculum';
+import { href } from '../../lib/url';
+import { isWritten } from '../../lib/written-lessons';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const i = LESSONS.findIndex((lesson) => lesson.slug === slug);
+const prev = LESSONS[i - 1];
+const next = LESSONS[i + 1];
+---
+
+<nav class="prev-next" aria-label="Previous and next lesson">
+  {
+    prev ? (
+      <a class="prev-next-link" href={href(`/lessons/${prev.slug}`)} rel="prev">
+        <span class="text-muted">Previous: Lesson {prev.number}</span>
+        <span>{prev.title}</span>
+      </a>
+    ) : (
+      <span />
+    )
+  }
+  {
+    next &&
+      (isWritten(next.slug) ? (
+        <a class="prev-next-link prev-next-next" href={href(`/lessons/${next.slug}`)} rel="next">
+          <span class="text-muted">Next: Lesson {next.number}</span>
+          <span>{next.title}</span>
+        </a>
+      ) : (
+        <p class="prev-next-link prev-next-next">
+          <span class="text-muted">Next: Lesson {next.number}</span>
+          <span>{next.title}</span>
+          <span class="text-muted text-sm">Arrives in a later phase.</span>
+        </p>
+      ))
+  }
+</nav>

@@ -1,0 +1,20 @@
+---
+import type { CurriculumLesson } from '../../data/curriculum';
+import { href } from '../../lib/url';
+
+interface Props {
+  previous: CurriculumLesson;
+}
+
+const { previous } = Astro.props;
+---
+
+<div class="lock-overlay" data-lock-overlay hidden role="region" aria-labelledby="lock-heading">
+  <p id="lock-heading" class="font-semibold">Finish Lesson {previous.number}'s quiz to unlock this lesson</p>
+  <p>
+    <a href={href(`/lessons/${previous.slug}#quiz`)}>Go to Lesson {previous.number}: {previous.title}</a>
+  </p>
+  <p class="text-muted text-sm">
+    Or turn on Skip lock in the <a href={href('/#settings')}>dashboard settings</a>.
+  </p>
+</div>

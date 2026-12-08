@@ -1,0 +1,9 @@
+---
+interface Props {
+  /** Why the claim could not be verified, or what to check. */
+  note?: string;
+}
+const { note } = Astro.props;
+---
+
+<span class="verify" data-verify><slot />{' '}<span class="verify-badge" title={note ?? 'Not yet verified against a primary source'}>⚠ verify</span></span>

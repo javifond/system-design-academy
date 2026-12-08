@@ -1,0 +1,53 @@
+---
+import type { CurriculumLesson } from '../../data/curriculum';
+import type { LessonFrontmatter } from '../../data/schemas';
+import CheatSheet from '../lesson/CheatSheet.astro';
+import LessonHeader from '../lesson/LessonHeader.astro';
+import LockOverlay from '../lesson/LockOverlay.astro';
+import PrevNext from '../lesson/PrevNext.astro';
+import Sources from '../lesson/Sources.astro';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  lesson: CurriculumLesson;
+  previous: CurriculumLesson | undefined;
+  data: LessonFrontmatter;
+}
+
+const { lesson, previous, data } = Astro.props;
+---
+
+<BaseLayout title={lesson.title} description={data.summary} currentSlug={lesson.slug}>
+  <div class="lesson-shell">
+    {previous && <LockOverlay previous={previous} />}
+    <article
+      data-lesson-slug={lesson.slug}
+      data-pagefind-body
+      data-pagefind-meta="type:Lesson"
+      class="lesson-article"
+    >
+      <LessonHeader
+        slug={lesson.slug}
+        title={lesson.title}
+        summary={data.summary}
+        milestone={data.milestone}
+        minutes={data.minutes}
+      />
+      <div class="prose prose-sda lesson-body max-w-none">
+        <slot />
+      </div>
+      <CheatSheet slug={lesson.slug} bullets={data.cheatsheet.bullets} sayAloud={data.cheatsheet.sayAloud} numbers={data.numbers} />
+      <section id="quiz" class="lesson-quiz" aria-labelledby="quiz-heading">
+        <h2 id="quiz-heading">Quiz</h2>
+        <slot name="quiz" />
+      </section>
+      <Sources sources={data.sources} />
+    </article>
+    <PrevNext slug={lesson.slug} />
+  </div>
+</BaseLayout>
+
+<script>
+  import '../lesson/lock';
+  import '../content/mermaid-loader';
+</script>

@@ -1,0 +1,67 @@
+---
+import type { CheatsheetNumber } from '../../data/schemas';
+import { renderMarkdown } from '../../lib/markdown';
+
+interface Props {
+  slug: string;
+  bullets: string[];
+  sayAloud: string;
+  numbers: CheatsheetNumber[];
+}
+
+const { slug, bullets, sayAloud, numbers } = Astro.props;
+const source = `src/content/lessons/${slug} (cheatsheet)`;
+const bulletHtml = await Promise.all(bullets.map((b) => renderMarkdown(b, { source, inline: true })));
+const sayAloudHtml = await renderMarkdown(sayAloud, { source, inline: true });
+const numberRows = await Promise.all(
+  numbers.map(async (n) => ({
+    ...n,
+    labelHtml: await renderMarkdown(n.label, { source, inline: true }),
+  })),
+);
+---
+
+<section class="cheatsheet" aria-labelledby="cheatsheet-heading">
+  <h2 id="cheatsheet-heading">Interview cheat sheet</h2>
+  <ul class="cheatsheet-list">
+    {bulletHtml.map((html) => <li set:html={html} />)}
+  </ul>
+  <figure class="say-aloud">
+    <figcaption>Say it aloud</figcaption>
+    <blockquote set:html={sayAloudHtml} />
+  </figure>
+  {
+    numberRows.length > 0 && (
+      <div class="compare not-prose">
+        {/* Focusable so keyboard users can scroll the table at narrow widths. */}
+        {/* eslint-disable-next-line astro/jsx-a11y/no-noninteractive-tabindex */}
+        <div class="compare-scroll" role="region" aria-label="Numbers to remember, scrollable" tabindex="0">
+          <table>
+            <caption class="sr-only">Numbers to remember</caption>
+            <thead>
+              <tr>
+                <th scope="col">Number</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {numberRows.map((n) => (
+                <tr>
+                  <td set:html={n.labelHtml} />
+                  <td class="whitespace-nowrap">
+                    {n.value}
+                    {n.illustrative && (
+                      <span class="illustrative-pill" title="Illustrative number, not a measurement">
+                        illustrative
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
+</section>

@@ -1,0 +1,134 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../components/layout/BaseLayout.astro';
+import { lessonBySlug, type CurriculumLesson } from '../data/curriculum';
+import type { LessonFrontmatter } from '../data/schemas';
+import { renderMarkdown } from '../lib/markdown';
+import { href } from '../lib/url';
+import '../styles/print.css';
+
+interface Block {
+  lesson: CurriculumLesson;
+  data: LessonFrontmatter;
+  bullets: string[];
+  sayAloud: string;
+}
+
+const entries = await getCollection('lessons');
+const blocks: Block[] = [];
+for (const entry of entries) {
+  const lesson = lessonBySlug(entry.id);
+  if (!lesson) continue;
+  const source = `src/content/lessons/${entry.id} (cheatsheet)`;
+  blocks.push({
+    lesson,
+    data: entry.data,
+    bullets: await Promise.all(entry.data.cheatsheet.bullets.map((b) => renderMarkdown(b, { source, inline: true }))),
+    sayAloud: await renderMarkdown(entry.data.cheatsheet.sayAloud, { source, inline: true }),
+  });
+}
+blocks.sort((a, b) => a.lesson.number - b.lesson.number);
+
+const numbers = await Promise.all(
+  blocks.flatMap(({ lesson, data }) =>
+    data.numbers.map(async (n) => ({
+      lesson,
+      value: n.value,
+      illustrative: n.illustrative,
+      source: n.sourceId ? data.sources.find((s) => s.id === n.sourceId) : undefined,
+      labelHtml: await renderMarkdown(n.label, { source: `src/content/lessons/${lesson.slug} (numbers)`, inline: true }),
+    })),
+  ),
+);
+---
+
+<BaseLayout title="Cheatsheet" description="Interview points and numbers from every written lesson, on one page.">
+  <div class="cheatsheet-page mx-auto grid max-w-[52rem] grid-cols-[minmax(0,1fr)] gap-10" data-pagefind-body data-pagefind-meta="type:Cheatsheet">
+    <header class="flex flex-wrap items-end justify-between gap-4">
+      <div class="grid gap-2">
+        <h1 class="text-3xl font-semibold tracking-tight">Cheatsheet</h1>
+        <p class="max-w-[38rem] font-serif text-lg text-muted">
+          The points to say in an interview and the numbers worth knowing, from every lesson written so far.
+        </p>
+      </div>
+      <button type="button" class="print-button" data-print>Print</button>
+    </header>
+
+    {
+      blocks.map(({ lesson, bullets, sayAloud }) => (
+        <section class="cs-lesson" style={`--line: var(--line-${String(lesson.week)})`}>
+          <p class="cs-lesson-meta">
+            Week {lesson.week}, Lesson {lesson.number}
+          </p>
+          <h2 class="cs-lesson-title">
+            <a href={href(`/lessons/${lesson.slug}`)}>{lesson.title}</a>
+          </h2>
+          <ul class="cheatsheet-list">
+            {bullets.map((html) => (
+              <li set:html={html} />
+            ))}
+          </ul>
+          <p class="cs-say">
+            <span class="font-semibold">Say it aloud: </span>
+            <span set:html={sayAloud} />
+          </p>
+        </section>
+      ))
+    }
+
+    {
+      numbers.length > 0 && (
+        <section class="grid grid-cols-[minmax(0,1fr)] gap-3" aria-labelledby="numbers-heading">
+          <h2 id="numbers-heading" class="text-xl font-semibold">
+            Numbers
+          </h2>
+          <div class="compare not-prose">
+            {/* Focusable so keyboard users can scroll the table at narrow widths. */}
+            {/* eslint-disable-next-line astro/jsx-a11y/no-noninteractive-tabindex */}
+            <div class="compare-scroll" role="region" aria-label="Numbers to remember, scrollable" tabindex="0">
+              <table>
+                <caption class="sr-only">Numbers to remember</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Number</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">Basis</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {numbers.map((n) => (
+                    <tr>
+                      <td set:html={n.labelHtml} />
+                      <td>{n.value}</td>
+                      <td>
+                        {n.illustrative ? (
+                          <span class="illustrative-pill" title="Illustrative number, not a measurement">
+                            illustrative
+                          </span>
+                        ) : n.source ? (
+                          <a href={n.source.url} rel="noopener noreferrer" target="_blank" class="text-accent underline underline-offset-2">
+                            {n.source.title}
+                          </a>
+                        ) : (
+                          <a href={href(`/lessons/${n.lesson.slug}#sources`)} class="text-accent underline underline-offset-2">
+                            Lesson {n.lesson.number} sources
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )
+    }
+  </div>
+</BaseLayout>
+
+<script>
+  document.querySelector('[data-print]')?.addEventListener('click', () => {
+    window.print();
+  });
+</script>

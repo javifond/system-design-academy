@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../components/layout/BaseLayout.astro';
+import { href } from '../lib/url';
+---
+
+<BaseLayout title="Page not found">
+  <div class="mx-auto grid max-w-[40rem] gap-4 py-6">
+    <h1 class="text-3xl font-semibold tracking-tight">Page not found</h1>
+    <p class="font-serif text-lg text-muted">
+      That address doesn’t match a lesson or page. Lessons that aren’t written yet show as “soon” in the curriculum.
+    </p>
+    <p>
+      <a class="text-accent underline underline-offset-2" href={href('/')}>Back to the dashboard</a>
+    </p>
+  </div>
+</BaseLayout>

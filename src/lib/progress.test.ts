@@ -1,0 +1,172 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { LESSONS } from '../data/curriculum';
+import { createSafeStorage } from './storage';
+import { STATE_KEY, defaultState } from './state-schema';
+import { FakeStorage } from './test-utils';
+
+type ProgressModule = typeof import('./progress');
+
+function slugAt(index: number): string {
+  const lesson = LESSONS[index];
+  if (!lesson) throw new Error(`No lesson at ${String(index)}`);
+  return lesson.slug;
+}
+const L1 = slugAt(0);
+const L2 = slugAt(1);
+const L3 = slugAt(2);
+const answers = { q1: 'B', q2: 'two', q3: 'three' } as const;
+
+let backing: FakeStorage;
+let progress: ProgressModule;
+
+async function freshProgress(): Promise<ProgressModule> {
+  delete (globalThis as { __sdaProgress?: unknown }).__sdaProgress;
+  vi.resetModules();
+  return import('./progress');
+}
+
+beforeEach(async () => {
+  backing = new FakeStorage();
+  progress = await freshProgress();
+});
+
+describe('unlock rules', () => {
+  test('lesson 1 is unlocked on a fresh state', () => {
+    expect(progress.isUnlocked(defaultState(), L1)).toBe(true);
+  });
+
+  test('lesson 2 is locked until lesson 1 is submitted', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    expect(progress.isUnlocked(progress.$state.get(), L2)).toBe(false);
+    progress.submitQuiz(L1, answers);
+    expect(progress.isUnlocked(progress.$state.get(), L2)).toBe(true);
+    expect(progress.isUnlocked(progress.$state.get(), L3)).toBe(false);
+  });
+
+  test('skipLock unlocks every lesson', () => {
+    const state = defaultState();
+    state.settings.skipLock = true;
+    expect(LESSONS.every((l) => progress.isUnlocked(state, l.slug))).toBe(true);
+  });
+});
+
+describe('mutations', () => {
+  beforeEach(() => {
+    progress.initProgress(createSafeStorage(() => backing));
+  });
+
+  test('a second submit does not change the first submission', () => {
+    progress.submitQuiz(L1, answers, new Date('2026-12-08T10:00:00Z'));
+    progress.submitQuiz(L1, { q1: 'A', q2: 'x', q3: 'y' }, new Date('2026-12-09T10:00:00Z'));
+    const submitted = progress.$state.get().lessons[L1]?.submitted;
+    expect(submitted?.at).toBe('2026-12-08T10:00:00.000Z');
+    expect(submitted?.answers.q1).toBe('B');
+  });
+
+  test('nextLessonSlug advances as quizzes are submitted', () => {
+    expect(progress.nextLessonSlug(progress.$state.get())).toBe(L1);
+    progress.submitQuiz(L1, answers);
+    expect(progress.nextLessonSlug(progress.$state.get())).toBe(L2);
+  });
+
+  test('weekCompletion counts submitted lessons in a week', () => {
+    progress.submitQuiz(L1, answers);
+    expect(progress.weekCompletion(progress.$state.get(), 1)).toEqual({ done: 1, total: 5 });
+    expect(progress.weekCompletion(progress.$state.get(), 2)).toEqual({ done: 0, total: 4 });
+  });
+
+  test('saveDraft and setSelfScore persist to storage', () => {
+    progress.saveDraft(L1, { q2: 'draft' });
+    progress.submitQuiz(L1, answers);
+    progress.setSelfScore(L1, 'q2', ['a', 'b']);
+    const stored = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as ReturnType<typeof defaultState>;
+    expect(stored.lessons[L1]?.submitted?.selfScore.q2).toEqual(['a', 'b']);
+  });
+
+  test('updateSettings merges a patch', () => {
+    progress.updateSettings({ theme: 'dark' });
+    expect(progress.$state.get().settings).toEqual({ skipLock: false, theme: 'dark' });
+  });
+
+  test('resetState returns to the default state', () => {
+    progress.submitQuiz(L1, answers);
+    progress.resetState();
+    expect(progress.$state.get()).toEqual(defaultState());
+  });
+});
+
+describe('loading and syncing', () => {
+  test('loads an existing stored state', () => {
+    const state = defaultState();
+    state.settings.skipLock = true;
+    backing.setItem(STATE_KEY, JSON.stringify(state));
+    progress.initProgress(createSafeStorage(() => backing));
+    expect(progress.$state.get().settings.skipLock).toBe(true);
+  });
+
+  test('backs up corrupt stored state and sets a notice', () => {
+    backing.setItem(STATE_KEY, '{oops');
+    progress.initProgress(createSafeStorage(() => backing));
+    const backupKey = backing.keys().find((k) => k.startsWith(`${STATE_KEY}:corrupt:`));
+    expect(backupKey).toBeDefined();
+    expect(backing.getItem(backupKey ?? '')).toBe('{oops');
+    expect(progress.$notice.get()).toMatch(/reset/i);
+    expect(progress.$state.get()).toEqual(defaultState());
+  });
+
+  test('reports persistence from the storage wrapper', () => {
+    progress.initProgress(createSafeStorage(() => undefined));
+    expect(progress.$persistent.get()).toBe(false);
+  });
+
+  test('a page restored from the back/forward cache re-reads saved progress before writing', () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    try {
+      progress.initProgress(createSafeStorage(() => backing));
+      // Another page in this tab changed progress while this one sat in the cache (no storage event).
+      const elsewhere = defaultState();
+      elsewhere.settings.skipLock = true;
+      backing.setItem(STATE_KEY, JSON.stringify(elsewhere));
+      const event = new Event('pageshow') as Event & { persisted: boolean };
+      Object.assign(event, { persisted: true });
+      target.dispatchEvent(event);
+      expect(progress.$state.get().settings.skipLock).toBe(true);
+      // A later local change must not roll the other page's change back.
+      progress.saveDraft(L1, { q1: 'A' });
+      const saved = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as { settings: { skipLock: boolean } };
+      expect(saved.settings.skipLock).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('applies a storage event from another tab', () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    try {
+      progress.initProgress(createSafeStorage(() => backing));
+      const next = defaultState();
+      next.settings.skipLock = true;
+      const event = new Event('storage') as Event & { key: string; newValue: string };
+      Object.assign(event, { key: STATE_KEY, newValue: JSON.stringify(next) });
+      target.dispatchEvent(event);
+      expect(progress.$state.get().settings.skipLock).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('initProgress is idempotent', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.submitQuiz(L1, answers);
+    progress.initProgress(createSafeStorage(() => new FakeStorage()));
+    expect(progress.isSubmitted(progress.$state.get(), L1)).toBe(true);
+  });
+
+  test('two module instances share one store via globalThis', async () => {
+    vi.resetModules();
+    const again = await import('./progress');
+    expect(again.$state).toBe(progress.$state);
+  });
+});

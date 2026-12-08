@@ -1,0 +1,68 @@
+---
+import Sidebar from './Sidebar.astro';
+import { NAV_LINKS } from './nav-links';
+import { href } from '../../lib/url';
+
+interface Props {
+  currentSlug?: string | undefined;
+}
+
+const { currentSlug } = Astro.props;
+---
+
+<button
+  type="button"
+  class="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg lg:hidden"
+  aria-label="Menu"
+  aria-controls="nav-drawer"
+  data-nav-open
+>
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M4 7h16M4 12h16M4 17h16"></path>
+  </svg>
+</button>
+
+<dialog id="nav-drawer" class="nav-drawer" aria-label="Navigation">
+  <div class="flex items-center justify-between border-b border-border px-4 py-3">
+    <span class="font-semibold">System Design Academy</span>
+    <button
+      type="button"
+      class="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-surface-2"
+      aria-label="Close menu"
+      data-nav-close
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M6 6l12 12M18 6L6 18"></path>
+      </svg>
+    </button>
+  </div>
+  <nav aria-label="Sections" class="border-b border-border px-2 py-2">
+    <ul class="grid gap-0.5">
+      {
+        NAV_LINKS.map((link) => (
+          <li>
+            <a class="block rounded-md px-2 py-1.5 hover:bg-surface-2" href={href(link.path)}>
+              {link.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <div class="px-2 py-4">
+    <Sidebar idPrefix="m" currentSlug={currentSlug} />
+  </div>
+</dialog>
+
+<script>
+  const drawer = document.querySelector<HTMLDialogElement>('#nav-drawer');
+  document.querySelector('[data-nav-open]')?.addEventListener('click', () => {
+    drawer?.showModal();
+  });
+  drawer?.querySelector('[data-nav-close]')?.addEventListener('click', () => {
+    drawer.close();
+  });
+  drawer?.addEventListener('click', (event) => {
+    if (event.target === drawer) drawer.close();
+  });
+</script>

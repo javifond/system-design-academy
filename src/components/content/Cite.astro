@@ -1,0 +1,15 @@
+---
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const sources = Astro.locals.lessonSources ?? [];
+const index = sources.findIndex((source) => source.id === id);
+const source = sources[index];
+if (!source) {
+  throw new Error(`<Cite id="${id}">: no source with that id in this lesson's frontmatter.`);
+}
+const n = index + 1;
+---
+
+<sup class="cite"><a href={`#src-${id}`} aria-label={`Source ${String(n)}: ${source.title}`}>[{n}]</a></sup>

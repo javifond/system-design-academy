@@ -1,0 +1,34 @@
+---
+import { WEEKS } from '../../data/curriculum';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+---
+
+<ol class="tracker" aria-label="Where this lesson sits in the six weeks">
+  {
+    WEEKS.map((week) => {
+      const current = week.lessons.some((lesson) => lesson.slug === slug);
+      return (
+        <li
+          class="tracker-week"
+          data-current={current ? 'true' : undefined}
+          style={`--line: var(--line-${String(week.number)}); flex-grow: ${String(week.lessons.length)}`}
+        >
+          <span class="sr-only">
+            Week {week.number}: {week.title}
+            {current ? ' (this week)' : ''}
+          </span>
+          <span class="tracker-bar" aria-hidden="true">
+            {week.lessons.map((lesson) => (
+              <span class="tracker-stop" data-here={lesson.slug === slug ? 'true' : undefined} />
+            ))}
+          </span>
+        </li>
+      );
+    })
+  }
+</ol>

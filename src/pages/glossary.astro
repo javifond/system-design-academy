@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../components/layout/BaseLayout.astro';
+import { lessonBySlug } from '../data/curriculum';
+import { GLOSSARY } from '../data/glossary';
+import { renderMarkdown } from '../lib/markdown';
+import { href } from '../lib/url';
+import { isWritten } from '../lib/written-lessons';
+
+const entries = await Promise.all(
+  [...GLOSSARY]
+    .sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }))
+    .map(async (entry) => ({
+      entry,
+      html: await renderMarkdown(entry.definition, { source: `glossary/${entry.id}` }),
+      lesson: lessonBySlug(entry.lesson),
+    })),
+);
+---
+
+<BaseLayout title="Glossary" description="Every acronym and term used in the lessons, linked to where it is taught.">
+  <div class="max-w-3xl" data-pagefind-body data-pagefind-meta="type:Glossary">
+    <h1 class="text-3xl font-semibold tracking-tight">Glossary</h1>
+    <p class="mt-2 text-muted">
+      Every acronym and term used in the lessons. Dotted terms anywhere on the site show a short definition when
+      you hover, focus or tap them.
+    </p>
+    <div class="mt-8 divide-y divide-border border-y border-border">
+      {
+        entries.map(({ entry, html, lesson }) => (
+          <section class="grid gap-1 py-5 sm:grid-cols-[11rem_1fr] sm:gap-6" data-entry={entry.id}>
+            <h2 id={entry.id} class="scroll-mt-20 text-lg font-semibold">
+              {entry.term}
+              {entry.expansion && (
+                <span class="mt-0.5 block text-sm font-normal text-muted">{entry.expansion}</span>
+              )}
+            </h2>
+            <div>
+              <div class="prose prose-sda max-w-none font-serif" set:html={html} />
+              {lesson && (
+                <p class="mt-2 text-sm text-muted">
+                  {isWritten(lesson.slug) ? (
+                    <a class="text-accent underline-offset-2 hover:underline" href={href(`/lessons/${lesson.slug}`)}>
+                      Taught in Lesson {lesson.number}: {lesson.title}
+                    </a>
+                  ) : (
+                    <span>
+                      Taught in Lesson {lesson.number}: {lesson.title} (coming in Week {lesson.week})
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</BaseLayout>

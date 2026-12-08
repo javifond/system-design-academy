@@ -1,0 +1,15 @@
+---
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<figure class="compare not-prose">
+  <figcaption class="compare-caption">{title}</figcaption>
+  {/* Focusable so keyboard users can scroll wide tables (axe: scrollable-region-focusable). */}
+  {/* eslint-disable-next-line astro/jsx-a11y/no-noninteractive-tabindex */}
+  <div class="compare-scroll" role="region" aria-label={title} tabindex="0">
+    <slot />
+  </div>
+</figure>

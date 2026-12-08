@@ -1,0 +1,8 @@
+dist
+.astro
+node_modules
+pnpm-lock.yaml
+.superpowers
+playwright-report
+test-results
+.pnpm-store

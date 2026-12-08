@@ -1,0 +1,56 @@
+---
+import { WEEKS } from '../../data/curriculum';
+import { href } from '../../lib/url';
+import { isWritten } from '../../lib/written-lessons';
+
+interface Props {
+  /** Prefix for heading ids; the sidebar renders twice (desktop aside, mobile drawer). */
+  idPrefix: string;
+  currentSlug?: string | undefined;
+}
+
+const { idPrefix, currentSlug } = Astro.props;
+---
+
+<div class="route">
+  {
+    WEEKS.map((week) => (
+      <section
+        class="route-week"
+        style={`--line: var(--line-${String(week.number)})`}
+        aria-labelledby={`${idPrefix}-week-${String(week.number)}`}
+      >
+        <h2 id={`${idPrefix}-week-${String(week.number)}`} class="route-week-heading">
+          <span class="route-week-num">Week {week.number}</span>
+          <span class="route-week-title">{week.title}</span>
+        </h2>
+        <ol class="route-line">
+          {week.lessons.map((lesson) => {
+            const written = isWritten(lesson.slug);
+            return (
+              <li>
+                <a
+                  class="route-stop"
+                  href={written ? href(`/lessons/${lesson.slug}`) : href('/')}
+                  data-lesson-slug={lesson.slug}
+                  data-written={written ? 'true' : 'false'}
+                  aria-current={lesson.slug === currentSlug ? 'page' : undefined}
+                >
+                  <span class="station" aria-hidden="true" />
+                  <span class="route-label">
+                    <span class="route-num">{lesson.number}</span>
+                    <span>
+                      {lesson.title}
+                      {!written && <span class="route-soon">soon</span>}
+                      <span class="sr-only" data-status-label />
+                    </span>
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    ))
+  }
+</div>

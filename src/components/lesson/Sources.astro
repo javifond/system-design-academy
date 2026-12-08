@@ -1,0 +1,37 @@
+---
+import type { Source } from '../../data/schemas';
+
+interface Props {
+  sources: Source[];
+}
+
+const KIND_LABEL: Record<Source['kind'], string> = {
+  rfc: 'Standard (RFC)',
+  spec: 'Specification',
+  'official-docs': 'Official documentation',
+  'eng-blog': 'Engineering blog',
+  paper: 'Paper',
+  book: 'Book (further reading)',
+};
+
+const { sources } = Astro.props;
+---
+
+<section id="sources" class="sources" aria-labelledby="sources-heading">
+  <h2 id="sources-heading">Sources</h2>
+  <ol>
+    {
+      sources.map((source) => (
+        <li id={`src-${source.id}`}>
+          <a href={source.url} rel="noopener noreferrer" target="_blank">
+            {source.title}
+          </a>
+          <span class="text-muted">
+            {' '}
+            {source.publisher}, {KIND_LABEL[source.kind]}
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+</section>

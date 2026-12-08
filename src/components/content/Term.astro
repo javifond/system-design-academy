@@ -1,0 +1,16 @@
+---
+import { glossaryEntry } from '../../data/glossary';
+
+interface Props {
+  id: string;
+}
+
+const entry = glossaryEntry(Astro.props.id);
+if (!entry) {
+  throw new Error(`<Term id="${Astro.props.id}">: no glossary entry. Add it to src/data/glossary.ts.`);
+}
+---
+
+{/* Focusable so keyboard users can open the tooltip (WCAG 1.4.13); markup matches remark-terms. */}
+{/* eslint-disable-next-line astro/jsx-a11y/no-noninteractive-tabindex */}
+<abbr class="term" data-term={entry.id} data-tip-title={entry.expansion ?? entry.term} data-tip={entry.short} tabindex="0"><slot /></abbr>

@@ -1,0 +1,21 @@
+---
+interface Props {
+  /** Wrap block content (paragraphs, tables) instead of a phrase. */
+  block?: boolean;
+}
+const { block = false } = Astro.props;
+---
+
+{
+  block ? (
+    <div class="illustrative-block">
+      <p class="illustrative-label">Illustrative numbers, not measurements</p>
+      <slot />
+    </div>
+  ) : (
+    <span class="illustrative">
+      <slot />
+      <span class="illustrative-pill" title="Illustrative number, not a measurement">illustrative</span>
+    </span>
+  )
+}

@@ -1,0 +1,46 @@
+/* Print layout for the cheatsheet: content only, no app chrome. */
+@media print {
+  header.sticky,
+  aside,
+  .skip-link,
+  #storage-banner,
+  #term-tooltip,
+  .print-button,
+  .nav-drawer {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 10.5pt;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  .cs-lesson {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .compare-scroll {
+    overflow: visible !important;
+    border-color: #999 !important;
+  }
+
+  .compare-scroll table {
+    min-width: 0 !important;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+
+  abbr.term {
+    text-decoration: none !important;
+  }
+}
