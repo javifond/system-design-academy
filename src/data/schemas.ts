@@ -1,4 +1,7 @@
 import { z } from 'astro/zod';
+import { MOCK_TOTAL_MINUTES, OPTION_IDS } from './constants';
+
+export { MOCK_TOTAL_MINUTES };
 
 const hasUniqueIds = (items: readonly { id: string }[]): boolean =>
   new Set(items.map((item) => item.id)).size === items.length;
@@ -46,7 +49,7 @@ export const GlossaryEntrySchema = z.object({
   seeAlso: z.array(z.string()).default([]),
 });
 
-export const OptionIdSchema = z.enum(['A', 'B', 'C', 'D']);
+export const OptionIdSchema = z.enum(OPTION_IDS);
 
 export const QuizOptionSchema = z.object({
   id: OptionIdSchema,
@@ -106,9 +109,6 @@ export const PlanTaskSchema = z.object({
   /** Site path the task links to. */
   path: z.string().startsWith('/'),
 });
-
-/** Every mock interview runs for this many minutes. */
-export const MOCK_TOTAL_MINUTES = 45;
 
 export const MockPhaseSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),

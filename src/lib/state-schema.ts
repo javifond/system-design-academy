@@ -1,12 +1,16 @@
-import { z } from 'astro/zod';
-import { OptionIdSchema } from '../data/schemas';
+// zod/mini, not the full zod: this module runs on every page (the progress store validates saved
+// progress before anything trusts it), and the mini build tree-shakes to what these schemas use.
+import * as z from 'zod/mini';
+import { OPTION_IDS } from '../data/constants';
 
 export const STATE_KEY = 'sda:v1';
 
+const OptionIdSchema = z.enum(OPTION_IDS);
+
 const AnswersSchema = z.object({
-  q1: OptionIdSchema.optional(),
-  q2: z.string().optional(),
-  q3: z.string().optional(),
+  q1: z.optional(OptionIdSchema),
+  q2: z.optional(z.string()),
+  q3: z.optional(z.string()),
 });
 
 const SubmittedAnswersSchema = z.object({
@@ -16,21 +20,21 @@ const SubmittedAnswersSchema = z.object({
 });
 
 const LessonProgressSchema = z.object({
-  draft: AnswersSchema.optional(),
-  submitted: z
-    .object({
+  draft: z.optional(AnswersSchema),
+  submitted: z.optional(
+    z.object({
       at: z.string(),
       answers: SubmittedAnswersSchema,
       selfScore: z.object({ q2: z.array(z.string()), q3: z.array(z.string()) }),
-    })
-    .optional(),
+    }),
+  ),
 });
 
 /** Saved work on one L25 code exercise. */
 const LldProgressSchema = z.object({
-  draft: z.string().optional(),
-  selfScore: z.array(z.string()).optional(),
-  updatedAt: z.string().optional(),
+  draft: z.optional(z.string()),
+  selfScore: z.optional(z.array(z.string())),
+  updatedAt: z.optional(z.string()),
 });
 
 const SettingsSchema = z.object({
@@ -43,27 +47,24 @@ export const AppStateSchema = z.object({
   lessons: z.record(z.string(), LessonProgressSchema),
   cards: z.record(
     z.string(),
-    z.object({ ef: z.number(), interval: z.number(), reps: z.number().int(), due: z.string() }),
+    z.object({ ef: z.number(), interval: z.number(), reps: z.int(), due: z.string() }),
   ),
   mocks: z.array(
     z.object({
       id: z.string(),
       startedAt: z.string(),
-      endedAt: z.string().optional(),
+      endedAt: z.optional(z.string()),
       notes: z.record(z.string(), z.string()),
-      selfScore: z.array(z.string()).optional(),
+      selfScore: z.optional(z.array(z.string())),
     }),
   ),
   plan: z.object({
-    startDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
+    startDate: z.optional(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
     manualChecked: z.array(z.string()),
   }),
   settings: SettingsSchema,
   /** Code exercise drafts by exercise id. Added after version 1 shipped, so older saves default to {}. */
-  lld: z.record(z.string(), LldProgressSchema).default({}),
+  lld: z._default(z.record(z.string(), LldProgressSchema), {}),
 });
 
 export type Answers = z.infer<typeof AnswersSchema>;
@@ -88,6 +89,15 @@ export function defaultState(): AppState {
   };
 }
 
+/** zod/mini ships no English messages, so say what was expected here. */
+function explain(issue: z.core.$ZodIssue): string {
+  if (issue.code === 'invalid_type') return `expected ${issue.expected}`;
+  if (issue.code === 'invalid_value')
+    return `expected one of ${issue.values.map(String).join(', ')}`;
+  if (issue.code === 'invalid_format') return `expected the ${issue.format} format`;
+  return 'not a valid value';
+}
+
 /** Validate unknown input as AppState. Future versions add upgrade steps here. */
 export function migrate(input: unknown): AppState {
   const version =
@@ -102,7 +112,9 @@ export function migrate(input: unknown): AppState {
   if (!result.success) {
     const issue = result.error.issues[0];
     const path = issue?.path.join('.') || '(root)';
-    throw new ImportError(`Invalid progress data at ${path}: ${issue?.message ?? 'unknown error'}`);
+    throw new ImportError(
+      `Invalid progress data at ${path}: ${issue ? explain(issue) : 'unknown error'}`,
+    );
   }
   return result.data;
 }

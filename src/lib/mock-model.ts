@@ -1,4 +1,4 @@
-import { MOCK_TOTAL_MINUTES } from '../data/schemas';
+import { MOCK_TOTAL_MINUTES } from '../data/constants';
 import type { AppState } from './state-schema';
 
 export type MockAttempt = AppState['mocks'][number];
@@ -18,7 +18,11 @@ export interface MockClock {
 }
 
 /** Where a running interview stands at `nowMs`, derived only from its start time. */
-export function mockClock(phases: readonly { minutes: number }[], startedAt: string, nowMs: number): MockClock {
+export function mockClock(
+  phases: readonly { minutes: number }[],
+  startedAt: string,
+  nowMs: number,
+): MockClock {
   const start = Date.parse(startedAt);
   const raw = Number.isFinite(start) && Number.isFinite(nowMs) ? nowMs - start : 0;
   const elapsedMs = Math.max(0, raw);

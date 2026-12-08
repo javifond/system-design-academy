@@ -32,6 +32,23 @@ test('migrate rejects a wrong shape with ImportError naming the path', () => {
   expect(() => migrate(bad)).toThrow(/settings\.skipLock/);
 });
 
+test('migrate says what a wrong value should have been', () => {
+  const wrongType = { ...defaultState(), settings: { skipLock: 'yes', theme: 'system' } };
+  expect(() => migrate(wrongType)).toThrow('at settings.skipLock: expected boolean');
+  const wrongTheme = { ...defaultState(), settings: { skipLock: false, theme: 'sepia' } };
+  expect(() => migrate(wrongTheme)).toThrow(
+    'at settings.theme: expected one of system, light, dark',
+  );
+  const wrongDate = { ...defaultState(), plan: { startDate: '8 Dec', manualChecked: [] } };
+  expect(() => migrate(wrongDate)).toThrow('at plan.startDate: expected the regex format');
+});
+
+test('older saves without code exercise progress get an empty record', () => {
+  const older: Record<string, unknown> = { ...defaultState() };
+  delete older['lld'];
+  expect(migrate(older).lld).toEqual({});
+});
+
 test('migrate explains when a file is not a progress export at all', () => {
   for (const input of [{}, { name: 'package' }, [], 'text', null]) {
     expect(() => migrate(input)).toThrow(
