@@ -1,0 +1,276 @@
+---
+summary: 'How redundancy turns into availability: failover, disaster recovery tiers, static stability, cells, fail-open health checks and load shedding.'
+milestone: 'Choose a redundancy and recovery strategy for a service from its RTO and RPO, limit the blast radius of a failure, and keep serving under overload.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Active-passive keeps a standby that takes over: cheaper, but failover is a rarely exercised path. Active-active serves from every site: no failover step, but each site needs spare capacity and the data layer must accept writes in more than one place, or route them to one.'
+    - 'Choose the disaster recovery tier from RTO and RPO: backup and restore, pilot light, warm standby, multi-site active/active. Each step recovers faster and costs more. Replication is not a backup: it copies corruption too.'
+    - 'Static stability: provision for losing a zone before it happens (three zones, each at about 66% of tested load) instead of scaling up during the outage, and fail over with data plane operations only.'
+    - 'Contain failures with cells and shuffle sharding; fail open when every health check fails at once; shed load and degrade gracefully before overload turns into a cascade.'
+  sayAloud: 'I start from RTO and RPO, run in at least two zones with enough spare capacity to lose one without launching anything, split customers into cells so one bad deploy or customer cannot take everyone down, and shed load early so the requests I accept still succeed.'
+numbers:
+  - label: Static stability across three zones, as AWS describes it
+    value: 'Overprovision by 50%: each zone runs at about 66% of its tested load'
+    illustrative: false
+    sourceId: aws-static-stability
+  - label: Shuffle sharding, 8 workers in shards of 2
+    value: '28 shuffle shards: a problem reaches 1/28 of customers, 7× better than 4 plain shards'
+    illustrative: false
+    sourceId: aws-shuffle-sharding
+  - label: Route 53 shuffle shards, 4 of 2,048 virtual name servers per domain
+    value: 'About 730 billion combinations'
+    illustrative: false
+    sourceId: aws-shuffle-sharding
+  - label: Route 53 TTL for records with a health check
+    value: '60 s or less'
+    illustrative: false
+    sourceId: r53-failover-values
+  - label: Cells, 10 cells and one fails
+    value: '90% of requests unaffected'
+    illustrative: false
+    sourceId: aws-cells
+  - label: Google client-side throttling multiplier K, preferred
+    value: '2: backends reject about one request for each one they serve'
+    illustrative: false
+    sourceId: sre-overload
+sources:
+  - id: aws-dr-options
+    title: 'Disaster recovery options in the cloud (Disaster Recovery of Workloads on AWS, whitepaper)'
+    url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-dr-objectives
+    title: 'Business Continuity Plan: recovery objectives, RTO and RPO (Disaster Recovery of Workloads on AWS)'
+    url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-multi-az
+    title: 'REL10-BP01 Deploy the workload to multiple locations (Reliability Pillar)'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html
+    publisher: AWS Well-Architected
+    kind: official-docs
+  - id: r53-failover-types
+    title: 'Active-active and active-passive failover'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: r53-failover-values
+    title: 'Values specific for failover records: TTL'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: r53-choosing-records
+    title: 'How Amazon Route 53 chooses records when health checking is configured'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: aws-static-stability
+    title: 'Static stability using Availability Zones (December 2019)'
+    url: https://aws.amazon.com/builders-library/static-stability-using-availability-zones/
+    publisher: Amazon Builders’ Library (Mike Furr)
+    kind: eng-blog
+  - id: aws-cells
+    title: 'What is a cell-based architecture? (Reducing the Scope of Impact with Cell-Based Architecture, 2023)'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/what-is-a-cell-based-architecture.html
+    publisher: AWS Well-Architected
+    kind: official-docs
+  - id: aws-shuffle-sharding
+    title: 'Workload isolation using shuffle-sharding (December 2019)'
+    url: https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/
+    publisher: Amazon Builders’ Library (Colm MacCarthaigh)
+    kind: eng-blog
+  - id: aws-health-checks
+    title: 'Implementing health checks (December 2019)'
+    url: https://aws.amazon.com/builders-library/implementing-health-checks/
+    publisher: Amazon Builders’ Library (David Yanacek)
+    kind: eng-blog
+  - id: aws-load-shedding
+    title: 'Using load shedding to avoid overload (December 2019)'
+    url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+    publisher: Amazon Builders’ Library (David Yanacek)
+    kind: eng-blog
+  - id: sre-overload
+    title: 'Handling Overload (Site Reliability Engineering, chapter 21)'
+    url: https://sre.google/sre-book/handling-overload/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-cascading
+    title: 'Addressing Cascading Failures (Site Reliability Engineering, chapter 22)'
+    url: https://sre.google/sre-book/addressing-cascading-failures/
+    publisher: Google
+    kind: eng-blog
+  - id: slack-cells
+    title: 'Slack’s Migration to a Cellular Architecture (August 2023)'
+    url: https://slack.engineering/slacks-migration-to-a-cellular-architecture/
+    publisher: Engineering at Slack (Cooper Bethea)
+    kind: eng-blog
+  - id: aws-s3-2017
+    title: 'Summary of the Amazon S3 Service Disruption in the Northern Virginia (US-EAST-1) Region (February 2017)'
+    url: https://aws.amazon.com/message/41926/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: cloudflare-2023
+    title: 'Post mortem on the Cloudflare Control Plane and Analytics Outage (November 2023)'
+    url: https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/
+    publisher: Cloudflare Blog
+    kind: eng-blog
+related:
+  - availability-sla-math
+  - replication-sync-async
+  - scaling-load-balancers
+  - resiliency-circuit-breakers
+---
+
+## Real-life simile
+
+Think of a hospital.
+
+| At the hospital                                                                            | In the system                          | What it teaches you                                                                |
+| ------------------------------------------------------------------------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------- |
+| A backup generator that starts when the mains fail                                         | Active-passive failover                | It only helps if it starts, and you only know it starts if you test it under load  |
+| Two operating theatres in use all day; if one closes, the other takes its patients         | Active-active                          | No switch-over moment, but each theatre needs room for the other’s patients        |
+| Medical records copied to another site nightly, weekly, or as they are written             | Backups, replication and the RPO       | How much you can lose is how far behind the copy is                                |
+| How long the hospital may be closed before people come to harm                             | The RTO                                | Sets how warm the standby site must be                                             |
+| Enough beds in each wing that losing a wing needs no emergency building work               | Static stability                       | Spare capacity bought in advance beats capacity you scramble for during the crisis |
+| Wards that share nothing, so an infection stays in one ward                                | Cells                                  | A failure reaches only the patients in that ward                                   |
+| Each patient assigned two random nurses from a pool                                        | Shuffle sharding                       | A nurse falling ill leaves every patient with at least one nurse they know         |
+| A ward alarm that, if every ward alarms at once, is assumed to be the alarm system’s fault | Fail-open health checks                | When everything looks broken, the checker is the likeliest broken thing            |
+| Triage in A&E: the most urgent first, minor cases sent away or asked to wait               | Load shedding and graceful degradation | Turning some people away early beats treating everyone badly                       |
+
+Keep two ideas. Redundancy is only as good as the switch-over, and the switch-over is the part you exercise least. And a system under strain survives by choosing what not to do.
+
+## Deep dive
+
+### Redundancy is necessary, not sufficient
+
+Lesson 5 showed that two copies of a component in parallel are far more available than one, if their failures are independent and if traffic moves to the survivor. Availability patterns are about making both conditions true.
+
+Independence comes from placement. AWS’s reliability guidance is to “Deploy and operate all production workloads in at least two Availability Zones (AZs) in a Region”, each of which “has independent physical infrastructure, including utility power connections, backup power sources, mechanical services, and network connectivity” <Cite id="aws-multi-az" />. It also lists the opposite mistake as an anti-pattern: “You implement a multi-Region architecture when a multi-AZ architecture would satisfy business requirements.” <Cite id="aws-multi-az" /> Shared dependencies undo independence: two copies that use the same database, the same configuration push or the same deploy pipeline can fail together.
+
+The switch-over is the second condition, and the rest of this lesson is about it.
+
+### Active-passive and active-active
+
+**Active-passive** runs a primary and keeps a secondary on standby. In Route 53’s terms, you want primary resources “available the majority of the time” and secondary resources “on standby in case all the primary resources become unavailable” <Cite id="r53-failover-types" />. **Active-active** serves from every copy all the time and stops sending traffic to a copy that fails. Route 53 builds it from “any routing policy (or combination of routing policies) other than failover” <Cite id="r53-failover-types" />.
+
+The easy part is the stateless tier: any server in any zone can serve any request (Lesson 19). The hard part is data. Active-active writes need multi-leader replication or writes partitioned by key, with the conflicts Lessons 14 and 17 describe. Many systems run active-active for reads and app servers, and active-passive for the database, accepting the failover risks Lesson 14 covered: lost writes with asynchronous replication, and split brain if two sides both promote.
+
+<Compare title="Active-passive vs active-active">
+
+|                  | Active-passive                                                     | Active-active                                                                   |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Normal operation | The primary serves; the standby waits, possibly scaled down        | Every site serves a share of the traffic                                        |
+| On failure       | A failover: detect, decide, promote, redirect                      | Stop routing to the failed site; the others absorb its share                    |
+| Spare capacity   | The standby, often idle                                            | Headroom in every site, enough to absorb a lost site                            |
+| Risk             | The failover path is rarely exercised and may not work when needed | Every site is always tested by real traffic; capacity planning must be honest   |
+| Data             | One writer; failover may lose recent asynchronous writes           | Writes in several places need conflict handling, or each key homed in one place |
+| Typical use      | Relational database primaries; legacy systems                      | Stateless tiers; caches; data stores designed for multi-site writes             |
+
+</Compare>
+
+### Disaster recovery: RTO, RPO and four strategies
+
+Two numbers set the requirement. The <Term id="rto">RTO</Term> “is the maximum acceptable delay between the interruption of service and restoration of service”, and the <Term id="rpo">RPO</Term> “is the maximum acceptable amount of time since the last data recovery point” <Cite id="aws-dr-objectives" />. Both are business decisions; engineering prices them.
+
+AWS groups the answers into “four approaches, ranging from the low cost and low complexity of making backups to more complex strategies using multiple active Regions” <Cite id="aws-dr-options" />:
+
+1. **Backup and restore.** Copy data elsewhere and rebuild when needed. It is “a suitable approach for mitigating against data loss or corruption” <Cite id="aws-dr-options" />, and the slowest to recover, because everything must be rebuilt first.
+2. **Pilot light.** The data layer is always on and replicating; application servers are deployed but switched off. It “cannot process requests without additional action taken first” <Cite id="aws-dr-options" />.
+3. **Warm standby.** “a scaled down, but fully functional, copy of your production environment in another Region”, which “can handle traffic (at reduced capacity levels) immediately” <Cite id="aws-dr-options" />.
+4. **Multi-site active/active.** Every Region serves traffic, so “there is no such thing as failover in this scenario” <Cite id="aws-dr-options" />. It is the most complex and costly, and “can reduce your recovery time to near zero for most disasters” <Cite id="aws-dr-options" />.
+
+Replication does not replace backups. Continuous replication gives the shortest time to copy data, AWS notes, “but may not protect against disaster events such as data corruption or malicious attack (such as unauthorized data deletion) as well as point-in-time backups” <Cite id="aws-dr-options" />. A bad `DELETE` replicates in milliseconds.
+
+One more rule: “For maximum resiliency, you should use only data plane operations as part of your failover operation. This is because the data planes typically have higher availability design goals than the control planes.” <Cite id="aws-dr-options" /> A failover that needs to launch servers or change configuration depends on the very systems most likely to be struggling during a regional event.
+
+<Compare title="The four disaster recovery strategies">
+
+|                  | Backup and restore                 | Pilot light                          | Warm standby                                         | Multi-site active/active                         |
+| ---------------- | ---------------------------------- | ------------------------------------ | ---------------------------------------------------- | ------------------------------------------------ |
+| Second site runs | Nothing: backups only              | The data layer, replicating          | A smaller full copy, serving nothing or test traffic | A full copy, serving real traffic                |
+| On disaster      | Provision everything, restore data | Start and scale the application tier | Scale up and redirect traffic                        | Stop routing to the failed Region                |
+| Recovery time    | Slowest                            | Faster: data is already there        | Fast: can take traffic at once, at reduced capacity  | Near zero for most disasters                     |
+| Data loss        | Back to the last backup            | Replication lag                      | Replication lag                                      | Replication lag, or none with synchronous writes |
+| Cost             | Lowest                             | Low                                  | Higher: always running                               | Highest: full capacity in every Region           |
+
+</Compare>
+
+### DNS failover and its time to live
+
+A common way to move traffic between sites is DNS: health checks decide which records a name returns. Route 53’s active-passive mode returns the secondary when “all the primary resources are unhealthy” <Cite id="r53-failover-types" />. The catch is caching. With a longer <Term id="ttl">TTL</Term>, “it takes longer for changes to the record … to take effect”, because recursive resolvers keep using what they cached; for records with health checks Route 53 advises “a TTL of 60 seconds or less” <Cite id="r53-failover-values" />. Some clients hold answers longer than the TTL anyway (Lessons 1 and 3), so expect stragglers on the old site for a while.
+
+DNS failover also has to decide what to do when everything looks unhealthy. Route 53’s answer is to fail open: “If no record is healthy, all records are healthy”, since it “needs to return something in response to DNS queries” <Cite id="r53-choosing-records" />.
+
+### Static stability
+
+Spare capacity can be bought before an outage or scrambled for during one. Amazon calls the first **static stability**: “In a statically stable design, the overall system keeps working even when a dependency becomes impaired.” <Cite id="aws-static-stability" /> It contrasts two designs for surviving the loss of an Availability Zone. The weaker one expects to scale up in the remaining zones after the impairment; “This approach is less effective because it relies on reacting to impairments as they happen, rather than being prepared for those impairments before they happen.” The stronger one already has the capacity: “when we use three Availability Zones, we overprovision by 50 percent. Put another way, we overprovision such that each Availability Zone is operating at only 66 percent of the level for which we have load-tested it.” <Cite id="aws-static-stability" />
+
+<Illustrative block>
+
+The arithmetic behind those figures: with three zones each at two-thirds of tested load, losing one zone moves its third of the traffic onto the other two, each of which rises from two-thirds to exactly full. With two zones the same rule means running each at half. The cost is paying for capacity that sits idle on a normal day.
+
+</Illustrative>
+
+Static stability is also why a failover should not depend on launching anything: the launch path is a control plane, and control planes are often what fails in a large event.
+
+### Cells and shuffle sharding
+
+Zones contain infrastructure failures. Cells contain everything else: bad deploys, poison requests, a single customer’s flood. “A cell-based architecture uses multiple isolated instances of a workload, where each instance is known as a cell. Each cell is independent, does not share state with other cells, and handles a subset of the overall workload requests.” <Cite id="aws-cells" /> The benefit is plain arithmetic: “If a workload uses 10 cells to service 100 requests, when a failure occurs in one cell, 90% of the overall requests would be unaffected by the failure.” A thin routing layer sends each request to its cell “based on the partition key” <Cite id="aws-cells" />, which is sharding (Lesson 15) applied to the whole stack, not only the database. Deploy to one cell at a time, and a bad release hurts one cell. After its 2017 outage, Amazon wrote that one of its most important practices “involves breaking services into small partitions which we call cells” and that S3 was bringing forward further partitioning of the subsystem involved <Cite id="aws-s3-2017" />.
+
+**Shuffle sharding** goes further. Instead of putting each customer on one of a few fixed shards, give each customer a random combination of workers. Amazon’s example: “With eight workers, there are 28 unique combinations of two workers, which means that there are 28 possible shuffle shards. If we have hundreds or more of customers, and we assign each customer to a shuffle shard, then the scope of impact due to a problem is just 1/28th. That’s 7 times better than regular sharding.” <Cite id="aws-shuffle-sharding" /> A customer that sends poison requests takes down its two workers, but any other customer shares at most one of them, so as long as clients retry on their other worker, they keep working <Cite id="aws-shuffle-sharding" />. Route 53 assigns each domain four of 2,048 virtual name servers, giving “a staggering 730 billion possible shuffle shards” <Cite id="aws-shuffle-sharding" />.
+
+### Health checks that fail open
+
+Lesson 19 showed health checks removing healthy servers. Amazon’s guidance separates three depths <Cite id="aws-health-checks" />:
+
+- **Liveness** checks “test the basic connectivity to a service and the presence of a server process.”
+- **Local** checks also test resources “not shared with the server’s peers. Therefore, they are unlikely to fail on many servers in the fleet simultaneously.”
+- **Dependency** checks test the servers the service calls, and so can fail everywhere at once when a dependency has trouble.
+
+The rule that follows: “the automation surrounding health checks should stop directing traffic to a single bad server but keep allowing traffic if the entire fleet appears to be having trouble”. In practice, “when all servers fail health checks at the same time, the load balancer fails open, allowing traffic to all servers” <Cite id="aws-health-checks" />. Without that, a dependency check makes the dependency a hard one: “If the dependency is down, the service also goes down, creating a cascading failure with increased scope of impact.” Amazon admits fail open is not proven for every kind of partial failure, so its teams “tend to restrict their fast-acting load balancer health checks to local health checks and rely on centralized systems to carefully react to deeper dependency health checks” <Cite id="aws-health-checks" />.
+
+### Load shedding and graceful degradation
+
+Overload is the failure that redundancy cannot fix, because the extra traffic reaches every copy. Google defines the danger: “A cascading failure is a failure that grows over time as a result of positive feedback. … It can occur when a portion of an overall system fails, increasing the probability that other portions of the system fail.” <Cite id="sre-cascading" /> One overloaded replica slows or dies, its load moves to the others, and they follow.
+
+**Load shedding** breaks the loop. “When a server approaches overload, it should start rejecting excess requests so that it can focus on the requests it decides to let in”, keeping latency low enough for accepted requests to finish “before the client times out” <Cite id="aws-load-shedding" />. A server that accepts everything ends up completing nothing in time; a server that sheds keeps its goodput. Two traps: shedding can hide the overload from autoscaling, and fast rejections make median latency look “pretty amazing even if its successful request latency is terrible” <Cite id="aws-load-shedding" />. Measure the latency of successful requests separately.
+
+Google adds two refinements:
+
+- **Criticality.** Each request carries one of four criticality values, from `CRITICAL_PLUS` down to `SHEDDABLE`, and an overloaded server “will reject requests of lower criticalities sooner”; batch jobs default to `SHEDDABLE_PLUS`, traffic “for which partial unavailability is expected” <Cite id="sre-overload" />.
+- **Client-side throttling.** Each client tracks, over the last two minutes, how many requests it attempted and how many the backend accepted, and once requests exceed K times accepts it rejects new requests locally with probability max(0, (requests − K × accepts) ÷ (requests + 1)). Google prefers K = 2, so that “backends end up rejecting one request for each request they actually process” <Cite id="sre-overload" />.
+
+**Graceful degradation** “takes the concept of load shedding one step further by reducing the amount of work that needs to be performed”, for example by serving lower-quality results <Cite id="sre-cascading" />: no recommendations on the product page, cached search results, no live counts. Google’s warning applies to every fallback: “Remember that the code path you never use is the code path that (often) doesn’t work.” <Cite id="sre-cascading" /> Lesson 22 returns to fallbacks.
+
+### Failure modes
+
+- **A failover nobody has run.** The standby is missing a dependency, a credential or capacity. Test it by failing over for real.
+- **Hidden shared dependencies:** a control plane, an identity service, a status page or a configuration store that both sides need.
+- **A failover that depends on the failed site.** Slack’s design rule for draining a zone: “The draining mechanism must not rely on resources in the AZ being drained.” <Cite id="slack-cells" />
+- **Partial, or gray, failure.** “In a gray failure, different components have different views of the availability of the system.” <Cite id="slack-cells" /> Automated failover may not trigger, or may trigger on one side only; give operators a way to drain a zone by hand.
+- **A thundering herd on recovery:** clients that queued or retried all arrive at once when the service returns. Bring traffic back gradually.
+- **Survivors without capacity:** failover works, then the remaining sites collapse under the extra load.
+
+### When not to use it
+
+- **Multi-Region when multiple zones meet the requirement.** It multiplies cost and complexity; AWS lists it as an anti-pattern <Cite id="aws-multi-az" />.
+- **Active-active writes for data that needs one order,** such as account balances. Keep one writer per key and accept a failover.
+- **Cells for a small system with few customers,** where the routing layer and per-cell operations cost more than the blast radius they save.
+- **Elaborate degradation paths you will not test.** A fallback that has never run is a second outage waiting.
+
+## Production scenario
+
+<Simplified from="Cloudflare’s post mortem on its November 2023 control plane and analytics outage" />
+
+**Cloudflare, 2 to 4 November 2023.** Cloudflare ran its control plane (the dashboard and the configuration and analytics behind it) from three data centres near Portland, Oregon, independent of one another, each with “multiple utility power feeds” and “multiple redundant and independent network connections” <Cite id="cloudflare-2023" />. A high-availability cluster spread across them was meant to keep critical services online if one facility failed; lower-priority services that were not on the cluster were expected to go offline until restored elsewhere <Cite id="cloudflare-2023" />.
+
+On 2 November one facility lost utility power, its generators did not take over in time, and every customer in it lost power. In Cloudflare’s words, “We believed that we had high availability systems in place that should have stopped an outage like this … And, while many systems did remain online as designed, some critical systems had non-obvious dependencies that made them unavailable.” <Cite id="cloudflare-2023" />
+
+1. **A hidden dependency.** Some services on the high-availability cluster depended on Kafka and ClickHouse, which ran only in the failed facility <Cite id="cloudflare-2023" />.
+2. **An untested failure.** Cloudflare had tested taking each of the other two facilities offline, and the high-availability portion of the third, but had never taken the whole of that third facility offline, so it “missed the importance of some of these dependencies” <Cite id="cloudflare-2023" />.
+3. **Uneven protection.** It had not required new products to join the high-availability cluster before they were declared generally available, so “the redundancy protections we had in place worked inconsistently depending on the product” <Cite id="cloudflare-2023" />.
+4. **Disaster recovery, with a stampede.** About two hours in, with no restoration time from the facility, Cloudflare failed over to its disaster recovery sites in Europe. When services came up there, “we experienced a thundering herd problem where the API calls that had been failing overwhelmed our services”, and it added rate limits to bring the volume under control <Cite id="cloudflare-2023" />. Some newer products had no tested disaster recovery procedure and did not come up there.
+5. **The data plane held.** “Throughout the incident, Cloudflare’s network and security services continued to work as expected.” <Cite id="cloudflare-2023" /> Customers saw errors when changing configuration and gaps in analytics, but their traffic kept flowing. Full restoration came on 4 November, after a complete rebuild of the failed facility.
+
+The lessons: redundancy you have not exercised is a hypothesis, so test failure of whole sites, not parts of them; make joining the redundant platform a condition of launch; keep the data plane able to run without the control plane; and rate-limit the return of traffic after a failover, because everything that was waiting arrives at once.
