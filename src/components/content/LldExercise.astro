@@ -5,6 +5,7 @@ import { Code } from 'astro:components';
 import { LLD_EXERCISES } from '../../data/lld-exercises';
 import LldExerciseIsland from '../../islands/lld/LldExercise';
 import { renderMarkdown } from '../../lib/markdown';
+import { CODE_THEMES } from '../../lib/code-themes';
 import { href } from '../../lib/url';
 
 interface Props {
@@ -43,7 +44,7 @@ const followUps = await Promise.all(
     renderMarkdown(question, { source: `${source}.followUps.${String(index)}`, inline: true }),
   ),
 );
-const themes = { light: 'github-light', dark: 'github-dark' } as const;
+const themes = CODE_THEMES;
 const lessonUrl = href('/lessons/structural-design-patterns');
 ---
 

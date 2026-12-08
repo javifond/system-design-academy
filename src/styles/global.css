@@ -829,13 +829,16 @@
   .search-results:empty {
     display: none;
   }
-  .search-result a {
+  .search-result {
+    cursor: pointer;
+  }
+  .search-result-body {
     display: grid;
     gap: 0.15rem;
     padding: 0.6rem 0.75rem;
     border-radius: 0.5rem;
   }
-  .search-result[aria-selected='true'] a {
+  .search-result[aria-selected='true'] .search-result-body {
     background: var(--accent-soft);
   }
   .search-result-title {
@@ -1586,7 +1589,7 @@
     --tw-prose-captions: var(--muted);
     --tw-prose-code: var(--fg);
     --tw-prose-pre-code: var(--fg);
-    --tw-prose-pre-bg: var(--surface-2);
+    --tw-prose-pre-bg: var(--surface);
     --tw-prose-th-borders: var(--border);
     --tw-prose-td-borders: var(--border);
   }
@@ -1602,5 +1605,19 @@
     background: var(--surface-2);
     font-size: 0.85em;
     font-weight: 500;
+  }
+
+  /* Code blocks: Shiki's dual themes (src/lib/code-themes.ts) switched with the site theme, on
+     --surface, where every token colour keeps at least 4.5:1. */
+  .astro-code {
+    border: 1px solid var(--border);
+  }
+  .astro-code,
+  .astro-code span {
+    color: var(--shiki-light);
+  }
+  [data-theme='dark'] .astro-code,
+  [data-theme='dark'] .astro-code span {
+    color: var(--shiki-dark);
   }
 }

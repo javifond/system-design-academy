@@ -22,6 +22,12 @@ interface Result {
 
 type Status = 'idle' | 'loading' | 'ready' | 'unavailable';
 
+/** Opens a search result here, or in a new tab with Cmd or Ctrl held. */
+function openResult(url: string, newTab: boolean): void {
+  if (newTab) window.open(url, '_blank', 'noopener');
+  else window.location.assign(url);
+}
+
 let pagefindPromise: Promise<PagefindApi> | null = null;
 
 function loadPagefind(): Promise<PagefindApi> {
@@ -138,7 +144,7 @@ export default function SearchPalette() {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const target = shown[active];
-      if (target) window.location.assign(target.url);
+      if (target) openResult(target.url, event.metaKey || event.ctrlKey);
     }
   }
 
@@ -192,6 +198,9 @@ export default function SearchPalette() {
         </div>
         <div id={listId} role="listbox" aria-label="Results" className="search-results">
           {shown.map((result, i) => (
+            // An option holds no link (a link inside it is a nested control): the input's
+            // Enter and a click on the option both open the result.
+            // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events
             <div
               key={result.id}
               id={result.id}
@@ -202,8 +211,11 @@ export default function SearchPalette() {
               onMouseEnter={() => {
                 setActive(i);
               }}
+              onClick={(event) => {
+                openResult(result.url, event.metaKey || event.ctrlKey);
+              }}
             >
-              <a href={result.url} tabIndex={-1}>
+              <span className="search-result-body">
                 <span className="search-result-title">
                   {result.title}
                   {result.type && <span className="search-result-type">{result.type}</span>}
@@ -213,7 +225,7 @@ export default function SearchPalette() {
                   className="search-result-excerpt"
                   dangerouslySetInnerHTML={{ __html: result.excerpt }}
                 />
-              </a>
+              </span>
             </div>
           ))}
         </div>

@@ -13,6 +13,19 @@ test('Ctrl+K opens search, finds DNS, Enter opens the result', async ({ page }) 
   await expect(page).toHaveURL(/\/(glossary|lessons\/)/);
 });
 
+test('clicking a result opens it; results hold no nested links', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => document.querySelector('[data-search-ready]') !== null);
+  await page.keyboard.press('Control+K');
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+  await dialog.getByRole('combobox', { name: 'Search lessons and glossary' }).fill('DNS');
+  const first = dialog.getByRole('option').first();
+  await expect(first).toBeVisible();
+  await expect(dialog.getByRole('listbox').locator('a, button, [href]')).toHaveCount(0);
+  await first.click();
+  await expect(page).toHaveURL(/\/(glossary|lessons\/)/);
+});
+
 test('the header search button opens the dialog and Escape returns focus', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => document.querySelector('[data-search-ready]') !== null);

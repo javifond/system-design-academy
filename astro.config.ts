@@ -5,6 +5,7 @@ import { unified } from '@astrojs/markdown-remark';
 import tailwindcss from '@tailwindcss/vite';
 import pagefind from 'astro-pagefind';
 import { GLOSSARY } from './src/data/glossary';
+import { CODE_THEMES } from './src/lib/code-themes';
 import offline from './src/integrations/offline';
 import remarkLessonStructure from './src/plugins/remark-lesson-structure';
 import remarkMermaid from './src/plugins/remark-mermaid';
@@ -17,6 +18,7 @@ export default defineConfig({
   // offline() must follow pagefind(): it precaches the search index that pagefind() writes.
   integrations: [mdx(), react(), pagefind(), offline()],
   markdown: {
+    shikiConfig: { themes: CODE_THEMES, defaultColor: false },
     // Astro 7 defaults to Sätteri; our content checks are remark plugins.
     processor: unified({
       // Order matters: terms and structure see the original tree; mermaid replaces code blocks last.

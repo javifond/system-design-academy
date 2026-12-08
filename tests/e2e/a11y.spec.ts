@@ -1,0 +1,252 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { L1, seed, submittedState } from './helpers';
+import { WRITTEN_SLUGS } from './written';
+
+/** WCAG 2.1 levels A and AA. */
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const THEMES = ['light', 'dark'] as const;
+type Theme = (typeof THEMES)[number];
+
+const ROUTES = [
+  '/',
+  '/glossary',
+  '/cheatsheet',
+  '/flashcards',
+  '/plan',
+  '/mock',
+  '/offline',
+  '/nope',
+];
+const WIDGET_LESSONS = [
+  'client-server-request-lifecycle',
+  'availability-sla-math',
+  'long-polling-websockets-sse',
+  'acid-isolation-levels',
+  'replication-sync-async',
+  'consistent-hashing',
+  'caching-strategies-eviction',
+  'resiliency-circuit-breakers',
+  'event-driven-queues',
+];
+
+function unlocked(theme: Theme, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return submittedState([], { settings: { skipLock: true, theme }, ...extra });
+}
+
+/** Scrolls to the bottom in steps so lazy islands and Mermaid diagrams render before the scan. */
+async function scrollThrough(page: Page): Promise<void> {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < height; y += 700) {
+    await page.evaluate((top) => {
+      window.scrollTo(0, top);
+    }, y);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(400);
+}
+
+/** Scrolls to an island (or the element holding it) and waits until React owns it. */
+async function hydrated(page: Page, target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  const island = page.locator('astro-island', { has: target }).or(target.locator('astro-island'));
+  await expect(island.first()).not.toHaveAttribute('ssr', /.*/);
+}
+
+async function expectNoViolations(page: Page): Promise<void> {
+  // Scan the settled state: mid-transition colours are blends that no one reads.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
+  );
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const found = violations.map((v) => ({
+    rule: v.id,
+    impact: v.impact,
+    help: v.help,
+    nodes: v.nodes.slice(0, 4).map((n) => n.target.join(' ')),
+    first: v.nodes[0]?.any[0]?.message ?? v.nodes[0]?.failureSummary,
+    count: v.nodes.length,
+  }));
+  expect(found).toEqual([]);
+}
+
+for (const theme of THEMES) {
+  test.describe(`axe, ${theme}`, () => {
+    for (const route of ROUTES) {
+      test(route, async ({ page }) => {
+        await seed(page, unlocked(theme), route);
+        await scrollThrough(page);
+        await expectNoViolations(page);
+      });
+    }
+
+    for (const slug of WRITTEN_SLUGS) {
+      test(`/lessons/${slug}`, async ({ page }) => {
+        await seed(page, unlocked(theme), `/lessons/${slug}`);
+        await scrollThrough(page);
+        await expectNoViolations(page);
+      });
+    }
+
+    test('a locked lesson', async ({ page }) => {
+      await seed(
+        page,
+        submittedState([], { settings: { skipLock: false, theme } }),
+        '/lessons/dns',
+      );
+      await expect(page.locator('[data-lock-overlay]')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('search open with results', async ({ page }) => {
+      await seed(page, unlocked(theme), '/');
+      await page.waitForFunction(() => document.querySelector('[data-search-ready]') !== null);
+      await page.keyboard.press('Control+K');
+      const dialog = page.getByRole('dialog', { name: 'Search' });
+      await dialog.getByRole('combobox', { name: 'Search lessons and glossary' }).fill('DNS');
+      await expect(dialog.getByRole('option').first()).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('mobile navigation open', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await seed(page, unlocked(theme), `/lessons/${L1}`);
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('a quiz after submit', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await seed(page, unlocked(theme), `/lessons/${L1}`);
+      await openQuiz(page);
+      await answerQuiz(page);
+      await page.getByRole('button', { name: 'Submit answers' }).click();
+      await expect(page.locator('[data-model-answer]').first()).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('the manual-copy dialog', async ({ page, context }) => {
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+        });
+      });
+      await seed(page, unlocked(theme), `/lessons/${L1}`);
+      await openQuiz(page);
+      await answerQuiz(page);
+      await page.getByRole('button', { name: 'Submit answers' }).click();
+      await page.getByRole('button', { name: 'Copy for review' }).click();
+      await expect(page.getByRole('dialog', { name: 'Copy your answers' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('a mock interview running, then its results', async ({ page }) => {
+      await seed(page, unlocked(theme), '/mock');
+      await page
+        .getByRole('button', { name: /^Start interview/ })
+        .first()
+        .click();
+      await expect(page.locator('[data-mock-running]')).toBeVisible();
+      await page.getByRole('textbox').first().fill('Requirements: live scores within a second.');
+      await expectNoViolations(page);
+
+      await page.getByRole('button', { name: 'End interview' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoViolations(page);
+      await page.getByRole('dialog').getByRole('button', { name: 'End interview' }).click();
+      await expect(page.locator('[data-mock-results]')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('the reset-progress confirmation', async ({ page }) => {
+      await seed(page, unlocked(theme), '/');
+      const reset = page.getByRole('button', { name: 'Reset progress' });
+      await hydrated(page, reset);
+      await expect(reset).toBeEnabled();
+      await reset.click();
+      await expect(page.getByRole('dialog', { name: 'Reset all progress?' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('a flashcard with its answer shown', async ({ page }) => {
+      await seed(
+        page,
+        submittedState([L1], { settings: { skipLock: true, theme } }),
+        '/flashcards',
+      );
+      const show = page.getByRole('button', { name: 'Show answer' });
+      await show.click();
+      await expect(show).toBeHidden();
+      await expectNoViolations(page);
+    });
+
+    test('the update prompt', async ({ page }) => {
+      await seed(page, unlocked(theme), '/');
+      // Service workers are blocked outside offline.spec.ts, so open the prompt as the worker would.
+      await page.evaluate(() => {
+        const root = document.querySelector<HTMLElement>('[data-update-prompt]');
+        const actions = root?.querySelector<HTMLElement>('[data-update-actions]');
+        const message = root?.querySelector<HTMLElement>('[data-update-message]');
+        if (!root || !actions || !message) throw new Error('No update prompt');
+        root.dataset['open'] = 'true';
+        actions.hidden = false;
+        message.textContent = 'A new version of the course is ready.';
+      });
+      await expect(page.getByRole('button', { name: 'Reload to update' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('a code exercise with its solution open', async ({ page }) => {
+      await seed(page, unlocked(theme), '/lessons/structural-design-patterns');
+      const exercise = page.locator('[data-lld]').first();
+      await hydrated(page, exercise);
+      await exercise.locator('summary').click();
+      await expect(exercise.locator('details')).toHaveAttribute('open', '');
+      await exercise.getByRole('checkbox').first().check();
+      await expectNoViolations(page);
+    });
+
+    for (const slug of WIDGET_LESSONS) {
+      test(`widget mid-interaction: ${slug}`, async ({ page }) => {
+        await seed(page, unlocked(theme), `/lessons/${slug}`);
+        const widget = page.locator('figure.lc').first();
+        await hydrated(page, widget);
+        await interact(widget);
+        await expectNoViolations(page);
+      });
+    }
+  });
+}
+
+async function openQuiz(page: Page): Promise<void> {
+  await page.locator('#quiz').scrollIntoViewIfNeeded();
+  await expect(page.locator('#quiz astro-island')).not.toHaveAttribute('ssr', /.*/);
+}
+
+async function answerQuiz(page: Page): Promise<void> {
+  await page.getByRole('radio', { name: /^B\)/ }).check();
+  await page
+    .getByRole('textbox', { name: 'Your answer' })
+    .nth(0)
+    .fill('Retry storm; idempotency key.');
+  await page.getByRole('textbox', { name: 'Your answer' }).nth(1).fill('CDN for the shell only.');
+}
+
+/** Picks another option in the widget's first choice group, then presses its first two buttons. */
+async function interact(widget: Locator): Promise<void> {
+  const radios = widget.getByRole('radio');
+  if ((await radios.count()) > 1) await radios.nth(1).check();
+  for (let i = 0; i < 2; i++) {
+    const button = widget.getByRole('button', { disabled: false }).nth(i);
+    if ((await button.count()) === 0) break;
+    await button.click();
+  }
+}

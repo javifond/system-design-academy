@@ -78,8 +78,9 @@
     margin: 0;
     padding: 0.875rem 1rem;
     overflow: auto;
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
-    background: var(--surface-2);
+    background: var(--surface);
     color: var(--shiki-light);
     font-family: var(--font-mono);
     font-size: 0.8125rem;
