@@ -3,6 +3,15 @@ import type { GlossaryDraft } from './glossary';
 /** Week 6 glossary entries. Kept in its own file so parallel weeks don't edit the same lines. */
 export const GLOSSARY_WEEK_6: GlossaryDraft[] = [
   {
+    id: 'sms',
+    term: 'SMS',
+    expansion: 'Short Message Service',
+    short: 'Text messages sent to a mobile phone number through a carrier.',
+    definition:
+      'Text messages delivered to a phone number over mobile networks. Services send them through a provider’s web interface, which rate-limits callers and may fail or deliver late, so a notification system queues them per channel and retries with backoff.',
+    lesson: 'event-driven-queues',
+  },
+  {
     id: 'dom',
     term: 'DOM',
     expansion: 'Document Object Model',
