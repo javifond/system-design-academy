@@ -1,0 +1,224 @@
+---
+summary: Why hash mod N reshuffles almost every key when a server joins, how a hash ring moves only a fair share, and what virtual nodes and bounded loads fix.
+milestone: 'Explain how keys find their server in a cache or data tier, what moves when a server joins or leaves, and how you keep the load even.'
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'With hash mod N, going from N to N + 1 servers moves about N/(N + 1) of the keys (derived, not quoted): a cache tier that grows loses nearly all its hits at once.'
+    - 'On a hash ring a key belongs to the first server point clockwise from it. A new server takes keys only from its neighbours, about 1/N of them; the other servers keep theirs.'
+    - 'Virtual nodes give each server many points: load evens out, a leaving server’s keys spread over many others, and bigger machines can take more points. Cassandra’s default became 16 in 4.0, down from 256.'
+    - 'Hashing balances keys, not traffic. Bounded loads cap each server at (1 + ε) times the average and spill the rest clockwise; jump hash, rendezvous and Maglev trade stability, memory and balance differently.'
+  sayAloud: 'I place keys with consistent hashing and virtual nodes, so adding a cache server moves about one key in N instead of nearly all of them, and I cap per-server load so a viral key spills to the next server instead of melting one.'
+numbers:
+  - label: Keys moved going from N to N + 1 servers with hash mod N (derived)
+    value: 'About N/(N + 1): 90% from 9 to 10 servers'
+    illustrative: true
+  - label: Keys moved going from N to N + 1 servers on a hash ring
+    value: 'About 1/N, as Envoy’s documentation puts it'
+    illustrative: false
+    sourceId: envoy-lb
+  - label: Cassandra num_tokens default
+    value: '16 since 4.0 (was 256)'
+    illustrative: false
+    sourceId: cassandra-news-40
+  - label: Dynamo’s common configuration of replicas, read quorum and write quorum
+    value: '3, 2, 2'
+    illustrative: false
+    sourceId: dynamo-2007
+  - label: Vimeo’s cache bandwidth after bounded-load consistent hashing
+    value: 'Down by a factor of almost 8, per Google’s blog'
+    illustrative: false
+    sourceId: google-bounded-blog
+sources:
+  - id: karger-1997
+    title: 'Consistent Hashing and Random Trees: Distributed Caching Protocols for Relieving Hot Spots on the World Wide Web (1997)'
+    url: https://people.csail.mit.edu/karger/Papers/web.pdf
+    publisher: Karger, Lehman, Leighton, Panigrahy, Levine and Lewin
+    kind: paper
+  - id: dynamo-2007
+    title: 'Dynamo: Amazon’s Highly Available Key-value Store (2007)'
+    url: https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf
+    publisher: DeCandia et al., Amazon
+    kind: paper
+  - id: cassandra-yaml
+    title: 'cassandra.yaml file configuration: num_tokens'
+    url: https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: cassandra-news-40
+    title: 'Cassandra 4.0 release notes (NEWS.txt)'
+    url: https://raw.githubusercontent.com/apache/cassandra/cassandra-4.0/NEWS.txt
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: cassandra-dynamo-arch
+    title: 'Dynamo architecture: virtual nodes and token allocation (Cassandra documentation)'
+    url: https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: envoy-lb
+    title: 'Supported load balancers: ring hash and Maglev (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers
+    publisher: Envoy Project
+    kind: official-docs
+  - id: jump-hash
+    title: 'A Fast, Minimal Memory, Consistent Hash Algorithm (2014)'
+    url: https://arxiv.org/abs/1406.2294
+    publisher: Lamping and Veach, Google
+    kind: paper
+  - id: rendezvous-1998
+    title: 'Using Name-Based Mappings to Increase Hit Rates (1998)'
+    url: https://www.cs.ucr.edu/~ravi/Papers/Jrnl/HRW98.pdf
+    publisher: Thaler and Ravishankar
+    kind: paper
+  - id: maglev-2016
+    title: 'Maglev: A Fast and Reliable Software Network Load Balancer (2016)'
+    url: https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/eisenbud
+    publisher: Eisenbud et al., Google
+    kind: paper
+  - id: bounded-loads-paper
+    title: 'Consistent Hashing with Bounded Loads (2016, revised 2017)'
+    url: https://arxiv.org/abs/1608.01350
+    publisher: Mirrokni, Thorup and Zadimoghaddam
+    kind: paper
+  - id: google-bounded-blog
+    title: 'Consistent Hashing with Bounded Loads (April 2017)'
+    url: https://research.google/blog/consistent-hashing-with-bounded-loads/
+    publisher: Google Research (Mirrokni and Zadimoghaddam)
+    kind: eng-blog
+  - id: haproxy-vimeo
+    title: 'HAProxy load balancing at Vimeo (HAProxyConf 2019 talk)'
+    url: https://www.haproxy.com/user-spotlight-series/haproxy-load-balancing-at-vimeo
+    publisher: Andrew Rodland, Vimeo, on haproxy.com
+    kind: eng-blog
+widgets:
+  - hash-ring
+related:
+  - sharding-partitioning
+  - consistency-patterns
+  - caching-strategies-eviction
+  - scaling-load-balancers
+---
+
+import HashRing from '../../widgets/hash-ring/HashRing';
+
+## Real-life simile
+
+Think of a school sorting pupils into classes.
+
+| At school                                                                                               | In the system                     | What it teaches you                                                                     |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
+| Pupils go to class “register number mod 4”. A fifth class opens and the rule becomes “mod 5”           | `hash mod N`                      | Almost every pupil changes class, though only a fifth needed to                         |
+| Teachers stand at random spots round a circular playground; each pupil goes to the next teacher clockwise | The hash ring                    | A new teacher takes pupils only from the teacher just clockwise of them                 |
+| Each teacher sends deputies to stand at 16 spots round the circle                                       | Virtual nodes                     | Classes come out much the same size, and a teacher who leaves is replaced by many colleagues, a few pupils each |
+| A senior teacher sends more deputies than a new one                                                     | Weighting by capacity             | Bigger machines own more of the ring                                                    |
+| A class is full, so the next pupil walks on to the next teacher with room                               | Bounded loads                     | No class grows past a set multiple of the average                                       |
+| One pupil brings a famous visitor and the whole school crowds into that classroom                       | A hot key                         | Fair sorting of pupils is not fair sorting of attention                                 |
+
+Keep two ideas. The rule for placing keys should only move what it must when the set of servers changes. And even placement of keys is not even load: the busiest key still lands somewhere.
+
+## Deep dive
+
+### Why `hash mod N` breaks when N changes
+
+The simplest way to spread keys over N servers is `server = hash(key) mod N`. It is fast, needs no state and spreads keys evenly. It also falls apart the moment N changes.
+
+A key stays put only if `hash mod N` equals `hash mod (N + 1)`. With a uniform hash that happens for about 1 key in N + 1, so about N/(N + 1) of keys move: half going from one server to two, 90% going from 9 to 10. That figure is derived here, not quoted from a source; the widget below counts it for 1,000 keys.
+
+For a database that is a huge migration. For a cache it is worse: every moved key is a miss, so adding capacity to a struggling cache tier sends almost every request to the database behind it at the worst possible moment.
+
+### The hash ring
+
+<Term id="consistent-hashing">Consistent hashing</Term>, introduced by Karger and colleagues in 1997 to relieve hot spots on the web, asks for a mapping that changes minimally when the set of servers changes. Their monotonicity property says it precisely: when servers are added, an item may move from an old server to a new one, but never from one old server to another <Cite id="karger-1997" />.
+
+The usual construction is the ring, as Amazon’s Dynamo paper describes it <Cite id="dynamo-2007" />:
+
+1. Treat the hash output as a circle: the largest value wraps round to the smallest.
+2. Hash each server’s name to a position on the circle.
+3. Hash each key, and walk clockwise to the first server position. That server owns the key.
+
+Each server therefore owns the arc between its predecessor and itself. Add a server and it takes over part of one arc; remove one and its arc joins the next server’s. As Dynamo puts it, “departure or arrival of a node only affects its immediate neighbors and other nodes remain unaffected” <Cite id="dynamo-2007" />. With the ring balanced, adding or removing one of N servers “will affect only 1/N requests”, in Envoy’s words <Cite id="envoy-lb" />.
+
+Replication fits the same picture. Dynamo stores each key on the server that owns it and on the next N − 1 distinct servers clockwise <Cite id="dynamo-2007" />, which is where Lesson 17’s quorums come from.
+
+### Virtual nodes
+
+One point per server has two problems, both named in the Dynamo paper: random positions make arcs, and therefore data and load, uneven; and the scheme ignores that some machines are more powerful than others <Cite id="dynamo-2007" />. Worse, when a server leaves, its entire arc lands on a single neighbour, which may then tip over and pass its load on to the next one.
+
+The fix is to give each physical server many points on the ring, called <Term id="virtual-node">virtual nodes</Term> (tokens in Dynamo and Cassandra). Dynamo lists three advantages <Cite id="dynamo-2007" />:
+
+- When a server becomes unavailable, “the load handled by this node is evenly dispersed across the remaining available nodes”.
+- When a server joins or returns, it “accepts a roughly equivalent amount of load from each of the other available nodes”.
+- The number of virtual nodes per server can follow its capacity.
+
+How many? Cassandra’s `num_tokens` sets the number per node <Cite id="cassandra-yaml" />. Its default changed from 256 to 16 in Cassandra 4.0 <Cite id="cassandra-news-40" />. Random token placement needed many tokens to stay balanced, so 2.x used 256; a deterministic token allocator added in 3.x picks balanced positions with far fewer <Cite id="cassandra-dynamo-arch" />. More is not free: each token adds neighbours, and the docs note that “every token introduces up to `2 * (RF - 1)` additional neighbors on the token ring”, where `RF` is the replication factor, so more combinations of node failures can make some range unavailable <Cite id="cassandra-dynamo-arch" />.
+
+Try it. The widget places 1,000 keys on a ring and also by `hash mod N`. Add and remove nodes with 1 point each, then with 16.
+
+<HashRing client:visible />
+
+Things to notice: going from four nodes to five, the ring moves around a fifth of the keys and `mod N` around four-fifths. With one point per node, the busiest node carries noticeably more than the mean (try five or six nodes); with 16 it comes closer. Remove a node with one point and all its keys go to a single neighbour; with 16, they scatter. Remove a node and add it back, and every key returns to where it was.
+
+### Alternatives to the ring
+
+The ring is the best known answer, not the only one.
+
+- **Jump consistent hash** (Google, 2014) computes the bucket from the key in a few lines of arithmetic, with no ring in memory. Its authors say it “requires no storage, is faster, and does a better job of evenly dividing the key space among the buckets” than Karger’s scheme; the catch is that buckets must be numbered sequentially, which suits data storage better than web caching <Cite id="jump-hash" />. In practice that means you add or remove at the end of the numbering (an inference from the sequential numbering, not the paper’s words).
+- **Rendezvous hashing** (Thaler and Ravishankar, 1998) maps each object name to a server within a cluster, the same one every time <Cite id="rendezvous-1998" />. <Verify note="The 1998 paper's body was not read; this mechanism comes from the algorithm's name (highest random weight) and standard descriptions.">Each client scores every server with a hash of the key and the server’s name, and picks the highest score; when a server leaves, only its keys move.</Verify> It needs no ring, but a lookup costs one hash per server.
+- **Maglev hashing** (Google, 2016) fills a fixed lookup table, so lookups are a single array read. Its paper names the two properties all these schemes want: “load balancing: each backend will receive an almost equal number of connections” and “minimal disruption: when the set of backends changes, a connection will likely be sent to the same backend as it was before” <Cite id="maglev-2016" />. Karger’s and rendezvous hashing put minimal disruption first; Maglev deliberately puts balance first, because “it is critical for Maglev to balance load as evenly as possible among the backends” and “a small number of disruptions is tolerable” <Cite id="maglev-2016" />. Envoy offers both and warns that Maglev “is not as stable as ring hash when upstream hosts change” <Cite id="envoy-lb" />.
+- **Bounded loads** (Mirrokni, Thorup and Zadimoghaddam) keeps the ring but caps each server: its capacity is the average load times (1 + ε), and a key whose server is full keeps moving clockwise to the first server with spare capacity <Cite id="google-bounded-blog" /> <Cite id="bounded-loads-paper" />. Plain consistent hashing balances keys, not live load; this fixes the live load at the cost of some keys landing off their usual server.
+
+<Compare title="hash mod N vs ring vs ring with virtual nodes vs jump hash vs rendezvous">
+
+|                                   | `hash mod N`                 | Ring, one point per server          | Ring with virtual nodes                      | Jump hash                                   | Rendezvous                                  |
+| --------------------------------- | ---------------------------- | ----------------------------------- | -------------------------------------------- | ------------------------------------------- | ------------------------------------------- |
+| Keys moved when a server joins    | About N/(N + 1)              | About 1/N, all from one neighbour   | About 1/N, a little from each server         | About 1/N                                   | About 1/N, a little from each server         |
+| Balance                           | Even                         | Uneven: arcs vary in size           | Close to even; better with more points       | Even                                        | Even                                        |
+| Memory per client                 | None                         | One point per server                | Points × servers, sorted                     | None                                        | The server list                             |
+| Lookup cost                       | One hash                     | One hash and a binary search        | One hash and a binary search                 | A few arithmetic steps                      | One hash per server                         |
+| Servers can be                    | Any, but every change hurts  | Added or removed anywhere           | Added or removed anywhere, weighted          | Added or removed only at the end            | Added or removed anywhere, weighted         |
+| Typical use                       | Fixed pools that never change | Small, simple setups              | Cassandra, Dynamo-style stores, cache clients, Envoy’s ring hash | Data storage with numbered shards | Caches and proxies choosing among a few servers |
+
+</Compare>
+
+### Where you meet it
+
+- **Load balancers and proxies** that send the same key to the same backend to keep its cache warm: Envoy’s ring hash and Maglev balancers, which only help when routing provides “a value to hash on”, such as a header or a cookie <Cite id="envoy-lb" />. HAProxy’s consistent hashing is the Vimeo story below.
+- **Distributed databases** that partition by hashing: Cassandra and other Dynamo-style stores place data on a token ring <Cite id="cassandra-dynamo-arch" />.
+- **Cache clients** that spread keys over a pool of cache servers.
+
+### Failure modes
+
+- **Resizing a `mod N` pool,** which turns into a miss storm on the database behind a cache.
+- **Too few points per server,** so one server owns a much bigger arc; and when a server leaves, its neighbour takes the whole arc and may cascade <Cite id="dynamo-2007" />.
+- **Clients that disagree about membership.** During a rolling change, half the clients have the new server list and half the old; the same key goes to two servers, and caches serve stale values. Membership must change in one step or tolerate a mixed period.
+- **Hot keys.** Consistent hashing places keys evenly, not traffic: Vimeo calls the problem “hot spotting”, from the hash space’s randomness and from popular content <Cite id="haproxy-vimeo" />. Bounded loads or replicating hot keys address it.
+- **Too many tokens:** more neighbours per node, so more failure combinations make a range unavailable <Cite id="cassandra-dynamo-arch" />.
+
+### When not to use it
+
+- **When the set of servers never changes,** `hash mod N` is simpler and perfectly even.
+- **When you need range scans on the key.** Any hashing scatters neighbouring keys; use range partitioning (Lesson 15).
+- **When a lookup directory is affordable.** If a central map is fine, it can place every tenant exactly, with no hashing surprises (Lesson 15).
+- **When even balance matters more than stability,** as for Maglev’s packet load balancing, prefer a table-based scheme <Cite id="maglev-2016" />.
+
+## Production scenario
+
+<Hypothetical />
+
+A news site caches rendered article fragments in 9 cache servers, placed by `hash(article ID) mod 9` in the application. On election night traffic triples, the cache servers run hot, and the team adds a tenth.
+
+<Illustrative block>
+
+Before the change, 95% of requests hit the cache and 5% reach the database. With `mod N`, about 9 in 10 keys move to a different server, where they are not cached yet: the hit rate falls to roughly 0.95 × 0.1 ≈ 10%, and the database sees about 90% of requests instead of 5%, eighteen times its normal load, on election night. On a ring with virtual nodes, about 1 key in 10 moves: the hit rate falls to roughly 0.95 × 0.9 ≈ 86%, and the database briefly sees about 15% of requests, roughly three times normal, while the new server fills.
+
+</Illustrative>
+
+The fix the team ships afterwards: a consistent hashing client with many virtual nodes per server; server lists from service discovery, changed in one step for all application servers; new servers added one at a time, outside peaks where possible; and a per-server load cap so one viral article cannot overload its server.
+
+<Simplified real />
+
+**Vimeo and bounded loads, 2016–2017.** Vimeo’s Andrew Rodland described the setup at HAProxyConf 2019: consistent hashing gives “relatively stable assignment to servers”, so requests for the same video tend to reach a server that already has it cached, and “if you have nine servers and you go up to 10, then only one out of nine moves” <Cite id="haproxy-vimeo" />. (That is his rounding; the ring moves about one key in ten here.) The trouble was hot spotting: the hash space gives some servers more than their share, and popular content concentrates requests on whichever servers hold it <Cite id="haproxy-vimeo" />.
+
+Rodland implemented the bounded-loads algorithm in HAProxy as the `hash-balance-factor` option: a setting for how much difference in load between servers you will tolerate, beyond which requests move on to the next server on the ring. He sent the patch in late 2016 and it shipped in HAProxy 1.7 <Cite id="haproxy-vimeo" />. Google’s research blog, written by two of the algorithm’s authors, reports that applying it helped Vimeo “decrease the cache bandwidth by a factor of almost 8” <Cite id="google-bounded-blog" />.
+
+The lesson: consistent hashing solved the moving-keys problem, but not the busy-key problem. A cap on per-server load, with overflow spilling to the next server on the ring, solved the second without giving up the first.

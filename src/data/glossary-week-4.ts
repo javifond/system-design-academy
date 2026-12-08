@@ -50,4 +50,24 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
     lesson: 'sharding-partitioning',
     seeAlso: ['shard-key'],
   },
+  // ---- Lesson 16: consistent hashing ----
+  {
+    id: 'consistent-hashing',
+    term: 'Consistent hashing',
+    short: 'Placing keys on servers so that adding or removing a server moves only about 1/N of the keys.',
+    definition:
+      'A family of placement schemes, starting with Karger et al. (1997), in which a change to the set of servers moves only the keys that must move. The usual construction is a ring: servers and keys are hashed onto a circle, and each key belongs to the first server clockwise. Compare `hash mod N`, which moves about N/(N + 1) of the keys.',
+    lesson: 'consistent-hashing',
+    seeAlso: ['virtual-node'],
+  },
+  {
+    id: 'virtual-node',
+    term: 'Virtual node',
+    aliases: ['vnode', 'vnodes', 'virtual nodes'],
+    short: 'One of many points a single server owns on a hash ring, to even out load.',
+    definition:
+      'Instead of one position on a consistent hashing ring, each physical server gets many (tokens in Dynamo and Cassandra). Load evens out, a leaving server’s keys spread across many others, and bigger machines can take more points. Cassandra’s `num_tokens` default is 16 since 4.0.',
+    lesson: 'consistent-hashing',
+    seeAlso: ['consistent-hashing'],
+  },
 ];
