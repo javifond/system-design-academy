@@ -21,4 +21,14 @@ export const GLOSSARY_WEEK_3: GlossaryDraft[] = [
       'PostgreSQL’s cheap path for an `UPDATE`: when no indexed column changes and the old row’s page has free space, the new version is written there and no index entries are added. Indexing a column that changes on every update rules it out for that table.',
     lesson: 'relational-model-indexes',
   },
+  {
+    id: 'ssi',
+    term: 'SSI',
+    expansion: 'Serializable snapshot isolation',
+    short:
+      'Snapshot isolation plus checks that roll back one transaction when concurrent ones could not have run in any serial order.',
+    definition:
+      'The technique behind PostgreSQL’s serializable level since version 9.1. Transactions read from snapshots and never block each other for reads; the database tracks which transaction read what another then changed, and when it sees a dangerous pattern it aborts one with a serialization failure (error code `40001`). The application must retry it.',
+    lesson: 'acid-isolation-levels',
+  },
 ];

@@ -328,19 +328,19 @@ function explain(engine: Engine, level: Level, scenario: Scenario, outcome: Outc
           : `At ${at}, every statement reads from one snapshot taken at the transaction’s first statement, so later commits by others are invisible.`;
       case 'anomaly':
         if (scenario === 'write-skew' && level === 'repeatable-read') {
-          return 'Repeatable read is snapshot isolation: two transactions that write different rows never conflict, so both commit even though together they break the rule. Derived: PostgreSQL’s docs show this with sums, Ports and Grittner with these doctors.';
+          return 'Repeatable read is snapshot isolation: two transactions that write different rows never conflict, so both commit even though together they break the rule. PostgreSQL’s docs show this with sums; Ports and Grittner with these doctors.';
         }
         if (scenario === 'lost-update') {
-          return `At ${at}, the second update waits for the first, then applies its own value to the newer row. The app computed 11 from a stale read, so one like disappears. Derived from the docs’ rules. Letting the database add one, likes = likes + 1, would be safe.${asRc}`;
+          return `At ${at}, the second update waits for the first, then applies its own value to the newer row. The app computed 11 from a stale read, so one like disappears. Letting the database add one, likes = likes + 1, would be safe.${asRc}`;
         }
         if (scenario === 'write-skew') {
-          return `At ${at}, nothing checks the rows a transaction read, only the rows it writes, and these write different rows. Derived from the docs’ rules.${asRc}`;
+          return `At ${at}, nothing checks the rows a transaction read, only the rows it writes, and these write different rows.${asRc}`;
         }
         return `At ${at}, each statement takes a fresh snapshot, so it sees whatever was committed before it started.${asRc}`;
       case 'aborted':
         return scenario === 'lost-update'
           ? level === 'serializable'
-            ? 'Serializable works like repeatable read plus extra checks, so the second updater is rolled back as at repeatable read. Derived: the docs describe this error only for repeatable read. Retry the whole transaction.'
+            ? 'Serializable works like repeatable read plus extra checks, so the second updater is rolled back as at repeatable read; the docs describe this error only for repeatable read. Retry the whole transaction.'
             : 'A repeatable read transaction cannot change a row another transaction changed after its snapshot. It waits for the first updater, which commits, so it is rolled back. Retry the whole transaction.'
           : 'Serializable snapshot isolation notices that each transaction read what the other then changed, and rolls one back. PostgreSQL does not say which one, or whether at a statement or at commit. Retry it.';
       case 'blocked':
