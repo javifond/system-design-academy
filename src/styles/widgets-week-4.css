@@ -101,4 +101,110 @@
     width: 1.25rem;
     background: color-mix(in srgb, var(--danger) 18%, transparent);
   }
+
+  /* ---- Hash ring (L16) ---- */
+  .hr {
+    --hr-0: var(--line-1);
+    --hr-1: var(--line-2);
+    --hr-2: var(--line-3);
+    --hr-3: var(--line-4);
+    --hr-4: var(--line-5);
+    --hr-5: var(--line-6);
+    --hr-6: #0b6fa4;
+    --hr-7: #a3367a;
+    --hr-8: #5b6370;
+    --hr-9: #7a4a1c;
+  }
+  [data-theme='dark'] .hr {
+    --hr-6: #5cc3f5;
+    --hr-7: #f08ad0;
+    --hr-8: #b8bec7;
+    --hr-9: #d9a066;
+  }
+  .hr-body {
+    display: grid;
+    gap: 1.25rem;
+    align-items: start;
+  }
+  @media (min-width: 40rem) {
+    .hr-body {
+      grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    }
+  }
+  .hr-ring {
+    display: block;
+    width: 100%;
+    max-width: 20rem;
+    height: auto;
+    margin-inline: auto;
+  }
+  .hr-key {
+    transition: fill 0.4s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hr-key {
+      transition: none;
+    }
+  }
+  .hr-nodes {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .hr-node {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .hr-swatch {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 999px;
+  }
+  .hr-remove,
+  .hr-add {
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .hr-add {
+    justify-self: start;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.875rem;
+  }
+  .hr-remove:hover:not(:disabled),
+  .hr-add:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  .hr-remove:disabled,
+  .hr-add:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .hr-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--surface-2);
+    font-size: 0.875rem;
+  }
+  .hr-stats div {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .hr-stats-wide {
+    grid-column: 1 / -1;
+  }
+  .hr-stats dt {
+    color: var(--muted);
+  }
+  .hr-stats dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
 }
