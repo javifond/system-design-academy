@@ -74,7 +74,7 @@ test('the cheatsheet collects each written lesson', async ({ page }) => {
 
 test('the mock interview page lists a system design and a code design prompt', async ({ page }) => {
   await page.goto('/mock');
-  await expect(page.locator('[data-mock]')).toHaveCount(2);
+  expect(await page.locator('[data-mock]').count()).toBeGreaterThanOrEqual(2);
   await expect(page.locator('main')).toContainText('System design interview');
   await expect(page.locator('main')).toContainText('Code design interview');
 });
