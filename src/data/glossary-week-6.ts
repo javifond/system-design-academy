@@ -60,6 +60,25 @@ export const GLOSSARY_WEEK_6: GlossaryDraft[] = [
     lesson: 'event-driven-queues',
   },
   {
+    id: 's2',
+    term: 'S2',
+    expansion: 'S2 Geometry library',
+    short:
+      'A library that divides the sphere into a hierarchy of cells, levels 0 to 30, for spatial indexing.',
+    definition:
+      'An open-source geometry library that projects the six faces of a cube onto the sphere and splits each cell into four children, recursively, down to level 30 cells about 1 cm across. Cell IDs let you index locations and approximate regions as sets of cells.',
+    lesson: 'case-studies',
+  },
+  {
+    id: 'h3',
+    term: 'H3',
+    short:
+      'Uber’s hexagonal hierarchical spatial index: the map divided into hexagonal cells at several resolutions.',
+    definition:
+      'A spatial index that divides the map into hexagons at a series of resolutions. Uber chose hexagons partly because a hexagon has the same distance to each of its neighbours, which keeps “nearby” calculations simple for things that move.',
+    lesson: 'case-studies',
+  },
+  {
     id: 'dom',
     term: 'DOM',
     expansion: 'Document Object Model',

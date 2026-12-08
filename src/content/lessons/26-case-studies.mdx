@@ -1,0 +1,260 @@
+---
+summary: Three designs end to end, built from earlier lessons, live driver locations, payments that never charge twice, and failing over to another region.
+milestone: 'Walk through three designs from requirements to failure modes, naming the earlier lesson each decision comes from and what it costs.'
+minutes: 70
+cheatsheet:
+  bullets:
+    - 'Live locations: keep only the latest position per driver in memory with a short expiry, index drivers by map cell (S2, H3 or geohash) for “who is near”, push updates only to riders who are watching, and send history to a log.'
+    - 'Payments: one idempotency key per payment attempt, reused on every retry; claim it in the same transaction as the payment; return the stored result for a repeat, refuse a repeat with different parameters; pass a key on to the provider.'
+    - 'Provider keys expire and have scopes: Stripe may prune them after at least 24 hours, Adyen keeps them 7 to 14 days and does not check them across its regions. A retry window longer than that is a double charge.'
+    - 'Region failover: pre-provision capacity, switch traffic with data-plane controls rather than control-plane calls, fence the old region, reconcile the writes asynchronous replication did not carry, and rehearse losing the whole region.'
+  sayAloud: 'Each of these designs is a few earlier ideas put together: hashing and push for locations, idempotency and transactions for payments, replication and traffic control for failover. In an interview I name the requirement that drives each choice and the failure it is protecting against.'
+numbers:
+  - label: Stripe idempotency key length
+    value: 'Up to 255 characters'
+    illustrative: false
+    sourceId: stripe-idempotency
+  - label: Stripe (API v1) may prune idempotency keys after
+    value: 'At least 24 hours'
+    illustrative: false
+    sourceId: stripe-idempotency
+  - label: Adyen idempotency keys valid for
+    value: '7 to 14 days, not checked across its regional endpoints'
+    illustrative: false
+    sourceId: adyen-idempotency
+  - label: S2 cell levels
+    value: '0 to 30; a level 30 cell is about 1 cm across'
+    illustrative: false
+    sourceId: s2-cells
+  - label: Driver position updates for the location design (one update every 4 s, 1 million drivers online)
+    value: '≈250,000 writes a second'
+    illustrative: true
+sources:
+  - id: s2-cells
+    title: 'S2 Cells (S2 Geometry developer guide)'
+    url: https://s2geometry.io/devguide/s2cell_hierarchy
+    publisher: S2 Geometry project
+    kind: official-docs
+  - id: uber-h3
+    title: 'H3: Uber’s Hexagonal Hierarchical Spatial Index (June 2018)'
+    url: https://www.uber.com/blog/h3/
+    publisher: Uber Engineering
+    kind: eng-blog
+  - id: uber-push
+    title: 'Uber’s Real-Time Push Platform (December 2020)'
+    url: https://www.uber.com/en-US/blog/real-time-push-platform/
+    publisher: Uber Engineering
+    kind: eng-blog
+  - id: stripe-idempotency
+    title: 'Idempotent requests (Stripe API reference)'
+    url: https://docs.stripe.com/api/idempotent_requests
+    publisher: Stripe
+    kind: official-docs
+  - id: stripe-blog
+    title: 'Designing robust and predictable APIs with idempotency (February 2017)'
+    url: https://stripe.com/blog/idempotency
+    publisher: Stripe (Brandur Leach)
+    kind: eng-blog
+  - id: adyen-idempotency
+    title: 'API idempotency'
+    url: https://docs.adyen.com/development-resources/api-idempotency/
+    publisher: Adyen documentation
+    kind: official-docs
+  - id: aws-global-services
+    title: 'AWS Fault Isolation Boundaries: global services'
+    url: https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-routing-control
+    title: 'Routing control in Application Recovery Controller'
+    url: https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-readiness-change
+    title: 'Application Recovery Controller readiness check availability change'
+    url: https://docs.aws.amazon.com/r53recovery/latest/dg/arc-readiness-availability-change.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudflare-2023
+    title: 'Post mortem on the Cloudflare Control Plane and Analytics Outage (November 2023)'
+    url: https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/
+    publisher: Cloudflare (Matthew Prince)
+    kind: eng-blog
+  - id: aws-dynamodb-2025
+    title: 'Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (us-east-1) Region (October 2025)'
+    url: https://aws.amazon.com/message/101925/
+    publisher: Amazon Web Services
+    kind: eng-blog
+related:
+  - client-server-request-lifecycle
+  - long-polling-websockets-sse
+  - replication-sync-async
+  - consistent-hashing
+---
+
+## Real-life simile
+
+Think of a city taxi firm on a busy Friday night.
+
+| At the taxi firm                                                                                                  | In the three designs                          | What it teaches you                                                                               |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| The wall map with a pin for every cab, moved each time a driver radios in                                         | The latest-position store                     | Only the newest position matters, and a pin nobody has moved for a while means the cab is off duty |
+| The map divided into numbered districts, so the dispatcher looks in one district and its neighbours                | A spatial index of map cells                  | “Who is near?” becomes “who is in these few cells?”                                               |
+| The dispatcher calls only the customer whose cab it is, not everyone in the city                                   | Push to riders who are watching               | Fan-out to the people who care, not to everyone                                                  |
+| The receipt book: each fare written once under a receipt number; a second claim with the same number is refused    | Idempotency keys                              | The number is chosen when the fare starts and reused if anyone asks again                         |
+| The back office across town, with its own phones and cabs, ready to take over if the main office floods            | A second region                               | It only helps if it has enough phones ready, and nobody has secretly been using the first office’s |
+| The handover rule: the main office stops dispatching before the back office starts                                | Fencing before failover                       | Two dispatchers sending cabs to the same fare is worse than a short pause                          |
+
+Keep two ideas from the simile. Each design is mostly earlier lessons arranged around one requirement: freshness, exactly one charge, or surviving the loss of a site. And the failure that hurts is usually the one nobody rehearsed: the receipt number chosen too late, the back office that still depends on the flooded one.
+
+## Deep dive
+
+Each case follows the same shape as an interview answer: requirements, a design, the trade-offs, what goes wrong, and a comparison. Numbers are illustrative unless a source is cited.
+
+### Case 1: Live ride locations
+
+**Requirements.** Drivers’ phones report their position while they are on duty. A rider waiting for a pickup sees their driver move on the map, within a couple of seconds. Dispatch asks “which available drivers are near this point?” many times a second. Position history is kept for trips, pricing and analytics, but nobody needs every update instantly and durably.
+
+<Illustrative block>
+
+Assume 1 million drivers online at the evening peak, each sending one update every 4 seconds: about 250,000 writes a second, each a few dozen bytes. A rider watches one driver; perhaps 200,000 trips are being watched at once.
+
+</Illustrative>
+
+These are assumptions for the exercise. Uber’s own posts do not give a driver update frequency, so none is quoted here.
+
+**Design.**
+
+1. **Ingest.** Phones send updates over a long-lived connection where they have one, or small batches over plain requests when they do not (Lesson 9). A stateless ingest tier validates and timestamps them, partitioned by driver ID so one driver’s updates stay in order. Drop an update older than the last one seen for that driver.
+2. **Latest position, in memory.** A key-value store such as Redis holds one entry per driver: position, heading, status and time, with an expiry of a few update intervals. A driver whose entry expires is treated as offline. Losing this store costs a few seconds: the next round of updates rebuilds it. Writing every update to a durable database row would pay for durability nobody needs.
+3. **Spatial index.** Divide the map into cells and keep, for each cell, the set of available drivers in it. A driver who crosses a boundary moves from one set to another. “Who is near this point?” becomes “who is in this cell and its neighbours?”, followed by an exact distance check on the few candidates. The S2 library, for example, “defines a framework for decomposing the unit sphere into a hierarchy of cells”, with levels from 0 to 30 down to cells about 1 cm across, and notes that the hierarchy “is useful for spatial indexing and for approximating regions as a collection of cells” <Cite id="s2-cells" />. Uber built its own hexagonal index, H3, partly because a hexagon has one distance to all its neighbours where a square has two <Cite id="uber-h3" /><Verify note="Uber’s blog refuses plain requests, so the H3 post was read only through a summarising fetch, not the raw page." />. Shard the index by cell across nodes (Lesson 16).
+4. **Push to the watching rider.** When a trip is in progress, the rider’s app subscribes to that driver’s updates over a server push channel (Lesson 9). Send updates only to subscribers, throttle them to about one a second, and let the app animate between points. Uber has written that polling once made up most of the calls to its backend gateway before it built a push platform <Cite id="uber-push" /><Verify note="Read through a summarising fetch; uber.com refuses plain requests, so the figure was not checked against the raw page." />.
+5. **History to a log.** Every update also goes to a log such as Kafka (Lesson 24), keyed by driver, for trip records, pricing and analytics to consume at their own pace.
+
+**Trade-offs.** Freshness costs battery, bandwidth and write load: halving the interval doubles all three. An in-memory store gives fast writes and loses at most a few seconds on failure. The cell size sets the query cost: cells too large return too many candidates; too small and a query touches many cells.
+
+<Compare title="Where each kind of location data lives">
+
+|                          | Latest position                                   | Spatial index (cell → drivers)                            | History                                            |
+| ------------------------ | ------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| Store                    | In-memory key-value, expiry per driver            | In-memory sets per cell, sharded by cell                  | Log (Kafka), then a warehouse                      |
+| Write pattern            | Overwrite on every update                         | Move between sets only when a driver changes cell         | Append every update                                |
+| Read pattern             | One key, for the rider watching a trip            | A few cells, for dispatch                                 | Scans, for trips, pricing and analytics            |
+| If it is lost            | Rebuilt by the next updates, in seconds           | Rebuilt from the latest positions                         | Must not be lost: replicated, with retention       |
+| Main risk                | Stale entries if expiry is too long               | Hot cells at airports and stadiums                        | Consumers falling behind (lag)                     |
+
+</Compare>
+
+**Failure modes.** A network blip makes thousands of phones reconnect at once, so clients need backoff with jitter (Lesson 1). Hot cells at an airport overload one shard, so split busy cells to a finer level. Updates arrive out of order or with jumpy positions, so drop old ones by timestamp and smooth on the client. An expiry set too long shows drivers who went offline minutes ago.
+
+### Case 2: Payments that never charge twice
+
+**Requirements.** A checkout charges a card once per order, even though the mobile app, the gateway and the payment service may each retry, and any process may crash between steps. A client that retries must get the same answer it would have got the first time. Lesson 1 introduced the idempotency key; this is the full design.
+
+**Design.**
+
+1. **The client chooses the key, once per payment attempt.** Stripe describes the idea: “a client generates a unique ID to identify just that operation and sends it up to the server along with the normal payload” <Cite id="stripe-blog" />. Its documentation suggests version 4 UUIDs “or another random string with enough entropy to avoid collisions”, up to 255 characters <Cite id="stripe-idempotency" />. Every retry of that attempt sends the same key in an `Idempotency-Key` header.
+2. **Claim the key before doing the work.** In the payment service’s database, insert a row for the key with a fingerprint of the request (a hash of the parameters) and a status of in progress, under a unique constraint, in the same transaction that creates the payment record.
+   - The insert succeeds: this request does the work.
+   - A row exists and is complete: return the stored response, without charging again.
+   - A row exists and is still in progress: answer that it is in progress and the client should retry later. Adyen does the same, returning `409` or `422` with “request already processed or in progress” <Cite id="adyen-idempotency" />.
+   - A row exists with a different fingerprint: refuse. Stripe’s layer “compares incoming parameters to those of the original request and errors if they’re not the same to prevent accidental misuse” <Cite id="stripe-idempotency" />.
+3. **Pass a key to the provider.** Call the card processor with an idempotency key derived from your own, so a retry from your service is de-duplicated there too.
+4. **Store the outcome atomically.** Write the provider’s result, the payment’s new state and the stored response in one transaction, and only then answer the client.
+5. **Resolve the unknowns.** If the call to the provider timed out, you do not know whether the card was charged. Retry with the same key, or ask the provider for the result; never retry with a new key until you know the first one failed. A reconciliation job compares your records with the provider’s reports every day.
+6. **Retry with backoff and jitter.** Stripe’s post recommends exponential backoff and random “jitter” so that clients do not all retry at once <Cite id="stripe-blog" />.
+
+**What the providers promise, and its limits.** Your own key table covers your side effects (the order, the ledger, the receipt email). The provider’s keys cover the charge, within limits you must design around.
+
+<Compare title="Idempotency keys at Stripe and at Adyen, as documented">
+
+|                                   | Stripe (API v1)                                                                         | Adyen                                                                               |
+| --------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Key length                        | Up to 255 characters                                                                    | Up to 64 characters                                                                 |
+| How long a key is kept            | May be removed once at least 24 hours old; after that, a reused key is a new request     | Valid for 7 to 14 days after first submission                                       |
+| Same key, different parameters    | Refused                                                                                  | Not stated on its page                                                              |
+| Duplicate while the first runs    | Not saved; you can retry it                                                             | `409` or `422`, “request already processed or in progress”                          |
+| What a retry returns              | The saved status and body of the first request, including a `500`                       | The response to the first attempt                                                   |
+| Scope                             | Not stated on the reference page                                                        | Your company account; not checked across regional endpoints                         |
+
+</Compare>
+
+Sources for the table: Stripe’s reference <Cite id="stripe-idempotency" /> and Adyen’s documentation <Cite id="adyen-idempotency" />. Two rows deserve a second look. Stripe saves the first response for API v1 “after endpoint execution begins”, so a retry with the same key returns the saved response, “including 500 errors” <Cite id="stripe-idempotency" />; for API v2, Stripe says retries do not repeat successful operations and it retries failed work to completion where it can. And Adyen warns that “If you are targeting multiple regional endpoints simultaneously, idempotency keys will not be checked for duplication in other regions” <Cite id="adyen-idempotency" />, which matters as soon as Case 3 moves your traffic.
+
+**Failure modes.** A new key per HTTP attempt instead of per payment attempt turns every retry into a new charge. A key kept for less time than clients keep retrying stops protecting the late retries. A key table written outside the payment transaction loses the claim in a crash. Failing over to a provider’s other region can lose its de-duplication, as above.
+
+### Case 3: Failing over to another region
+
+**Requirements.** The service keeps working, perhaps degraded, when a whole cloud region is lost. You state two targets: how long recovery may take (<Term id="rto">RTO</Term>) and how much recently written data you may lose (<Term id="rpo">RPO</Term>).
+
+**Design.**
+
+1. **Choose a topology.** Active-passive keeps a standby region that takes traffic only after failover; active-active serves users from both all the time. Lesson 21 compares them; Lesson 14 explains why asynchronous replication between regions means a failover can lose the last writes, so RPO is above zero unless you pay a cross-region round trip on every commit.
+2. **Pre-provision capacity.** The surviving region must absorb the failed region’s load at once. Capacity you plan to add during an incident depends on the provisioning systems that may be degraded too.
+3. **Move traffic with data-plane controls.** Many cloud services have a control plane (creating and changing resources) and a data plane (serving traffic), and they fail differently. AWS’s fault isolation guidance notes that for most global services “their control plane is hosted in a single AWS Region, while their data plane is globally distributed”, and advises: “To be statically stable to a global service control plane impairment, you shouldn’t rely on the control plane functionality or the AWS Management Console functionality of the global service for recovery.” <Cite id="aws-global-services" /> AWS’s Application Recovery Controller offers routing controls, “simple on-off switches that enable you to switch your client traffic from one Regional replica to another”, run on “a data plane of endpoints in five AWS Regions” <Cite id="aws-routing-control" />. As of December 2026 its readiness check feature “is no longer open to new customers”, and AWS points those customers to its Region switch feature instead <Cite id="aws-readiness-change" />.
+4. **Fence, then promote.** Stop writes in the failed region before the standby takes them, or you get the split brain of Lesson 14.
+5. **Reconcile and fail back on purpose.** Writes the failed region accepted but never replicated must be found and merged or replayed when it returns. Failing back is a second migration, not an undo.
+6. **Rehearse the whole thing,** including the loss of every service in the region at once.
+
+**Trade-offs.** Active-active uses all capacity and is always tested by real traffic, but every write path must cope with two regions. Active-passive is simpler to reason about, but the standby is tested only when you rehearse, and you pay for idle capacity.
+
+<Compare title="Active-passive vs active-active across regions">
+
+|                                | Active-passive                                              | Active-active                                                         |
+| ------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| Normal traffic                 | One region                                                  | Both regions                                                          |
+| Writes                         | One writer region; the standby replicates                   | Each record has a home region, or conflicts must be resolved          |
+| Recovery time                  | Detection, decision and traffic switch                      | Shift the failed region’s share; the rest keeps running               |
+| Data lost at failover          | What replication had not carried (RPO above zero if async)  | The same, for records whose home was the failed region                |
+| Proof that it works            | Only rehearsals                                             | Real traffic every day, plus rehearsals of losing a region            |
+| Cost                           | Standby capacity sits idle                                  | Capacity for the full load in each survivor, and more complex writes  |
+
+</Compare>
+
+**Failure modes.** Hidden dependencies on the failed region, discovered during the failover. Recovery steps that call a control plane that is itself impaired. A rush of retried requests flattening the surviving region. Clients and resolvers that keep old addresses past the record’s TTL (Lesson 3). The Production scenario has first-party accounts of several of these.
+
+### Failure modes
+
+The same few failures run through all three cases:
+
+- **Retries without idempotency.** Phones reconnecting, payment calls retried, requests replayed against a new region: each repeat must be harmless, or limited by a key.
+- **Untested paths.** A key table no test has run against a crash, a failover never rehearsed end to end: the path that runs only during an incident is the one that breaks.
+- **Hot spots.** A busy map cell, a popular merchant, the one region everyone fails over to: load concentrates where the design assumed it would spread (Lesson 16).
+- **Unknown outcomes treated as failures.** A timed-out charge or a write in a region that went dark may have happened. Find out before you repeat it.
+- **Thundering herds on recovery.** Everything that failed tries again at once. Backoff with jitter on clients, and rate limits on servers (Lessons 1 and 22).
+
+### When not to use it
+
+These designs are for the scale and stakes in their requirements. Copying them where those do not hold adds cost and failure modes without benefit.
+
+- **A few hundred moving things** do not need a spatial index or a sharded in-memory tier. A database with a geospatial index and polling every few seconds is simpler, and you can measure before replacing it.
+- **Your own idempotency table** is unnecessary when a single provider call is the only side effect and the provider’s keys cover your retry window. Add it when you have your own side effects, several providers, or retries that outlive the provider’s window.
+- **Multi-region failover** is expensive to build and to rehearse. If your availability target and your users tolerate hours of downtime in a rare regional outage, a single region across several availability zones, with backups restored in another region, may meet the target (Lesson 5 for the arithmetic).
+
+## Production scenario
+
+Three first-party accounts, one for each case’s hardest part.
+
+<Simplified from="Stripe’s ‘Idempotent requests’ API reference and its 2017 post ‘Designing robust and predictable APIs with idempotency’" />
+
+**Stripe: idempotency as an API contract.** Stripe’s 2017 post explains the problem in client terms: if a request’s response is lost after the operation succeeded, “the server simply replies with a cached result of the successful operation”, and Stripe implements keys “on mutating endpoints (i.e. anything under `POST` in our case)” <Cite id="stripe-blog" />. Its current reference adds the rules a contract needs: keys up to 255 characters; for API v1 keys may be removed once at least 24 hours old, and “We generate a new request if a key is reused after the original is pruned”; parameters are compared with the original; and sending keys with `GET` and `DELETE` “has no effect”, because those requests “are idempotent by definition” <Cite id="stripe-idempotency" />. Two lessons carry over to your own design: write down how long keys live, because a retry after that is a new request; and decide what a retry returns when the first attempt failed, because Stripe’s v1 answer (the same saved error) and its v2 answer (finish the work where it can) are both defensible and very different.
+
+<Simplified from="Cloudflare’s post-mortem of its control plane and analytics outage (November 2023)" />
+
+**Cloudflare: the failover that had never been tested end to end.** From 2 November 2023 until 4 November, Cloudflare’s control plane and analytics services were disrupted after one of the three Oregon data centres they ran in lost power. A data centre is not a cloud region, but the lesson is the same. Cloudflare’s network kept serving: “traffic through our network was not impacted”, though customers could not change their configuration <Cite id="cloudflare-2023" />.
+
+1. **Redundancy existed.** Cloudflare had spent four years moving its critical control plane systems onto a high availability cluster across the three facilities, and many systems stayed up as designed. Some newer products had not been moved yet, and logging was deliberately left out. But “some critical systems had non-obvious dependencies that made them unavailable” <Cite id="cloudflare-2023" />.
+2. **The dependency nobody had mapped.** Two services that process logs and power analytics, Kafka and ClickHouse, ran only in the failed facility, and services in the high availability cluster depended on them <Cite id="cloudflare-2023" />.
+3. **The test that was never run.** Cloudflare had tested taking each of the other two facilities offline, and taking the high availability part of the failed one offline, but had never tested taking that entire facility offline <Cite id="cloudflare-2023" />.
+4. **The disaster recovery site, and a thundering herd.** Cloudflare decided to fail over to its disaster recovery sites in Europe. “When services were turned up there, we experienced a thundering herd problem where the API calls that had been failing overwhelmed our services”, and it added rate limits. “A handful of products did not properly get stood up on our disaster recovery sites”, mostly newer ones whose recovery procedure had not been fully implemented and tested <Cite id="cloudflare-2023" />.
+
+<Simplified from="AWS’s summary of the Amazon DynamoDB service disruption in us-east-1 (October 2025)" />
+
+**AWS us-east-1: a regional dependency chain, and automatic failover making it worse.** AWS describes the event as three periods of impact in one region, from late on 19 October to the afternoon of 20 October 2025 (Pacific time) <Cite id="aws-dynamodb-2025" />.
+
+1. **The trigger.** “The root cause of this issue was a latent race condition in the DynamoDB DNS management system that resulted in an incorrect empty DNS record for the service’s regional endpoint” <Cite id="aws-dynamodb-2025" />. Clients and other AWS services in the region could not find DynamoDB, so they could not open new connections to it.
+2. **The other regions kept working.** DynamoDB global tables “were able to successfully connect to and issue requests against their replica tables in other Regions”, but saw long replication lag to and from the affected region; once the record was restored, the replicas caught up <Cite id="aws-dynamodb-2025" />. Data replicated across regions made other regions usable; it did not make the failed region’s endpoint reachable.
+3. **The knock-on effects.** Launching new virtual machine instances in the region failed for hours, and the Network Load Balancer service saw connection errors caused by health check failures in its fleet <Cite id="aws-dynamodb-2025" />.
+4. **Automatic failover, switched off.** To recover, “engineers disabled automatic health check failovers” for the load balancers, so that healthy nodes and targets could be brought back into service <Cite id="aws-dynamodb-2025" />. Among its fixes, AWS says it is adding a control that limits how much capacity a single load balancer can remove when health check failures cause it to fail over between availability zones.
+
+What the three accounts share with the cases above: decide what a retry means before you need it (Stripe); test the loss of a whole site and map every dependency first (Cloudflare); and give automatic failover a limit on how much it can remove at once, because a health check can fail for reasons that moving traffic will not fix (AWS).
