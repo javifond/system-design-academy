@@ -1,0 +1,85 @@
+---
+// Lesson 25 code exercise. Prompt, rubric and follow-ups go through the glossary pipeline at build;
+// starter and solution are highlighted here, so the island ships only the interactive parts.
+import { Code } from 'astro:components';
+import { LLD_EXERCISES } from '../../data/lld-exercises';
+import LldExerciseIsland from '../../islands/lld/LldExercise';
+import { renderMarkdown } from '../../lib/markdown';
+import { href } from '../../lib/url';
+
+interface Props {
+  id: string;
+}
+
+const PATTERN_LABEL = {
+  adapter: 'Adapter',
+  bridge: 'Bridge',
+  composite: 'Composite',
+  decorator: 'Decorator',
+  facade: 'Facade',
+  flyweight: 'Flyweight',
+  proxy: 'Proxy',
+} as const;
+
+const found = LLD_EXERCISES.find((exercise) => exercise.id === Astro.props.id);
+if (!found)
+  throw new Error(
+    `<LldExercise id="${Astro.props.id}">: no such exercise in src/data/lld-exercises.ts`,
+  );
+const { solution, ...exercise } = found;
+
+const source = `src/data/lld-exercises.ts#${exercise.id}`;
+const prompt = await renderMarkdown(exercise.prompt, { source: `${source}.prompt` });
+const rubric = Object.fromEntries(
+  await Promise.all(
+    exercise.rubric.map(async (item) => [
+      item.id,
+      await renderMarkdown(item.criterion, { source: `${source}.rubric.${item.id}`, inline: true }),
+    ]),
+  ),
+) as Record<string, string>;
+const followUps = await Promise.all(
+  exercise.followUps.map((question, index) =>
+    renderMarkdown(question, { source: `${source}.followUps.${String(index)}`, inline: true }),
+  ),
+);
+const themes = { light: 'github-light', dark: 'github-dark' } as const;
+const lessonUrl = href('/lessons/structural-design-patterns');
+---
+
+<!-- Only the prompt is prose; everything else opts out, so lists in the prompt keep their markers. -->
+<section
+  class="lld"
+  id={exercise.id}
+  data-lld={exercise.id}
+  aria-labelledby={`${exercise.id}-title`}
+>
+  <header class="not-prose grid gap-1">
+    <p class="text-muted text-sm">Exercise · {PATTERN_LABEL[exercise.pattern]}</p>
+    <h4 id={`${exercise.id}-title`} class="text-lg font-semibold tracking-tight">
+      {exercise.title}
+    </h4>
+  </header>
+  <div class="prose prose-sda max-w-none font-serif" set:html={prompt} />
+  <div class="not-prose grid gap-2" data-lld-starter>
+    <p class="text-sm font-medium">Starter code</p>
+    <Code code={exercise.starter} lang="ts" themes={themes} defaultColor={false} class="lld-code" />
+  </div>
+  <div class="not-prose">
+    <LldExerciseIsland
+      client:visible={{ rootMargin: '400px' }}
+      exercise={exercise}
+      html={{ rubric, followUps }}
+      lessonUrl={lessonUrl}
+    >
+      <Code
+        slot="solution"
+        code={solution}
+        lang="ts"
+        themes={themes}
+        defaultColor={false}
+        class="lld-code"
+      />
+    </LldExerciseIsland>
+  </div>
+</section>

@@ -1,4 +1,4 @@
-import type { Mock, Quiz, RubricItem } from '../data/schemas';
+import type { LldExercise, LldPattern, Mock, Quiz, RubricItem } from '../data/schemas';
 import { gradeQ1, rubricScore } from '../islands/quiz/quiz-model';
 import { MOCK_MINUTES, formatClock, usedMs, type MockAttempt } from './mock-model';
 import type { SubmittedAnswers } from './state-schema';
@@ -108,6 +108,72 @@ export function mockReviewMarkdown({ mock, attempt, url }: MockReviewInput): str
     '## Follow-up questions for you to ask me',
     '',
     ...mock.followUps.map((question, index) => `${String(index + 1)}. ${question}`),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+export interface LldReviewInput {
+  /** The solution is not needed: the reviewer grades my code against the rubric. */
+  exercise: Omit<LldExercise, 'solution'>;
+  progress: { draft?: string; selfScore?: string[] } | undefined;
+  url: string;
+}
+
+const PATTERN_LABEL: Record<LldPattern, string> = {
+  adapter: 'Adapter',
+  bridge: 'Bridge',
+  composite: 'Composite',
+  decorator: 'Decorator',
+  facade: 'Facade',
+  flyweight: 'Flyweight',
+  proxy: 'Proxy',
+};
+
+/** A code fence longer than any run of backticks inside `code`, so the code cannot close it early. */
+function fenced(code: string, lang: string): string {
+  const longest = Math.max(0, ...[...code.matchAll(/`+/g)].map((match) => match[0].length));
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return `${fence}${lang}\n${code}\n${fence}`;
+}
+
+/** Markdown for an L25 code exercise: prompt, my code, rubric and follow-ups, ready to paste to Claude. */
+export function lldReviewMarkdown({ exercise, progress, url }: LldReviewInput): string {
+  const checked = progress?.selfScore ?? [];
+  const ticked = new Set(checked);
+  const { earned, total } = rubricScore(exercise.rubric, checked);
+  const draft = progress?.draft?.trimEnd() ?? '';
+  let answer = fenced(draft, 'ts');
+  if (draft.trim() === '') answer = '_No answer yet_';
+  else if (draft.trim() === exercise.starter.trim())
+    answer = '_No answer yet: the starter code is unchanged._';
+
+  const lines = [
+    `# Code design exercise review: ${exercise.title}`,
+    `Source: ${url}`,
+    '',
+    `Pattern: ${PATTERN_LABEL[exercise.pattern]}`,
+    '',
+    'Please review my TypeScript like a senior interviewer: does it apply the pattern correctly, is it type-safe, what breaks at the edges, and what would a strong candidate add? Then ask me the follow-up questions one at a time.',
+    '',
+    '## Prompt',
+    '',
+    exercise.prompt.trim(),
+    '',
+    '## My answer',
+    '',
+    answer,
+    '',
+    '## Rubric (my self-check)',
+    '',
+    ...exercise.rubric.map(
+      (item) => `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`,
+    ),
+    '',
+    `**Self-score:** ${String(earned)}/${String(total)}`,
+    '',
+    '## Follow-up questions for you to ask me',
+    '',
+    ...exercise.followUps.map((question, index) => `${String(index + 1)}. ${question}`),
   ];
   return `${lines.join('\n')}\n`;
 }

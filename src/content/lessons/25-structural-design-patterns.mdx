@@ -1,0 +1,378 @@
+---
+summary: Adapter, bridge, composite, decorator, facade, flyweight and proxy in TypeScript, what each one wraps, and how to tell the look-alikes apart.
+milestone: Pick the structural pattern a code problem calls for, write it in TypeScript, and say why its look-alikes would be the wrong choice.
+minutes: 75
+cheatsheet:
+  bullets:
+    - 'Adapter changes an interface into the one callers expect. Facade puts one simple front on a subsystem. Proxy keeps the interface and controls access. Decorator keeps the interface and adds behaviour.'
+    - 'Composite lets a leaf and a group answer the same calls, so callers recurse without asking which they hold. Bridge splits two dimensions that would otherwise multiply into subclasses.'
+    - 'Flyweight shares the state many objects have in common and passes the rest in. Freeze what is shared: one mutation changes every user.'
+    - 'Every one of them is a wrapper or a stand-in. It is safe only if it keeps the promises callers rely on, which is what Liskov substitution asks of any subtype.'
+  sayAloud: 'When two pieces of code disagree about shape, I reach for a structural pattern: an adapter at the edge with a vendor, a decorator for cross-cutting behaviour such as retries, a composite for trees. Each one is a wrapper, so I name what it promises its callers and test that it keeps that promise.'
+numbers:
+  - label: Decorators proposal on the JavaScript committee’s list, December 2026
+    value: 'Stage 2.7, not finished'
+    illustrative: false
+    sourceId: tc39-proposals
+  - label: TypeScript version that accepts standard decorators without a compiler flag
+    value: '5.0 (March 2023)'
+    illustrative: false
+    sourceId: ts-50
+  - label: Airbnb’s connector and plugin payments platform, per its February 2026 post
+    value: '20+ local payment methods in 14 months'
+    illustrative: false
+    sourceId: airbnb-pay-local
+sources:
+  - id: gof-ecoop
+    title: 'Design Patterns: Abstraction and Reuse of Object-Oriented Design (1993)'
+    url: https://doi.org/10.1007/3-540-47910-4_21
+    publisher: Gamma, Helm, Johnson and Vlissides, European Conference on Object-Oriented Programming
+    kind: paper
+  - id: gof-book
+    title: 'Design Patterns: Elements of Reusable Object-Oriented Software (1994)'
+    url: https://www.pearson.com/en-us/subject-catalog/p/design-patterns-elements-of-reusable-object-oriented-software/P200000009480
+    publisher: Gamma, Helm, Johnson and Vlissides, Addison-Wesley
+    kind: book
+  - id: mdn-proxy
+    title: 'Proxy (JavaScript reference)'
+    url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy
+    publisher: Mozilla
+    kind: official-docs
+  - id: vue-reactivity
+    title: 'Reactivity in Depth'
+    url: https://vuejs.org/guide/extras/reactivity-in-depth.html
+    publisher: Vue.js documentation
+    kind: official-docs
+  - id: vue-fundamentals
+    title: 'Reactivity Fundamentals: reactive proxy vs original'
+    url: https://vuejs.org/guide/essentials/reactivity-fundamentals.html
+    publisher: Vue.js documentation
+    kind: official-docs
+  - id: dom-standard
+    title: 'DOM Standard: node trees and pre-insert validity'
+    url: https://dom.spec.whatwg.org/#node-trees
+    publisher: Web Hypertext Application Technology Working Group (living standard)
+    kind: spec
+  - id: v8-fast-properties
+    title: 'Fast properties in V8 (August 2017)'
+    url: https://v8.dev/blog/fast-properties
+    publisher: V8 team, Google
+    kind: eng-blog
+  - id: express-middleware
+    title: 'Using middleware'
+    url: https://expressjs.com/en/guide/using-middleware.html
+    publisher: Express documentation
+    kind: official-docs
+  - id: ts-50
+    title: 'Announcing TypeScript 5.0 (March 2023)'
+    url: https://devblogs.microsoft.com/typescript/announcing-typescript-5-0/
+    publisher: Microsoft TypeScript team
+    kind: eng-blog
+  - id: tc39-proposals
+    title: 'ECMAScript proposals list (Stage 2.7 table)'
+    url: https://github.com/tc39/proposals
+    publisher: Ecma International, Technical Committee 39
+    kind: official-docs
+  - id: liskov-wing-tr
+    title: 'Family Values: A Behavioral Notion of Subtyping (technical report, 1993)'
+    url: https://www.cs.cmu.edu/Groups/venari/subtype-tr.html
+    publisher: Barbara Liskov and Jeannette M. Wing, Carnegie Mellon University
+    kind: paper
+  - id: liskov-wing-1994
+    title: 'A Behavioral Notion of Subtyping (1994)'
+    url: https://doi.org/10.1145/197320.197383
+    publisher: Barbara Liskov and Jeannette M. Wing
+    kind: paper
+  - id: stripe-currencies
+    title: 'Supported currencies: zero-decimal currencies'
+    url: https://docs.stripe.com/currencies
+    publisher: Stripe documentation
+    kind: official-docs
+  - id: airbnb-pay-local
+    title: 'Pay as a Local (February 2026)'
+    url: https://airbnb.tech/payments/pay-as-a-local/
+    publisher: Airbnb Tech Blog
+    kind: eng-blog
+related:
+  - monolith-vs-microservices
+  - event-driven-queues
+  - case-studies
+---
+
+import LldExercise from '../../components/content/LldExercise.astro';
+
+## Real-life simile
+
+Think of the adapters, power strips and switchboards in an office.
+
+| In the office                                                                                        | Pattern       | What it teaches you                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------- |
+| A travel plug that lets a British laptop charger fit a European socket                               | **Adapter**   | Changes the shape of an interface; the electricity is the same                                      |
+| A wall switch that works the same whether the lamp behind it is a bulb or a strip of lights          | **Bridge**    | What you control and how it is done vary separately                                                 |
+| A power strip plugged into another power strip: each socket takes a device or another strip          | **Composite** | A group answers the same question as a single item: “how much power do you draw?”                   |
+| A surge protector between the wall and the laptop                                                    | **Decorator** | Same plug on both ends, extra behaviour in the middle                                               |
+| The reception desk: one person who deals with post, visitors, keys and couriers                      | **Facade**    | One simple front for a messy set of services behind it                                              |
+| A shared stack of hot-desk chairs, all identical, each used at a different desk                      | **Flyweight** | Share what is the same; keep only the differences (which desk) with each user                       |
+| A security guard who checks your badge, then lets you into the server room                           | **Proxy**     | Stands in for the real thing, with the same door, and decides when and whether you go through       |
+
+Keep two ideas from the simile. Most of these are something placed between a caller and a thing, so the question is always “what does the thing in the middle change: the shape, the behaviour, or the access?” And every one of them works only if the caller cannot tell the difference where it matters: a surge protector that changes the voltage is not a surge protector.
+
+## Deep dive
+
+### Seven ways to put objects together
+
+Gamma, Helm, Johnson and Vlissides proposed design patterns in a 1993 paper as a way to name and reuse object-oriented design experience, and sorted them into creational, structural and behavioural patterns <Cite id="gof-ecoop" />. Their 1994 book catalogues seven structural patterns: adapter, bridge, composite, decorator, facade, flyweight and proxy <Cite id="gof-book" /><Verify note="Taken from the book, which is further reading here; the 1993 paper's own catalogue lists an earlier set under other names." />. Structural patterns are about composition: how classes and objects are put together into larger structures.
+
+You write TypeScript every day, so this lesson skips syntax and spends its time on the distinctions. Each pattern below has a short example; the examples are sketches, not library code. Three exercises at the end ask you to write the full thing.
+
+### Adapter: change the shape
+
+An adapter converts the interface a component has into the interface its callers expect. You use it when you cannot or should not change either side: a vendor library, a legacy module, a second provider that must look like the first.
+
+```ts
+// What our code depends on, and owns.
+interface Logger {
+  info(message: string, fields?: Record<string, unknown>): void;
+}
+
+// What the vendor ships. We cannot change it.
+interface VendorLog {
+  write(level: 'INFO' | 'WARN' | 'ERROR', payload: string): void;
+}
+
+class VendorLogAdapter implements Logger {
+  constructor(private readonly vendor: VendorLog) {}
+  info(message: string, fields: Record<string, unknown> = {}): void {
+    this.vendor.write('INFO', JSON.stringify({ message, ...fields }));
+  }
+}
+```
+
+The important decision is not the class; it is that **your code owns the target interface**. If `Logger` were just the vendor’s interface copied, swapping vendors would still touch every caller. Keep the adapter thin: translate names, units, statuses and errors, and nothing else. The Production scenario shows a payments platform built on this idea.
+
+### Bridge: two dimensions, kept apart
+
+A bridge separates an abstraction from its implementation so that each can change without the other. The sign that you need one is a class hierarchy growing in two directions at once: `BarChartCanvas`, `BarChartSvg`, `LineChartCanvas`, `LineChartSvg`.
+
+```ts
+interface Renderer {
+  rect(x: number, y: number, width: number, height: number): void;
+  line(points: readonly (readonly [number, number])[]): void;
+}
+
+abstract class Chart {
+  constructor(protected readonly renderer: Renderer) {}
+  abstract draw(values: readonly number[]): void;
+}
+
+class BarChart extends Chart {
+  draw(values: readonly number[]): void {
+    values.forEach((value, i) => this.renderer.rect(i * 12, 0, 10, value));
+  }
+}
+
+class LineChart extends Chart {
+  draw(values: readonly number[]): void {
+    this.renderer.line(values.map((value, i) => [i * 12, value] as const));
+  }
+}
+// new BarChart(new CanvasRenderer(context)): chart types and renderers grow as 2 + 2 classes, not 2 × 2.
+```
+
+Bridge and adapter look alike in code, since both hold a reference and forward calls. The difference is timing and intent: you design a bridge up front so two sides can vary; you add an adapter afterwards to make two existing sides fit.
+
+### Composite: a leaf and a group answer the same calls
+
+A composite arranges objects into a tree and lets a single item and a group of items share one interface, so callers can treat them alike and recurse without checking which they hold.
+
+```ts
+interface NavItem {
+  readonly label: string;
+  linkCount(): number;
+}
+
+class NavLink implements NavItem {
+  constructor(readonly label: string, readonly href: string) {}
+  linkCount(): number {
+    return 1;
+  }
+}
+
+class NavSection implements NavItem {
+  constructor(readonly label: string, private readonly children: readonly NavItem[]) {}
+  linkCount(): number {
+    return this.children.reduce((sum, child) => sum + child.linkCount(), 0);
+  }
+}
+```
+
+You use one every day. The <Term id="dom">DOM</Term> represents a document as a node tree, and in the standard’s words, “Some of the nodes in a tree can have children, while others are always leaves.” <Cite id="dom-standard" /> Reading it as a composite is our label, not the standard’s, but the shape is the same: every node exposes the same `Node` interface, including `appendChild`. That shows the pattern’s classic trade-off. Putting child management on the shared interface keeps callers simple, but a leaf must then refuse it: inserting into a node that is not a document, a document fragment or an element throws a `HierarchyRequestError` <Cite id="dom-standard" />. You choose between that transparency and the safety of child methods that exist only on groups.
+
+Trees built at run time also need a rule for cycles. A group that ends up inside itself turns every recursive call into an infinite loop. Refuse the cycle when it is created; the third exercise asks you to.
+
+### Decorator: same interface, added behaviour
+
+A decorator wraps an object, keeps its interface and adds a responsibility before or after delegating to it. Because the wrapper has the same type as the thing it wraps, decorators stack, and you choose the stack per use instead of writing a subclass for every combination.
+
+```ts
+type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+
+const withTiming =
+  (next: Fetcher, report: (url: string, ms: number) => void): Fetcher =>
+  async (url, init) => {
+    const started = performance.now();
+    try {
+      return await next(url, init);
+    } finally {
+      report(url, performance.now() - started);
+    }
+  };
+
+const api = withTiming(withAuth(fetch, getToken), sendMetric);
+```
+
+Two things share the name and are worth separating:
+
+- **Language decorators,** the `@something` syntax on classes and members. TypeScript 5.0 implemented the new decorators proposal in March 2023, so “without the flag, decorators will now be valid syntax for all new code” <Cite id="ts-50" />. The proposal itself is not finished: the committee’s proposals list puts it at Stage 2.7 as of December 2026 <Cite id="tc39-proposals" />. A language decorator is one way to apply the pattern to a method; it is not the pattern.
+- **Middleware chains.** Express middleware may “End the request-response cycle” or call the next function, and “If a middleware function does not end the request-response cycle, it must call next() to pass control to the next middleware function.” <Cite id="express-middleware" /> A link that can stop the chain is closer to a chain of responsibility; a decorator always delegates. Calling middleware a decorator is only loosely right.
+
+The second exercise builds timeout and retry as decorators, which is where the order of the stack starts to matter.
+
+### Facade: one simple front
+
+A facade gives a set of interfaces one higher-level interface that is easier to use. Nothing is adapted for a particular caller; the subsystem simply gets a front door.
+
+```ts
+// Callers write uploadFile(file, onProgress). Behind it: start, upload parts in parallel, complete.
+export async function uploadFile(file: File, onProgress: (ratio: number) => void): Promise<string> {
+  const { uploadId, partUrls } = await uploads.start(file.name, file.size);
+  const parts = await uploadParts(file, partUrls, onProgress);
+  return uploads.complete(uploadId, parts); // the stored file's id
+}
+```
+
+A facade does not stop callers from reaching the subsystem when they need to; it makes the common path short. Its risk is growth: a facade that every team adds a method to becomes the place where unrelated changes collide.
+
+### Flyweight: share what is the same
+
+A flyweight shares the state that many objects have in common (intrinsic state) and passes in what differs per use (extrinsic state), so a hundred thousand fine-grained objects do not each carry a full copy.
+
+```ts
+interface CellStyle {
+  readonly font: string;
+  readonly size: number;
+  readonly colour: string;
+}
+
+const styles = new Map<string, CellStyle>();
+
+/** 100,000 grid cells, a dozen distinct styles: each cell keeps its text and position, and points here. */
+function cellStyle(font: string, size: number, colour: string): CellStyle {
+  const key = `${font}|${String(size)}|${colour}`;
+  let style = styles.get(key);
+  if (!style) {
+    style = Object.freeze({ font, size, colour });
+    styles.set(key, style);
+  }
+  return style;
+}
+```
+
+The JavaScript engine you ship to does a version of this for you. In <Term id="v8">V8</Term>, “objects with the same structure — e.g. the same named properties in the same order — share the same HiddenClass” <Cite id="v8-fast-properties" />, the shared description of an object’s shape. V8 does not call this a flyweight; the comparison is ours. It is why creating objects with the same properties in the same order is cheap, and the post notes that once an object’s properties move to a dictionary (“slow” properties), that information is no longer shared through the hidden class <Cite id="v8-fast-properties" />.
+
+### Proxy: same interface, controlled access
+
+A proxy stands in for another object with the same interface and controls access to it: it can load the real object lazily (a virtual proxy), check permissions (a protection proxy), talk to something remote, or cache answers.
+
+```ts
+interface Search {
+  query(text: string): Promise<string[]>;
+}
+
+/** A virtual proxy: the heavy search module loads on the first query, not with the page. */
+class LazySearch implements Search {
+  #real: Promise<Search> | undefined;
+  query(text: string): Promise<string[]> {
+    this.#real ??= import('./full-text-search').then((module) => new module.FullTextSearch());
+    return this.#real.then((search) => search.query(text));
+  }
+}
+```
+
+JavaScript also has a built-in `Proxy` object, which “allows you to create an object that can be used in place of the original object, but which may redefine fundamental Object operations like getting, setting, and defining properties” <Cite id="mdn-proxy" />. Vue 3 builds its reactivity on it: “In Vue 3, Proxies are used for reactive objects and getter / setters are used for refs.” <Cite id="vue-reactivity" /> The get trap records which effect read a property, and the set trap re-runs the effects that depend on it. Two consequences follow, both stated in Vue’s documentation: the proxy “has a different identity if we compare it to the original using the === operator” <Cite id="vue-reactivity" />, and “Only the proxy is reactive - mutating the original object will not trigger updates.” <Cite id="vue-fundamentals" /> The built-in `Proxy` is a mechanism, not the pattern: you can use it to write a proxy, a decorator or something stranger.
+
+### Adapter, facade, proxy, decorator: the confusing four
+
+All four wrap something and forward calls, so in code they can look identical. Ask what the wrapper changes.
+
+<Compare title="Adapter vs facade vs proxy vs decorator">
+
+|                                   | Adapter                                           | Facade                                                  | Proxy                                                   | Decorator                                                 |
+| --------------------------------- | ------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
+| What it changes                   | The interface: one shape becomes another          | The size of the interface: many calls become a few      | Access: when, whether or from where the call happens    | Behaviour: something extra before or after the call       |
+| Interface callers see             | The one they expect (yours)                       | A new, smaller one                                      | The same as the real object                             | The same as the wrapped object                            |
+| How many objects behind it        | Usually one                                       | Several, a whole subsystem                              | One                                                     | One, possibly itself a decorator                          |
+| Does it stack?                    | Rarely                                            | No                                                      | Sometimes                                               | Yes: that is the point                                    |
+| Typical frontend case             | A second payment or analytics vendor              | `uploadFile()` over a multipart upload flow              | Lazy-loaded module, cached client, Vue’s reactive state | Timing, auth headers, retries around `fetch`              |
+| Smell that you picked the wrong one | Business rules creeping into the translation    | Every team adds methods; it becomes a god object        | Callers depend on its extra behaviour                   | Callers must know the stack’s order to use it correctly   |
+
+</Compare>
+
+A useful test when two candidates fit: if callers would be surprised to learn the wrapper exists, it is a proxy or a decorator; if callers chose it because it is easier or because it matches their interface, it is a facade or an adapter.
+
+### Composition over inheritance
+
+Every pattern in this lesson composes objects instead of inheriting from them: the adapter holds the vendor client, the decorator holds the next client, the bridge holds a renderer. The 1994 book states this as a principle, to prefer object composition to class inheritance <Cite id="gof-book" /><Verify note="The wording is the book's, and the book is further reading here; the 1993 paper does not contain it." />. The practical reasons are ones you have met: a subclass depends on its parent’s internals and on when its overridden methods get called, so a change in the parent can break it, and subclasses for every combination of features multiply. Composition swaps behaviour at run time and tests each piece alone. Inheritance still earns its place for a true “is a” relationship with a stable base, such as the abstract `Chart` above.
+
+### Liskov substitution: the rule that makes wrappers safe
+
+A wrapper is safe only if callers cannot tell it from what it replaces in any way they rely on. Barbara Liskov and Jeannette Wing made this precise for subtypes: their paper “takes the position that the relationship should ensure that any property proved about supertype objects also holds for its subtype objects” <Cite id="liskov-wing-tr" />. In practice, and in our words: a substitute may accept more and promise more, but it may not demand more or promise less <Cite id="liskov-wing-1994" /><Verify note="Our paraphrase of the subtype requirement. The 1994 paper's text could not be read (scanned copy, publisher page blocked), so this is checked against the 1993 report's abstract only." />.
+
+TypeScript checks the shape, not the promise. A decorator that has the right type but swallows errors, an adapter that rounds money, or a proxy that returns stale data compiles fine and still breaks substitution. That is why each exercise has behaviour tests, not just types.
+
+### Failure modes
+
+- **Leaky adapters.** Vendor types, status strings or error codes escape through the target interface, so the next vendor change reaches every caller anyway.
+- **Unit and format assumptions in translation.** An adapter that converts minor units by dividing by 100 is wrong for currencies with no minor unit: Stripe’s documentation lists the yen as zero-decimal, so you send 500 to charge 500 yen <Cite id="stripe-currencies" />.
+- **Lowest common denominator.** An interface shaped to fit every vendor can hide the one feature you chose a vendor for. Give it a typed escape hatch rather than a second, secret path around it.
+- **Decorator order.** A retry outside a cache that stores errors just replays the cached error; an auth decorator outside the retry attaches one token and every retry reuses it, even after it expires. Write the intended order down next to the code that builds the stack.
+- **Identity.** Proxies and decorators are new objects. Checks such as `===`, `instanceof`, `Set` membership or `WeakMap` keys fail when one side holds the wrapper and the other the original, which is exactly the Vue caveat above.
+- **Shared state mutated.** A flyweight that someone changes changes every user. Freeze shared objects.
+- **Cycles and throwing leaves in composites.** A tree that contains itself loops forever; a leaf that inherits child methods must refuse them clearly.
+- **Wrappers nobody can debug.** Five layers of wrappers make stack traces long and behaviour hard to trace. Name each wrapper and keep the stack where it is built in one place.
+
+### When not to use it
+
+- **One implementation and no plan for a second.** An adapter in front of the only payment provider you will ever have, written “in case”, is indirection you pay for on every read of the code. Add it when the second provider is real; if the vendor’s types already leak everywhere, that day is expensive, so keep vendor calls in one module from the start.
+- **A function would do.** In TypeScript, a decorator is often a higher-order function and a strategy is often a callback. Do not build class hierarchies to look like the book.
+- **The wrapper would hide something callers must know.** If retries change whether a write happens twice, callers must know about them; that is a contract, not a decoration.
+- **Inheritance genuinely fits.** A small, stable base class with a real “is a” relationship is simpler than composition for its own sake.
+
+### Exercises
+
+Three exercises, one per pattern you are most likely to write in a frontend codebase. Write your answer in the box (it starts from the starter code and is saved in this browser), compare it with the reference solution, tick the rubric, then use **Copy for review** to paste everything into a chat with Claude for a second opinion. Nothing runs your code here; the reference solutions are real modules in this site’s repository, type-checked and covered by tests.
+
+<LldExercise id="payment-adapter" />
+
+<LldExercise id="timeout-retry-decorator" />
+
+<LldExercise id="permission-composite" />
+
+## Production scenario
+
+<Hypothetical />
+
+A marketplace’s web checkout has called one payment provider’s client library directly for years. Its types appear all over: the checkout form, the order page, refunds in the support console, and a webhook handler. The business now needs a second provider for a market where the first is not licensed.
+
+1. **Own the interface first.** The team writes `PaymentGateway` in checkout’s own terms: amounts in minor units, a `ChargeResult` with `succeeded`, `requires_action` and `declined`, and an idempotency key on every charge (Lesson 1). Nothing in it mentions either provider.
+2. **Adapter for the existing provider.** They wrap the current client in an adapter and move every call site onto `PaymentGateway`, one feature at a time, with the old and new paths behind a flag. Nothing changes for customers, which is the point: the refactor is proven before the second provider exists.
+3. **Adapter for the new provider.** It takes decimal strings and throws on a decline, so the adapter converts units exactly and turns the decline into a result, as in the first exercise. Contract tests run both adapters against the same cases.
+4. **Routing outside the adapters.** Which provider serves which market is a small routing module in front of the two adapters. Adapters stay thin; the rules live in one place.
+
+The payoff came twice. Adding the second provider meant writing one new adapter, not changing checkout. And when the first provider later retired an endpoint, one file changed.
+
+<Simplified from="Airbnb’s ‘Pay as a Local’ post (Airbnb Tech Blog, February 2026)" />
+
+Airbnb describes the same idea at a much larger scale. Its post on local payment methods is subtitled “How Airbnb rolled out 20+ locally relevant payment methods worldwide in just 14 months” <Cite id="airbnb-pay-local" />. Its payments platform has a processing subdomain that integrates third-party payment service providers, “as well as switching and routing capabilities”, and as part of a replatforming the team “adopted a connector and plugin-based architecture for onboarding new third-party payment service providers” <Cite id="airbnb-pay-local" />. According to the post, the strategy significantly reduced the time needed to integrate new providers in different markets. When a provider needs the customer to take an extra step, “its vendor plugin normalizes the request into an ActionPayload” and returns a status of `ACTION_REQUIRED` <Cite id="airbnb-pay-local" />.
+
+The post never uses the words adapter or facade. Reading the vendor plugins as adapters, each translating one provider into a shared model, is our inference from that description, not Airbnb’s claim. The lesson holds either way: the shared model is what let new providers arrive as new plugins rather than as changes to everything else.

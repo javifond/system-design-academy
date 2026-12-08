@@ -1,3 +1,109 @@
 /* Week 6 widget styles. Kept in its own file so parallel weeks do not edit the same lines. */
 @layer components {
+  /* ---- Queue backlog (L24) ---- */
+  .qb-graph {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .qb-graph-y {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-bottom: 1.25rem;
+    text-align: right;
+  }
+  .qb-graph-plot svg {
+    display: block;
+    width: 100%;
+    height: 9rem;
+    border-radius: 0.25rem;
+    background: var(--surface-2);
+  }
+  .qb-consumers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+  .qb-consumer {
+    display: grid;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--success);
+    border-radius: 0.375rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+  .qb-consumer[data-state='idle'] {
+    border-left-color: var(--border);
+    border-style: dashed;
+    border-left-style: solid;
+  }
+  .qb-consumer[data-state='behind'] {
+    border-left-color: var(--danger);
+  }
+  .qb-key {
+    display: inline-block;
+    width: 1rem;
+    height: 0.7rem;
+  }
+  .qb-key-lag {
+    height: 0.2rem;
+    background: var(--accent);
+  }
+  .qb-key-burst {
+    background: color-mix(in srgb, var(--line-3) 20%, transparent);
+  }
+
+  /* ---- Code exercises (L25) ---- */
+  .lld {
+    display: grid;
+    gap: 1.25rem;
+    margin: 2rem 0;
+    padding: 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .lld > * {
+    min-width: 0;
+  }
+  /* Shiki's dual themes with defaultColor={false}: pick the palette that matches the site theme. */
+  .lld-code {
+    max-width: 100%;
+    max-height: 32rem;
+    margin: 0;
+    padding: 0.875rem 1rem;
+    overflow: auto;
+    border-radius: 0.5rem;
+    background: var(--surface-2);
+    color: var(--shiki-light);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    tab-size: 2;
+  }
+  .lld-code span {
+    color: var(--shiki-light);
+  }
+  [data-theme='dark'] .lld-code,
+  [data-theme='dark'] .lld-code span {
+    color: var(--shiki-dark);
+  }
+  .lld-answer {
+    min-height: 12rem;
+    overflow: auto;
+    white-space: pre;
+    tab-size: 2;
+  }
+  .lld-solution > summary {
+    border-radius: 0.375rem;
+  }
+  .lld-solution[open] > summary {
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+  }
 }

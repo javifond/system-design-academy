@@ -142,6 +142,39 @@ export const MockSchema = z.object({
   followUps: z.array(z.string().min(1)).min(3),
 });
 
+/** The seven structural patterns an L25 code exercise can practise. */
+export const LldPatternSchema = z.enum([
+  'adapter',
+  'bridge',
+  'composite',
+  'decorator',
+  'facade',
+  'flyweight',
+  'proxy',
+]);
+
+export const LldExerciseSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1),
+  pattern: LldPatternSchema,
+  /** Markdown, rendered at build. */
+  prompt: z.string().min(1),
+  /** TypeScript source of `src/data/lld/<id>.starter.ts`, imported with `?raw`. */
+  starter: z.string().min(1),
+  /** TypeScript source of `src/data/lld/<id>.solution.ts`, imported with `?raw`. */
+  solution: z.string().min(1),
+  rubric: z
+    .array(RubricItemSchema)
+    .min(4)
+    .refine(hasUniqueIds, { error: 'Rubric ids must be unique' }),
+  /** Markdown; questions a reviewer would ask next. */
+  followUps: z.array(z.string().min(1)).min(2),
+});
+
+export const LldExercisesSchema = z
+  .array(LldExerciseSchema)
+  .refine(hasUniqueIds, { error: 'Exercise ids must be unique' });
+
 export type Source = z.infer<typeof SourceSchema>;
 export type CheatsheetNumber = z.infer<typeof CheatsheetNumberSchema>;
 export type LessonFrontmatter = z.infer<typeof LessonFrontmatterSchema>;
@@ -154,3 +187,5 @@ export type Flashcard = z.infer<typeof FlashcardSchema>;
 export type PlanTask = z.infer<typeof PlanTaskSchema>;
 export type MockPhase = z.infer<typeof MockPhaseSchema>;
 export type Mock = z.infer<typeof MockSchema>;
+export type LldPattern = z.infer<typeof LldPatternSchema>;
+export type LldExercise = z.infer<typeof LldExerciseSchema>;

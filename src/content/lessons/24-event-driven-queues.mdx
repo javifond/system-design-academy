@@ -1,0 +1,332 @@
+---
+summary: Commands and events, queues and logs, Kafka partitions and consumer groups, RabbitMQ and SQS, delivery guarantees, the outbox, and why lag builds up.
+milestone: 'Choose a queue or a log for a workload, size its partitions and consumers, and explain what “exactly once” means and where it stops.'
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'A queue gives each message to one consumer and deletes it once acknowledged (RabbitMQ queues, SQS). A log keeps messages for a retention period and each consumer group tracks its own offset (Kafka), so you can replay.'
+    - 'Kafka orders messages only within a partition and gives each partition to one consumer per group, so consumers beyond the partition count sit idle. Share groups, production-ready in Kafka 4.2, are the exception.'
+    - 'Assume at-least-once delivery and make every consumer idempotent. Exactly once holds inside Kafka with transactions and read_committed; it does not reach your database or a webhook on its own.'
+    - 'Publish events through a transactional outbox, never a dual write. Lag grows whenever producers outpace consumers; the wait for a new message is roughly lag ÷ consumption rate.'
+  sayAloud: 'I publish events through an outbox, partition by the key whose order matters, and make every consumer idempotent, because delivery is at least once. I size consumers for the peak rate, alert on lag, and send messages that keep failing to a dead-letter queue so one bad message cannot stall the rest.'
+numbers:
+  - label: Consumers that read one Kafka partition within one consumer group
+    value: '1 (extra consumers sit idle; share groups excepted)'
+    illustrative: false
+    sourceId: kafka-design
+  - label: Amazon SQS default visibility timeout
+    value: '30 seconds'
+    illustrative: false
+    sourceId: sqs-visibility
+  - label: RabbitMQ quorum queue default delivery limit, since 4.0
+    value: '20 deliveries, then dead-lettered or dropped'
+    illustrative: false
+    sourceId: rabbitmq-quorum
+  - label: PagerDuty, August 2025, new Kafka producers per hour at peak
+    value: 'Nearly 4.2 million, 84× its usual rate'
+    illustrative: false
+    sourceId: pagerduty-2025
+sources:
+  - id: azure-eda
+    title: 'Event-driven architecture style (last updated March 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/event-driven
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: kreps-log
+    title: 'The Log: What every software engineer should know about real-time data’s unifying abstraction (December 2013; archived copy)'
+    url: https://web.archive.org/web/20240105095933/https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying
+    publisher: Jay Kreps, LinkedIn Engineering
+    kind: eng-blog
+  - id: kafka-intro
+    title: 'Apache Kafka 4.4 documentation: Introduction'
+    url: https://kafka.apache.org/44/getting-started/introduction/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-design
+    title: 'Apache Kafka 4.4 documentation: Design (consumer position, delivery semantics, share consumer, log compaction)'
+    url: https://kafka.apache.org/44/design/design/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-consumer-javadoc
+    title: 'KafkaConsumer (Apache Kafka 4.4 Javadoc)'
+    url: https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-upgrade
+    title: 'Apache Kafka 4.4 documentation: Upgrading'
+    url: https://kafka.apache.org/44/getting-started/upgrade/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-rebalance
+    title: 'Apache Kafka 4.4 documentation: Consumer rebalance protocol'
+    url: https://kafka.apache.org/44/operations/consumer-rebalance-protocol/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-consumer-configs
+    title: 'Apache Kafka 4.4 documentation: Consumer configs'
+    url: https://kafka.apache.org/44/configuration/consumer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-producer-configs
+    title: 'Apache Kafka 4.4 documentation: Producer configs'
+    url: https://kafka.apache.org/44/configuration/producer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-topic-configs
+    title: 'Apache Kafka 4.4 documentation: Topic configs'
+    url: https://kafka.apache.org/44/configuration/topic-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-monitoring
+    title: 'Apache Kafka 4.4 documentation: Monitoring'
+    url: https://kafka.apache.org/44/operations/monitoring/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: rabbitmq-concepts
+    title: 'Messaging concepts: exchanges, queues and bindings'
+    url: https://www.rabbitmq.com/tutorials/amqp-concepts
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: rabbitmq-confirms
+    title: 'Consumer acknowledgements and publisher confirms'
+    url: https://www.rabbitmq.com/docs/confirms
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: rabbitmq-quorum
+    title: 'Quorum queues'
+    url: https://www.rabbitmq.com/docs/quorum-queues
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: rabbitmq-classic
+    title: 'Classic queues'
+    url: https://www.rabbitmq.com/docs/classic-queues
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: rabbitmq-streams
+    title: 'Streams'
+    url: https://www.rabbitmq.com/docs/streams
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: sqs-standard
+    title: 'Amazon SQS standard queues'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sqs-fifo
+    title: 'Amazon SQS FIFO queues, and FIFO delivery logic'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sqs-visibility
+    title: 'Amazon SQS visibility timeout'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sqs-dlq
+    title: 'Using dead-letter queues in Amazon SQS'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: debezium-outbox
+    title: 'Outbox Event Router (Debezium reference documentation, stable)'
+    url: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
+    publisher: Debezium
+    kind: official-docs
+  - id: little-1961
+    title: 'A Proof for the Queuing Formula: L = λW (Operations Research, 1961)'
+    url: https://ideas.repec.org/a/inm/oropre/v9y1961i3p383-387.html
+    publisher: John D. C. Little
+    kind: paper
+  - id: cloudflare-consumers
+    title: 'Intelligent, automatic restarts for unhealthy Kafka consumers (January 2023)'
+    url: https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: pagerduty-2025
+    title: 'August 28 Kafka Outages: What Happened and How We’re Improving (September 2025)'
+    url: https://www.pagerduty.com/eng/august-28-kafka-outages-what-happened-and-how-were-improving/
+    publisher: PagerDuty
+    kind: eng-blog
+widgets:
+  - queue-backlog
+related:
+  - replication-sync-async
+  - monolith-vs-microservices
+  - case-studies
+---
+
+import QueueBacklog from '../../widgets/queue-backlog/QueueBacklog';
+
+## Real-life simile
+
+Think of a restaurant kitchen at the dinner rush.
+
+| In the kitchen                                                                                         | In the system                          | What it teaches you                                                                             |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Waiters pin order tickets on a rail and go back to the tables                                          | Producers and a queue                  | The front of house keeps moving even when the kitchen is slow                                   |
+| A chef takes a ticket off the rail; once the dish goes out, the ticket goes in the bin                  | A queue: consume, acknowledge, delete  | Each ticket is cooked once, by one chef                                                         |
+| The till roll: every order printed in sequence and kept, so the manager can reread the whole evening   | A log, with retention                  | Many readers, each with their own bookmark, and you can replay                                  |
+| Separate rails for the grill and for pastry; each rail has one chef                                    | Partitions, one consumer each          | Order holds within a rail, not across rails; a third chef for two rails just waits              |
+| Tickets pile up when orders come faster than chefs cook                                                | Consumer lag                           | The pile grows by the difference, and a new ticket waits for everything ahead of it             |
+| A ticket for a dish nobody can make goes on a separate spike for the manager                           | Dead-letter queue                      | One impossible order must not block the rail                                                    |
+| A ticket read twice because the chef was interrupted mid-dish                                          | At-least-once delivery                 | The kitchen must notice it already made that dish                                               |
+
+Keep two ideas from the simile. A queue lets the front of house and the kitchen work at different speeds, but it does not make the kitchen faster: if orders outpace cooking for long enough, the rail fills. And tickets get read twice; a good kitchen checks the order number before cooking again.
+
+## Deep dive
+
+### Why put a queue between services
+
+Microsoft’s description of the style: “An event-driven architecture consists of event producers that generate a stream of events, event consumers that listen for these events, and event channels (often implemented as event brokers or ingestion services) that transfer events from producers to consumers.” <Cite id="azure-eda" />
+
+A broker between services buys three things:
+
+- **Decoupled availability.** The producer succeeds when the broker accepts the message, even if the consumer is down for a deploy.
+- **Burst absorption.** A queue soaks up a spike and lets consumers work at their own pace, as the widget below shows.
+- **Fan-out.** One event, many independent consumers: search indexing, emails, analytics, each added without touching the producer.
+
+It costs you the immediate answer. The producer no longer knows whether, when or how often its message was processed, so you design for duplicates, delays, reordering and messages that never succeed.
+
+### Commands and events
+
+Two kinds of message travel through brokers, and mixing them up causes most of the coupling that event-driven systems are supposed to remove.
+
+- **A command** asks one recipient to do something: `ReserveStock`, `SendEmail`. It has one handler, it can be refused, and the sender cares about the outcome.
+- **An event** states a fact that already happened: `OrderPlaced`, `PaymentCaptured`. Any number of consumers may react, the publisher does not know them, and it cannot be refused, only reacted to.
+
+Commands fit a queue with one consumer. Events fit a topic or log that many consumers read independently. A chain of events where each step is really an instruction to the next is a workflow in disguise; it is easier to follow written as commands, or as an explicit orchestrator.
+
+### Queues and logs
+
+**A queue** hands each message to one of its consumers. When the consumer acknowledges it, the broker deletes it. Consumers compete for messages, which spreads work across them. RabbitMQ’s classic and quorum queues and Amazon <Term id="sqs">SQS</Term> work this way.
+
+**A log** appends messages in order and keeps them for a retention period whether or not anyone has read them. Jay Kreps described it in a 2013 LinkedIn Engineering post as “perhaps the simplest possible storage abstraction. It is an append-only, totally-ordered sequence of records ordered by time.” <Cite id="kreps-log" /> Each reader keeps its own position, so a new consumer can start from the beginning and a fixed consumer can replay a day. Kafka is a log, and RabbitMQ has one too: its streams “model an append-only log of messages that can be repeatedly read until they expire” <Cite id="rabbitmq-streams" />.
+
+### Kafka: topics, partitions, consumer groups
+
+A Kafka topic is split into **partitions**, and a message’s key decides its partition: “Events with the same event key (e.g., a customer or vehicle ID) are written to the same partition, and Kafka guarantees that any consumer of a given topic-partition will always read that partition’s events in exactly the same order as they were written.” <Cite id="kafka-intro" /> Order is per partition. There is no order across partitions, so you choose the key by asking whose order matters: all events for one order, one account, one vehicle.
+
+Consumers join a **<Term id="consumer-group">consumer group</Term>**, and Kafka spreads the partitions among its members: the topic’s partitions are each “consumed by exactly one consumer within each subscribing consumer group at any given time” <Cite id="kafka-design" />. The documentation’s own example: a topic with four partitions and a group of two processes gives each process two partitions <Cite id="kafka-consumer-javadoc" />. It follows, though the documentation does not put it this way, that a group with more consumers than partitions leaves the extra consumers idle. The partition count caps a group’s parallelism.
+
+Kafka 4.2 changed that for one new kind of group. In a **share group**, “partitions may be assigned to multiple consumers” and “The number of consumers in a share group can exceed the number of partitions in a topic” <Cite id="kafka-design" />; the upgrade notes call the feature production-ready in 4.2 <Cite id="kafka-upgrade" />. Share groups give up per-partition ordering to get queue-like scaling. The one-consumer-per-partition rule above, and in the widget, is about classic consumer groups.
+
+Four more pieces you need:
+
+- **Offsets.** A consumer’s position in a partition is “just a single integer, the offset of the next message to consume” <Cite id="kafka-design" />. Committing the offset records progress. By default `enable.auto.commit` is true, so the offset “will be periodically committed in the background” <Cite id="kafka-consumer-configs" />. That still gives at-least-once delivery only on a condition the Javadoc spells out: “you must consume all data returned from each call to poll(Duration) before any subsequent calls”; otherwise “it is possible for the committed offset to get ahead of the consumed position, which results in missing records” <Cite id="kafka-consumer-javadoc" />. A consumer that hands records to other threads and polls again before they finish breaks that condition; commit yourself, after processing.
+- **Rebalancing.** When a consumer joins or leaves, “partitions will be moved from existing consumers to the new one. This is known as rebalancing the group” <Cite id="kafka-consumer-javadoc" />. A newer rebalance protocol, generally available since Kafka 4.0, is fully incremental and “no longer relies on a global synchronization barrier”, but for the Java consumer “the protocol is not enabled by default. The group.protocol configuration must be set to consumer to enable it.” <Cite id="kafka-rebalance" />
+- **Retention and compaction.** By default old segments are deleted after a retention time or size, which the documentation calls “an SLA on how soon consumers must read their data” <Cite id="kafka-topic-configs" />. A compacted topic instead “will always retain at least the last known value for each message key” <Cite id="kafka-design" />, which suits a changelog of current state.
+- **No more ZooKeeper.** “Apache Kafka 4.0 only supports KRaft mode - ZooKeeper mode has been removed.” <Cite id="kafka-upgrade" /> Older guides that start with a ZooKeeper ensemble describe a removed setup.
+
+### RabbitMQ: exchanges, acknowledgements, quorum queues
+
+RabbitMQ producers publish to an **exchange**, which routes copies to queues through bindings. “A direct exchange delivers messages to queues based on the message routing key”; “A fanout exchange routes messages to all of the queues that are bound to it”; “Topic exchanges route messages to one or many queues based on matching between a message routing key and the pattern that was used to bind a queue to an exchange.” <Cite id="rabbitmq-concepts" /> Routing is the broker’s job, which makes per-consumer queues and fan-out patterns easy to set up.
+
+- **Acknowledgements.** With automatic acknowledgement a message counts as delivered as soon as it is sent, so “automatic message acknowledgement should be considered unsafe and not suitable for all workloads” <Cite id="rabbitmq-confirms" />. Use manual acknowledgement after processing.
+- **Prefetch.** Manual acknowledgement “is typically used with a bounded channel prefetch which limits the number of outstanding ("in progress") deliveries on a channel” <Cite id="rabbitmq-confirms" />. This is RabbitMQ’s back-pressure: a slow consumer stops being sent more.
+- **Quorum queues.** Durable, replicated queues built on the Raft consensus algorithm. Since RabbitMQ 4.0, “Classic queue mirroring was removed” <Cite id="rabbitmq-quorum" /> and classic queues are “a non-replicated queue type” <Cite id="rabbitmq-classic" />, so durable, replicated queues mean quorum queues. They also stop poison messages: since 4.0 they “enforce a default `delivery-limit` of 20”, after which a message is dead-lettered if a dead-letter exchange is set, or dropped <Cite id="rabbitmq-quorum" />.
+
+### Amazon SQS: standard, FIFO, visibility timeout
+
+- **Standard queues** “ensure at-least-once message delivery, but due to the highly distributed architecture, more than one copy of a message might be delivered, and messages may occasionally arrive out of order” <Cite id="sqs-standard" />.
+- **<Term id="fifo">FIFO</Term> queues** keep order per message group: “Within a message group ID, all messages are sent and received in strict order.” <Cite id="sqs-fifo" /> Amazon calls their de-duplication “exactly-once processing”: retried sends within a de-duplication interval do not create duplicates, and FIFO queues have a lower limit on transactions per second. It does not make your consumer’s side effects happen once.
+- **Visibility timeout.** A received message is hidden, not deleted. “The default visibility timeout for a queue is 30 seconds”, and if the consumer does not delete it in time, “the message becomes visible again in the queue and can be retrieved by another consumer” <Cite id="sqs-visibility" />. Processing that takes longer than the timeout is processed twice.
+- **Dead-letter queues.** A redrive policy’s `maxReceiveCount` “is the number of times a consumer can receive a message from a source queue before it is moved to a dead-letter queue” <Cite id="sqs-dlq" />. Amazon warns against a dead-letter queue on a FIFO queue when the exact order of operations must not break <Cite id="sqs-dlq" />.
+
+<Compare title="Kafka vs RabbitMQ vs SQS">
+
+|                               | Kafka                                                         | RabbitMQ                                                             | Amazon SQS                                                         |
+| ----------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Model                         | Partitioned log with retention                                | Broker that routes to queues (streams add a log)                     | Managed queue                                                      |
+| After a message is processed  | Stays until retention; each group moves its offset             | Deleted when acknowledged                                            | Deleted by the consumer                                            |
+| Ordering                      | Per partition                                                 | Per queue, with one consumer                                         | None promised (standard); per message group (FIFO)                 |
+| Scaling consumers             | Up to the partition count per group (share groups go further) | Competing consumers on a queue, limited by prefetch                  | Competing consumers                                                |
+| Replay                        | Yes, reset the offset                                         | Streams only                                                         | No                                                                 |
+| Poison messages               | Your code: retry topic or dead-letter topic                   | Quorum queues: delivery limit, then dead-letter exchange             | `maxReceiveCount`, then dead-letter queue                          |
+| You operate                   | A cluster (or a managed service)                              | A cluster (or a managed service)                                     | Nothing; you pay per request                                       |
+| Reach for it when             | High-volume event streams, many consumers, replay, ordering by key | Task queues with routing rules, per-message acknowledgement     | Simple task queues on AWS without running a broker                 |
+
+</Compare>
+
+### Delivery guarantees, and where exactly once stops
+
+Kafka’s documentation defines the three guarantees in terms you can reuse for any broker: at most once means messages may be lost but are never redelivered; at least once means they are never lost but may be redelivered; exactly once means each is processed once and only once <Cite id="kafka-design" />. Which one you get depends on when the consumer records its progress: before processing (a crash loses the message) or after (a crash repeats it).
+
+Exactly once is real, inside a boundary. “Kafka supports exactly-once delivery in Kafka Streams, and the transactional producer and the consumer using read-committed isolation level can be used generally to provide exactly-once delivery when reading, processing and writing data on Kafka topics. Exactly-once delivery for other destination systems generally requires cooperation with such systems”; otherwise, “Kafka guarantees at-least-once delivery by default” <Cite id="kafka-design" />. The producer side is covered too: “Idempotence is enabled by default if no conflicting configurations are set” <Cite id="kafka-producer-configs" />, and the broker “assigns each producer an ID and deduplicates messages using a sequence number” <Cite id="kafka-design" />, so a retried send does not write a duplicate into the log.
+
+None of that reaches the side effect your consumer performs: the row it writes, the email it sends, the card it charges. For those, exactly once is something you build.
+
+<Compare title="At most once vs at least once vs exactly once">
+
+|                             | At most once                                 | At least once                                          | Exactly once                                                                  |
+| --------------------------- | -------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Consumer records progress   | Before processing                            | After processing                                       | Atomically with the result                                                    |
+| On a crash                  | The message is lost                          | The message is processed again                         | Neither, within the system that provides it                                   |
+| Where you get it            | Anywhere, by committing early                | The default in Kafka, RabbitMQ with manual acks, SQS   | Kafka to Kafka with transactions and read_committed; elsewhere you build it   |
+| What you must build         | Accept the loss (metrics, sampled logs)      | Idempotent consumers                                   | Idempotency or transactions in the destination, as the documentation says     |
+| Typical use                 | Telemetry you can afford to drop             | Almost everything                                      | Stream processing whose output is another topic                               |
+
+</Compare>
+
+### Idempotent consumers
+
+Since redelivery is normal, a consumer must give the same result when it sees a message twice. Three common ways, cheapest first:
+
+1. **Naturally idempotent operations.** “Set order 42’s status to shipped” can run twice; “add 10 to the balance” cannot. Prefer messages that carry the new state or a version.
+2. **A processed-messages table.** Store each message’s ID in the same database transaction as its effect, under a unique constraint; a duplicate fails the constraint and is skipped. This is the idempotency key from Lesson 1, applied to a consumer.
+3. **Conditional writes.** Apply the change only if the stored version is older than the message’s, which also protects against out-of-order delivery.
+
+### The transactional outbox
+
+The bug every event-driven system meets first: a service saves an order to its database, then publishes `OrderPlaced` to the broker. If it crashes between the two, the order exists and nobody hears about it. Publish first and save second, and you announce an order that does not exist. Two writes to two systems cannot be made atomic by writing them one after the other.
+
+The <Term id="transactional-outbox">transactional outbox</Term> fixes it with one local transaction: write the order **and** an outbox row describing the event in the same database transaction. A separate relay reads the outbox and publishes to the broker, retrying until it succeeds. Debezium, a change data capture tool, does the relay by reading the database’s log, and describes the purpose: “An outbox pattern implementation avoids inconsistencies between a service’s internal state (as typically persisted in its database) and state in events consumed by services that need the same data.” <Cite id="debezium-outbox" />
+
+The relay can publish an event twice (it crashes after publishing, before marking the row sent), so consumers still de-duplicate. Debezium puts each event’s ID in a header, and notes “You can use this ID, for example, to remove duplicate messages.” <Cite id="debezium-outbox" />
+
+### Lag, back-pressure and Little’s law
+
+**<Term id="consumer-lag">Consumer lag</Term>** is how far a consumer is behind the newest message. Kafka publishes it per consumer, for example `records-lag-max`, “The maximum lag in terms of number of records for any partition in this window” <Cite id="kafka-monitoring" />. Cloudflare puts the meaning plainly: “When a service is lagging behind, it means that the consumption is at a slower rate than new messages being produced.” <Cite id="cloudflare-consumers" />
+
+The arithmetic is simple, and it is ours rather than a quotation: each second, lag grows by what was produced minus what was consumed, and never goes below zero. A burst of 2,000 messages a second against 1,000 a second of consumption adds 1,000 messages of lag every second it lasts; when it ends, lag drains only as fast as spare capacity allows.
+
+How long does a new message wait? <Term id="littles-law">Little’s law</Term>, proved by John Little in 1961, relates the average number of items in a system (L), their arrival rate (λ) and the average time each spends there (W): L = λW, provided the system is in a steady state <Cite id="little-1961" />. Rearranged, W = L ÷ λ: 20,000 messages of lag drained at 1,000 a second means a new message waits about 20 seconds. During a burst the system is not in a steady state, so treat it as an estimate.
+
+Try it. Start with **Steady**, switch to **Burst**, then choose **More consumers than partitions** and add consumers.
+
+<QueueBacklog client:visible />
+
+Things to notice: in the burst, the graph’s slope is the gap between producing and consuming, and the drain is much slower than the climb, because only the spare capacity drains it. With more consumers than partitions, the extra consumers show as idle and lag keeps growing however many you add: the fix is more partitions, or faster consumers. And with 6 partitions over 4 consumers, two consumers hold two partitions each and can fall behind while the other two have room to spare, so choose partition counts that divide evenly by your usual consumer counts.
+
+**Back-pressure** is how a system tells producers to slow down instead of letting a queue grow until something breaks: RabbitMQ’s prefetch limits work in flight per consumer, bounded queues reject or block publishers, and an API in front of the producer can return `429` or `503` with a `Retry-After`. A queue with no bound and no alert on lag just moves the outage later.
+
+### Failure modes
+
+- **Poison messages.** A message that always fails is retried forever and, in a partition or a FIFO group, blocks everything behind it. Cap attempts and move it to a dead-letter queue, then alert on that queue <Cite id="rabbitmq-quorum" /> <Cite id="sqs-dlq" />.
+- **Duplicates.** Redelivery after a crash, a visibility timeout shorter than processing <Cite id="sqs-visibility" />, a rebalance before an offset commit, or an outbox relay retry. Idempotent consumers are the only complete answer.
+- **Ordering assumptions.** Standard SQS may reorder <Cite id="sqs-standard" />; Kafka orders only within a partition. Ordering by the wrong key, or changing the partition count (which changes which partition a key maps to), breaks it.
+- **Hot partitions.** One key that carries most of the traffic lands on one partition, and therefore one consumer, whatever the group’s size.
+- **Stuck consumers after a rebalance.** Cloudflare found consumers in its own library that missed a reassignment and would “wait indefinitely for new messages to be consumed from a partition that it’s no longer assigned to, ultimately leading to a deadlock”, and built automatic restarts for unhealthy consumers <Cite id="cloudflare-consumers" />.
+- **Falling off retention.** A consumer that is down longer than the topic’s retention loses the messages that expired in the meantime <Cite id="kafka-topic-configs" />.
+- **The broker as a shared dependency.** Everything that publishes or consumes fails together when the broker does, which is the Production scenario below.
+
+### When not to use it
+
+- **The caller needs the answer to continue.** Checking a password or a price is a request and response (Lesson 1); a queue in the middle adds latency and a correlation problem.
+- **A database table will do.** At low volume with one consumer, a jobs table polled with `SELECT … FOR UPDATE SKIP LOCKED` is simpler to run and sits in the same transaction as your data.
+- **You need one global order across everything.** That means one partition and one consumer, and you give up the parallelism the broker was for.
+- **You are hiding a synchronous dependency.** If service B must process A’s event before A can answer its user, the queue adds failure modes without removing the coupling.
+
+## Production scenario
+
+<Simplified from="PagerDuty’s ‘August 28 Kafka Outages’ post (published 4 September 2025)" />
+
+PagerDuty runs its asynchronous processing on Kafka; the post calls Kafka “the backbone of our decoupled, async architecture”. On 28 August 2025 a failure in that cluster “triggered cascading issues that disrupted or delayed the processing of new incoming events for some customers” <Cite id="pagerduty-2025" />. This is a broker failure, not consumer lag, but it shows what a shared broker means when it goes.
+
+1. **The trigger was a client bug.** A new feature published a message for each request to PagerDuty’s public API, for usage reporting. “Due to a logical error in the aforementioned feature, a new Kafka producer was instantiated for every API request, rather than using a single Kafka producer to produce messages.” <Cite id="pagerduty-2025" />
+2. **Producers are not free.** The broker keeps state for each producer to provide idempotence. “Kafka must track metadata for each new producer, and the creation of millions of producers led to a slow but steady increase in heap memory usage on the brokers.” At peak, Kafka tracked “nearly 4.2 million extra producers per hour”, 84 times its usual rate <Cite id="pagerduty-2025" />.
+3. **One broker, then all of them.** “The issue began on a single broker but quickly cascaded across the entire cluster. Because so many of our systems depend on Kafka, this slowdown spread, and services eventually lost the ability to interact with Kafka entirely.” <Cite id="pagerduty-2025" /> At the peak, most incoming events were rejected with `502` responses for a while.
+4. **The outbox held.** Users could still act on incidents, but the matching messages could not reach Kafka. “Thanks to our use of the Transactional Outbox pattern, these messages were not lost. They were published once service to our Kafka cluster was restored.” <Cite id="pagerduty-2025" />
+5. **Then the backlog, and duplicates.** Recovery meant working through the queued messages, so notifications arrived late, and “some customers may have received duplicate webhooks” <Cite id="pagerduty-2025" />: at-least-once delivery, visible to customers.
+6. **It happened twice.** Responders doubled the broker heap and restarted, which bought time. Nobody had yet linked the outage to the feature, whose rollout went from 25% to 75% the same day, and a second, smaller incident followed; that one was mitigated in about 50 minutes, and rolling back the feature ended it <Cite id="pagerduty-2025" />. Among the contributing factors PagerDuty lists an observability gap on producers and broker memory, and that the feature was enabled through configuration rather than a deployment, which made it harder to connect to the outage.
+
+The lessons, for any broker: reuse one producer per process, because broker-side state per client is a resource; watch the broker’s own health (memory, connections, producer counts), not just consumer lag; publish through an outbox so a broker outage delays events instead of losing them; and make consumers idempotent, because recovery means redelivery.
