@@ -51,12 +51,14 @@ export default {
       },
       {
         id: 'amplification',
-        criterion: 'Explains the tripled traffic as retries at several layers of a request that cannot succeed',
+        criterion:
+          'Explains the tripled traffic as retries at several layers of a request that cannot succeed',
         points: 1,
       },
       {
         id: 'double-charge',
-        criterion: 'Links double charges to retried `POST` requests without idempotency keys, and fixes that first',
+        criterion:
+          'Links double charges to retried `POST` requests without idempotency keys, and fixes that first',
         points: 2,
       },
       {
@@ -88,7 +90,8 @@ export default {
     rubric: [
       {
         id: 'resources',
-        criterion: 'Resource model with holds and orders as resources, created with `POST` and `201` + `Location`',
+        criterion:
+          'Resource model with holds and orders as resources, created with `POST` and `201` + `Location`',
         points: 2,
       },
       {
@@ -98,12 +101,14 @@ export default {
       },
       {
         id: 'conflicts',
-        criterion: 'Right status codes: `409` for taken seats or expired holds, `412` with `If-Match`, `429` with `Retry-After`',
+        criterion:
+          'Right status codes: `409` for taken seats or expired holds, `412` with `If-Match`, `429` with `Retry-After`',
         points: 2,
       },
       {
         id: 'integrity',
-        criterion: 'Prevents double sale in the data layer (constraint or conditional update), not check-then-write',
+        criterion:
+          'Prevents double sale in the data layer (constraint or conditional update), not check-then-write',
         points: 1,
       },
       {

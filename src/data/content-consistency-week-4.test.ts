@@ -53,7 +53,12 @@ describe('Week 4 dated and corrected facts', () => {
 
   test('GitLab 2017 is told only in the post’s own terms', () => {
     expect(L14).toMatch(/roughly six hours earlier/);
-    for (const phrase of [/4\.5 ?GB/, /six hours of data/i, /five backup/i, /split brain at GitLab/i]) {
+    for (const phrase of [
+      /4\.5 ?GB/,
+      /six hours of data/i,
+      /five backup/i,
+      /split brain at GitLab/i,
+    ]) {
       expect(L14).not.toMatch(phrase);
     }
   });
@@ -63,7 +68,9 @@ describe('Week 4 dated and corrected facts', () => {
   });
 
   test('PostgreSQL’s wording for a missing synchronous standby is the documentation’s own', () => {
-    expect(L14).toMatch(/“may never be completed if any one of the synchronous standbys should crash”/);
+    expect(L14).toMatch(
+      /“may never be completed if any one of the synchronous standbys should crash”/,
+    );
     expect(L14).not.toMatch(/commits wait forever/i);
   });
 

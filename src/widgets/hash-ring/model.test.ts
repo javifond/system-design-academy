@@ -63,7 +63,8 @@ describe('assignment', () => {
 
   test('mod N assigns hash32(key) % N', () => {
     const assignment = modAssign(nodes(3), KEYS);
-    for (const key of KEYS.slice(0, 50)) expect(assignment.get(key)).toBe(nodes(3)[hash32(key) % 3]);
+    for (const key of KEYS.slice(0, 50))
+      expect(assignment.get(key)).toBe(nodes(3)[hash32(key) % 3]);
   });
 
   test('movedCount counts keys whose owner changed', () => {
@@ -116,7 +117,8 @@ describe('adding a node', () => {
 
 describe('Review Focus 1: extremes', () => {
   test('one node owns every key, on the ring and with mod N', () => {
-    for (const vnodes of [1, 16]) expect(loads(ringAssign(nodes(1), vnodes, KEYS), nodes(1))).toEqual({ 'node-A': 1000 });
+    for (const vnodes of [1, 16])
+      expect(loads(ringAssign(nodes(1), vnodes, KEYS), nodes(1))).toEqual({ 'node-A': 1000 });
     expect(loads(modAssign(nodes(1), KEYS), nodes(1))).toEqual({ 'node-A': 1000 });
   });
 
@@ -187,8 +189,12 @@ describe('ringReducer', () => {
   test('each change records keys moved on the ring and with mod N, never more than the key count', () => {
     let state = ringReducer(initialRingState(), { type: 'add' });
     expect(state.last?.change).toBe('added node-E');
-    expect(state.last?.movedRing).toBe(movedCount(ringAssign(nodes(4), 16, KEYS), ringAssign(nodes(5), 16, KEYS)));
-    expect(state.last?.movedMod).toBe(movedCount(modAssign(nodes(4), KEYS), modAssign(nodes(5), KEYS)));
+    expect(state.last?.movedRing).toBe(
+      movedCount(ringAssign(nodes(4), 16, KEYS), ringAssign(nodes(5), 16, KEYS)),
+    );
+    expect(state.last?.movedMod).toBe(
+      movedCount(modAssign(nodes(4), KEYS), modAssign(nodes(5), KEYS)),
+    );
     state = ringReducer(state, { type: 'vnodes', vnodes: 1 });
     expect(state.last?.change).toBe('virtual nodes 16 → 1');
     expect(state.last?.movedMod).toBe(0);
@@ -201,7 +207,10 @@ describe('ringReducer', () => {
     let state = ringReducer(initialRingState(), { type: 'remove', node: 'node-A' });
     state = ringReducer(state, { type: 'add' });
     const before = ringAssign(state.nodes, state.vnodes, KEYS);
-    state = ringReducer(ringReducer(state, { type: 'vnodes', vnodes: 1 }), { type: 'vnodes', vnodes: 16 });
+    state = ringReducer(ringReducer(state, { type: 'vnodes', vnodes: 1 }), {
+      type: 'vnodes',
+      vnodes: 16,
+    });
     expect(movedCount(before, ringAssign(state.nodes, state.vnodes, KEYS))).toBe(0);
   });
 

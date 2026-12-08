@@ -151,15 +151,15 @@ import TransportTimeline from '../../widgets/transport-timeline/TransportTimelin
 
 Think of waiting for news about a parcel.
 
-| Waiting for a parcel                                                                                      | In a system                     | What it teaches you                                                          |
-| --------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
-| You ring the depot every hour: “Anything yet?” Usually “no”                                               | Short polling                   | Simple, mostly wasted calls, and news waits until you next ring              |
-| You ring and they keep you on hold until there is news, or hang up after half an hour and you ring back   | Long polling                    | News arrives almost at once, but every update is a whole new call            |
-| They read out updates over a radio channel you keep tuned in to; you can’t talk back on it                | Server-sent events              | One-way, cheap, and if the signal drops your radio retunes by itself         |
-| An open phone line where both of you can talk whenever you like                                           | WebSocket                       | Two-way, but you must notice a dead line and redial yourself                 |
-| The operator hangs up on any line that has been silent for a minute                                       | Idle timeouts                   | Say something now and then, or the line gets cut                             |
-| The depot switches phone systems and every customer redials in the same second                            | Reconnect storm                 | Redialling at random times keeps the switchboard alive                       |
-| When you leave the house, they put a card through your letterbox instead                                  | Push notifications              | A phone in your pocket can’t keep a line open; the platform delivers for you |
+| Waiting for a parcel                                                                                    | In a system        | What it teaches you                                                          |
+| ------------------------------------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------- |
+| You ring the depot every hour: “Anything yet?” Usually “no”                                             | Short polling      | Simple, mostly wasted calls, and news waits until you next ring              |
+| You ring and they keep you on hold until there is news, or hang up after half an hour and you ring back | Long polling       | News arrives almost at once, but every update is a whole new call            |
+| They read out updates over a radio channel you keep tuned in to; you can’t talk back on it              | Server-sent events | One-way, cheap, and if the signal drops your radio retunes by itself         |
+| An open phone line where both of you can talk whenever you like                                         | WebSocket          | Two-way, but you must notice a dead line and redial yourself                 |
+| The operator hangs up on any line that has been silent for a minute                                     | Idle timeouts      | Say something now and then, or the line gets cut                             |
+| The depot switches phone systems and every customer redials in the same second                          | Reconnect storm    | Redialling at random times keeps the switchboard alive                       |
+| When you leave the house, they put a card through your letterbox instead                                | Push notifications | A phone in your pocket can’t keep a line open; the platform delivers for you |
 
 The question is never “which is best?” but who needs to talk, how often, and what happens when the line drops.
 
@@ -176,15 +176,15 @@ HTTP was built for the client to ask and the server to answer. There are four co
 
 <Compare title="Short polling vs long polling vs SSE vs WebSocket">
 
-|                          | Short polling                       | Long polling                                     | SSE                                                     | WebSocket                                              |
-| ------------------------ | ----------------------------------- | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------ |
-| Direction                | Client asks                         | Client asks, server answers when ready           | Server to client; client sends with normal requests     | Both ways on one connection                            |
-| Delay for an update      | Up to one poll interval             | Usually one trip; up to three when events bunch  | One trip                                                | One trip                                               |
-| Cost per message         | A full HTTP exchange, even if empty | A full HTTP exchange                             | A few bytes of text                                     | A few bytes of frame header                            |
-| Reconnection             | Nothing to reconnect                | Client just asks again                           | Built in, with `Last-Event-ID` to resume                | Yours to build                                         |
-| Data                     | Anything                            | Anything                                         | Text only                                               | Text or binary                                         |
-| Through proxies and CDNs | Works everywhere                    | Works; idle timeouts apply                       | Works, unless something buffers the response            | Needs intermediaries that allow the upgrade            |
-| Server cost              | Requests, no held connections       | One held request per client                      | One open response per client                            | One open connection per client                         |
+|                          | Short polling                       | Long polling                                    | SSE                                                 | WebSocket                                   |
+| ------------------------ | ----------------------------------- | ----------------------------------------------- | --------------------------------------------------- | ------------------------------------------- |
+| Direction                | Client asks                         | Client asks, server answers when ready          | Server to client; client sends with normal requests | Both ways on one connection                 |
+| Delay for an update      | Up to one poll interval             | Usually one trip; up to three when events bunch | One trip                                            | One trip                                    |
+| Cost per message         | A full HTTP exchange, even if empty | A full HTTP exchange                            | A few bytes of text                                 | A few bytes of frame header                 |
+| Reconnection             | Nothing to reconnect                | Client just asks again                          | Built in, with `Last-Event-ID` to resume            | Yours to build                              |
+| Data                     | Anything                            | Anything                                        | Text only                                           | Text or binary                              |
+| Through proxies and CDNs | Works everywhere                    | Works; idle timeouts apply                      | Works, unless something buffers the response        | Needs intermediaries that allow the upgrade |
+| Server cost              | Requests, no held connections       | One held request per client                     | One open response per client                        | One open connection per client              |
 
 </Compare>
 
@@ -263,13 +263,13 @@ Request-response servers handle a request and forget it. Real-time servers hold 
 
 **Idle timeouts at every layer.** Each hop closes connections that have been quiet too long:
 
-| Layer                                        | Default idle or request limit                                 |
-| -------------------------------------------- | ------------------------------------------------------------- |
-| Amazon Application Load Balancer             | 60 s idle, configurable from 1 to 4,000 s <Cite id="aws-alb-attributes" /> |
-| Google Cloud load balancers                  | 30 s backend service timeout by default <Cite id="gcp-backend-timeout" /> |
-| Google Cloud Run                             | Request timeout applies to WebSockets: 5 minutes by default, up to 60 <Cite id="cloud-run-websockets" /> |
-| Amazon API Gateway WebSocket APIs            | 10 minutes idle, 2 hours per connection, fixed <Cite id="aws-apigw-websocket" /> |
-| Cloudflare                                   | Closes WebSockets idle “for a period of time” <Cite id="cloudflare-websockets" /> |
+| Layer                             | Default idle or request limit                                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Amazon Application Load Balancer  | 60 s idle, configurable from 1 to 4,000 s <Cite id="aws-alb-attributes" />                               |
+| Google Cloud load balancers       | 30 s backend service timeout by default <Cite id="gcp-backend-timeout" />                                |
+| Google Cloud Run                  | Request timeout applies to WebSockets: 5 minutes by default, up to 60 <Cite id="cloud-run-websockets" /> |
+| Amazon API Gateway WebSocket APIs | 10 minutes idle, 2 hours per connection, fixed <Cite id="aws-apigw-websocket" />                         |
+| Cloudflare                        | Closes WebSockets idle “for a period of time” <Cite id="cloudflare-websockets" />                        |
 
 The fix is a heartbeat: application-level pings, WebSocket `Ping` frames or SSE comments, sent more often than the shortest idle timeout in the path. Two details catch people out. Amazon’s load balancer does not count HTTP/2 `PING` frames as activity, and it recommends that your application’s idle timeout be longer than the load balancer’s <Cite id="aws-alb-attributes" />. And a limit like API Gateway’s two hours means every connection ends eventually: reconnection is normal operation, not an error path <Cite id="aws-apigw-websocket" />.
 

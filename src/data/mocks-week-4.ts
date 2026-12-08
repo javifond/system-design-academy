@@ -58,7 +58,8 @@ export const MOCKS_WEEK_4: Mock[] = [
     rubric: [
       {
         id: 'requirements',
-        criterion: 'Clarified the operations, value sizes and how stale a read may be, and separated carts from sessions',
+        criterion:
+          'Clarified the operations, value sizes and how stale a read may be, and separated carts from sessions',
         points: 1,
       },
       {

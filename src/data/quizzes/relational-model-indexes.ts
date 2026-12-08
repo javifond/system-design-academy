@@ -46,22 +46,26 @@ export default {
     rubric: [
       {
         id: 'stats',
-        criterion: 'Identifies stale planner statistics after the bulk load as the cause, from the estimate-versus-actual gap',
+        criterion:
+          'Identifies stale planner statistics after the bulk load as the cause, from the estimate-versus-actual gap',
         points: 2,
       },
       {
         id: 'analyze',
-        criterion: 'Runs `ANALYZE` first and confirms the new plan with `EXPLAIN` or `EXPLAIN ANALYZE`',
+        criterion:
+          'Runs `ANALYZE` first and confirms the new plan with `EXPLAIN` or `EXPLAIN ANALYZE`',
         points: 1,
       },
       {
         id: 'invalid',
-        criterion: 'Checks whether the rebuilt index is valid, and knows an invalid index is ignored but still maintained',
+        criterion:
+          'Checks whether the rebuilt index is valid, and knows an invalid index is ignored but still maintained',
         points: 1,
       },
       {
         id: 'prevent',
-        criterion: 'Makes the job refresh statistics and adds monitoring for plan or latency regressions',
+        criterion:
+          'Makes the job refresh statistics and adds monitoring for plan or latency regressions',
         points: 1,
       },
     ],
@@ -88,7 +92,8 @@ Leaving out the 95% of tickets that are closed keeps the index a small fraction 
       },
       {
         id: 'partial-or-small',
-        criterion: 'Keeps indexes small, for example a partial index on open tickets, and avoids low-value single-column indexes',
+        criterion:
+          'Keeps indexes small, for example a partial index on open tickets, and avoids low-value single-column indexes',
         points: 1,
       },
       {
@@ -98,12 +103,14 @@ Leaving out the 95% of tickets that are closed keeps the index a small fraction 
       },
       {
         id: 'write-cost',
-        criterion: 'Names the write cost, including that indexing `updated_at` rules out heap-only tuple updates',
+        criterion:
+          'Names the write cost, including that indexing `updated_at` rules out heap-only tuple updates',
         points: 1,
       },
       {
         id: 'rollout',
-        criterion: 'Builds indexes concurrently and verifies them with `EXPLAIN` and validity checks',
+        criterion:
+          'Builds indexes concurrently and verifies them with `EXPLAIN` and validity checks',
         points: 1,
       },
     ],

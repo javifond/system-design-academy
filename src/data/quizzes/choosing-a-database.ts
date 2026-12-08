@@ -46,17 +46,20 @@ export default {
     rubric: [
       {
         id: 'tombstones',
-        criterion: 'Explains that deletes create tombstones that reads must step over until compaction after the grace period',
+        criterion:
+          'Explains that deletes create tombstones that reads must step over until compaction after the grace period',
         points: 2,
       },
       {
         id: 'short-term',
-        criterion: 'Proposes a short-term fix such as time buckets so reads skip dead ranges, or a safe change to the grace period',
+        criterion:
+          'Proposes a short-term fix such as time buckets so reads skip dead ranges, or a safe change to the grace period',
         points: 1,
       },
       {
         id: 'fit',
-        criterion: 'Recognises a delete-heavy queue as a poor fit for an LSM store and moves it to a better-suited system',
+        criterion:
+          'Recognises a delete-heavy queue as a poor fit for an LSM store and moves it to a better-suited system',
         points: 1,
       },
       {
@@ -80,12 +83,14 @@ export default {
     rubric: [
       {
         id: 'per-workload',
-        criterion: 'Decides per workload instead of moving everything, and keeps transactional data relational',
+        criterion:
+          'Decides per workload instead of moving everything, and keeps transactional data relational',
         points: 2,
       },
       {
         id: 'numbers',
-        criterion: 'Sizes the activity feed and ties the engine choice to its write rate and access pattern',
+        criterion:
+          'Sizes the activity feed and ties the engine choice to its write rate and access pattern',
         points: 1,
       },
       {

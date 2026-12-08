@@ -146,15 +146,15 @@ related:
 
 Picture the back office of a big hotel. Different jobs keep their records in different ways, each built around the one question it must answer fast.
 
-| In the hotel                                                                       | In data stores                                   | What it teaches you                                                                    |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| The coat check: hand over a ticket, get your coat back                             | Key-value store                                  | Instant by ticket; useless for “show me every red coat”                                |
-| A folder per guest with everything about their stay                                | Document store                                   | One grab gets it all; the restaurant’s phone number is copied into many folders        |
-| The restaurant’s bookings: one book per day, each sorted by time                   | Wide-column store: partition key and sort key    | Find the right book, then read in order; a book that never closes gets too heavy       |
-| Starting a new book every day instead of one book for ever                         | Bucketing a partition by time                    | Bounded partitions stay fast and can be spread out                                     |
-| Every guest queueing at the single coat-check counter by the main door             | Hot partition                                    | One counter has a speed limit, however many counters the hotel has                     |
-| The lost-property list, updated by a clerk once an hour                            | A secondary index updated asynchronously         | Something handed in a minute ago may not be on the list yet                            |
-| The accounts office, with ledgers that cross-reference each other                  | Relational database (Lessons 10 and 11)          | Any question, joins and transactions, at the cost of one place doing all the work      |
+| In the hotel                                                           | In data stores                                | What it teaches you                                                               |
+| ---------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| The coat check: hand over a ticket, get your coat back                 | Key-value store                               | Instant by ticket; useless for “show me every red coat”                           |
+| A folder per guest with everything about their stay                    | Document store                                | One grab gets it all; the restaurant’s phone number is copied into many folders   |
+| The restaurant’s bookings: one book per day, each sorted by time       | Wide-column store: partition key and sort key | Find the right book, then read in order; a book that never closes gets too heavy  |
+| Starting a new book every day instead of one book for ever             | Bucketing a partition by time                 | Bounded partitions stay fast and can be spread out                                |
+| Every guest queueing at the single coat-check counter by the main door | Hot partition                                 | One counter has a speed limit, however many counters the hotel has                |
+| The lost-property list, updated by a clerk once an hour                | A secondary index updated asynchronously      | Something handed in a minute ago may not be on the list yet                       |
+| The accounts office, with ledgers that cross-reference each other      | Relational database (Lessons 10 and 11)       | Any question, joins and transactions, at the cost of one place doing all the work |
 
 Each office is fast because it knows its questions in advance. Ask the coat check a question it was not built for and someone has to walk the racks.
 
@@ -164,7 +164,9 @@ Each office is fast because it knows its questions in advance. Ask the coat chec
 
 **Key-value.** Amazon’s Dynamo paper describes a store with “simple read and write operations to a data item that is uniquely identified by a key” <Cite id="dynamo-2007" />. Amazon built it because many services “only need primary-key access to a data store”, among them “best seller lists, shopping carts, customer preferences, session management, sales rank, and product catalog”, and for them “the common pattern of using a relational database would lead to inefficiencies and limit scale and availability” <Cite id="dynamo-2007" />. Dynamo targets “an ‘always writeable’ data store (i.e., a data store that is highly available for writes)”: “the shopping cart service must allow customers to add and remove items from their shopping cart even amidst network and server failures” <Cite id="dynamo-2007" />. The price is consistency: “Dynamo is designed to be an eventually consistent data store; that is all updates reach all replicas eventually”, and when versions of a cart are merged, “deleted items can resurface” <Cite id="dynamo-2007" />. Lessons 14 and 17 cover replication and consistency in depth.
 
-<Term id="redis">Redis</Term> is the key-value store you are most likely to meet. Its docs call it “a data structure server”: values are not only strings but hashes, lists, sets, sorted sets, streams and more, each with its own operations <Cite id="redis-types" />.
+<Term id="redis">Redis</Term> is the key-value store you are most likely to meet. Its docs call it
+“a data structure server”: values are not only strings but hashes, lists, sets, sorted sets, streams
+and more, each with its own operations <Cite id="redis-types" />.
 
 **Wide-column.** Google’s Bigtable paper defines the model: “A Bigtable is a sparse, distributed, persistent multi-dimensional sorted map. The map is indexed by a row key, column key, and a timestamp; each value in the map is an uninterpreted array of bytes.” Rows are kept “in lexicographic order by row key”, and “each row range is called a tablet, which is the unit of distribution and load balancing” <Cite id="bigtable-2006" />. Apache Cassandra, which also borrows from Dynamo <Cite id="cassandra-dynamo" />, gives the same idea two named parts: the **partition key** decides which nodes hold a row, and the **clustering keys** “are used to sort data within a partition” <Cite id="cassandra-modeling" />.
 
@@ -172,16 +174,16 @@ Each office is fast because it knows its questions in advance. Ask the coat chec
 
 <Compare title="Relational vs document vs wide-column vs key-value">
 
-|                               | Relational                                   | Document                                         | Wide-column                                                | Key-value                                         |
-| ----------------------------- | -------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------- |
-| Unit of storage               | Rows in tables                               | A document with nested fields                    | Rows grouped into partitions, sorted inside each           | An opaque value, or a data structure, per key     |
-| How you query                 | Any question in SQL; the planner decides     | By key, or by indexed fields                     | By partition key, then a range of sort keys                | By key only                                       |
-| Joins                         | Yes                                          | Limited; you usually embed instead               | No; you duplicate data per query                           | No                                                |
-| Schema                        | Declared and enforced                        | Flexible per document                            | Declared columns, sparse rows                              | None                                              |
-| Transactions                  | Multi-row, multi-table                       | Single-document atomic; multi-document costs more | Single-partition compare-and-swap                         | Single key; some offer more                       |
-| Scales out by                 | Read replicas; partitioning is extra work    | Sharding on a chosen key                         | Built in: partitions spread across nodes                   | Built in: keys spread across nodes                |
-| Examples                      | PostgreSQL, MySQL                            | MongoDB                                          | Cassandra, ScyllaDB, Bigtable                              | Redis, DynamoDB (also document-like)              |
-| Best when                     | Questions change; integrity matters          | Records read whole, shape varies                 | Huge write volume, time-ordered reads per key              | Lookups by id: sessions, carts, caches            |
+|                 | Relational                                | Document                                          | Wide-column                                      | Key-value                                     |
+| --------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------ | --------------------------------------------- |
+| Unit of storage | Rows in tables                            | A document with nested fields                     | Rows grouped into partitions, sorted inside each | An opaque value, or a data structure, per key |
+| How you query   | Any question in SQL; the planner decides  | By key, or by indexed fields                      | By partition key, then a range of sort keys      | By key only                                   |
+| Joins           | Yes                                       | Limited; you usually embed instead                | No; you duplicate data per query                 | No                                            |
+| Schema          | Declared and enforced                     | Flexible per document                             | Declared columns, sparse rows                    | None                                          |
+| Transactions    | Multi-row, multi-table                    | Single-document atomic; multi-document costs more | Single-partition compare-and-swap                | Single key; some offer more                   |
+| Scales out by   | Read replicas; partitioning is extra work | Sharding on a chosen key                          | Built in: partitions spread across nodes         | Built in: keys spread across nodes            |
+| Examples        | PostgreSQL, MySQL                         | MongoDB                                           | Cassandra, ScyllaDB, Bigtable                    | Redis, DynamoDB (also document-like)          |
+| Best when       | Questions change; integrity matters       | Records read whole, shape varies                  | Huge write volume, time-ordered reads per key    | Lookups by id: sessions, carts, caches        |
 
 </Compare>
 
@@ -259,12 +261,12 @@ Redis keeps data in memory, and how much you lose in a crash depends on configur
 
 <Compare title="Redis persistence settings: what a crash can cost">
 
-| Setting                        | What it does                                                                | What a crash can lose                                                    |
-| ------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Snapshots only                 | Saves the whole dataset at intervals                                        | “The latest minutes of data”                                              |
-| `appendfsync always`           | Forces the log to disk after each batch of commands                         | Nothing acknowledged; “very very slow, very safe”                        |
-| `appendfsync everysec` (default) | Forces the log to disk once a second                                      | “You may lose 1 second of data if there is a disaster”                   |
-| `appendfsync no`               | Leaves flushing to the operating system                                     | Whatever the kernel had not flushed; Linux “normally” every 30 seconds   |
+| Setting                          | What it does                                        | What a crash can lose                                                  |
+| -------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| Snapshots only                   | Saves the whole dataset at intervals                | “The latest minutes of data”                                           |
+| `appendfsync always`             | Forces the log to disk after each batch of commands | Nothing acknowledged; “very very slow, very safe”                      |
+| `appendfsync everysec` (default) | Forces the log to disk once a second                | “You may lose 1 second of data if there is a disaster”                 |
+| `appendfsync no`                 | Leaves flushing to the operating system             | Whatever the kernel had not flushed; Linux “normally” every 30 seconds |
 
 </Compare>
 

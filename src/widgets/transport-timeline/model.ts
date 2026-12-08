@@ -94,7 +94,10 @@ function polling(input: TimelineInput, hold: boolean): Run {
     const pending = events[next];
     let answerAt = arrives;
     if (hold && (pending === undefined || pending > arrives)) {
-      answerAt = pending !== undefined && pending <= arrives + longPollTimeoutMs ? pending : arrives + longPollTimeoutMs;
+      answerAt =
+        pending !== undefined && pending <= arrives + longPollTimeoutMs
+          ? pending
+          : arrives + longPollTimeoutMs;
     }
     const receivedAt = answerAt + oneWay;
     // Nothing left to deliver and the answer would land after the window: the request is still open at the end.

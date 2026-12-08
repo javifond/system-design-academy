@@ -144,7 +144,10 @@ export function setSelfScore(slug: string, question: 'q2' | 'q3', rubricIds: str
 }
 
 export function reviewCard(cardId: string, grade: Grade, today: string): void {
-  update((s) => ({ ...s, cards: { ...s.cards, [cardId]: schedule(s.cards[cardId], grade, today) } }));
+  update((s) => ({
+    ...s,
+    cards: { ...s.cards, [cardId]: schedule(s.cards[cardId], grade, today) },
+  }));
 }
 
 /** Sets the plan's first day (YYYY-MM-DD), or clears it with undefined. Other text is ignored. */
@@ -194,7 +197,9 @@ export function endMock(startedAt: string, nowIso: string): void {
 
 /** Rubric ticks for a finished interview; ignored while it is running. */
 export function setMockSelfScore(startedAt: string, rubricIds: string[]): void {
-  updateAttempt(startedAt, (m) => (m.endedAt === undefined ? m : { ...m, selfScore: [...rubricIds] }));
+  updateAttempt(startedAt, (m) =>
+    m.endedAt === undefined ? m : { ...m, selfScore: [...rubricIds] },
+  );
 }
 
 export function discardMock(startedAt: string): void {
@@ -203,7 +208,10 @@ export function discardMock(startedAt: string): void {
 
 /** Saves the learner's code for an L25 exercise; any self-score is kept. */
 export function saveLldDraft(id: string, text: string, nowIso: string): void {
-  update((s) => ({ ...s, lld: { ...s.lld, [id]: { ...s.lld[id], draft: text, updatedAt: nowIso } } }));
+  update((s) => ({
+    ...s,
+    lld: { ...s.lld, [id]: { ...s.lld[id], draft: text, updatedAt: nowIso } },
+  }));
 }
 
 /** Rubric ticks for an L25 exercise; the draft is kept. */

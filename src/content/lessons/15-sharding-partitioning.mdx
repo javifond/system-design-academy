@@ -119,17 +119,17 @@ related:
 
 Think of a city library that has outgrown its building.
 
-| The library                                                                                    | In the system                     | What it teaches you                                                                      |
-| ---------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
-| Splitting the shelves into rooms by decade, all in the same building                           | Partitioning on one server        | You can skip whole rooms when you know the decade, and close a room to clear it out      |
-| Moving the collection into several buildings across town                                       | Sharding                          | Each building holds and serves only part of the books                                    |
-| Photocopying each building’s books into a second building                                      | Replication (Lesson 14)           | Copies survive a fire; they do not add shelf space                                       |
-| Deciding by the author’s surname which building a book goes in                                 | The shard key                     | The rule you choose decides which questions are quick and which mean visiting every building |
-| Surnames A–F in building one, G–L in building two…                                              | Range sharding                    | Browsing a range is easy, but if every new author is called Smith, one building overflows |
-| A code computed from the title decides the building                                            | Hash sharding                     | Books spread evenly, but “all authors from A to C” means asking every building            |
-| A front desk with a card index: “this book is in building four”                                | A lookup directory                | Total flexibility, as long as the front desk never closes                                |
-| One building has the bestseller and a queue round the block                                    | A hot shard or hot key            | Even splits of books are not even splits of readers                                      |
-| Moving shelves to a new building while the library stays open                                  | Resharding                        | The hardest part, so plan for it before you need it                                      |
+| The library                                                          | In the system              | What it teaches you                                                                          |
+| -------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| Splitting the shelves into rooms by decade, all in the same building | Partitioning on one server | You can skip whole rooms when you know the decade, and close a room to clear it out          |
+| Moving the collection into several buildings across town             | Sharding                   | Each building holds and serves only part of the books                                        |
+| Photocopying each building’s books into a second building            | Replication (Lesson 14)    | Copies survive a fire; they do not add shelf space                                           |
+| Deciding by the author’s surname which building a book goes in       | The shard key              | The rule you choose decides which questions are quick and which mean visiting every building |
+| Surnames A–F in building one, G–L in building two…                   | Range sharding             | Browsing a range is easy, but if every new author is called Smith, one building overflows    |
+| A code computed from the title decides the building                  | Hash sharding              | Books spread evenly, but “all authors from A to C” means asking every building               |
+| A front desk with a card index: “this book is in building four”      | A lookup directory         | Total flexibility, as long as the front desk never closes                                    |
+| One building has the bestseller and a queue round the block          | A hot shard or hot key     | Even splits of books are not even splits of readers                                          |
+| Moving shelves to a new building while the library stays open        | Resharding                 | The hardest part, so plan for it before you need it                                          |
 
 Keep two ideas. The split rule decides which questions stay cheap; choose it from the questions you ask most. And the rule must allow you to move shelves later without closing the library.
 
@@ -139,13 +139,13 @@ Keep two ideas. The split rule decides which questions stay cheap; choose it fro
 
 <Compare title="Partitioning vs sharding vs replication">
 
-|                         | Partitioning (one server)                            | Sharding                                                   | Replication                                             |
-| ----------------------- | ---------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
-| What it does            | Splits one table into smaller tables                 | Puts different rows on different machines                  | Keeps the same rows on several machines                 |
-| Scales                  | Maintenance and query speed on a big table           | Writes, storage and reads                                  | Reads and availability; not writes                      |
-| Each machine holds      | Everything                                           | A fraction                                                 | Everything (per shard, if sharded too)                  |
-| Cost                    | Little: the database routes for you                  | Routing, cross-shard queries and transactions, resharding  | Lag and failover (Lesson 14)                            |
-| Example                 | PostgreSQL declarative partitioning                  | Vitess, MongoDB sharded clusters, Citus                     | PostgreSQL standbys, MySQL replicas                     |
+|                    | Partitioning (one server)                  | Sharding                                                  | Replication                             |
+| ------------------ | ------------------------------------------ | --------------------------------------------------------- | --------------------------------------- |
+| What it does       | Splits one table into smaller tables       | Puts different rows on different machines                 | Keeps the same rows on several machines |
+| Scales             | Maintenance and query speed on a big table | Writes, storage and reads                                 | Reads and availability; not writes      |
+| Each machine holds | Everything                                 | A fraction                                                | Everything (per shard, if sharded too)  |
+| Cost               | Little: the database routes for you        | Routing, cross-shard queries and transactions, resharding | Lag and failover (Lesson 14)            |
+| Example            | PostgreSQL declarative partitioning        | Vitess, MongoDB sharded clusters, Citus                   | PostgreSQL standbys, MySQL replicas     |
 
 </Compare>
 
@@ -182,13 +182,13 @@ There are three ways to turn a key into a shard.
 
 <Compare title="Range vs hash vs directory sharding">
 
-|                            | Range                                            | Hash                                                  | Directory (lookup)                                          |
-| -------------------------- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------- |
-| Range queries on the key   | One or few shards                                | Every shard                                           | Depends on how keys were placed                             |
-| Spread of data and load    | Uneven if keys cluster or arrive in order        | Even, apart from hot single keys                      | Whatever you decide, key by key                             |
-| Moving data                | Split a range in two                             | Move hash ranges or buckets                           | Update the directory after copying                          |
-| Extra moving parts         | None                                             | None                                                  | The directory: a lookup per request and a critical service  |
-| Good for                   | Time series with time-bounded reads, sorted scans | Even spread of independent keys                       | Tenants of very different sizes; moving one tenant at will  |
+|                          | Range                                             | Hash                             | Directory (lookup)                                         |
+| ------------------------ | ------------------------------------------------- | -------------------------------- | ---------------------------------------------------------- |
+| Range queries on the key | One or few shards                                 | Every shard                      | Depends on how keys were placed                            |
+| Spread of data and load  | Uneven if keys cluster or arrive in order         | Even, apart from hot single keys | Whatever you decide, key by key                            |
+| Moving data              | Split a range in two                              | Move hash ranges or buckets      | Update the directory after copying                         |
+| Extra moving parts       | None                                              | None                             | The directory: a lookup per request and a critical service |
+| Good for                 | Time series with time-bounded reads, sorted scans | Even spread of independent keys  | Tenants of very different sizes; moving one tenant at will |
 
 </Compare>
 

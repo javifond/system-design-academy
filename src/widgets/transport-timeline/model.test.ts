@@ -43,7 +43,9 @@ describe('one event at 2 s, polling every 5 s, 100 ms round trip', () => {
 
 describe('batching and timeouts', () => {
   test('long polling sends simultaneous events together and picks up the next on the new request', () => {
-    expect(delivered('long-poll', { ...base, serverEvents: [5000, 5000, 5100] })).toEqual([5050, 5050, 5150]);
+    expect(delivered('long-poll', { ...base, serverEvents: [5000, 5000, 5100] })).toEqual([
+      5050, 5050, 5150,
+    ]);
   });
 
   test('short polling delivers everything that happened since the last poll in one response', () => {
@@ -114,33 +116,60 @@ describe('clampInput', () => {
   });
 
   test('events outside the window or not finite are dropped, the rest sorted', () => {
-    const clamped = clampInput({ ...base, serverEvents: [9000, -1, Number.NaN, 3000, 10_000], clientMessages: [12_000, 1] });
+    const clamped = clampInput({
+      ...base,
+      serverEvents: [9000, -1, Number.NaN, 3000, 10_000],
+      clientMessages: [12_000, 1],
+    });
     expect(clamped.serverEvents).toEqual([3000, 9000]);
     expect(clamped.clientMessages).toEqual([1]);
   });
 });
 
 describe('invariants across presets and slider extremes', () => {
-  const extremes = (key: 'rttMs' | 'pollIntervalMs' | 'longPollTimeoutMs') => [LIMITS[key].min, LIMITS[key].max];
+  const extremes = (key: 'rttMs' | 'pollIntervalMs' | 'longPollTimeoutMs') => [
+    LIMITS[key].min,
+    LIMITS[key].max,
+  ];
   test('every event is delivered exactly once, never before it happens, with finite numbers', () => {
     for (const preset of PRESETS) {
       for (const rttMs of extremes('rttMs')) {
         for (const pollIntervalMs of extremes('pollIntervalMs')) {
           for (const longPollTimeoutMs of extremes('longPollTimeoutMs')) {
             for (const clientMessages of [[], CLIENT_MESSAGES]) {
-              const input = { windowMs: preset.windowMs, rttMs, pollIntervalMs, longPollTimeoutMs, serverEvents: preset.events, clientMessages };
+              const input = {
+                windowMs: preset.windowMs,
+                rttMs,
+                pollIntervalMs,
+                longPollTimeoutMs,
+                serverEvents: preset.events,
+                clientMessages,
+              };
               for (const id of TRANSPORTS) {
                 const result = simulate(id, input);
                 const label = `${preset.id} ${id} rtt=${String(rttMs)} poll=${String(pollIntervalMs)} lp=${String(longPollTimeoutMs)}`;
-                expect(result.deliveries.map((d) => d.eventMs), label).toEqual(clampInput(input).serverEvents);
-                for (const d of result.deliveries) expect(d.deliveredMs, label).toBeGreaterThanOrEqual(d.eventMs);
-                for (const n of [result.meanDelayMs, result.maxDelayMs, result.endMs, ...result.marks.map((m) => m.atMs)]) {
+                expect(
+                  result.deliveries.map((d) => d.eventMs),
+                  label,
+                ).toEqual(clampInput(input).serverEvents);
+                for (const d of result.deliveries)
+                  expect(d.deliveredMs, label).toBeGreaterThanOrEqual(d.eventMs);
+                for (const n of [
+                  result.meanDelayMs,
+                  result.maxDelayMs,
+                  result.endMs,
+                  ...result.marks.map((m) => m.atMs),
+                ]) {
                   expect(Number.isFinite(n), label).toBe(true);
                 }
                 expect(result.requests, label).toBeGreaterThanOrEqual(1);
                 // Nothing is counted that the lane cannot draw: marks stay within the window or the last delivery.
-                const drawnTo = Math.max(preset.windowMs, ...result.deliveries.map((d) => d.deliveredMs));
-                for (const m of result.marks) expect(m.atMs, `${label} ${m.kind}`).toBeLessThanOrEqual(drawnTo);
+                const drawnTo = Math.max(
+                  preset.windowMs,
+                  ...result.deliveries.map((d) => d.deliveredMs),
+                );
+                for (const m of result.marks)
+                  expect(m.atMs, `${label} ${m.kind}`).toBeLessThanOrEqual(drawnTo);
               }
             }
           }

@@ -37,7 +37,11 @@ describe('remarkLessonStructure', () => {
   });
 
   test('rejects sections out of order', async () => {
-    const doc = [section('Deep dive', deepDiveBody), section('Real-life simile'), section('Production scenario')].join('\n');
+    const doc = [
+      section('Deep dive', deepDiveBody),
+      section('Real-life simile'),
+      section('Production scenario'),
+    ].join('\n');
     await expect(check(doc)).rejects.toThrow(/H2 sections must be exactly/);
   });
 
@@ -51,17 +55,27 @@ describe('remarkLessonStructure', () => {
 
   test('rejects a deep dive without a Compare table', async () => {
     const body = deepDiveBody.replace(/<Compare[\s\S]*?<\/Compare>/, 'No table.');
-    const doc = [section('Real-life simile'), section('Deep dive', body), section('Production scenario')].join('\n');
+    const doc = [
+      section('Real-life simile'),
+      section('Deep dive', body),
+      section('Production scenario'),
+    ].join('\n');
     await expect(check(doc)).rejects.toThrow(/<Compare>/);
   });
 
   test('rejects a deep dive without "When not to use it"', async () => {
     const body = deepDiveBody.replace('### When not to use it\n\nSometimes.', '');
-    const doc = [section('Real-life simile'), section('Deep dive', body), section('Production scenario')].join('\n');
+    const doc = [
+      section('Real-life simile'),
+      section('Deep dive', body),
+      section('Production scenario'),
+    ].join('\n');
     await expect(check(doc)).rejects.toThrow(/When not to use it/);
   });
 
   test('ignores files outside the lessons folder', async () => {
-    await expect(check('# Anything\n\nGoes.', '/repo/src/pages/about.mdx')).resolves.toBeUndefined();
+    await expect(
+      check('# Anything\n\nGoes.', '/repo/src/pages/about.mdx'),
+    ).resolves.toBeUndefined();
   });
 });

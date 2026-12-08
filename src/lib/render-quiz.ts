@@ -2,11 +2,18 @@ import type { OptionId, Quiz } from '../data/schemas';
 import type { RenderedQuiz } from '../islands/quiz/quiz-model';
 import { renderMarkdown } from './markdown';
 
-async function renderRubric(quiz: Quiz, question: 'q2' | 'q3', source: string): Promise<Record<string, string>> {
+async function renderRubric(
+  quiz: Quiz,
+  question: 'q2' | 'q3',
+  source: string,
+): Promise<Record<string, string>> {
   const entries = await Promise.all(
     quiz[question].rubric.map(async (item) => [
       item.id,
-      await renderMarkdown(item.criterion, { source: `${source}.${question}.rubric.${item.id}`, inline: true }),
+      await renderMarkdown(item.criterion, {
+        source: `${source}.${question}.rubric.${item.id}`,
+        inline: true,
+      }),
     ]),
   );
   return Object.fromEntries(entries) as Record<string, string>;
@@ -21,7 +28,10 @@ export async function renderQuiz(quiz: Quiz, source: string): Promise<RenderedQu
     await Promise.all(
       quiz.q1.options.map(async (option) => [
         option.id,
-        { text: await md(option.text, `q1.${option.id}.text`, true), why: await md(option.why, `q1.${option.id}.why`) },
+        {
+          text: await md(option.text, `q1.${option.id}.text`, true),
+          why: await md(option.why, `q1.${option.id}.why`),
+        },
       ]),
     ),
   ) as Record<OptionId, { text: string; why: string }>;

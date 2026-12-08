@@ -54,7 +54,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
   {
     id: 'consistent-hashing',
     term: 'Consistent hashing',
-    short: 'Placing keys on servers so that adding or removing a server moves only about 1/N of the keys.',
+    short:
+      'Placing keys on servers so that adding or removing a server moves only about 1/N of the keys.',
     definition:
       'A family of placement schemes, starting with Karger et al. (1997), in which a change to the set of servers moves only the keys that must move. The usual construction is a ring: servers and keys are hashed onto a circle, and each key belongs to the first server clockwise. Compare `hash mod N`, which moves about N/(N + 1) of the keys.',
     lesson: 'consistent-hashing',
@@ -74,7 +75,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
   {
     id: 'causal-consistency',
     term: 'Causal consistency',
-    short: 'Effects are never seen before their causes: a reply never appears before the message it answers.',
+    short:
+      'Effects are never seen before their causes: a reply never appears before the message it answers.',
     definition:
       'A consistency model weaker than linearizability: operations that are causally related (one read or was told about the other) are seen in the same order everywhere, while unrelated operations may be seen in different orders. MongoDB offers it through causally consistent client sessions.',
     lesson: 'consistency-patterns',
@@ -83,7 +85,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
   {
     id: 'hinted-handoff',
     term: 'Hinted handoff',
-    short: 'A stand-in replica keeps a write for an unreachable one, then hands it over when it returns.',
+    short:
+      'A stand-in replica keeps a write for an unreachable one, then hands it over when it returns.',
     definition:
       'Used with sloppy quorums in Dynamo-style stores: when a key’s usual replica is down, another node accepts the write with a hint naming the intended replica, and delivers it once that replica recovers. Writes stay available; until handoff, the intended replica is stale.',
     lesson: 'consistency-patterns',
@@ -91,7 +94,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
   {
     id: 'last-writer-wins',
     term: 'Last writer wins',
-    short: 'Resolve concurrent writes by keeping the one with the latest timestamp and discarding the rest.',
+    short:
+      'Resolve concurrent writes by keeping the one with the latest timestamp and discarding the rest.',
     definition:
       'A conflict resolution rule used by DynamoDB global tables (in their default mode), S3 for concurrent writes to one key, and many replicated stores. Replicas converge, but the losing write disappears without an error, and clock differences decide which one that is.',
     lesson: 'consistency-patterns',
@@ -101,7 +105,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
     id: 'crdt',
     term: 'CRDT',
     expansion: 'Conflict-free replicated data type',
-    short: 'A data type whose replicas always converge once they have received the same updates, with no coordination.',
+    short:
+      'A data type whose replicas always converge once they have received the same updates, with no coordination.',
     definition:
       'Formalised by Shapiro, Preguiça, Baquero and Zawirski (2011): types such as counters, registers and sets, designed so that concurrent updates merge deterministically. Any replica can accept an update at once; replicas that have delivered the same updates are in the same state. Suited to data where every edit must survive, such as collaborative and offline-first apps.',
     lesson: 'consistency-patterns',
@@ -111,7 +116,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
     id: 's3',
     term: 'S3',
     expansion: 'Amazon Simple Storage Service',
-    short: 'Amazon’s object store: files (objects) under keys in buckets, read and written over HTTP.',
+    short:
+      'Amazon’s object store: files (objects) under keys in buckets, read and written over HTTP.',
     definition:
       'Amazon’s object storage service. Since December 2020 it gives strong read-after-write consistency for object writes and deletes in all Regions; concurrent writes to one key are settled by the latest timestamp, and bucket configuration changes are eventually consistent.',
     lesson: 'consistency-patterns',
@@ -121,7 +127,8 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
     id: 'network-partition',
     term: 'Network partition',
     aliases: ['partition mode'],
-    short: 'A network failure that splits nodes into groups that cannot reach each other, while each keeps running.',
+    short:
+      'A network failure that splits nodes into groups that cannot reach each other, while each keeps running.',
     definition:
       'Messages between some nodes are lost or delayed indefinitely, often only partly or in one direction. CAP says that while one lasts, a replicated store must refuse some requests or let replicas diverge. Brewer (2012) recommends an explicit partition mode: detect it, limit risky operations, then recover and compensate.',
     lesson: 'cap-pacelc',

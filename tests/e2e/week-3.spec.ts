@@ -24,7 +24,9 @@ const WEEK_3_TITLES = [
 test('the cheatsheet lists the four Week 3 lessons and their numbers', async ({ page }) => {
   await page.goto('/cheatsheet');
   for (const title of WEEK_3_TITLES) {
-    await expect(page.locator('main').getByRole('link', { name: title, exact: true })).toBeVisible();
+    await expect(
+      page.locator('main').getByRole('link', { name: title, exact: true }),
+    ).toBeVisible();
   }
   const numbers = page.getByRole('table', { name: 'Numbers to remember' });
   await expect(numbers).toContainText('16 KB');
@@ -97,12 +99,16 @@ test.describe('isolation simulator', () => {
     }
   });
 
-  test('shows the anomaly when PostgreSQL-style read committed loses an update', async ({ page }) => {
+  test('shows the anomaly when PostgreSQL-style read committed loses an update', async ({
+    page,
+  }) => {
     const widget = await openSimulator(page);
     const step = widget.getByRole('button', { name: 'Step', exact: true });
     for (let i = 0; i < 7; i += 1) await step.click();
     await expect(widget.locator('.iso-step-anomaly')).toContainText('likes is 11');
-    await expect(widget.locator('[data-outcome="anomaly"]')).toContainText('Derived from the documented rules');
+    await expect(widget.locator('[data-outcome="anomaly"]')).toContainText(
+      'Derived from the documented rules',
+    );
   });
 
   for (const theme of ['light', 'dark'] as const) {
@@ -116,7 +122,9 @@ test.describe('isolation simulator', () => {
         const step = widget.getByRole('button', { name: 'Step', exact: true });
         for (let i = 0; i < 3; i += 1) await step.click();
         await expect(widget.locator('.iso-step')).toHaveCount(3);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          375,
+        );
         const animation = await widget
           .locator('.iso-step')
           .last()
@@ -130,7 +138,10 @@ test.describe('isolation simulator', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const widget = await openSimulator(page);
     await widget.getByRole('button', { name: 'Step', exact: true }).click();
-    const animation = await widget.locator('.iso-step').last().evaluate((el) => getComputedStyle(el).animationName);
+    const animation = await widget
+      .locator('.iso-step')
+      .last()
+      .evaluate((el) => getComputedStyle(el).animationName);
     expect(animation).toBe('iso-step-in');
   });
 });

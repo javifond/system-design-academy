@@ -7,7 +7,13 @@ export interface LifecycleInput {
   warm: boolean;
 }
 
-export const DEFAULT_INPUT: LifecycleInput = { dnsMs: 50, rttMs: 95, serverMs: 50, tls: '1.3', warm: false };
+export const DEFAULT_INPUT: LifecycleInput = {
+  dnsMs: 50,
+  rttMs: 95,
+  serverMs: 50,
+  tls: '1.3',
+  warm: false,
+};
 
 export type SegmentId = 'dns' | 'tcp' | 'tls' | 'request' | 'server' | 'response';
 

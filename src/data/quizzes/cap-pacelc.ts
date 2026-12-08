@@ -50,22 +50,26 @@ export default {
     rubric: [
       {
         id: 'partial',
-        criterion: 'Identifies a partial (one-sided or intermittent) partition rather than a node failure',
+        criterion:
+          'Identifies a partial (one-sided or intermittent) partition rather than a node failure',
         points: 1,
       },
       {
         id: 'elections',
-        criterion: 'Explains that repeated elections block writes, a consistency-first behaviour costing availability',
+        criterion:
+          'Explains that repeated elections block writes, a consistency-first behaviour costing availability',
         points: 1,
       },
       {
         id: 'isolate',
-        criterion: 'Restores service by isolating the faulty node so a stable majority can elect a leader',
+        criterion:
+          'Restores service by isolating the faulty node so a stable majority can elect a leader',
         points: 1,
       },
       {
         id: 'degrade',
-        criterion: 'Adds a degraded mode for dependants (last known configuration) and alerting on leader churn',
+        criterion:
+          'Adds a degraded mode for dependants (last known configuration) and alerting on leader churn',
         points: 2,
       },
     ],
@@ -87,17 +91,20 @@ export default {
     rubric: [
       {
         id: 'per-operation',
-        criterion: 'Makes a different choice per data type: availability for catalogue and carts, consistency for stock and payment',
+        criterion:
+          'Makes a different choice per data type: availability for catalogue and carts, consistency for stock and payment',
         points: 2,
       },
       {
         id: 'latency',
-        criterion: 'States the normal-running latency cost of the consistent choices (the else half of PACELC)',
+        criterion:
+          'States the normal-running latency cost of the consistent choices (the else half of PACELC)',
         points: 1,
       },
       {
         id: 'partition-mode',
-        criterion: 'Defines a partition mode for stock (refuse, queue or pre-allocated quota) and a recovery or compensation step',
+        criterion:
+          'Defines a partition mode for stock (refuse, queue or pre-allocated quota) and a recovery or compensation step',
         points: 1,
       },
       {

@@ -94,7 +94,11 @@ describe('invariants', () => {
   test('contents never exceed capacity, and hits plus misses equal the trace length', () => {
     for (const policy of POLICIES)
       for (const trace of traces)
-        for (let capacity: number = LIMITS.capacity.min; capacity <= LIMITS.capacity.max; capacity += 1) {
+        for (
+          let capacity: number = LIMITS.capacity.min;
+          capacity <= LIMITS.capacity.max;
+          capacity += 1
+        ) {
           const result = simulate(policy, capacity, trace);
           expect(result.hits + result.misses).toBe(trace.length);
           expect(result.steps).toHaveLength(trace.length);

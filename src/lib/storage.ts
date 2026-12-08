@@ -15,7 +15,9 @@ function defaultBacking(): Storage | undefined {
  * localStorage wrapped in try/catch. Falls back to an in-memory map when storage is missing,
  * blocked (private mode, disabled) or full; `persistent` tells the UI whether data will survive.
  */
-export function createSafeStorage(getBacking: () => Storage | undefined = defaultBacking): SafeStorage {
+export function createSafeStorage(
+  getBacking: () => Storage | undefined = defaultBacking,
+): SafeStorage {
   const memory = new Map<string, string>();
   let backing: Storage | undefined;
 

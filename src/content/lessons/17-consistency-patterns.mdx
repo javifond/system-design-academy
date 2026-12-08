@@ -118,16 +118,16 @@ related:
 
 Think of a sports club with a noticeboard in each of its three clubhouses. Volunteers copy every new notice to the other boards.
 
-| At the club                                                                                         | In the system                    | What it teaches you                                                                      |
-| --------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------- |
-| One board in one hall, read by everyone at the same moment                                          | Linearizability                  | Simple to reason about; everyone queues at one board                                     |
-| Volunteers carry copies round; every board ends up the same once people stop posting                | Eventual consistency             | Cheap and always open; boards disagree for a while                                       |
-| You always see the notices you pinned yourself, and your board never goes back in time              | Session guarantees               | One member’s view stays sensible even when boards differ                                 |
-| A reply is never pinned anywhere before the notice it answers                                       | Causal consistency               | Effects never show up before their causes                                                |
-| Pin each notice on two of the three boards, and check two boards before acting                      | Quorum writes and reads          | Any two boards share at least one, so you see the latest notice                          |
-| A clubhouse is locked, so you pin its copy in the corridor with “for clubhouse B” written on it     | Sloppy quorum and hinted handoff | The notice is accepted now and delivered later, but “two of the three right boards” no longer holds |
-| Two members change the same fixture on different boards; the later timestamp wins                   | Last writer wins                 | Simple, and one change disappears without anyone being told                              |
-| A sign-up sheet where both boards’ names are merged into one list                                   | A merging data type              | Nothing is lost, but crossing a name out is harder than adding one                       |
+| At the club                                                                                     | In the system                    | What it teaches you                                                                                 |
+| ----------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| One board in one hall, read by everyone at the same moment                                      | Linearizability                  | Simple to reason about; everyone queues at one board                                                |
+| Volunteers carry copies round; every board ends up the same once people stop posting            | Eventual consistency             | Cheap and always open; boards disagree for a while                                                  |
+| You always see the notices you pinned yourself, and your board never goes back in time          | Session guarantees               | One member’s view stays sensible even when boards differ                                            |
+| A reply is never pinned anywhere before the notice it answers                                   | Causal consistency               | Effects never show up before their causes                                                           |
+| Pin each notice on two of the three boards, and check two boards before acting                  | Quorum writes and reads          | Any two boards share at least one, so you see the latest notice                                     |
+| A clubhouse is locked, so you pin its copy in the corridor with “for clubhouse B” written on it | Sloppy quorum and hinted handoff | The notice is accepted now and delivered later, but “two of the three right boards” no longer holds |
+| Two members change the same fixture on different boards; the later timestamp wins               | Last writer wins                 | Simple, and one change disappears without anyone being told                                         |
+| A sign-up sheet where both boards’ names are merged into one list                               | A merging data type              | Nothing is lost, but crossing a name out is harder than adding one                                  |
 
 Keep two ideas. “Consistency” is a promise about what readers may see, and there are several strengths of promise. And every promise is paid for in waiting: the more boards you must check or update, the slower and less available you are.
 
@@ -152,13 +152,13 @@ They are cheap because they only constrain what one client sees, which is why pr
 
 <Compare title="Strong vs session or causal vs eventual consistency">
 
-|                               | Linearizable (strong)                                | Session or causal                                                 | Eventual                                                  |
-| ----------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
-| Promise                       | One order; a completed write is visible to everyone  | You see your own writes in order; effects never before causes     | Replicas converge once writes stop                        |
-| A user can see                | Only the latest state                                | Other users’ changes late, but never their own vanish             | Stale values, values going backwards, others’ changes late |
-| What it costs                 | Coordination on every operation; refuses requests during a partition | Tracking per session (a token or a log position)  | Almost nothing at write time                              |
-| Use it for                    | Uniqueness, balances, locks, inventory you cannot oversell | A user’s own profile, settings, cart, conversation        | Like counts, view counts, feeds, search indexes           |
-| Example                       | Single-leader reads, Cosmos DB strong, MongoDB `"linearizable"` reads | Cosmos DB session, MongoDB causal sessions       | DynamoDB default reads, Cosmos DB eventual, async replicas |
+|                | Linearizable (strong)                                                 | Session or causal                                             | Eventual                                                   |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| Promise        | One order; a completed write is visible to everyone                   | You see your own writes in order; effects never before causes | Replicas converge once writes stop                         |
+| A user can see | Only the latest state                                                 | Other users’ changes late, but never their own vanish         | Stale values, values going backwards, others’ changes late |
+| What it costs  | Coordination on every operation; refuses requests during a partition  | Tracking per session (a token or a log position)              | Almost nothing at write time                               |
+| Use it for     | Uniqueness, balances, locks, inventory you cannot oversell            | A user’s own profile, settings, cart, conversation            | Like counts, view counts, feeds, search indexes            |
+| Example        | Single-leader reads, Cosmos DB strong, MongoDB `"linearizable"` reads | Cosmos DB session, MongoDB causal sessions                    | DynamoDB default reads, Cosmos DB eventual, async replicas |
 
 </Compare>
 
@@ -176,12 +176,12 @@ The trade-off is latency and availability: “the latency of a get (or put) oper
 
 <Compare title="Quorum settings with N = 3, and what each buys">
 
-| W and R             | Read sees the latest acknowledged write? | Writes survive one replica down? | Reads survive one replica down? | Cost                                                         |
-| ------------------- | ---------------------------------------- | -------------------------------- | ------------------------------- | ------------------------------------------------------------ |
-| W = 1, R = 1        | Not guaranteed (1 + 1 is not more than 3) | Yes                             | Yes                             | Fastest; stale reads, and an acknowledged write may sit on one replica only |
-| W = 2, R = 2        | Yes, if the quorum is strict             | Yes                              | Yes                             | Both paths wait for the second-fastest replica               |
-| W = 3, R = 1        | Yes                                      | No: one replica down stops writes | Yes                            | Fast reads, fragile writes                                   |
-| W = 1, R = 3        | Yes                                      | Yes                              | No: one replica down stops reads | Fast writes, fragile reads; an acknowledged write may sit on one replica |
+| W and R      | Read sees the latest acknowledged write?  | Writes survive one replica down?  | Reads survive one replica down?  | Cost                                                                        |
+| ------------ | ----------------------------------------- | --------------------------------- | -------------------------------- | --------------------------------------------------------------------------- |
+| W = 1, R = 1 | Not guaranteed (1 + 1 is not more than 3) | Yes                               | Yes                              | Fastest; stale reads, and an acknowledged write may sit on one replica only |
+| W = 2, R = 2 | Yes, if the quorum is strict              | Yes                               | Yes                              | Both paths wait for the second-fastest replica                              |
+| W = 3, R = 1 | Yes                                       | No: one replica down stops writes | Yes                              | Fast reads, fragile writes                                                  |
+| W = 1, R = 3 | Yes                                       | Yes                               | No: one replica down stops reads | Fast writes, fragile reads; an acknowledged write may sit on one replica    |
 
 </Compare>
 

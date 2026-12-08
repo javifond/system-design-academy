@@ -21,8 +21,14 @@ test('unknown acronyms fail with the source name', async () => {
 
 describe('renderMarkdown without tooltips', () => {
   test('keeps the acronym check but leaves terms unwrapped', async () => {
-    const html = await renderMarkdown('What does a TLS handshake cost?', { source: 'test', inline: true, tooltips: false });
+    const html = await renderMarkdown('What does a TLS handshake cost?', {
+      source: 'test',
+      inline: true,
+      tooltips: false,
+    });
     expect(html).toBe('What does a TLS handshake cost?');
-    await expect(renderMarkdown('About ZZQ', { source: 'test', tooltips: false })).rejects.toThrow(/ZZQ/);
+    await expect(renderMarkdown('About ZZQ', { source: 'test', tooltips: false })).rejects.toThrow(
+      /ZZQ/,
+    );
   });
 });

@@ -23,10 +23,21 @@ describe('Week 4 mock', () => {
   });
 
   test('its rubric covers partitioning, quorums, failures, conflicts and the consistency choice', () => {
-    const rubric = MOCKS.find((m) => m.id === 'key-value-store')?.rubric.map((r) => r.criterion).join('\n') ?? '';
-    for (const topic of [/virtual nodes/i, /quorum/i, /hinted handoff/i, /anti-entropy/i, /PACELC/]) {
+    const rubric =
+      MOCKS.find((m) => m.id === 'key-value-store')
+        ?.rubric.map((r) => r.criterion)
+        .join('\n') ?? '';
+    for (const topic of [
+      /virtual nodes/i,
+      /quorum/i,
+      /hinted handoff/i,
+      /anti-entropy/i,
+      /PACELC/,
+    ]) {
       expect(rubric).toMatch(topic);
     }
-    expect(MOCKS.find((m) => m.id === 'key-value-store')?.followUps.length).toBeGreaterThanOrEqual(3);
+    expect(MOCKS.find((m) => m.id === 'key-value-store')?.followUps.length).toBeGreaterThanOrEqual(
+      3,
+    );
   });
 });

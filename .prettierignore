@@ -6,3 +6,8 @@ pnpm-lock.yaml
 playwright-report
 test-results
 .pnpm-store
+# Records: the approved spec and the plans stay as written.
+docs
+# prettier-plugin-astro moves inline content onto its own lines (<abbr>, <sup><a>, <kbd>, badges),
+# and Astro renders that whitespace as visible spaces. Astro files keep their hand formatting.
+*.astro

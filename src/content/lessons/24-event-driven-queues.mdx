@@ -171,15 +171,15 @@ import QueueBacklog from '../../widgets/queue-backlog/QueueBacklog';
 
 Think of a restaurant kitchen at the dinner rush.
 
-| In the kitchen                                                                                         | In the system                          | What it teaches you                                                                             |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Waiters pin order tickets on a rail and go back to the tables                                          | Producers and a queue                  | The front of house keeps moving even when the kitchen is slow                                   |
-| A chef takes a ticket off the rail; once the dish goes out, the ticket goes in the bin                  | A queue: consume, acknowledge, delete  | Each ticket is cooked once, by one chef                                                         |
-| The till roll: every order printed in sequence and kept, so the manager can reread the whole evening   | A log, with retention                  | Many readers, each with their own bookmark, and you can replay                                  |
-| Separate rails for the grill and for pastry; each rail has one chef                                    | Partitions, one consumer each          | Order holds within a rail, not across rails; a third chef for two rails just waits              |
-| Tickets pile up when orders come faster than chefs cook                                                | Consumer lag                           | The pile grows by the difference, and a new ticket waits for everything ahead of it             |
-| A ticket for a dish nobody can make goes on a separate spike for the manager                           | Dead-letter queue                      | One impossible order must not block the rail                                                    |
-| A ticket read twice because the chef was interrupted mid-dish                                          | At-least-once delivery                 | The kitchen must notice it already made that dish                                               |
+| In the kitchen                                                                                       | In the system                         | What it teaches you                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------- |
+| Waiters pin order tickets on a rail and go back to the tables                                        | Producers and a queue                 | The front of house keeps moving even when the kitchen is slow                       |
+| A chef takes a ticket off the rail; once the dish goes out, the ticket goes in the bin               | A queue: consume, acknowledge, delete | Each ticket is cooked once, by one chef                                             |
+| The till roll: every order printed in sequence and kept, so the manager can reread the whole evening | A log, with retention                 | Many readers, each with their own bookmark, and you can replay                      |
+| Separate rails for the grill and for pastry; each rail has one chef                                  | Partitions, one consumer each         | Order holds within a rail, not across rails; a third chef for two rails just waits  |
+| Tickets pile up when orders come faster than chefs cook                                              | Consumer lag                          | The pile grows by the difference, and a new ticket waits for everything ahead of it |
+| A ticket for a dish nobody can make goes on a separate spike for the manager                         | Dead-letter queue                     | One impossible order must not block the rail                                        |
+| A ticket read twice because the chef was interrupted mid-dish                                        | At-least-once delivery                | The kitchen must notice it already made that dish                                   |
 
 Keep two ideas from the simile. A queue lets the front of house and the kitchen work at different speeds, but it does not make the kitchen faster: if orders outpace cooking for long enough, the rail fills. And tickets get read twice; a good kitchen checks the order number before cooking again.
 
@@ -244,16 +244,16 @@ RabbitMQ producers publish to an **exchange**, which routes copies to queues thr
 
 <Compare title="Kafka vs RabbitMQ vs SQS">
 
-|                               | Kafka                                                         | RabbitMQ                                                             | Amazon SQS                                                         |
-| ----------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Model                         | Partitioned log with retention                                | Broker that routes to queues (streams add a log)                     | Managed queue                                                      |
-| After a message is processed  | Stays until retention; each group moves its offset             | Deleted when acknowledged                                            | Deleted by the consumer                                            |
-| Ordering                      | Per partition                                                 | Per queue, with one consumer                                         | None promised (standard); per message group (FIFO)                 |
-| Scaling consumers             | Up to the partition count per group (share groups go further) | Competing consumers on a queue, limited by prefetch                  | Competing consumers                                                |
-| Replay                        | Yes, reset the offset                                         | Streams only                                                         | No                                                                 |
-| Poison messages               | Your code: retry topic or dead-letter topic                   | Quorum queues: delivery limit, then dead-letter exchange             | `maxReceiveCount`, then dead-letter queue                          |
-| You operate                   | A cluster (or a managed service)                              | A cluster (or a managed service)                                     | Nothing; you pay per request                                       |
-| Reach for it when             | High-volume event streams, many consumers, replay, ordering by key | Task queues with routing rules, per-message acknowledgement     | Simple task queues on AWS without running a broker                 |
+|                              | Kafka                                                              | RabbitMQ                                                    | Amazon SQS                                         |
+| ---------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------- | -------------------------------------------------- |
+| Model                        | Partitioned log with retention                                     | Broker that routes to queues (streams add a log)            | Managed queue                                      |
+| After a message is processed | Stays until retention; each group moves its offset                 | Deleted when acknowledged                                   | Deleted by the consumer                            |
+| Ordering                     | Per partition                                                      | Per queue, with one consumer                                | None promised (standard); per message group (FIFO) |
+| Scaling consumers            | Up to the partition count per group (share groups go further)      | Competing consumers on a queue, limited by prefetch         | Competing consumers                                |
+| Replay                       | Yes, reset the offset                                              | Streams only                                                | No                                                 |
+| Poison messages              | Your code: retry topic or dead-letter topic                        | Quorum queues: delivery limit, then dead-letter exchange    | `maxReceiveCount`, then dead-letter queue          |
+| You operate                  | A cluster (or a managed service)                                   | A cluster (or a managed service)                            | Nothing; you pay per request                       |
+| Reach for it when            | High-volume event streams, many consumers, replay, ordering by key | Task queues with routing rules, per-message acknowledgement | Simple task queues on AWS without running a broker |
 
 </Compare>
 
@@ -267,13 +267,13 @@ None of that reaches the side effect your consumer performs: the row it writes, 
 
 <Compare title="At most once vs at least once vs exactly once">
 
-|                             | At most once                                 | At least once                                          | Exactly once                                                                  |
-| --------------------------- | -------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Consumer records progress   | Before processing                            | After processing                                       | Atomically with the result                                                    |
-| On a crash                  | The message is lost                          | The message is processed again                         | Neither, within the system that provides it                                   |
-| Where you get it            | Anywhere, by committing early                | The default in Kafka, RabbitMQ with manual acks, SQS   | Kafka to Kafka with transactions and read_committed; elsewhere you build it   |
-| What you must build         | Accept the loss (metrics, sampled logs)      | Idempotent consumers                                   | Idempotency or transactions in the destination, as the documentation says     |
-| Typical use                 | Telemetry you can afford to drop             | Almost everything                                      | Stream processing whose output is another topic                               |
+|                           | At most once                            | At least once                                        | Exactly once                                                                |
+| ------------------------- | --------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| Consumer records progress | Before processing                       | After processing                                     | Atomically with the result                                                  |
+| On a crash                | The message is lost                     | The message is processed again                       | Neither, within the system that provides it                                 |
+| Where you get it          | Anywhere, by committing early           | The default in Kafka, RabbitMQ with manual acks, SQS | Kafka to Kafka with transactions and read_committed; elsewhere you build it |
+| What you must build       | Accept the loss (metrics, sampled logs) | Idempotent consumers                                 | Idempotency or transactions in the destination, as the documentation says   |
+| Typical use               | Telemetry you can afford to drop        | Almost everything                                    | Stream processing whose output is another topic                             |
 
 </Compare>
 
@@ -320,7 +320,13 @@ The arithmetic is simple, and it is ours rather than a quotation: each second, l
 
 How long does a new message wait? Within a partition, messages are read in order, so a new one waits for everything ahead of it: lag ÷ consumption rate. 20,000 messages of lag drained at 1,000 a second means a new message waits about 20 seconds. That is drain arithmetic, ours again, and exact for as long as the consumption rate holds, burst or not.
 
-<Term id="littles-law">Little’s law</Term> answers a different question. Proved by John Little in 1961, it relates the average number of items in a system (L), their arrival rate (λ) and the average time each spends there (W): L = λW, provided the system is in a steady state <Cite id="little-1961" />. It uses the arrival rate, not the consumption rate, and it holds on average over a long run: a topic that averages 5,000 messages waiting while 1,000 a second arrive keeps each one about 5 seconds. During a burst the system is not in a steady state, and the law says nothing about one message’s wait.
+<Term id="littles-law">Little’s law</Term> answers a different question. Proved by John Little in
+1961, it relates the average number of items in a system (L), their arrival rate (λ) and the average
+time each spends there (W): L = λW, provided the system is in a steady state
+<Cite id="little-1961" />. It uses the arrival rate, not the consumption rate, and it holds on
+average over a long run: a topic that averages 5,000 messages waiting while 1,000 a second arrive
+keeps each one about 5 seconds. During a burst the system is not in a steady state, and the law says
+nothing about one message’s wait.
 
 Try it. Start with **Steady**, switch to **Burst**, then choose **More consumers than partitions** and add consumers.
 

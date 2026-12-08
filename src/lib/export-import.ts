@@ -1,6 +1,9 @@
 import { ImportError, migrate, type AppState } from './state-schema';
 
-export function exportState(state: AppState, now: Date = new Date()): { filename: string; json: string } {
+export function exportState(
+  state: AppState,
+  now: Date = new Date(),
+): { filename: string; json: string } {
   return {
     filename: `sda-progress-${now.toISOString().slice(0, 10)}.json`,
     json: JSON.stringify(state, null, 2),

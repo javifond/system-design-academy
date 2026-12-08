@@ -71,7 +71,7 @@ export const MOCKS_WEEK_3: Mock[] = [
       {
         id: 'no-double-sale',
         criterion:
-          'Named a mechanism that makes a double sale impossible in the database: a unique constraint on event and seat, a conditional write such as `UPDATE … WHERE status = \'free\'`, or a row lock with `SELECT … FOR UPDATE`; and the isolation level it needs (read committed is enough for these; a plain read-then-write check is not)',
+          "Named a mechanism that makes a double sale impossible in the database: a unique constraint on event and seat, a conditional write such as `UPDATE … WHERE status = 'free'`, or a row lock with `SELECT … FOR UPDATE`; and the isolation level it needs (read committed is enough for these; a plain read-then-write check is not)",
         points: 2,
       },
       {
@@ -94,7 +94,8 @@ export const MOCKS_WEEK_3: Mock[] = [
       },
       {
         id: 'observe',
-        criterion: 'Named what to monitor, including a check for seats sold twice that should always read zero',
+        criterion:
+          'Named what to monitor, including a check for seats sold twice that should always read zero',
         points: 1,
       },
     ],

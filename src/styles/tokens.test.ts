@@ -33,7 +33,9 @@ describe('colour tokens', () => {
     test(`${theme}: text on danger buttons meets WCAG AA (4.5:1)`, () => {
       const t = tokens(theme);
       expect(t['--danger-fg'], 'missing --danger-fg').toBeDefined();
-      expect(contrast(t['--danger-fg'] ?? '#000000', t['--danger'] ?? '#000000')).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(t['--danger-fg'] ?? '#000000', t['--danger'] ?? '#000000'),
+      ).toBeGreaterThanOrEqual(4.5);
     });
   }
 });

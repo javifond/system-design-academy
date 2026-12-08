@@ -130,8 +130,13 @@ describe('MockSchema', () => {
   });
 
   test('rejects duplicate phase ids and duplicate rubric ids', () => {
-    expect(MockSchema.safeParse({ ...valid, phases: [phases[0], { ...phases[1], id: 'requirements' }] }).success).toBe(false);
-    expect(MockSchema.safeParse({ ...valid, rubric: [...rubric.slice(0, 3), { ...rubric[0] }] }).success).toBe(false);
+    expect(
+      MockSchema.safeParse({ ...valid, phases: [phases[0], { ...phases[1], id: 'requirements' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      MockSchema.safeParse({ ...valid, rubric: [...rubric.slice(0, 3), { ...rubric[0] }] }).success,
+    ).toBe(false);
   });
 
   test('needs at least four rubric items and three follow-ups', () => {

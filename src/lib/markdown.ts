@@ -30,7 +30,8 @@ export async function renderMarkdown(
   }
   // Still checked for unknown acronyms above; only the tooltip markup is dropped (e.g. flashcard fronts,
   // where a tooltip would show the answer).
-  if (options.tooltips === false) html = html.replace(/<abbr class="term"[^>]*>([\s\S]*?)<\/abbr>/g, '$1');
+  if (options.tooltips === false)
+    html = html.replace(/<abbr class="term"[^>]*>([\s\S]*?)<\/abbr>/g, '$1');
   if (options.inline) {
     const single = /^<p>([\s\S]*)<\/p>$/.exec(html.trim());
     if (single?.[1] !== undefined && !single[1].includes('<p>')) return single[1];

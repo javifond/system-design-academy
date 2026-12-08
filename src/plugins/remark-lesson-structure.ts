@@ -9,7 +9,11 @@ const isHeading = (node: RootContent, depth: number): boolean =>
   node.type === 'heading' && node.depth === depth;
 
 function containsJsx(node: Nodes, name: string): boolean {
-  if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && 'name' in node && node.name === name) {
+  if (
+    (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') &&
+    'name' in node &&
+    node.name === name
+  ) {
     return true;
   }
   return 'children' in node && node.children.some((child) => containsJsx(child, name));
@@ -38,11 +42,15 @@ export default function remarkLessonStructure() {
       );
     }
 
-    const start = top.findIndex((node) => isHeading(node, 2) && toString(node).trim() === 'Deep dive');
+    const start = top.findIndex(
+      (node) => isHeading(node, 2) && toString(node).trim() === 'Deep dive',
+    );
     if (start !== -1) {
       const nextH2 = top.findIndex((node, i) => i > start && isHeading(node, 2));
       const deepDive = top.slice(start + 1, nextH2 === -1 ? undefined : nextH2);
-      const h3s = deepDive.filter((node) => isHeading(node, 3)).map((node) => toString(node).trim());
+      const h3s = deepDive
+        .filter((node) => isHeading(node, 3))
+        .map((node) => toString(node).trim());
       for (const required of REQUIRED_DEEP_DIVE_SUBSECTIONS) {
         if (!h3s.includes(required)) problems.push(`Deep dive needs an H3 "${required}".`);
       }

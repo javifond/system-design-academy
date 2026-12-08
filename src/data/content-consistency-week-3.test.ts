@@ -10,7 +10,8 @@ import l12Quiz from './quizzes/document-wide-column-key-value';
 import l13Quiz from './quizzes/choosing-a-database';
 import type { Flashcard, Quiz } from './schemas';
 
-const read = (file: string): string => readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+const read = (file: string): string =>
+  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
 
 const L10 = read('10-relational-model-indexes.mdx');
 const L11 = read('11-acid-isolation-levels.mdx');
@@ -26,7 +27,8 @@ const quizText = (quiz: Quiz): string =>
     quiz.q3.prompt,
     quiz.q3.modelAnswer,
   ].join('\n');
-const cardText = (cards: Flashcard[]): string => cards.map((c) => `${c.front}\n${c.back}`).join('\n');
+const cardText = (cards: Flashcard[]): string =>
+  cards.map((c) => `${c.front}\n${c.back}`).join('\n');
 
 /** Everything a Week 3 learner reads, by where it lives. */
 const WEEK_3: Record<string, string> = {
@@ -62,7 +64,8 @@ describe('version-dated claims name their version (Review Focus 3)', () => {
   });
 
   test('nothing says MySQL or InnoDB uses a “B+tree”; the MySQL 8.4 docs say B-tree', () => {
-    for (const [where, line] of lines(/MySQL|InnoDB/)) expect(line, where).not.toMatch(/B\+ ?-?tree/i);
+    for (const [where, line] of lines(/MySQL|InnoDB/))
+      expect(line, where).not.toMatch(/B\+ ?-?tree/i);
     expect(L13).toMatch(/InnoDB[^\n]*B-tree|B-tree[^\n]*InnoDB/);
   });
 });
@@ -82,7 +85,8 @@ describe('facts that appear in more than one Week 3 place agree (Review Focus 4)
     expect(L12).toMatch(/400 KB/);
     for (const [where, line] of lines(/DynamoDB/)) {
       if (!/item/i.test(line)) continue;
-      for (const [, size] of line.matchAll(/DynamoDB[^.]*?(\d+) ?KB/g)) expect(size, `${where}: ${line}`).toBe('400');
+      for (const [, size] of line.matchAll(/DynamoDB[^.]*?(\d+) ?KB/g))
+        expect(size, `${where}: ${line}`).toBe('400');
     }
   });
 

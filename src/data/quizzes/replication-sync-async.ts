@@ -50,22 +50,26 @@ export default {
     rubric: [
       {
         id: 'ryw',
-        criterion: 'Identifies the avatar ticket as a read-your-writes violation caused by reading from a lagging replica',
+        criterion:
+          'Identifies the avatar ticket as a read-your-writes violation caused by reading from a lagging replica',
         points: 1,
       },
       {
         id: 'monotonic',
-        criterion: 'Identifies the flickering comment as a monotonic reads violation from reads spread across replicas with different lag',
+        criterion:
+          'Identifies the flickering comment as a monotonic reads violation from reads spread across replicas with different lag',
         points: 1,
       },
       {
         id: 'routing',
-        criterion: 'Fixes reads with leader reads for the writer (or log-position checks) and session pinning to one replica',
+        criterion:
+          'Fixes reads with leader reads for the writer (or log-position checks) and session pinning to one replica',
         points: 2,
       },
       {
         id: 'lag-source',
-        criterion: 'Links the spikes to the batch job and throttles it by lag, with alerting on lag',
+        criterion:
+          'Links the spikes to the batch job and throttles it by lag, with alerting on lag',
         points: 1,
       },
     ],
@@ -88,7 +92,8 @@ export default {
     rubric: [
       {
         id: 'sync-quorum',
-        criterion: 'Uses synchronous replication to standbys in other zones, with a quorum so one slow standby does not stall commits',
+        criterion:
+          'Uses synchronous replication to standbys in other zones, with a quorum so one slow standby does not stall commits',
         points: 2,
       },
       {
@@ -98,12 +103,14 @@ export default {
       },
       {
         id: 'read-routing',
-        criterion: 'Routes a customer’s own recent orders to the leader or a caught-up replica, and other reads to the nearest replica',
+        criterion:
+          'Routes a customer’s own recent orders to the leader or a caught-up replica, and other reads to the nearest replica',
         points: 1,
       },
       {
         id: 'failover',
-        criterion: 'Defines failover: promote only a synchronous standby automatically, fence the old leader, cross-region promotion as a deliberate decision',
+        criterion:
+          'Defines failover: promote only a synchronous standby automatically, fence the old leader, cross-region promotion as a deliberate decision',
         points: 1,
       },
     ],

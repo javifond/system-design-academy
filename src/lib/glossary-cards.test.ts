@@ -17,7 +17,13 @@ const entry = (over: Partial<GlossaryEntry>): GlossaryEntry => ({
 describe('glossary cards', () => {
   test('one card per entry: the term on the front, expansion and definition on the back', () => {
     expect(glossaryCards([entry({})])).toEqual([
-      { id: 'g-dns', lesson: 'dns', kind: 'term', front: 'DNS', back: '**Domain Name System.** Turns names into addresses.' },
+      {
+        id: 'g-dns',
+        lesson: 'dns',
+        kind: 'term',
+        front: 'DNS',
+        back: '**Domain Name System.** Turns names into addresses.',
+      },
     ]);
   });
 

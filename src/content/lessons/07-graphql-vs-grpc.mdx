@@ -183,15 +183,15 @@ related:
 
 Think of a department store.
 
-| In the store                                                                                           | In a system                        | What it teaches you                                                      |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------ |
-| Each department’s counter sells fixed bundles; you walk to five counters                               | REST resources                     | Simple and cacheable, but one screen can mean many trips                 |
-| A personal shopper at the entrance takes your exact list and brings back one bag                       | GraphQL                            | One round trip, exactly the shape you asked for                          |
-| The shopper fetches shoes one pair per trip to the shoe department                                     | The N+1 problem                    | Batch the trips, or the shopper becomes the bottleneck                   |
-| Someone hands in a list asking for every item in every colour                                          | An expensive query                 | The desk needs limits on what one list may ask for                       |
-| Behind the scenes, departments order stock on numbered, pre-printed forms both sides keep a copy of     | gRPC with Protocol Buffers         | Compact, strict, and fast, as long as both ends share the form book      |
-| Every form says “must arrive by 3 pm”, and the warehouse stops working on late ones                    | Deadlines                          | Work nobody is waiting for any more is wasted work                       |
-| Shoppers cannot use the internal tube system; a clerk translates at the door                           | gRPC-Web through a proxy           | Browsers need a translator                                               |
+| In the store                                                                                        | In a system                | What it teaches you                                                 |
+| --------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| Each department’s counter sells fixed bundles; you walk to five counters                            | REST resources             | Simple and cacheable, but one screen can mean many trips            |
+| A personal shopper at the entrance takes your exact list and brings back one bag                    | GraphQL                    | One round trip, exactly the shape you asked for                     |
+| The shopper fetches shoes one pair per trip to the shoe department                                  | The N+1 problem            | Batch the trips, or the shopper becomes the bottleneck              |
+| Someone hands in a list asking for every item in every colour                                       | An expensive query         | The desk needs limits on what one list may ask for                  |
+| Behind the scenes, departments order stock on numbered, pre-printed forms both sides keep a copy of | gRPC with Protocol Buffers | Compact, strict, and fast, as long as both ends share the form book |
+| Every form says “must arrive by 3 pm”, and the warehouse stops working on late ones                 | Deadlines                  | Work nobody is waiting for any more is wasted work                  |
+| Shoppers cannot use the internal tube system; a clerk translates at the door                        | gRPC-Web through a proxy   | Browsers need a translator                                          |
 
 The shopper is for customers who all want different things. The forms are for departments that talk to each other all day and agree on the paperwork in advance.
 
@@ -206,16 +206,16 @@ Lesson 6 quoted Fielding: “a uniform interface degrades efficiency, since info
 
 <Compare title="REST vs GraphQL vs gRPC">
 
-|                       | REST (Lesson 6)                           | GraphQL                                               | gRPC                                                    |
-| --------------------- | ----------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
-| Contract              | Resources and methods; schema optional    | A typed schema the server publishes                   | `.proto` files compiled into client and server code     |
-| Who shapes responses  | The server                                | The client, field by field                            | The server, one message type per method                 |
-| Wire format           | Usually JSON, any media type              | JSON                                                  | Protocol Buffers (binary) by default                    |
-| Transport             | Any HTTP version                          | Usually one HTTP endpoint                             | HTTP/2, status in trailers                              |
-| HTTP caching          | Natural: one URL per resource             | Hard: one endpoint, mostly `POST`                     | None at the HTTP layer                                  |
-| Streaming             | Not built in                              | Subscriptions, transport left to you                  | Server, client and bidirectional streams                |
-| Browsers              | Native                                    | Native                                                | Through gRPC-Web and a proxy, partial streaming          |
-| Best at               | Public, cacheable, resource-shaped APIs   | Many clients with different needs, one round trip     | Service-to-service calls with strict contracts          |
+|                      | REST (Lesson 6)                         | GraphQL                                           | gRPC                                                |
+| -------------------- | --------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| Contract             | Resources and methods; schema optional  | A typed schema the server publishes               | `.proto` files compiled into client and server code |
+| Who shapes responses | The server                              | The client, field by field                        | The server, one message type per method             |
+| Wire format          | Usually JSON, any media type            | JSON                                              | Protocol Buffers (binary) by default                |
+| Transport            | Any HTTP version                        | Usually one HTTP endpoint                         | HTTP/2, status in trailers                          |
+| HTTP caching         | Natural: one URL per resource           | Hard: one endpoint, mostly `POST`                 | None at the HTTP layer                              |
+| Streaming            | Not built in                            | Subscriptions, transport left to you              | Server, client and bidirectional streams            |
+| Browsers             | Native                                  | Native                                            | Through gRPC-Web and a proxy, partial streaming     |
+| Best at              | Public, cacheable, resource-shaped APIs | Many clients with different needs, one round trip | Service-to-service calls with strict contracts      |
 
 </Compare>
 
@@ -291,13 +291,13 @@ sequenceDiagram
 
 <Compare title="Balancing gRPC traffic: per connection vs per call">
 
-|                            | Per connection (L4)                                     | Per call (L7 proxy or client-side)                            |
-| -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
-| What it sees               | Connections                                             | Each call (an HTTP/2 stream)                                  |
-| With long-lived connections | All of a client’s calls go to one backend              | Calls spread across backends                                  |
-| New backends               | Idle until clients reconnect                            | Used straight away                                            |
-| Cost                       | Cheapest, lowest added latency                          | A proxy hop, or smarter clients that must discover backends   |
-| Fits                       | Many small clients with short connections               | gRPC between services, uneven call costs                      |
+|                             | Per connection (L4)                       | Per call (L7 proxy or client-side)                          |
+| --------------------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| What it sees                | Connections                               | Each call (an HTTP/2 stream)                                |
+| With long-lived connections | All of a client’s calls go to one backend | Calls spread across backends                                |
+| New backends                | Idle until clients reconnect              | Used straight away                                          |
+| Cost                        | Cheapest, lowest added latency            | A proxy hop, or smarter clients that must discover backends |
+| Fits                        | Many small clients with short connections | gRPC between services, uneven call costs                    |
 
 </Compare>
 

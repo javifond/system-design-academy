@@ -38,7 +38,9 @@ const EXPECTED: Record<Engine, Record<Scenario, [string, string, string, string]
 const CODE: Record<string, Outcome> = { A: 'anomaly', B: 'blocked', X: 'aborted', P: 'prevented' };
 
 const ALL: [Engine, Level, Scenario][] = ENGINES.flatMap((engine) =>
-  LEVELS.flatMap((level) => SCENARIOS.map((scenario): [Engine, Level, Scenario] => [engine, level, scenario])),
+  LEVELS.flatMap((level) =>
+    SCENARIOS.map((scenario): [Engine, Level, Scenario] => [engine, level, scenario]),
+  ),
 );
 
 /** The value each anomaly leaves behind, as the step that shows it words it. */
@@ -53,7 +55,9 @@ const ANOMALOUS_VALUE: Record<Scenario, string> = {
 describe('OUTCOMES truth table', () => {
   test('has exactly 40 cells: 2 engines × 4 levels × 5 scenarios', () => {
     expect(ALL).toHaveLength(40);
-    const cells = ENGINES.flatMap((e) => LEVELS.flatMap((l) => SCENARIOS.map((s) => OUTCOMES[e][l][s])));
+    const cells = ENGINES.flatMap((e) =>
+      LEVELS.flatMap((l) => SCENARIOS.map((s) => OUTCOMES[e][l][s])),
+    );
     expect(cells.filter(Boolean)).toHaveLength(40);
   });
 
@@ -94,47 +98,56 @@ describe('run: scripted traces', () => {
     expect(result.explanation.length).toBeGreaterThan(40);
   });
 
-  test.each(ALL)('%s / %s / %s shows the anomalous value only when the anomaly happens', (engine, level, scenario) => {
-    const result = run(engine, level, scenario);
-    const shown = result.steps.filter((s) => s.result.includes(ANOMALOUS_VALUE[scenario]));
-    if (result.outcome === 'anomaly') {
-      expect(shown.length).toBeGreaterThan(0);
-      expect(result.steps.filter((s) => s.anomaly)).toEqual([shown[shown.length - 1]]);
-    } else {
-      expect(shown).toEqual([]);
-      expect(result.steps.some((s) => s.anomaly)).toBe(false);
-    }
-  });
+  test.each(ALL)(
+    '%s / %s / %s shows the anomalous value only when the anomaly happens',
+    (engine, level, scenario) => {
+      const result = run(engine, level, scenario);
+      const shown = result.steps.filter((s) => s.result.includes(ANOMALOUS_VALUE[scenario]));
+      if (result.outcome === 'anomaly') {
+        expect(shown.length).toBeGreaterThan(0);
+        expect(result.steps.filter((s) => s.anomaly)).toEqual([shown[shown.length - 1]]);
+      } else {
+        expect(shown).toEqual([]);
+        expect(result.steps.some((s) => s.anomaly)).toBe(false);
+      }
+    },
+  );
 
-  test.each(ALL)('%s / %s / %s: an aborted run has one failing step naming 40001 or a deadlock', (engine, level, scenario) => {
-    const result = run(engine, level, scenario);
-    const fails = result.steps.filter((s) => s.state === 'fails');
-    if (result.outcome !== 'aborted') {
-      expect(fails).toEqual([]);
-      return;
-    }
-    const failed = fails[0];
-    expect(fails).toHaveLength(1);
-    if (!failed) return;
-    expect(failed.result).toMatch(/40001|deadlock/i);
-    // Nothing more from the rolled-back transaction after it fails.
-    const after = result.steps.slice(result.steps.indexOf(failed) + 1);
-    expect(after.every((s) => s.tx !== failed.tx)).toBe(true);
-    // A serialization failure is the last step; a deadlock victim lets the survivor finish.
-    if (/40001/.test(failed.result)) expect(result.steps.at(-1)).toBe(failed);
-    else expect(after.at(-1)?.statement).toBe('COMMIT');
-  });
+  test.each(ALL)(
+    '%s / %s / %s: an aborted run has one failing step naming 40001 or a deadlock',
+    (engine, level, scenario) => {
+      const result = run(engine, level, scenario);
+      const fails = result.steps.filter((s) => s.state === 'fails');
+      if (result.outcome !== 'aborted') {
+        expect(fails).toEqual([]);
+        return;
+      }
+      const failed = fails[0];
+      expect(fails).toHaveLength(1);
+      if (!failed) return;
+      expect(failed.result).toMatch(/40001|deadlock/i);
+      // Nothing more from the rolled-back transaction after it fails.
+      const after = result.steps.slice(result.steps.indexOf(failed) + 1);
+      expect(after.every((s) => s.tx !== failed.tx)).toBe(true);
+      // A serialization failure is the last step; a deadlock victim lets the survivor finish.
+      if (/40001/.test(failed.result)) expect(result.steps.at(-1)).toBe(failed);
+      else expect(after.at(-1)?.statement).toBe('COMMIT');
+    },
+  );
 
-  test.each(ALL)('%s / %s / %s: a blocked run waits, then resumes, with no failure', (engine, level, scenario) => {
-    const result = run(engine, level, scenario);
-    const states = result.steps.map((s) => s.state);
-    if (result.outcome === 'blocked') {
-      expect(states).toContain('waits');
-      expect(states).toContain('resumes');
-      expect(states).not.toContain('fails');
-    }
-    if (result.outcome === 'prevented') expect(states.every((s) => s === 'runs')).toBe(true);
-  });
+  test.each(ALL)(
+    '%s / %s / %s: a blocked run waits, then resumes, with no failure',
+    (engine, level, scenario) => {
+      const result = run(engine, level, scenario);
+      const states = result.steps.map((s) => s.state);
+      if (result.outcome === 'blocked') {
+        expect(states).toContain('waits');
+        expect(states).toContain('resumes');
+        expect(states).not.toContain('fails');
+      }
+      if (result.outcome === 'prevented') expect(states.every((s) => s === 'runs')).toBe(true);
+    },
+  );
 
   test('a transaction never runs a statement while it is waiting', () => {
     for (const [engine, level, scenario] of ALL) {
@@ -183,7 +196,12 @@ describe('simReducer', () => {
   const length = (s: typeof start): number => run(s.engine, s.level, s.scenario).steps.length;
 
   test('starts at step 0 on PostgreSQL’s default level with the anomaly it allows most often', () => {
-    expect(start).toEqual({ engine: 'snapshot', level: 'read-committed', scenario: 'lost-update', step: 0 });
+    expect(start).toEqual({
+      engine: 'snapshot',
+      level: 'read-committed',
+      scenario: 'lost-update',
+      step: 0,
+    });
   });
 
   test('step advances one at a time and stops at the last step', () => {
@@ -203,14 +221,15 @@ describe('simReducer', () => {
     expect(moved).toEqual({ ...start, engine: 'locking', step: 0 });
   });
 
-  test.each([{ engine: 'locking' as const }, { level: 'serializable' as const }, { scenario: 'write-skew' as const }])(
-    'changing %o mid-run resets to step 0',
-    (change) => {
-      const midRun = { ...start, step: 3 };
-      const next = simReducer(midRun, { type: 'set', ...change });
-      expect(next).toEqual({ ...start, ...change, step: 0 });
-    },
-  );
+  test.each([
+    { engine: 'locking' as const },
+    { level: 'serializable' as const },
+    { scenario: 'write-skew' as const },
+  ])('changing %o mid-run resets to step 0', (change) => {
+    const midRun = { ...start, step: 3 };
+    const next = simReducer(midRun, { type: 'set', ...change });
+    expect(next).toEqual({ ...start, ...change, step: 0 });
+  });
 
   test('an out-of-range step is clamped into [0, steps.length]', () => {
     const over = simReducer({ ...start, step: 99 }, { type: 'step' });

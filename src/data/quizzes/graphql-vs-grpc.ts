@@ -50,22 +50,26 @@ export default {
     rubric: [
       {
         id: 'n-plus-one',
-        criterion: 'Identifies the identical lookups as N+1 resolver calls and fixes them by batching (DataLoader or equivalent)',
+        criterion:
+          'Identifies the identical lookups as N+1 resolver calls and fixes them by batching (DataLoader or equivalent)',
         points: 2,
       },
       {
         id: 'cost-limits',
-        criterion: 'Names missing depth or cost limits on the nested query, and adds a limit and a timeout as the first, fastest fix',
+        criterion:
+          'Names missing depth or cost limits on the nested query, and adds a limit and a timeout as the first, fastest fix',
         points: 1,
       },
       {
         id: 'hidden-errors',
-        criterion: 'Explains why the dashboard shows `200`: partial results with an `errors` array, and monitors errors directly',
+        criterion:
+          'Explains why the dashboard shows `200`: partial results with an `errors` array, and monitors errors directly',
         points: 1,
       },
       {
         id: 'order',
-        criterion: 'Orders the fixes so the database is protected first and the structural fixes follow',
+        criterion:
+          'Orders the fixes so the database is protected first and the structural fixes follow',
         points: 1,
       },
     ],
@@ -95,22 +99,26 @@ export default {
     rubric: [
       {
         id: 'boundaries',
-        criterion: 'Chooses per boundary: REST (or a limited public GraphQL) for partners, GraphQL or a BFF for own apps, gRPC between services, with reasons',
+        criterion:
+          'Chooses per boundary: REST (or a limited public GraphQL) for partners, GraphQL or a BFF for own apps, gRPC between services, with reasons',
         points: 2,
       },
       {
         id: 'graphql-guards',
-        criterion: 'Requires batching, persisted or trusted queries and cost limits before GraphQL goes live',
+        criterion:
+          'Requires batching, persisted or trusted queries and cost limits before GraphQL goes live',
         points: 1,
       },
       {
         id: 'grpc-guards',
-        criterion: 'Requires deadlines with propagation, a retry policy limited to safe cases, and per-call load balancing for gRPC',
+        criterion:
+          'Requires deadlines with propagation, a retry policy limited to safe cases, and per-call load balancing for gRPC',
         points: 1,
       },
       {
         id: 'evolution',
-        criterion: 'States schema evolution rules: add fields, never reuse protobuf field numbers, deprecate before removing GraphQL fields',
+        criterion:
+          'States schema evolution rules: add fields, never reuse protobuf field numbers, deprecate before removing GraphQL fields',
         points: 1,
       },
     ],

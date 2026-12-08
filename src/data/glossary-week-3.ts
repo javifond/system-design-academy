@@ -35,7 +35,8 @@ export const GLOSSARY_WEEK_3: GlossaryDraft[] = [
     id: 'bson',
     term: 'BSON',
     expansion: 'Binary JSON',
-    short: 'The binary encoding MongoDB uses to store documents: JSON-like, with extra types such as dates.',
+    short:
+      'The binary encoding MongoDB uses to store documents: JSON-like, with extra types such as dates.',
     definition:
       'MongoDB’s storage and wire format for documents. It encodes the same nested objects and arrays as JSON, adds types such as dates and binary data, and is what MongoDB’s 16 mebibyte document limit is measured in.',
     lesson: 'document-wide-column-key-value',

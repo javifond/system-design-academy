@@ -22,7 +22,9 @@ describe('mock prompts', () => {
       ]
         .join('\n')
         .replace(/`[^`]*`/g, ' ');
-      const unknown = findTerms(text, index).filter((hit) => !hit.entry).map((hit) => hit.token);
+      const unknown = findTerms(text, index)
+        .filter((hit) => !hit.entry)
+        .map((hit) => hit.token);
       expect(unknown, mock.id).toEqual([]);
     }
   });

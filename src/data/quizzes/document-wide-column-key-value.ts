@@ -52,12 +52,14 @@ export default {
       },
       {
         id: 'durability-choice',
-        criterion: 'Chooses the append-only file with a stated `appendfsync` setting, or a durable store with Redis as a cache',
+        criterion:
+          'Chooses the append-only file with a stated `appendfsync` setting, or a durable store with Redis as a cache',
         points: 1,
       },
       {
         id: 'hot-key',
-        criterion: 'Diagnoses a hot key against the per-partition throughput ceiling, and explains why more table capacity does not help',
+        criterion:
+          'Diagnoses a hot key against the per-partition throughput ceiling, and explains why more table capacity does not help',
         points: 2,
       },
       {
@@ -90,12 +92,14 @@ export default {
       },
       {
         id: 'messages',
-        criterion: 'Keys messages by ticket with a sort key, as separate items, bounded against the store’s limits',
+        criterion:
+          'Keys messages by ticket with a sort key, as separate items, bounded against the store’s limits',
         points: 1,
       },
       {
         id: 'agent-list',
-        criterion: 'Serves the agents’ list from a second table or index keyed by agent, and handles its lag',
+        criterion:
+          'Serves the agents’ list from a second table or index keyed by agent, and handles its lag',
         points: 2,
       },
       {

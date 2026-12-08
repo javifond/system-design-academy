@@ -16,8 +16,7 @@ async function render(markdown: string): Promise<string> {
   return String(file);
 }
 
-const countTerms = (html: string, id: string) =>
-  html.split(`data-term="${id}"`).length - 1;
+const countTerms = (html: string, id: string) => html.split(`data-term="${id}"`).length - 1;
 
 describe('remarkTerms', () => {
   test('wraps only the first occurrence in a section', async () => {
@@ -60,12 +59,19 @@ describe('remarkTerms', () => {
 describe('remarkTerms with MDX', () => {
   async function renderMdx(markdown: string): Promise<void> {
     const { default: remarkMdx } = await import('remark-mdx');
-    const processor = unified().use(remarkParse).use(remarkMdx).use(remarkTerms, { glossary: TEST_GLOSSARY });
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(remarkTerms, { glossary: TEST_GLOSSARY });
     await processor.run(processor.parse(markdown));
   }
 
   test('checks string attributes on JSX components', async () => {
-    await expect(renderMdx('<Compare title="FOO vs DNS">\n\nText.\n\n</Compare>')).rejects.toThrow(/FOO/);
-    await expect(renderMdx('<Compare title="TCP vs DNS">\n\nText.\n\n</Compare>')).resolves.toBeUndefined();
+    await expect(renderMdx('<Compare title="FOO vs DNS">\n\nText.\n\n</Compare>')).rejects.toThrow(
+      /FOO/,
+    );
+    await expect(
+      renderMdx('<Compare title="TCP vs DNS">\n\nText.\n\n</Compare>'),
+    ).resolves.toBeUndefined();
   });
 });

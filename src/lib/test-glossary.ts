@@ -1,6 +1,11 @@
 import type { GlossaryEntry } from '../data/schemas';
 
-const entry = (id: string, term: string, expansion: string, aliases: string[] = []): GlossaryEntry => ({
+const entry = (
+  id: string,
+  term: string,
+  expansion: string,
+  aliases: string[] = [],
+): GlossaryEntry => ({
   id,
   term,
   expansion,

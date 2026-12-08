@@ -60,7 +60,8 @@ export default {
       },
       {
         id: 'membership',
-        criterion: 'Explains the stale prices as clients disagreeing about membership during the deploy, and fixes it with one-step, versioned membership changes',
+        criterion:
+          'Explains the stale prices as clients disagreeing about membership during the deploy, and fixes it with one-step, versioned membership changes',
         points: 2,
       },
       {
@@ -85,22 +86,26 @@ export default {
     rubric: [
       {
         id: 'placement',
-        criterion: 'Uses consistent hashing on the video ID, with virtual nodes or an equivalent, and explains why not `mod N`',
+        criterion:
+          'Uses consistent hashing on the video ID, with virtual nodes or an equivalent, and explains why not `mod N`',
         points: 2,
       },
       {
         id: 'location',
-        criterion: 'Places the hashing in the load balancer or proxy, with membership from health checks or service discovery',
+        criterion:
+          'Places the hashing in the load balancer or proxy, with membership from health checks or service discovery',
         points: 1,
       },
       {
         id: 'hot',
-        criterion: 'Handles viral videos with a load cap (bounded loads) or deliberate replication, not only more servers',
+        criterion:
+          'Handles viral videos with a load cap (bounded loads) or deliberate replication, not only more servers',
         points: 1,
       },
       {
         id: 'scaling',
-        criterion: 'Adds and removes servers gradually with draining, and watches hit rate and origin load',
+        criterion:
+          'Adds and removes servers gradually with draining, and watches hit rate and origin load',
         points: 1,
       },
     ],

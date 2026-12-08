@@ -7,7 +7,12 @@ import remarkMermaid from './remark-mermaid';
 
 async function render(markdown: string): Promise<string> {
   return String(
-    await unified().use(remarkParse).use(remarkMermaid).use(remarkRehype).use(rehypeStringify).process(markdown),
+    await unified()
+      .use(remarkParse)
+      .use(remarkMermaid)
+      .use(remarkRehype)
+      .use(rehypeStringify)
+      .process(markdown),
   );
 }
 

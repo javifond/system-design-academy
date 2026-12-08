@@ -34,7 +34,12 @@ export interface RingPoint {
 /** One point per node per virtual node, at hash32(`${node}#${i}`), sorted clockwise. */
 export function buildRing(nodes: readonly string[], vnodes: number): RingPoint[] {
   return nodes
-    .flatMap((node) => Array.from({ length: vnodes }, (_, i) => ({ position: hash32(`${node}#${String(i)}`), node })))
+    .flatMap((node) =>
+      Array.from({ length: vnodes }, (_, i) => ({
+        position: hash32(`${node}#${String(i)}`),
+        node,
+      })),
+    )
     .toSorted((a, b) => a.position - b.position || a.node.localeCompare(b.node));
 }
 
@@ -50,7 +55,11 @@ function ownerOf(ring: readonly RingPoint[], position: number): string | undefin
   return (ring[lo] ?? ring[0])?.node;
 }
 
-export function ringAssign(nodes: readonly string[], vnodes: number, keys: readonly string[]): Map<string, string> {
+export function ringAssign(
+  nodes: readonly string[],
+  vnodes: number,
+  keys: readonly string[],
+): Map<string, string> {
   const ring = buildRing(nodes, vnodes);
   const assignment = new Map<string, string>();
   for (const key of keys) {
@@ -71,13 +80,19 @@ export function modAssign(nodes: readonly string[], keys: readonly string[]): Ma
 }
 
 /** Keys whose owner differs between the two assignments. */
-export function movedCount(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): number {
+export function movedCount(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+): number {
   let moved = 0;
   for (const [key, owner] of before) if (after.get(key) !== owner) moved += 1;
   return moved;
 }
 
-export function loads(assignment: ReadonlyMap<string, string>, nodes: readonly string[]): Record<string, number> {
+export function loads(
+  assignment: ReadonlyMap<string, string>,
+  nodes: readonly string[],
+): Record<string, number> {
   const counts: Record<string, number> = Object.fromEntries(nodes.map((node) => [node, 0]));
   for (const owner of assignment.values()) counts[owner] = (counts[owner] ?? 0) + 1;
   return counts;
@@ -94,7 +109,9 @@ export function maxOverMean(load: Readonly<Record<string, number>>): number {
 // ---- Widget state ----
 
 export const MAX_NODES = 10;
-export const NODE_NAMES: readonly string[] = 'ABCDEFGHIJ'.split('').map((letter) => `node-${letter}`);
+export const NODE_NAMES: readonly string[] = 'ABCDEFGHIJ'
+  .split('')
+  .map((letter) => `node-${letter}`);
 export const KEYS: readonly string[] = Array.from({ length: 1000 }, (_, i) => `key-${String(i)}`);
 export type VirtualNodes = 1 | 16;
 
@@ -105,7 +122,8 @@ export interface RingState {
   last: null | { change: string; movedRing: number; movedMod: number };
 }
 
-export type RingAction = { type: 'add' } | { type: 'remove'; node: string } | { type: 'vnodes'; vnodes: VirtualNodes };
+export type RingAction =
+  { type: 'add' } | { type: 'remove'; node: string } | { type: 'vnodes'; vnodes: VirtualNodes };
 
 export function initialRingState(): RingState {
   return { nodes: NODE_NAMES.slice(0, 4), vnodes: 16, last: null };
@@ -137,7 +155,10 @@ export function ringReducer(state: RingState, action: RingAction): RingState {
     vnodes,
     last: {
       change,
-      movedRing: movedCount(ringAssign(state.nodes, state.vnodes, KEYS), ringAssign(nodes, vnodes, KEYS)),
+      movedRing: movedCount(
+        ringAssign(state.nodes, state.vnodes, KEYS),
+        ringAssign(nodes, vnodes, KEYS),
+      ),
       movedMod: movedCount(modAssign(state.nodes, KEYS), modAssign(nodes, KEYS)),
     },
   };

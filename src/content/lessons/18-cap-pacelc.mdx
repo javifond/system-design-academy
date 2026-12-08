@@ -84,14 +84,14 @@ related:
 
 Think of a bank with two branches in different towns that keep one shared ledger by telephone.
 
-| The two branches                                                                                         | In the system                                | What it teaches you                                                                  |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A storm cuts the phone line; each branch can still see its own customers                                 | A network partition                          | Not a choice you make: lines get cut, and both sides keep running                    |
-| Each branch refuses withdrawals until the line is back                                                    | Consistency over availability (`CP`)         | The ledger never disagrees with itself, and customers are turned away                |
-| Each branch keeps paying out, notes every withdrawal, and settles up when the line returns               | Availability over consistency (`AP`)         | Customers are served; some may overdraw, and the bank must reconcile                 |
-| The bank lets each branch pay out small sums but stops large ones, and charges a fee to anyone who overdrew | Partition mode and compensation          | The choice can differ per operation, with a plan for cleaning up afterwards          |
-| On a normal day, the cashier rings the other branch before every withdrawal                               | The latency cost of consistency (PACELC’s “else”) | You pay for agreement on every transaction, not just during storms           |
-| A cashier who never rings, and trusts the morning’s ledger                                                | Low latency, weaker consistency              | Fast, and occasionally wrong                                                         |
+| The two branches                                                                                            | In the system                                     | What it teaches you                                                         |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| A storm cuts the phone line; each branch can still see its own customers                                    | A network partition                               | Not a choice you make: lines get cut, and both sides keep running           |
+| Each branch refuses withdrawals until the line is back                                                      | Consistency over availability (`CP`)              | The ledger never disagrees with itself, and customers are turned away       |
+| Each branch keeps paying out, notes every withdrawal, and settles up when the line returns                  | Availability over consistency (`AP`)              | Customers are served; some may overdraw, and the bank must reconcile        |
+| The bank lets each branch pay out small sums but stops large ones, and charges a fee to anyone who overdrew | Partition mode and compensation                   | The choice can differ per operation, with a plan for cleaning up afterwards |
+| On a normal day, the cashier rings the other branch before every withdrawal                                 | The latency cost of consistency (PACELC’s “else”) | You pay for agreement on every transaction, not just during storms          |
+| A cashier who never rings, and trusts the morning’s ledger                                                  | Low latency, weaker consistency                   | Fast, and occasionally wrong                                                |
 
 Keep two ideas. The partition is the storm, not a setting: what you choose is how each operation behaves while it lasts. And the bigger daily cost of consistency is the phone call before every transaction, which is PACELC’s point.
 
@@ -132,24 +132,24 @@ Lesson 14 showed the latency half directly: a synchronous standby adds a round t
 
 Abadi classified systems by their **default configuration in 2012**; treat these as history, since the settings are adjustable and the systems have changed since <Cite id="abadi-2012" />:
 
-| Per Abadi, 2012 | Meaning                                                              | Systems he placed there                                          |
-| --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `PA/EL`         | Partition: availability. Else: latency                               | Default Dynamo, Cassandra and Riak                                |
-| `PC/EC`         | Consistency always; pays in availability and latency                 | VoltDB and H-Store, Megastore; BigTable and HBase                |
-| `PA/EC`         | Consistent in normal running; under a partition, consistency suffers | MongoDB (with his caveat that it is not CAP-available)           |
-| `PC/EL`         | Latency first normally; no further loss of consistency in a partition | Yahoo’s `PNUTS`                                                 |
+| Per Abadi, 2012 | Meaning                                                               | Systems he placed there                                |
+| --------------- | --------------------------------------------------------------------- | ------------------------------------------------------ |
+| `PA/EL`         | Partition: availability. Else: latency                                | Default Dynamo, Cassandra and Riak                     |
+| `PC/EC`         | Consistency always; pays in availability and latency                  | VoltDB and H-Store, Megastore; BigTable and HBase      |
+| `PA/EC`         | Consistent in normal running; under a partition, consistency suffers  | MongoDB (with his caveat that it is not CAP-available) |
+| `PC/EL`         | Latency first normally; no further loss of consistency in a partition | Yahoo’s `PNUTS`                                        |
 
 Abadi himself calls `PC/EL` “admittedly somewhat confusing”, and notes that `PC` means the system does not reduce consistency below its baseline during a partition, not that it is fully consistent <Cite id="abadi-2012" />. That is the right way to hold all of these labels: as a vocabulary for trade-offs, not a scorecard.
 
 <Compare title="CAP vs PACELC">
 
-|                         | CAP                                                         | PACELC                                                                 |
-| ----------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| When it applies         | Only while the network is partitioned                       | During a partition and in normal running                               |
-| The trade-off           | Consistency or availability                                 | Partition: availability or consistency. Else: latency or consistency   |
-| Definitions             | Precise and narrow: linearizable; every non-failing node answers | Informal; “consistency” covers the levels of Lesson 17            |
-| Status                  | A proved theorem, with Gilbert and Lynch’s definitions      | A design vocabulary, not a theorem                                     |
-| Most useful for         | Explaining why a partition forces a choice                  | Explaining everyday latency and comparing database defaults            |
+|                 | CAP                                                              | PACELC                                                               |
+| --------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| When it applies | Only while the network is partitioned                            | During a partition and in normal running                             |
+| The trade-off   | Consistency or availability                                      | Partition: availability or consistency. Else: latency or consistency |
+| Definitions     | Precise and narrow: linearizable; every non-failing node answers | Informal; “consistency” covers the levels of Lesson 17               |
+| Status          | A proved theorem, with Gilbert and Lynch’s definitions           | A design vocabulary, not a theorem                                   |
+| Most useful for | Explaining why a partition forces a choice                       | Explaining everyday latency and comparing database defaults          |
 
 </Compare>
 
@@ -157,14 +157,14 @@ Abadi himself calls `PC/EL` “admittedly somewhat confusing”, and notes that 
 
 <Compare title="During a partition: a store that chooses consistency vs one that chooses availability">
 
-|                                     | Chooses consistency (`CP`)                                             | Chooses availability (`AP`)                                              |
-| ----------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Writes on the minority side         | Refused or time out                                                    | Accepted locally                                                         |
-| Reads on the minority side          | Refused, or served only if they can be proved current                  | Served, possibly stale                                                   |
-| After the partition heals           | Nothing to reconcile; clients retry what failed                        | Replicas reconcile: last writer wins, merges, or the application decides |
-| What users see                      | Errors and spinners on one side                                        | Everything works; some changes later vanish, duplicate or reappear       |
-| Typical systems and modes           | Consensus-based stores, single-leader databases that fence the old leader, Kafka with `acks=all` and a minimum in-sync count | Dynamo-style stores with sloppy quorums, multi-leader replication, offline-first apps |
-| Fits                                | Money, stock, uniqueness, configuration that must not fork             | Carts, likes, presence, caches, anything you can merge                   |
+|                             | Chooses consistency (`CP`)                                                                                                   | Chooses availability (`AP`)                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Writes on the minority side | Refused or time out                                                                                                          | Accepted locally                                                                      |
+| Reads on the minority side  | Refused, or served only if they can be proved current                                                                        | Served, possibly stale                                                                |
+| After the partition heals   | Nothing to reconcile; clients retry what failed                                                                              | Replicas reconcile: last writer wins, merges, or the application decides              |
+| What users see              | Errors and spinners on one side                                                                                              | Everything works; some changes later vanish, duplicate or reappear                    |
+| Typical systems and modes   | Consensus-based stores, single-leader databases that fence the old leader, Kafka with `acks=all` and a minimum in-sync count | Dynamo-style stores with sloppy quorums, multi-leader replication, offline-first apps |
+| Fits                        | Money, stock, uniqueness, configuration that must not fork                                                                   | Carts, likes, presence, caches, anything you can merge                                |
 
 </Compare>
 

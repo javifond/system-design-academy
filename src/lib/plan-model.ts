@@ -41,7 +41,11 @@ export interface PlanView {
 }
 
 /** Dates every lesson and task from the start date; lessons are done when submitted, tasks when ticked. */
-export function buildPlan(weeks: readonly PlanWeekInput[], state: AppState, today: string): PlanView {
+export function buildPlan(
+  weeks: readonly PlanWeekInput[],
+  state: AppState,
+  today: string,
+): PlanView {
   const start = state.plan.startDate;
   const ticked = new Set(state.plan.manualChecked);
   const elapsed = start === undefined ? undefined : daysBetween(start, today);
@@ -57,7 +61,10 @@ export function buildPlan(weeks: readonly PlanWeekInput[], state: AppState, toda
       current: week.number === currentWeek,
       items: week.items.map((item) => {
         const date = weekStart === undefined ? undefined : addDays(weekStart, item.day - 1);
-        const done = item.kind === 'lesson' ? state.lessons[item.id]?.submitted !== undefined : ticked.has(item.id);
+        const done =
+          item.kind === 'lesson'
+            ? state.lessons[item.id]?.submitted !== undefined
+            : ticked.has(item.id);
         return { ...item, date, done, overdue: !done && date !== undefined && date < today };
       }),
     };

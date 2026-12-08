@@ -15,7 +15,8 @@ function apply(pref: ThemePreference): void {
     button.setAttribute('aria-label', `Theme: ${pref}. Switch to ${next}`);
     button.title = `Theme: ${pref} (switch to ${next})`;
   }
-  if (changed) document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: resolved } }));
+  if (changed)
+    document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: resolved } }));
 }
 
 $state.subscribe((state) => {

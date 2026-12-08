@@ -50,22 +50,26 @@ export default {
     rubric: [
       {
         id: 'hot-key',
-        criterion: 'Explains that hashing cannot split one tenant, so one key value made a hot shard',
+        criterion:
+          'Explains that hashing cannot split one tenant, so one key value made a hot shard',
         points: 1,
       },
       {
         id: 'neighbours',
-        criterion: 'Notes that every tenant sharing shard 7 suffers, and isolates them (move small tenants, per-tenant limits)',
+        criterion:
+          'Notes that every tenant sharing shard 7 suffers, and isolates them (move small tenants, per-tenant limits)',
         points: 1,
       },
       {
         id: 'big-tenant',
-        criterion: 'Proposes a dedicated shard via a directory override or a finer shard key for the large tenant',
+        criterion:
+          'Proposes a dedicated shard via a directory override or a finer shard key for the large tenant',
         points: 2,
       },
       {
         id: 'scatter',
-        criterion: 'Identifies the report as scatter-gather bounded by the slowest shard and moves it off the live primaries',
+        criterion:
+          'Identifies the report as scatter-gather bounded by the slowest shard and moves it off the live primaries',
         points: 1,
       },
     ],
@@ -92,17 +96,20 @@ export default {
       },
       {
         id: 'logical-shards',
-        criterion: 'Uses many logical shards mapped to fewer physical hosts, and a copy-verify-switch move to add capacity',
+        criterion:
+          'Uses many logical shards mapped to fewer physical hosts, and a copy-verify-switch move to add capacity',
         points: 1,
       },
       {
         id: 'hot-channels',
-        criterion: 'Handles the busiest channels with smaller buckets, caching, limits or key suffixes',
+        criterion:
+          'Handles the busiest channels with smaller buckets, caching, limits or key suffixes',
         points: 1,
       },
       {
         id: 'secondary-access',
-        criterion: 'Serves the mentions screen from a separate table keyed by user instead of scatter-gather',
+        criterion:
+          'Serves the mentions screen from a separate table keyed by user instead of scatter-gather',
         points: 1,
       },
     ],

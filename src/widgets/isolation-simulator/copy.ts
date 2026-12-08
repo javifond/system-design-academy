@@ -34,11 +34,13 @@ export const SCENARIO_LABELS: Record<Scenario, { label: string; description: str
   },
   'lost-update': {
     label: 'Lost update',
-    description: 'Two likes arrive at once. Each transaction reads the count, 10, and the app writes 10 + 1.',
+    description:
+      'Two likes arrive at once. Each transaction reads the count, 10, and the app writes 10 + 1.',
   },
   'write-skew': {
     label: 'Write skew',
-    description: 'Alice and Bob are on call. Each checks that someone else is, then takes themselves off.',
+    description:
+      'Alice and Bob are on call. Each checks that someone else is, then takes themselves off.',
   },
 };
 

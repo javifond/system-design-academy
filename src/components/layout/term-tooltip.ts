@@ -17,7 +17,9 @@ document.body.append(tooltip);
 let active: HTMLElement | null = null;
 
 function termFrom(target: EventTarget | null): HTMLElement | null {
-  return target instanceof Element ? target.closest<HTMLElement>('[data-tip]:not([data-tip=""])') : null;
+  return target instanceof Element
+    ? target.closest<HTMLElement>('[data-tip]:not([data-tip=""])')
+    : null;
 }
 
 function position(term: HTMLElement): void {

@@ -3,7 +3,8 @@
 
 export type Engine = 'locking' | 'snapshot';
 export type Level = 'read-uncommitted' | 'read-committed' | 'repeatable-read' | 'serializable';
-export type Scenario = 'dirty-read' | 'non-repeatable-read' | 'phantom' | 'lost-update' | 'write-skew';
+export type Scenario =
+  'dirty-read' | 'non-repeatable-read' | 'phantom' | 'lost-update' | 'write-skew';
 /**
  * anomaly: it happens. blocked: a transaction waits and the anomaly cannot happen.
  * aborted: one transaction is rolled back (serialization failure 40001, or a deadlock victim).
@@ -35,7 +36,12 @@ export interface RunResult {
 }
 
 export const ENGINES: readonly Engine[] = ['locking', 'snapshot'];
-export const LEVELS: readonly Level[] = ['read-uncommitted', 'read-committed', 'repeatable-read', 'serializable'];
+export const LEVELS: readonly Level[] = [
+  'read-uncommitted',
+  'read-committed',
+  'repeatable-read',
+  'serializable',
+];
 export const SCENARIOS: readonly Scenario[] = [
   'dirty-read',
   'non-repeatable-read',
@@ -44,7 +50,11 @@ export const SCENARIOS: readonly Scenario[] = [
   'write-skew',
 ];
 
-const cell = (outcome: Outcome, basis: Basis, sourceId: SourceId): Cell => ({ outcome, basis, sourceId });
+const cell = (outcome: Outcome, basis: Basis, sourceId: SourceId): Cell => ({
+  outcome,
+  basis,
+  sourceId,
+});
 const B95 = 'berenson-1995';
 const PG = 'pg-isolation';
 const PORTS = 'ports-grittner-2012';
@@ -124,13 +134,23 @@ const SQL = {
   rollback: 'ROLLBACK',
 } as const;
 
-const step = (tx: SimStep['tx'], statement: string, result: string, state: SimStep['state'] = 'runs'): SimStep => ({
+const step = (
+  tx: SimStep['tx'],
+  statement: string,
+  result: string,
+  state: SimStep['state'] = 'runs',
+): SimStep => ({
   tx,
   statement,
   result,
   state,
 });
-const anomalyStep = (tx: SimStep['tx'], statement: string, result: string, state: SimStep['state'] = 'runs'): SimStep => ({
+const anomalyStep = (
+  tx: SimStep['tx'],
+  statement: string,
+  result: string,
+  state: SimStep['state'] = 'runs',
+): SimStep => ({
   ...step(tx, statement, result, state),
   anomaly: true,
 });
@@ -139,7 +159,8 @@ const SERIALIZATION_CONCURRENT_UPDATE =
   'Fails: “could not serialize access due to concurrent update”, error code 40001. T2 is rolled back.';
 const SERIALIZATION_DEPENDENCIES =
   'Fails: “could not serialize access due to read/write dependencies among transactions”, error code 40001. T2 is rolled back.';
-const DEADLOCK = 'Deadlock: each waits for a lock the other holds. The database rolls T2 back as the victim.';
+const DEADLOCK =
+  'Deadlock: each waits for a lock the other holds. The database rolls T2 back as the victim.';
 
 // ---- Traces, one per behaviour ----
 
@@ -197,7 +218,11 @@ function nonRepeatableRead(engine: Engine, level: Level, outcome: Outcome): SimS
   }
   return [
     step('T1', SQL.readBalance, 'Sees 100. Its snapshot is fixed at this first statement.'),
-    step('T2', SQL.writeBalance, 'Writes 120 as a new row version, without waiting: readers don’t block writers.'),
+    step(
+      'T2',
+      SQL.writeBalance,
+      'Writes 120 as a new row version, without waiting: readers don’t block writers.',
+    ),
     step('T2', SQL.commit, 'Commits 120.'),
     step('T1', SQL.readBalance, 'Sees 100 again, from its snapshot.'),
     step('T1', SQL.commit, 'Commits. Both reads agreed.'),
@@ -214,14 +239,27 @@ function phantom(engine: Engine, level: Level, outcome: Outcome): SimStep[] {
       step('T1', SQL.countPending, firstCount),
       step('T2', SQL.insertPending, 'Inserts a new pending order. Nothing stops it.'),
       step('T2', SQL.commit, 'Commits the new order.'),
-      anomalyStep('T1', SQL.countPending, 'Counts 3: a row that matches the condition has appeared.'),
+      anomalyStep(
+        'T1',
+        SQL.countPending,
+        'Counts 3: a row that matches the condition has appeared.',
+      ),
       step('T1', SQL.commit, 'Commits, having seen two different sets of rows.'),
     ];
   }
   if (outcome === 'blocked') {
     return [
-      step('T1', SQL.countPending, 'Counts 2 and keeps a lock on the condition itself until it ends.'),
-      step('T2', SQL.insertPending, 'Waits: the new row matches the condition T1 has locked.', 'waits'),
+      step(
+        'T1',
+        SQL.countPending,
+        'Counts 2 and keeps a lock on the condition itself until it ends.',
+      ),
+      step(
+        'T2',
+        SQL.insertPending,
+        'Waits: the new row matches the condition T1 has locked.',
+        'waits',
+      ),
       step('T1', SQL.countPending, 'Counts 2 again.'),
       step('T1', SQL.commit, 'Commits and releases its locks.'),
       step('T2', SQL.insertPending, 'Gets the lock and inserts the new order.', 'resumes'),
@@ -265,7 +303,11 @@ function lostUpdate(engine: Engine, outcome: Outcome): SimStep[] {
   return [
     ...opening,
     step('T2', SQL.writeLikes, resumed, 'resumes'),
-    anomalyStep('T2', SQL.commit, 'Commits. Two likes, yet likes is 11, not 12: one update is lost.'),
+    anomalyStep(
+      'T2',
+      SQL.commit,
+      'Commits. Two likes, yet likes is 11, not 12: one update is lost.',
+    ),
   ];
 }
 
@@ -290,7 +332,14 @@ function writeSkew(engine: Engine, outcome: Outcome): SimStep[] {
   if (outcome === 'aborted') {
     return [...opening, step('T2', SQL.commit, SERIALIZATION_DEPENDENCIES, 'fails')];
   }
-  return [...opening, anomalyStep('T2', SQL.commit, 'Commits. Nobody is on call: each check was true, the result is not.')];
+  return [
+    ...opening,
+    anomalyStep(
+      'T2',
+      SQL.commit,
+      'Commits. Nobody is on call: each check was true, the result is not.',
+    ),
+  ];
 }
 
 function trace(engine: Engine, level: Level, scenario: Scenario, outcome: Outcome): SimStep[] {
@@ -320,7 +369,8 @@ const LEVEL_NAME: Record<Level, string> = {
 function explain(engine: Engine, level: Level, scenario: Scenario, outcome: Outcome): string {
   const at = LEVEL_NAME[level];
   if (engine === 'snapshot') {
-    const asRc = level === 'read-uncommitted' ? ' PostgreSQL runs read uncommitted as read committed.' : '';
+    const asRc =
+      level === 'read-uncommitted' ? ' PostgreSQL runs read uncommitted as read committed.' : '';
     switch (outcome) {
       case 'prevented':
         return scenario === 'dirty-read'

@@ -49,22 +49,26 @@ export default {
     rubric: [
       {
         id: 'lww',
-        criterion: 'Explains complaint 1 as last writer wins discarding one of two concurrent whole-item writes',
+        criterion:
+          'Explains complaint 1 as last writer wins discarding one of two concurrent whole-item writes',
         points: 2,
       },
       {
         id: 'failover',
-        criterion: 'Explains complaint 2 as deletes acknowledged in one region but not yet replicated when the other took over',
+        criterion:
+          'Explains complaint 2 as deletes acknowledged in one region but not yet replicated when the other took over',
         points: 1,
       },
       {
         id: 'fields-versions',
-        criterion: 'Fixes with field-level writes and versioned, conditional writes routed to a home region',
+        criterion:
+          'Fixes with field-level writes and versioned, conditional writes routed to a home region',
         points: 1,
       },
       {
         id: 'merge-or-sync',
-        criterion: 'Uses merging data types where both edits should win, or synchronous replication for writes that must survive failover',
+        criterion:
+          'Uses merging data types where both edits should win, or synchronous replication for writes that must survive failover',
         points: 1,
       },
     ],
@@ -89,17 +93,20 @@ export default {
       },
       {
         id: 'session',
-        criterion: 'Chooses read-your-writes for the own profile, with a concrete mechanism (leader reads, log position or home region)',
+        criterion:
+          'Chooses read-your-writes for the own profile, with a concrete mechanism (leader reads, log position or home region)',
         points: 1,
       },
       {
         id: 'strong',
-        criterion: 'Chooses linearizable for usernames and credits, using a single leader, unique constraint, conditional write or transaction',
+        criterion:
+          'Chooses linearizable for usernames and credits, using a single leader, unique constraint, conditional write or transaction',
         points: 2,
       },
       {
         id: 'causal',
-        criterion: 'Chooses causal ordering for conversations, with per-conversation sequence numbers or an equivalent',
+        criterion:
+          'Chooses causal ordering for conversations, with per-conversation sequence numbers or an equivalent',
         points: 1,
       },
     ],

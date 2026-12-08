@@ -17,7 +17,9 @@ describe('facts that appear in more than one place agree', () => {
   });
 
   test('`400` is the general client error, not only for requests that cannot be parsed', () => {
-    expect(lesson('06-rest-design-status-codes.mdx')).not.toMatch(/`400` is for requests the server cannot parse/);
+    expect(lesson('06-rest-design-status-codes.mdx')).not.toMatch(
+      /`400` is for requests the server cannot parse/,
+    );
     expect(back(restCards, 'l6-400-422')).not.toMatch(/the server cannot parse the request/);
   });
 });

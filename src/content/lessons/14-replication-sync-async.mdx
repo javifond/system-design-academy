@@ -122,16 +122,16 @@ import ReplicationLag from '../../widgets/replication-lag/ReplicationLag';
 
 Think of a chain of shops whose head office sets every price.
 
-| The shop chain                                                                                          | In the system                       | What it teaches you                                                                         |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| Head office, the only place a price can change                                                          | The leader (primary)                | One place decides the order of every change, so copies never disagree about it              |
-| The branches, each with a copy of the price list                                                        | Followers (replicas, standbys)      | More copies serve more customers and survive a fire at one site                             |
-| The van that carries the day’s changes, in order, to every branch                                       | The replication log                 | Branches apply the same changes in the same order, some later than others                   |
-| A customer phones a branch the van has not reached yet                                                  | A stale read                        | A copy can be correct and still out of date                                                 |
-| Head office waits for one branch to phone back “got it” before telling the supplier “done”              | Synchronous acknowledgement         | Safer, slower, and stuck if that branch stops answering                                     |
-| “For the next hour, ask head office about your own order”                                               | Read-your-writes                    | The person who made the change must see it, even if others see it a little later            |
-| Head office burns down; the most up-to-date branch takes over; changes still in the van are gone         | Failover, and lost writes           | With async acknowledgement, “done” could mean “done at head office only”                    |
-| The old head office reopens and starts changing prices again, unaware it was replaced                   | Split brain, and fencing            | You must lock the old leader out before you trust the new one                               |
+| The shop chain                                                                                   | In the system                  | What it teaches you                                                              |
+| ------------------------------------------------------------------------------------------------ | ------------------------------ | -------------------------------------------------------------------------------- |
+| Head office, the only place a price can change                                                   | The leader (primary)           | One place decides the order of every change, so copies never disagree about it   |
+| The branches, each with a copy of the price list                                                 | Followers (replicas, standbys) | More copies serve more customers and survive a fire at one site                  |
+| The van that carries the day’s changes, in order, to every branch                                | The replication log            | Branches apply the same changes in the same order, some later than others        |
+| A customer phones a branch the van has not reached yet                                           | A stale read                   | A copy can be correct and still out of date                                      |
+| Head office waits for one branch to phone back “got it” before telling the supplier “done”       | Synchronous acknowledgement    | Safer, slower, and stuck if that branch stops answering                          |
+| “For the next hour, ask head office about your own order”                                        | Read-your-writes               | The person who made the change must see it, even if others see it a little later |
+| Head office burns down; the most up-to-date branch takes over; changes still in the van are gone | Failover, and lost writes      | With async acknowledgement, “done” could mean “done at head office only”         |
+| The old head office reopens and starts changing prices again, unaware it was replaced            | Split brain, and fencing       | You must lock the old leader out before you trust the new one                    |
 
 Keep two ideas from the simile. A branch copy is always slightly in the past, and the questions are how far and who notices. And “done” is a promise whose meaning you choose: done at head office, or done at head office and one branch.
 
@@ -160,13 +160,13 @@ What travels in the log comes in two kinds:
 
 <Compare title="Physical vs logical replication">
 
-|                        | Physical (log shipping)                                       | Logical (row changes)                                                         |
-| ---------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| What is shipped        | The storage engine’s log: which bytes changed on which pages  | Inserted, updated and deleted rows, identified by a key                        |
-| What the follower is   | An exact, read-only copy of the whole server                  | A normal database that receives some tables; it can have its own tables too    |
-| Versions               | Same major version, same platform                             | Can cross major versions and platforms <Cite id="pg-logical" />                |
-| Typical use            | Standbys for failover and read replicas                       | Upgrades, partial copies, feeding analytics or search, change data capture     |
-| Catch                  | Copies everything, including mistakes and bloat               | Schema changes and tables without a key need care                              |
+|                      | Physical (log shipping)                                      | Logical (row changes)                                                       |
+| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| What is shipped      | The storage engine’s log: which bytes changed on which pages | Inserted, updated and deleted rows, identified by a key                     |
+| What the follower is | An exact, read-only copy of the whole server                 | A normal database that receives some tables; it can have its own tables too |
+| Versions             | Same major version, same platform                            | Can cross major versions and platforms <Cite id="pg-logical" />             |
+| Typical use          | Standbys for failover and read replicas                      | Upgrades, partial copies, feeding analytics or search, change data capture  |
+| Catch                | Copies everything, including mistakes and bloat              | Schema changes and tables without a key need care                           |
 
 </Compare>
 
@@ -196,13 +196,13 @@ Things to notice: with async acknowledgement the client hears “done” at 50 m
 
 <Compare title="Async vs semi-sync vs sync acknowledgement">
 
-|                                  | Async                                       | Semi-sync (MySQL)                                                | Sync (PostgreSQL `on` / `remote_apply`)                                  |
-| -------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Client hears “done” when         | The leader has committed                    | One replica has received and flushed the change                  | The standby has flushed it (`on`) or applied it (`remote_apply`)         |
-| Commit latency                   | Local disk only                             | Plus one round trip to the nearest replica                       | Plus a round trip and the standby’s flush, or its replay                 |
-| Acknowledged write lost on failover? | Possible                               | Not while semi-sync holds; possible after it falls back to async | No, if you promote the standby with the most log                                        |
-| Read on that replica right after | May be stale                                | May be stale: received is not applied                            | Stale with `on`; fresh with `remote_apply`                               |
-| When the replica stops answering | Nothing changes                             | Waits for the timeout, then silently becomes async               | Commits wait until it returns or you reconfigure                         |
+|                                      | Async                    | Semi-sync (MySQL)                                                | Sync (PostgreSQL `on` / `remote_apply`)                          |
+| ------------------------------------ | ------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Client hears “done” when             | The leader has committed | One replica has received and flushed the change                  | The standby has flushed it (`on`) or applied it (`remote_apply`) |
+| Commit latency                       | Local disk only          | Plus one round trip to the nearest replica                       | Plus a round trip and the standby’s flush, or its replay         |
+| Acknowledged write lost on failover? | Possible                 | Not while semi-sync holds; possible after it falls back to async | No, if you promote the standby with the most log                 |
+| Read on that replica right after     | May be stale             | May be stale: received is not applied                            | Stale with `on`; fresh with `remote_apply`                       |
+| When the replica stops answering     | Nothing changes          | Waits for the timeout, then silently becomes async               | Commits wait until it returns or you reconfigure                 |
 
 </Compare>
 
@@ -252,12 +252,12 @@ Kafka makes the last-resort choice explicit. If every in-sync replica is lost, i
 
 <Compare title="Leader-follower vs multi-leader vs leaderless">
 
-|                        | Leader-follower                                  | Multi-leader                                            | Leaderless (quorums)                                        |
-| ---------------------- | ------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------- |
-| Who accepts writes     | One leader                                       | A leader in each region or device                       | Any replica; the client or a coordinator writes to several  |
-| Conflicting writes     | Impossible: one order                            | Normal; must be merged or one must win                  | Normal; resolved with versions on read or in the background |
-| Failover               | Needed, with the risks above                     | Each region keeps writing locally                       | No failover; a quorum keeps working                         |
-| Typical example        | PostgreSQL, MySQL, Kafka partitions              | Offline-first and collaborative apps, multi-region writes | Dynamo-style stores (Lessons 16 and 17)                  |
+|                    | Leader-follower                     | Multi-leader                                              | Leaderless (quorums)                                        |
+| ------------------ | ----------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- |
+| Who accepts writes | One leader                          | A leader in each region or device                         | Any replica; the client or a coordinator writes to several  |
+| Conflicting writes | Impossible: one order               | Normal; must be merged or one must win                    | Normal; resolved with versions on read or in the background |
+| Failover           | Needed, with the risks above        | Each region keeps writing locally                         | No failover; a quorum keeps working                         |
+| Typical example    | PostgreSQL, MySQL, Kafka partitions | Offline-first and collaborative apps, multi-region writes | Dynamo-style stores (Lessons 16 and 17)                     |
 
 </Compare>
 

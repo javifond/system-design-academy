@@ -152,15 +152,15 @@ related:
 
 Think of a big public library that only accepts requests on standard slips.
 
-| At the library                                                                                  | In an API                                  | What it teaches you                                                     |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
-| Every book has a catalogue number                                                               | A resource with its own URL                | Name things, not actions                                                |
-| A handful of slips: look at, add, replace the record, amend part of it, withdraw                | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`    | A small, shared vocabulary everyone understands                         |
-| Handing in “look at” twice does no harm; “withdraw” twice still leaves it withdrawn             | Safe and idempotent methods                | Some slips can be resent blindly when you are not sure the first landed |
-| Handing in “add a new book” twice gives the library two copies                                  | `POST` is not idempotent                   | Repeat it only if the slip carries a reference the desk remembers       |
+| At the library                                                                                       | In an API                                  | What it teaches you                                                     |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
+| Every book has a catalogue number                                                                    | A resource with its own URL                | Name things, not actions                                                |
+| A handful of slips: look at, add, replace the record, amend part of it, withdraw                     | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`    | A small, shared vocabulary everyone understands                         |
+| Handing in “look at” twice does no harm; “withdraw” twice still leaves it withdrawn                  | Safe and idempotent methods                | Some slips can be resent blindly when you are not sure the first landed |
+| Handing in “add a new book” twice gives the library two copies                                       | `POST` is not idempotent                   | Repeat it only if the slip carries a reference the desk remembers       |
 | Reply slips: “here you are”, “not on our shelves”, “you need a card”, “your card doesn’t allow that” | Status codes                               | The reply tells you what to do next, not just whether it worked         |
-| “This record changed since you looked; check it again before amending”                          | `412 Precondition Failed`                  | Refuse the second editor instead of losing the first one’s work          |
-| “Too many slips today; come back at 3 pm”                                                       | `429 Too Many Requests` with `Retry-After` | Tell the client when, so it does not just hammer the desk               |
+| “This record changed since you looked; check it again before amending”                               | `412 Precondition Failed`                  | Refuse the second editor instead of losing the first one’s work         |
+| “Too many slips today; come back at 3 pm”                                                            | `429 Too Many Requests` with `Retry-After` | Tell the client when, so it does not just hammer the desk               |
 
 Hold on to the reply slips. In a good API the status code is an instruction: fix your request, wait and resend, or stop.
 
@@ -168,7 +168,9 @@ Hold on to the reply slips. In a good API the status code is an instruction: fix
 
 ### What REST actually is
 
-<Term id="rest">REST</Term> is the architectural style Roy Fielding described in his 2000 dissertation, as a set of constraints on how the web’s components interact <Cite id="fielding" />. The two you will feel most in API design:
+<Term id="rest">REST</Term> is the architectural style Roy Fielding described in his 2000
+dissertation, as a set of constraints on how the web’s components interact <Cite id="fielding" />.
+The two you will feel most in API design:
 
 - **Stateless:** “each request from client to server must contain all of the information necessary to understand the request, and cannot take advantage of any stored context on the server” <Cite id="fielding" />. That is what lets any server behind a load balancer answer any request (Lesson 1). The price is repeated data, such as a token, on every request.
 - **Uniform interface:** “identification of resources; manipulation of resources through representations; self-descriptive messages; and, hypermedia as the engine of application state” <Cite id="fielding" />. Every resource is handled the same way, so caches, proxies and gateways can understand traffic they were never written for.
@@ -179,14 +181,14 @@ Most APIs called REST keep the first two constraints and drop the last: few clie
 
 <Compare title="Resource-oriented (REST-style) vs RPC-style over HTTP">
 
-|                         | Resource-oriented                                                 | RPC-style                                               |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
-| URL names               | Things: `/orders/123`                                             | Actions: `/cancelOrder`                                 |
-| Methods                 | Standard ones, each with its own meaning                          | Usually only `POST`                                     |
-| Retries                 | Method tells infrastructure whether a resend is safe              | Every call looks unsafe to retry                        |
-| Caching                 | `GET` responses cacheable by browsers and a CDN                   | Needs custom work                                       |
-| Fits                    | Public APIs, data that maps onto nouns                            | Internal calls, operations that are naturally verbs     |
-| Where it hurts          | Workflows that are really verbs, screens that need many resources | Hard for third parties to explore; tools understand less |
+|                | Resource-oriented                                                 | RPC-style                                                |
+| -------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
+| URL names      | Things: `/orders/123`                                             | Actions: `/cancelOrder`                                  |
+| Methods        | Standard ones, each with its own meaning                          | Usually only `POST`                                      |
+| Retries        | Method tells infrastructure whether a resend is safe              | Every call looks unsafe to retry                         |
+| Caching        | `GET` responses cacheable by browsers and a CDN                   | Needs custom work                                        |
+| Fits           | Public APIs, data that maps onto nouns                            | Internal calls, operations that are naturally verbs      |
+| Where it hurts | Workflows that are really verbs, screens that need many resources | Hard for third parties to explore; tools understand less |
 
 </Compare>
 
@@ -207,13 +209,13 @@ Two common `PATCH` formats: **JSON Merge Patch** sends a partial document, where
 
 <Compare title="The three write methods: replace, change or process">
 
-|                        | `PUT`                                    | `PATCH`                                       | `POST`                                                |
-| ---------------------- | ---------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
-| Sends                  | The whole new state                      | Changes to apply                              | Input for the resource to process                     |
-| Idempotent             | Yes                                      | No, unless made conditional                   | No                                                    |
-| Typical use            | Replace a settings document; create at a known URL | Change two fields of a large record   | Create a child resource; run an action               |
-| Safe to resend blindly | Yes                                      | Only with `If-Match`                          | Only with an idempotency key                          |
-| Main risk              | Overwrites fields the client didn’t know about | Merge-patch `null` removes the field   | Duplicates on retry                                   |
+|                        | `PUT`                                              | `PATCH`                              | `POST`                                 |
+| ---------------------- | -------------------------------------------------- | ------------------------------------ | -------------------------------------- |
+| Sends                  | The whole new state                                | Changes to apply                     | Input for the resource to process      |
+| Idempotent             | Yes                                                | No, unless made conditional          | No                                     |
+| Typical use            | Replace a settings document; create at a known URL | Change two fields of a large record  | Create a child resource; run an action |
+| Safe to resend blindly | Yes                                                | Only with `If-Match`                 | Only with an idempotency key           |
+| Main risk              | Overwrites fields the client didn’t know about     | Merge-patch `null` removes the field | Duplicates on retry                    |
 
 </Compare>
 
@@ -228,24 +230,24 @@ For anything that creates a booking or moves money, the client generates a uniqu
 
 The first digit is the class; the code tells the client what to do next. These are the ones worth getting right <Cite id="rfc9110" /> <Cite id="rfc6585" />:
 
-| Code                         | Meaning                                                                                 | What the client should do                               |
-| ---------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `200 OK`                     | Succeeded; the body depends on the method                                               | Use it                                                  |
-| `201 Created`                | Created; `Location` names the new resource                                              | Store the new URL                                       |
-| `202 Accepted`               | Accepted for processing, “but the processing has not been completed”                    | Poll the status monitor it points to                    |
-| `204 No Content`             | Succeeded, nothing to send back                                                         | Carry on                                                |
-| `304 Not Modified`           | Your cached copy is still good (Lesson 2)                                               | Use the cache                                           |
-| `400 Bad Request`            | Malformed: bad syntax or framing                                                        | Fix the request; never retry it unchanged               |
-| `401 Unauthorized`           | No valid credentials; must send `WWW-Authenticate`                                      | Authenticate, then retry                                |
-| `403 Forbidden`              | Understood and refused                                                                  | Do not retry with the same credentials                  |
-| `404 Not Found`              | No such resource, or the server won’t say                                               | Stop; `410 Gone` if it is gone for good                 |
-| `409 Conflict`               | Clashes with the resource’s current state                                               | Resolve the conflict, then resubmit                     |
-| `412 Precondition Failed`    | Your `If-Match` (or similar) condition was false                                        | Fetch the latest, reapply, resend                       |
-| `422 Unprocessable Content`  | Well-formed, but the instructions can’t be processed (a rule was broken)                | Fix the data                                            |
-| `429 Too Many Requests`      | Rate limited; may include `Retry-After`                                                 | Wait, then retry                                        |
-| `500 Internal Server Error`  | Unexpected server failure                                                               | Retry later if the method is idempotent                 |
-| `502` / `504`                | A gateway got a bad answer, or none in time, from the server behind it                   | Retry later with backoff                                |
-| `503 Service Unavailable`    | Temporary overload or maintenance; may include `Retry-After`                            | Retry later, honouring `Retry-After`                    |
+| Code                        | Meaning                                                                  | What the client should do                 |
+| --------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
+| `200 OK`                    | Succeeded; the body depends on the method                                | Use it                                    |
+| `201 Created`               | Created; `Location` names the new resource                               | Store the new URL                         |
+| `202 Accepted`              | Accepted for processing, “but the processing has not been completed”     | Poll the status monitor it points to      |
+| `204 No Content`            | Succeeded, nothing to send back                                          | Carry on                                  |
+| `304 Not Modified`          | Your cached copy is still good (Lesson 2)                                | Use the cache                             |
+| `400 Bad Request`           | Malformed: bad syntax or framing                                         | Fix the request; never retry it unchanged |
+| `401 Unauthorized`          | No valid credentials; must send `WWW-Authenticate`                       | Authenticate, then retry                  |
+| `403 Forbidden`             | Understood and refused                                                   | Do not retry with the same credentials    |
+| `404 Not Found`             | No such resource, or the server won’t say                                | Stop; `410 Gone` if it is gone for good   |
+| `409 Conflict`              | Clashes with the resource’s current state                                | Resolve the conflict, then resubmit       |
+| `412 Precondition Failed`   | Your `If-Match` (or similar) condition was false                         | Fetch the latest, reapply, resend         |
+| `422 Unprocessable Content` | Well-formed, but the instructions can’t be processed (a rule was broken) | Fix the data                              |
+| `429 Too Many Requests`     | Rate limited; may include `Retry-After`                                  | Wait, then retry                          |
+| `500 Internal Server Error` | Unexpected server failure                                                | Retry later if the method is idempotent   |
+| `502` / `504`               | A gateway got a bad answer, or none in time, from the server behind it   | Retry later with backoff                  |
+| `503 Service Unavailable`   | Temporary overload or maintenance; may include `Retry-After`             | Retry later, honouring `Retry-After`      |
 
 Google Cloud Storage’s retry guidance is a good default: retry `408`, `429` and 5xx responses, plus socket timeouts, with exponential backoff, and “consider the idempotency of the request” before you do <Cite id="gcs-retry" />. `Retry-After` can be a date or a number of seconds <Cite id="rfc9110" />.
 
@@ -253,13 +255,13 @@ The pair people confuse most:
 
 <Compare title="401 vs 403">
 
-|                          | `401 Unauthorized`                               | `403 Forbidden`                                                    |
-| ------------------------ | ------------------------------------------------ | ------------------------------------------------------------------ |
-| Really means             | Not authenticated: we don’t know who you are     | Not allowed: we know who you are, and no                           |
-| Required header          | `WWW-Authenticate` with a challenge              | None                                                               |
-| Retry with same credentials | Pointless: they are missing or invalid        | “SHOULD NOT” automatically repeat <Cite id="rfc9110" />            |
-| Client’s next step       | Log in or refresh the token                      | Ask for access, or show a permission error                         |
-| Hiding existence         | Not applicable                                   | May answer `404` instead, to not reveal that the resource exists   |
+|                             | `401 Unauthorized`                           | `403 Forbidden`                                                  |
+| --------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| Really means                | Not authenticated: we don’t know who you are | Not allowed: we know who you are, and no                         |
+| Required header             | `WWW-Authenticate` with a challenge          | None                                                             |
+| Retry with same credentials | Pointless: they are missing or invalid       | “SHOULD NOT” automatically repeat <Cite id="rfc9110" />          |
+| Client’s next step          | Log in or refresh the token                  | Ask for access, or show a permission error                       |
+| Hiding existence            | Not applicable                               | May answer `404` instead, to not reveal that the resource exists |
 
 </Compare>
 
@@ -317,14 +319,14 @@ The server compares the `ETag` strongly and refuses with `412` when it no longer
 
 <Compare title="Offset vs cursor pagination">
 
-|                            | Offset (`page=40`)                                 | Cursor (`after=opaque-token`)                            |
-| -------------------------- | -------------------------------------------------- | -------------------------------------------------------- |
-| Jump to any page           | Yes                                                | No, only next and previous                               |
-| Total count                | Easy to show                                       | Not without a separate count                             |
-| Deep pages                 | Slower: database reads and discards offset rows    | Same cost at any depth, with an index on the sort key    |
-| Items added while paging   | Duplicates or skips                                | Stable                                                   |
-| Requires                   | Nothing                                            | A unique, ordered sort key <Cite id="slack-pagination" /> |
-| Fits                       | Small admin tables with page numbers               | Feeds, sync, exports, anything large or live             |
+|                          | Offset (`page=40`)                              | Cursor (`after=opaque-token`)                             |
+| ------------------------ | ----------------------------------------------- | --------------------------------------------------------- |
+| Jump to any page         | Yes                                             | No, only next and previous                                |
+| Total count              | Easy to show                                    | Not without a separate count                              |
+| Deep pages               | Slower: database reads and discards offset rows | Same cost at any depth, with an index on the sort key     |
+| Items added while paging | Duplicates or skips                             | Stable                                                    |
+| Requires                 | Nothing                                         | A unique, ordered sort key <Cite id="slack-pagination" /> |
+| Fits                     | Small admin tables with page numbers            | Feeds, sync, exports, anything large or live              |
 
 </Compare>
 

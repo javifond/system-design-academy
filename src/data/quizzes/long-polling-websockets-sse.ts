@@ -51,12 +51,14 @@ export default {
     rubric: [
       {
         id: 'synchronised',
-        criterion: 'Identifies the synchronised mass disconnect and immediate reconnects as a reconnect storm',
+        criterion:
+          'Identifies the synchronised mass disconnect and immediate reconnects as a reconnect storm',
         points: 1,
       },
       {
         id: 'jitter',
-        criterion: 'Fixes client reconnection with exponential backoff and jitter, and explains why backoff alone is not enough',
+        criterion:
+          'Fixes client reconnection with exponential backoff and jitter, and explains why backoff alone is not enough',
         points: 1,
       },
       {
@@ -66,7 +68,8 @@ export default {
       },
       {
         id: 'edge-and-deploy',
-        criterion: 'Adds admission control for new connections at the edge and drains servers gradually during deploys',
+        criterion:
+          'Adds admission control for new connections at the edge and drains servers gradually during deploys',
         points: 2,
       },
     ],
@@ -88,12 +91,14 @@ export default {
     rubric: [
       {
         id: 'per-flow',
-        criterion: 'Chooses a transport per flow from its direction and frequency, with SSE or WebSocket for the open app',
+        criterion:
+          'Chooses a transport per flow from its direction and frequency, with SSE or WebSocket for the open app',
         points: 2,
       },
       {
         id: 'push',
-        criterion: 'Uses push notifications for the closed app and explains why a socket cannot work there',
+        criterion:
+          'Uses push notifications for the closed app and explains why a socket cannot work there',
         points: 1,
       },
       {

@@ -93,14 +93,14 @@ related:
 
 Think of a restaurant that grows from one kitchen into a food court.
 
-| The restaurant                                                                                          | In the system                                  | What it teaches you                                                                              |
-| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| One kitchen, one head chef, every dish cooked under one roof                                            | A monolith                                     | Simple to run and to change in one go, until too many cooks crowd the same stove                 |
-| The same kitchen split into stations (grill, pastry, salads) with clear rules about who touches what     | A modular monolith                             | Most of the order and ownership of separate kitchens, without the walking between them           |
-| A food court: separate stalls with their own staff, stock and opening hours                              | Microservices                                  | Each stall changes its menu without asking the others, but a combined order now crosses the hall |
-| A runner carrying a tray from the noodle stall to the drinks stall                                       | A network call between services                | Slower than passing a plate, and sometimes the runner trips                                      |
-| Each stall keeps its own stock and will not let others take from its fridge                               | Each service owns its data                     | No shared fridge, so a combined order cannot be all-or-nothing; you refund if one stall runs out |
-| Opening the new stall next to the old kitchen and moving one dish at a time across                       | Strangler fig migration                        | You never close for a rebuild; the old kitchen shrinks until it is gone                          |
+| The restaurant                                                                                       | In the system                   | What it teaches you                                                                              |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| One kitchen, one head chef, every dish cooked under one roof                                         | A monolith                      | Simple to run and to change in one go, until too many cooks crowd the same stove                 |
+| The same kitchen split into stations (grill, pastry, salads) with clear rules about who touches what | A modular monolith              | Most of the order and ownership of separate kitchens, without the walking between them           |
+| A food court: separate stalls with their own staff, stock and opening hours                          | Microservices                   | Each stall changes its menu without asking the others, but a combined order now crosses the hall |
+| A runner carrying a tray from the noodle stall to the drinks stall                                   | A network call between services | Slower than passing a plate, and sometimes the runner trips                                      |
+| Each stall keeps its own stock and will not let others take from its fridge                          | Each service owns its data      | No shared fridge, so a combined order cannot be all-or-nothing; you refund if one stall runs out |
+| Opening the new stall next to the old kitchen and moving one dish at a time across                   | Strangler fig migration         | You never close for a rebuild; the old kitchen shrinks until it is gone                          |
 
 Keep two ideas from the simile. Separate stalls are about letting groups of people work without waiting on each other, not about cooking faster. And every dish that needs two stalls now has a runner in the middle, with all the ways a runner can fail.
 
@@ -147,16 +147,16 @@ The idea underneath is that **logical boundaries** (how code is organised and wh
 
 <Compare title="Monolith vs modular monolith vs microservices">
 
-|                               | Monolith                                         | Modular monolith                                                   | Microservices                                                          |
-| ----------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Deployable units              | One                                              | One                                                                | One per service                                                        |
-| Boundaries between parts      | By convention, if at all                         | Enforced in the build: public entry points, checked dependencies    | Enforced by the network and by data ownership                          |
-| Calls between parts           | Function calls                                   | Function calls through a component’s public interface              | Network calls: latency, timeouts, partial failure                      |
-| Transactions across parts     | Yes, one database                                | Yes, if components share a database; better to keep data per component | No; eventual consistency and compensations                         |
-| Teams releasing independently | No: one shared release                           | Partly: independent work, shared release train                     | Yes, if contracts stay compatible and tests run per service            |
-| Scaling                       | The whole application together                   | The whole application together                                     | Each service on its own                                                |
-| Operational load              | One thing to run                                 | One thing to run                                                   | Many pipelines, dashboards and on-call rotations                       |
-| Fits                          | Small teams, early products, unclear domains     | Growing teams that need ownership without the network tax          | Many teams with clear domains and the automation to run it             |
+|                               | Monolith                                     | Modular monolith                                                       | Microservices                                               |
+| ----------------------------- | -------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Deployable units              | One                                          | One                                                                    | One per service                                             |
+| Boundaries between parts      | By convention, if at all                     | Enforced in the build: public entry points, checked dependencies       | Enforced by the network and by data ownership               |
+| Calls between parts           | Function calls                               | Function calls through a component’s public interface                  | Network calls: latency, timeouts, partial failure           |
+| Transactions across parts     | Yes, one database                            | Yes, if components share a database; better to keep data per component | No; eventual consistency and compensations                  |
+| Teams releasing independently | No: one shared release                       | Partly: independent work, shared release train                         | Yes, if contracts stay compatible and tests run per service |
+| Scaling                       | The whole application together               | The whole application together                                         | Each service on its own                                     |
+| Operational load              | One thing to run                             | One thing to run                                                       | Many pipelines, dashboards and on-call rotations            |
+| Fits                          | Small teams, early products, unclear domains | Growing teams that need ownership without the network tax              | Many teams with clear domains and the automation to run it  |
 
 </Compare>
 

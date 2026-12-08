@@ -96,14 +96,14 @@ related:
 
 Think of a city taxi firm on a busy Friday night.
 
-| At the taxi firm                                                                                                  | In the three designs                          | What it teaches you                                                                               |
-| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| The wall map with a pin for every cab, moved each time a driver radios in                                         | The latest-position store                     | Only the newest position matters, and a pin nobody has moved for a while means the cab is off duty |
-| The map divided into numbered districts, so the dispatcher looks in one district and its neighbours                | A spatial index of map cells                  | “Who is near?” becomes “who is in these few cells?”                                               |
-| The dispatcher calls only the customer whose cab it is, not everyone in the city                                   | Push to riders who are watching               | Fan-out to the people who care, not to everyone                                                  |
-| The receipt book: each fare written once under a receipt number; a second claim with the same number is refused    | Idempotency keys                              | The number is chosen when the fare starts and reused if anyone asks again                         |
-| The back office across town, with its own phones and cabs, ready to take over if the main office floods            | A second region                               | It only helps if it has enough phones ready, and nobody has secretly been using the first office’s |
-| The handover rule: the main office stops dispatching before the back office starts                                | Fencing before failover                       | Two dispatchers sending cabs to the same fare is worse than a short pause                          |
+| At the taxi firm                                                                                                | In the three designs            | What it teaches you                                                                                |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The wall map with a pin for every cab, moved each time a driver radios in                                       | The latest-position store       | Only the newest position matters, and a pin nobody has moved for a while means the cab is off duty |
+| The map divided into numbered districts, so the dispatcher looks in one district and its neighbours             | A spatial index of map cells    | “Who is near?” becomes “who is in these few cells?”                                                |
+| The dispatcher calls only the customer whose cab it is, not everyone in the city                                | Push to riders who are watching | Fan-out to the people who care, not to everyone                                                    |
+| The receipt book: each fare written once under a receipt number; a second claim with the same number is refused | Idempotency keys                | The number is chosen when the fare starts and reused if anyone asks again                          |
+| The back office across town, with its own phones and cabs, ready to take over if the main office floods         | A second region                 | It only helps if it has enough phones ready, and nobody has secretly been using the first office’s |
+| The handover rule: the main office stops dispatching before the back office starts                              | Fencing before failover         | Two dispatchers sending cabs to the same fare is worse than a short pause                          |
 
 Keep two ideas from the simile. Each design is mostly earlier lessons arranged around one requirement: freshness, exactly one charge, or surviving the loss of a site. And the failure that hurts is usually the one nobody rehearsed: the receipt number chosen too late, the back office that still depends on the flooded one.
 
@@ -135,13 +135,13 @@ These are assumptions for the exercise. Uber’s own posts do not give a driver 
 
 <Compare title="Where each kind of location data lives">
 
-|                          | Latest position                                   | Spatial index (cell → drivers)                            | History                                            |
-| ------------------------ | ------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
-| Store                    | In-memory key-value, expiry per driver            | In-memory sets per cell, sharded by cell                  | Log (Kafka), then a warehouse                      |
-| Write pattern            | Overwrite on every update                         | Move between sets only when a driver changes cell         | Append every update                                |
-| Read pattern             | One key, for the rider watching a trip            | A few cells, for dispatch                                 | Scans, for trips, pricing and analytics            |
-| If it is lost            | Rebuilt by the next updates, in seconds           | Rebuilt from the latest positions                         | Must not be lost: replicated, with retention       |
-| Main risk                | Stale entries if expiry is too long               | Hot cells at airports and stadiums                        | Consumers falling behind (lag)                     |
+|               | Latest position                         | Spatial index (cell → drivers)                    | History                                      |
+| ------------- | --------------------------------------- | ------------------------------------------------- | -------------------------------------------- |
+| Store         | In-memory key-value, expiry per driver  | In-memory sets per cell, sharded by cell          | Log (Kafka), then a warehouse                |
+| Write pattern | Overwrite on every update               | Move between sets only when a driver changes cell | Append every update                          |
+| Read pattern  | One key, for the rider watching a trip  | A few cells, for dispatch                         | Scans, for trips, pricing and analytics      |
+| If it is lost | Rebuilt by the next updates, in seconds | Rebuilt from the latest positions                 | Must not be lost: replicated, with retention |
+| Main risk     | Stale entries if expiry is too long     | Hot cells at airports and stadiums                | Consumers falling behind (lag)               |
 
 </Compare>
 
@@ -168,14 +168,14 @@ These are assumptions for the exercise. Uber’s own posts do not give a driver 
 
 <Compare title="Idempotency keys at Stripe and at Adyen, as documented">
 
-|                                   | Stripe (API v1)                                                                         | Adyen                                                                               |
-| --------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Key length                        | Up to 255 characters                                                                    | Up to 64 characters                                                                 |
-| How long a key is kept            | May be removed once at least 24 hours old; after that, a reused key is a new request     | Valid for 7 to 14 days after first submission                                       |
-| Same key, different parameters    | Refused                                                                                  | Not stated on its page                                                              |
-| Duplicate while the first runs    | Not saved; you can retry it                                                             | `409` or `422`, “request already processed or in progress”                          |
-| What a retry returns              | The saved status and body of the first request, including a `500`                       | The response to the first attempt                                                   |
-| Scope                             | Not stated on the reference page                                                        | Your company account; not checked across regional endpoints                         |
+|                                | Stripe (API v1)                                                                      | Adyen                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Key length                     | Up to 255 characters                                                                 | Up to 64 characters                                         |
+| How long a key is kept         | May be removed once at least 24 hours old; after that, a reused key is a new request | Valid for 7 to 14 days after first submission               |
+| Same key, different parameters | Refused                                                                              | Not stated on its page                                      |
+| Duplicate while the first runs | Not saved; you can retry it                                                          | `409` or `422`, “request already processed or in progress”  |
+| What a retry returns           | The saved status and body of the first request, including a `500`                    | The response to the first attempt                           |
+| Scope                          | Not stated on the reference page                                                     | Your company account; not checked across regional endpoints |
 
 </Compare>
 
@@ -200,14 +200,14 @@ Sources for the table: Stripe’s reference <Cite id="stripe-idempotency" /> and
 
 <Compare title="Active-passive vs active-active across regions">
 
-|                                | Active-passive                                              | Active-active                                                         |
-| ------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| Normal traffic                 | One region                                                  | Both regions                                                          |
-| Writes                         | One writer region; the standby replicates                   | Each record has a home region, or conflicts must be resolved          |
-| Recovery time                  | Detection, decision and traffic switch                      | Shift the failed region’s share; the rest keeps running               |
-| Data lost at failover          | What replication had not carried (RPO above zero if async)  | The same, for records whose home was the failed region                |
-| Proof that it works            | Only rehearsals                                             | Real traffic every day, plus rehearsals of losing a region            |
-| Cost                           | Standby capacity sits idle                                  | Capacity for the full load in each survivor, and more complex writes  |
+|                       | Active-passive                                             | Active-active                                                        |
+| --------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| Normal traffic        | One region                                                 | Both regions                                                         |
+| Writes                | One writer region; the standby replicates                  | Each record has a home region, or conflicts must be resolved         |
+| Recovery time         | Detection, decision and traffic switch                     | Shift the failed region’s share; the rest keeps running              |
+| Data lost at failover | What replication had not carried (RPO above zero if async) | The same, for records whose home was the failed region               |
+| Proof that it works   | Only rehearsals                                            | Real traffic every day, plus rehearsals of losing a region           |
+| Cost                  | Standby capacity sits idle                                 | Capacity for the full load in each survivor, and more complex writes |
 
 </Compare>
 

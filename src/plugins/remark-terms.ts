@@ -8,7 +8,14 @@ export interface RemarkTermsOptions {
   allowlist?: Iterable<string>;
 }
 
-const SKIP = new Set(['code', 'inlineCode', 'mdxFlowExpression', 'mdxTextExpression', 'mdxjsEsm', 'html']);
+const SKIP = new Set([
+  'code',
+  'inlineCode',
+  'mdxFlowExpression',
+  'mdxTextExpression',
+  'mdxjsEsm',
+  'html',
+]);
 const NO_WRAP = new Set(['heading', 'link', 'linkReference']);
 /** JSX string props that end up visible to readers; checked for acronyms but never wrapped. */
 const VISIBLE_ATTRIBUTES = new Set(['title', 'note', 'label', 'caption', 'alt', 'summary']);
@@ -64,7 +71,8 @@ export default function remarkTerms(options: RemarkTermsOptions) {
         const entry = hit.entry;
         if (!entry || !wrap || seen.has(entry.id)) continue;
         seen.add(entry.id);
-        if (hit.start > cursor) out.push({ type: 'text', value: node.value.slice(cursor, hit.start) });
+        if (hit.start > cursor)
+          out.push({ type: 'text', value: node.value.slice(cursor, hit.start) });
         out.push({
           type: 'text',
           value: hit.token,
@@ -77,10 +85,18 @@ export default function remarkTerms(options: RemarkTermsOptions) {
       return out;
     };
 
-    const checkAttributes = (node: { type: string; position?: Root['position']; attributes?: unknown }): void => {
+    const checkAttributes = (node: {
+      type: string;
+      position?: Root['position'];
+      attributes?: unknown;
+    }): void => {
       if (node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') return;
       if (!Array.isArray(node.attributes)) return;
-      for (const attribute of node.attributes as { type: string; name?: string; value?: unknown }[]) {
+      for (const attribute of node.attributes as {
+        type: string;
+        name?: string;
+        value?: unknown;
+      }[]) {
         if (attribute.type !== 'mdxJsxAttribute' || typeof attribute.value !== 'string') continue;
         if (!attribute.name || !VISIBLE_ATTRIBUTES.has(attribute.name)) continue;
         const unknown = findTerms(attribute.value, index, allowlist).find((hit) => !hit.entry);

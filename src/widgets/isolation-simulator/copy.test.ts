@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { GLOSSARY } from '../../data/glossary';
 import { ACRONYM_ALLOWLIST, buildTermIndex, findTerms } from '../../lib/acronyms';
-import { BASIS, COPY, ENGINE_LABELS, LEVEL_LABELS, OUTCOME_LABELS, SCENARIO_LABELS, SOURCE_LABELS } from './copy';
+import {
+  BASIS,
+  COPY,
+  ENGINE_LABELS,
+  LEVEL_LABELS,
+  OUTCOME_LABELS,
+  SCENARIO_LABELS,
+  SOURCE_LABELS,
+} from './copy';
 import { ENGINES, LEVELS, SCENARIOS, run } from './model';
 
 // T1 and T2 name the two transactions in the widget; they are labels, not acronyms to teach.

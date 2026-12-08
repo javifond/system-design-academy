@@ -105,15 +105,15 @@ import LldExercise from '../../components/content/LldExercise.astro';
 
 Think of the adapters, power strips and switchboards in an office.
 
-| In the office                                                                                        | Pattern       | What it teaches you                                                                                 |
-| ---------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------- |
-| A travel plug that lets a British laptop charger fit a European socket                               | **Adapter**   | Changes the shape of an interface; the electricity is the same                                      |
-| A wall switch that works the same whether the lamp behind it is a bulb or a strip of lights          | **Bridge**    | What you control and how it is done vary separately                                                 |
-| A power strip plugged into another power strip: each socket takes a device or another strip          | **Composite** | A group answers the same question as a single item: “how much power do you draw?”                   |
-| A surge protector between the wall and the laptop                                                    | **Decorator** | Same plug on both ends, extra behaviour in the middle                                               |
-| The reception desk: one person who deals with post, visitors, keys and couriers                      | **Facade**    | One simple front for a messy set of services behind it                                              |
-| A shared stack of hot-desk chairs, all identical, each used at a different desk                      | **Flyweight** | Share what is the same; keep only the differences (which desk) with each user                       |
-| A security guard who checks your badge, then lets you into the server room                           | **Proxy**     | Stands in for the real thing, with the same door, and decides when and whether you go through       |
+| In the office                                                                               | Pattern       | What it teaches you                                                                           |
+| ------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------- |
+| A travel plug that lets a British laptop charger fit a European socket                      | **Adapter**   | Changes the shape of an interface; the electricity is the same                                |
+| A wall switch that works the same whether the lamp behind it is a bulb or a strip of lights | **Bridge**    | What you control and how it is done vary separately                                           |
+| A power strip plugged into another power strip: each socket takes a device or another strip | **Composite** | A group answers the same question as a single item: “how much power do you draw?”             |
+| A surge protector between the wall and the laptop                                           | **Decorator** | Same plug on both ends, extra behaviour in the middle                                         |
+| The reception desk: one person who deals with post, visitors, keys and couriers             | **Facade**    | One simple front for a messy set of services behind it                                        |
+| A shared stack of hot-desk chairs, all identical, each used at a different desk             | **Flyweight** | Share what is the same; keep only the differences (which desk) with each user                 |
+| A security guard who checks your badge, then lets you into the server room                  | **Proxy**     | Stands in for the real thing, with the same door, and decides when and whether you go through |
 
 Keep two ideas from the simile. Most of these are something placed between a caller and a thing, so the question is always “what does the thing in the middle change: the shape, the behaviour, or the access?” And every one of them works only if the caller cannot tell the difference where it matters: a surge protector that changes the voltage is not a surge protector.
 
@@ -192,14 +192,20 @@ interface NavItem {
 }
 
 class NavLink implements NavItem {
-  constructor(readonly label: string, readonly href: string) {}
+  constructor(
+    readonly label: string,
+    readonly href: string,
+  ) {}
   linkCount(): number {
     return 1;
   }
 }
 
 class NavSection implements NavItem {
-  constructor(readonly label: string, private readonly children: readonly NavItem[]) {}
+  constructor(
+    readonly label: string,
+    private readonly children: readonly NavItem[],
+  ) {}
   linkCount(): number {
     return this.children.reduce((sum, child) => sum + child.linkCount(), 0);
   }
@@ -313,14 +319,14 @@ All four wrap something and forward calls, so in code they can look identical. A
 
 <Compare title="Adapter vs facade vs proxy vs decorator">
 
-|                                   | Adapter                                           | Facade                                                  | Proxy                                                   | Decorator                                                 |
-| --------------------------------- | ------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
-| What it changes                   | The interface: one shape becomes another          | The size of the interface: many calls become a few      | Access: when, whether or from where the call happens    | Behaviour: something extra before or after the call       |
-| Interface callers see             | The one they expect (yours)                       | A new, smaller one                                      | The same as the real object                             | The same as the wrapped object                            |
-| How many objects behind it        | Usually one                                       | Several, a whole subsystem                              | One                                                     | One, possibly itself a decorator                          |
-| Does it stack?                    | Rarely                                            | No                                                      | Sometimes                                               | Yes: that is the point                                    |
-| Typical frontend case             | A second payment or analytics vendor              | `uploadFile()` over a multipart upload flow              | Lazy-loaded module, cached client, Vue’s reactive state | Timing, auth headers, retries around `fetch`              |
-| Smell that you picked the wrong one | Business rules creeping into the translation    | Every team adds methods; it becomes a god object        | Callers depend on its extra behaviour                   | Callers must know the stack’s order to use it correctly   |
+|                                     | Adapter                                      | Facade                                             | Proxy                                                   | Decorator                                               |
+| ----------------------------------- | -------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
+| What it changes                     | The interface: one shape becomes another     | The size of the interface: many calls become a few | Access: when, whether or from where the call happens    | Behaviour: something extra before or after the call     |
+| Interface callers see               | The one they expect (yours)                  | A new, smaller one                                 | The same as the real object                             | The same as the wrapped object                          |
+| How many objects behind it          | Usually one                                  | Several, a whole subsystem                         | One                                                     | One, possibly itself a decorator                        |
+| Does it stack?                      | Rarely                                       | No                                                 | Sometimes                                               | Yes: that is the point                                  |
+| Typical frontend case               | A second payment or analytics vendor         | `uploadFile()` over a multipart upload flow        | Lazy-loaded module, cached client, Vue’s reactive state | Timing, auth headers, retries around `fetch`            |
+| Smell that you picked the wrong one | Business rules creeping into the translation | Every team adds methods; it becomes a god object   | Callers depend on its extra behaviour                   | Callers must know the stack’s order to use it correctly |
 
 </Compare>
 

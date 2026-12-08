@@ -136,17 +136,17 @@ related:
 
 Think of two offices that file paperwork in different ways.
 
-| In the office                                                                                 | In the storage engine                         | What it teaches you                                                               |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| Office A keeps one cabinet with every page in its place; each new page is filed at once       | B-tree, updating pages in place               | Finding a page is quick; every new page means a walk to the right drawer          |
-| A drawer gets too full and has to be split into two                                          | A page split                                  | Inserts in random places make splits, half-empty drawers and wasted space         |
-| Office B drops new pages in an in-tray and notes each one in a daybook                        | LSM-tree: memtable and log                    | Taking in work is fast and sequential                                             |
-| When the tray is full, its pages are sorted into a sealed, labelled box                       | Flushing to an immutable sorted file          | Boxes are written once and never edited                                           |
-| Finding a page: check the tray, then the newest box, then older ones                          | The LSM read path                             | A lookup may open several boxes                                                   |
-| A card on each box that says “definitely not in here”                                         | Bloom filter                                  | Most boxes can be skipped without opening them                                    |
-| Now and then, merge several boxes into one, dropping replaced pages                           | Compaction                                    | Keeps lookups fast, but every page gets rewritten more than once                  |
-| You cannot pull a page out of a sealed box, so you add a slip saying “page 42 is void”        | Tombstone                                     | A delete is a new write, and the space comes back only at the next merge          |
-| Writing each change in the daybook, in ink, before saying “done”                              | Write-ahead log and `fsync`                   | A crash loses nothing you confirmed                                               |
+| In the office                                                                           | In the storage engine                | What it teaches you                                                       |
+| --------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| Office A keeps one cabinet with every page in its place; each new page is filed at once | B-tree, updating pages in place      | Finding a page is quick; every new page means a walk to the right drawer  |
+| A drawer gets too full and has to be split into two                                     | A page split                         | Inserts in random places make splits, half-empty drawers and wasted space |
+| Office B drops new pages in an in-tray and notes each one in a daybook                  | LSM-tree: memtable and log           | Taking in work is fast and sequential                                     |
+| When the tray is full, its pages are sorted into a sealed, labelled box                 | Flushing to an immutable sorted file | Boxes are written once and never edited                                   |
+| Finding a page: check the tray, then the newest box, then older ones                    | The LSM read path                    | A lookup may open several boxes                                           |
+| A card on each box that says “definitely not in here”                                   | Bloom filter                         | Most boxes can be skipped without opening them                            |
+| Now and then, merge several boxes into one, dropping replaced pages                     | Compaction                           | Keeps lookups fast, but every page gets rewritten more than once          |
+| You cannot pull a page out of a sealed box, so you add a slip saying “page 42 is void”  | Tombstone                            | A delete is a new write, and the space comes back only at the next merge  |
+| Writing each change in the daybook, in ink, before saying “done”                        | Write-ahead log and `fsync`          | A crash loses nothing you confirmed                                       |
 
 Neither office is better. Office A answers questions faster; office B takes in paperwork faster. Pick the office for the work, and remember that someone has to run it.
 
@@ -167,16 +167,16 @@ Neither office is better. Office A answers questions faster; office B takes in p
 
 <Compare title="B-tree vs LSM-tree engines">
 
-|                           | B-tree (PostgreSQL, InnoDB)                                       | LSM-tree (RocksDB, Cassandra, ScyllaDB)                                        |
-| ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| A write                   | Log it, then change the page in place later                       | Log it, add it to the memtable; files are written whole, later                 |
-| Disk pattern for writes   | Random page writes, page splits                                   | Sequential: log appends, file flushes, compaction                              |
-| A point read              | Root to leaf: a few pages                                         | Memtable, then files newest first; Bloom filters skip most                     |
-| A range read              | Walk the leaves in order                                          | Merge the range from several files                                             |
-| Update or delete          | Change the row where it is                                        | Write a new version or a tombstone; space returns at compaction                |
-| Background work           | Vacuum (PostgreSQL), page cleanup                                 | Compaction, which competes with foreground work for disk                       |
-| Space on disk             | Free space inside pages; fragmentation                            | Old versions until compaction; compresses well                                 |
-| Strong for                | Read-heavy work, ranges, transactions with many indexes           | High write rates, append-mostly data, time series                              |
+|                         | B-tree (PostgreSQL, InnoDB)                             | LSM-tree (RocksDB, Cassandra, ScyllaDB)                         |
+| ----------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
+| A write                 | Log it, then change the page in place later             | Log it, add it to the memtable; files are written whole, later  |
+| Disk pattern for writes | Random page writes, page splits                         | Sequential: log appends, file flushes, compaction               |
+| A point read            | Root to leaf: a few pages                               | Memtable, then files newest first; Bloom filters skip most      |
+| A range read            | Walk the leaves in order                                | Merge the range from several files                              |
+| Update or delete        | Change the row where it is                              | Write a new version or a tombstone; space returns at compaction |
+| Background work         | Vacuum (PostgreSQL), page cleanup                       | Compaction, which competes with foreground work for disk        |
+| Space on disk           | Free space inside pages; fragmentation                  | Old versions until compaction; compresses well                  |
+| Strong for              | Read-heavy work, ranges, transactions with many indexes | High write rates, append-mostly data, time series               |
 
 </Compare>
 
@@ -241,14 +241,14 @@ Choose designs that give the housekeeping less to do. PostgreSQL’s partitionin
 
 <Compare title="Which store for which job">
 
-| Workload                                                         | Start with                                                | Why                                                                 | Watch out for                                                       |
-| ---------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Core business data with invariants: orders, payments, accounts   | A relational database (PostgreSQL, MySQL)                 | Transactions, constraints, any question you think of later          | One machine’s write ceiling; vacuum or purge keeping up             |
-| Very high write rates, time-ordered per key: events, messages    | An LSM wide-column store (Cassandra, ScyllaDB)            | Cheap sequential writes, partitions spread across nodes             | Tombstones, compaction backlog, questions the keys can’t answer      |
-| Lookups by key at large scale: carts, sessions, profiles         | A key-value or document service (DynamoDB)                | Predictable latency per key, little to operate                      | Hot keys, item size limits, index lag                                |
-| Records read whole, shape varies: content, catalogues            | A document store (MongoDB)                                | One read per record, flexible schema                                | Unbounded documents, multi-document transactions                     |
-| Caches, counters, rate limits, leaderboards                      | Redis                                                     | In-memory data structures, very fast                                | What `appendfsync` lets you lose                                     |
-| Write-heavy relational data on flash, where space is the cost    | An LSM engine under a relational front end (MyRocks)      | Less storage and far fewer bytes written                            | A less common engine to operate                                     |
+| Workload                                                       | Start with                                           | Why                                                        | Watch out for                                                   |
+| -------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| Core business data with invariants: orders, payments, accounts | A relational database (PostgreSQL, MySQL)            | Transactions, constraints, any question you think of later | One machine’s write ceiling; vacuum or purge keeping up         |
+| Very high write rates, time-ordered per key: events, messages  | An LSM wide-column store (Cassandra, ScyllaDB)       | Cheap sequential writes, partitions spread across nodes    | Tombstones, compaction backlog, questions the keys can’t answer |
+| Lookups by key at large scale: carts, sessions, profiles       | A key-value or document service (DynamoDB)           | Predictable latency per key, little to operate             | Hot keys, item size limits, index lag                           |
+| Records read whole, shape varies: content, catalogues          | A document store (MongoDB)                           | One read per record, flexible schema                       | Unbounded documents, multi-document transactions                |
+| Caches, counters, rate limits, leaderboards                    | Redis                                                | In-memory data structures, very fast                       | What `appendfsync` lets you lose                                |
+| Write-heavy relational data on flash, where space is the cost  | An LSM engine under a relational front end (MyRocks) | Less storage and far fewer bytes written                   | A less common engine to operate                                 |
 
 </Compare>
 
