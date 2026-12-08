@@ -1,12 +1,39 @@
-/* Print layout for the cheatsheet: content only, no app chrome. */
+/* Print layout for the cheatsheet: the sheet only, black on white whatever the theme. */
+@page {
+  size: A4;
+  margin: 14mm 14mm 16mm;
+}
+
 @media print {
+  /* The light palette in either theme, with white panels, so week colours and muted text read on paper. */
+  html[data-theme] {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #eef0f3;
+    --fg: #000;
+    --muted: #333;
+    --border: #9aa3ae;
+    --accent: #000;
+    --accent-soft: #fff;
+    --warn: #6b3f00;
+    --warn-soft: #fff;
+    --line-1: #2346c8;
+    --line-2: #0d7566;
+    --line-3: #9a5800;
+    --line-4: #8338b3;
+    --line-5: #bf2449;
+    --line-6: #4a6a12;
+    color-scheme: light;
+  }
+
   header.sticky,
   aside,
   .skip-link,
   #storage-banner,
   #term-tooltip,
   .print-button,
-  .nav-drawer {
+  .nav-drawer,
+  [data-update-prompt] {
     display: none !important;
   }
 
@@ -14,33 +41,98 @@
   body {
     background: #fff !important;
     color: #000 !important;
-    font-size: 10.5pt;
+    font-size: 10pt;
+  }
+
+  /* Without the sidebar column the sheet takes the page width. */
+  div:has(> main) {
+    display: block;
+    max-width: none;
   }
 
   main {
     padding: 0 !important;
   }
 
+  .cheatsheet-page {
+    max-width: none;
+    gap: 1rem;
+  }
+
+  .cheatsheet-page h1 {
+    font-size: 17pt;
+  }
+
+  .cheatsheet-page h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
   .cs-lesson {
+    gap: 0.25rem;
+    padding-left: 0.6rem;
+    border-left-width: 3px;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  .compare-scroll {
-    overflow: visible !important;
-    border-color: #999 !important;
+  .cs-lesson-title {
+    font-size: 11.5pt;
   }
 
-  .compare-scroll table {
-    min-width: 0 !important;
+  .cheatsheet-list {
+    gap: 0.15rem;
+    margin: 0;
   }
 
+  .cheatsheet-page li,
+  .cheatsheet-page p,
+  .cheatsheet-page td {
+    overflow-wrap: anywhere;
+  }
+
+  /* Links: black and underlined, so they read without colour. */
   a {
-    color: inherit !important;
-    text-decoration: none !important;
+    color: #000 !important;
+    text-decoration: underline !important;
+    text-decoration-thickness: 0.5pt !important;
+    text-underline-offset: 2px;
   }
 
   abbr.term {
     text-decoration: none !important;
+  }
+
+  .compare-scroll {
+    overflow: visible !important;
+    border-color: #9aa3ae;
+    border-radius: 0;
+  }
+
+  .compare-scroll table {
+    min-width: 0 !important;
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+
+  /* Header rows repeat on every page; rows never split across pages. */
+  .compare-scroll thead {
+    display: table-header-group;
+  }
+
+  .compare-scroll tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .compare-scroll th,
+  .compare-scroll td {
+    padding: 0.2rem 0.45rem;
+  }
+
+  .illustrative-pill {
+    border: 1px solid #9aa3ae;
+    background: none;
+    color: #000;
   }
 }
