@@ -130,7 +130,7 @@ function LagGraph({ input, result }: { input: QueueInput; result: QueueResult })
 export default function QueueBacklog() {
   const id = useId();
   const [input, setInput] = useState<QueueInput>(() => ({ ...DEFAULT_INPUT }));
-  const [burstRate, setBurstRate] = useState(LIMITS.burstPerSec.default);
+  const [burstRate, setBurstRate] = useState<number>(LIMITS.burstPerSec.default);
   const [presetId, setPresetId] = useState<Preset['id'] | null>('steady');
 
   const update = (patch: Partial<QueueInput>): void => {
