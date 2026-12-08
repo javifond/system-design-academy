@@ -26,6 +26,13 @@ const LessonProgressSchema = z.object({
     .optional(),
 });
 
+/** Saved work on one L25 code exercise. */
+const LldProgressSchema = z.object({
+  draft: z.string().optional(),
+  selfScore: z.array(z.string()).optional(),
+  updatedAt: z.string().optional(),
+});
+
 const SettingsSchema = z.object({
   skipLock: z.boolean(),
   theme: z.enum(['system', 'light', 'dark']),
@@ -55,11 +62,14 @@ export const AppStateSchema = z.object({
     manualChecked: z.array(z.string()),
   }),
   settings: SettingsSchema,
+  /** Code exercise drafts by exercise id. Added after version 1 shipped, so older saves default to {}. */
+  lld: z.record(z.string(), LldProgressSchema).default({}),
 });
 
 export type Answers = z.infer<typeof AnswersSchema>;
 export type SubmittedAnswers = z.infer<typeof SubmittedAnswersSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
+export type LldProgress = z.infer<typeof LldProgressSchema>;
 export type AppState = z.infer<typeof AppStateSchema>;
 
 export class ImportError extends Error {
@@ -74,6 +84,7 @@ export function defaultState(): AppState {
     mocks: [],
     plan: { manualChecked: [] },
     settings: { skipLock: false, theme: 'system' },
+    lld: {},
   };
 }
 
