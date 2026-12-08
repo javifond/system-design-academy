@@ -17,6 +17,12 @@ describe('glossary', () => {
     }
   });
 
+  test('acronyms shared by Weeks 5 and 6 are defined once, before the weeks are built in parallel', () => {
+    for (const token of ['RAM', 'VM', 'FIFO', 'LRU', 'RTO', 'RPO', 'SPOF', 'DLQ']) {
+      expect(index.lookup(token), token).toBeDefined();
+    }
+  });
+
   test('no tooltip or definition uses an acronym without its own entry', () => {
     // Definitions are rendered as Markdown (in glossary flashcards), where inline code is not scanned.
     const withoutCode = (text: string): string => text.replace(/`[^`]*`/g, '');

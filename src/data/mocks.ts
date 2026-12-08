@@ -1,5 +1,7 @@
 import { MOCKS_WEEK_3 } from './mocks-week-3';
 import { MOCKS_WEEK_4 } from './mocks-week-4';
+import { MOCKS_WEEK_5 } from './mocks-week-5';
+import { MOCKS_WEEK_6 } from './mocks-week-6';
 import { MockSchema, type Mock } from './schemas';
 
 const HLD_PHASES = [
@@ -230,4 +232,4 @@ export const MOCKS: readonly Mock[] = MockSchema.array()
   .refine((mocks) => new Set(mocks.map((m) => m.id)).size === mocks.length, {
     error: 'Mock ids must be unique',
   })
-  .parse([...DRAFT, ...MOCKS_WEEK_3, ...MOCKS_WEEK_4]);
+  .parse([...DRAFT, ...MOCKS_WEEK_3, ...MOCKS_WEEK_4, ...MOCKS_WEEK_5, ...MOCKS_WEEK_6]);

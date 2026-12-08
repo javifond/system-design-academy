@@ -1,5 +1,7 @@
 import { GLOSSARY_WEEK_3 } from './glossary-week-3';
 import { GLOSSARY_WEEK_4 } from './glossary-week-4';
+import { GLOSSARY_WEEK_5 } from './glossary-week-5';
+import { GLOSSARY_WEEK_6 } from './glossary-week-6';
 import { GlossaryEntrySchema, type GlossaryEntry } from './schemas';
 
 export type GlossaryDraft = Omit<GlossaryEntry, 'aliases' | 'seeAlso'> &
@@ -615,6 +617,80 @@ const DRAFT: Draft[] = [
     lesson: 'choosing-a-database',
   },
   {
+    id: 'ram',
+    term: 'RAM',
+    expansion: 'Random-access memory',
+    short:
+      'A machine’s main working memory: fast, limited in size, and lost when the machine stops.',
+    definition:
+      'The memory a process works in. Far faster than disk or network, but bounded by the machine’s size and emptied on restart, which is why a cache held in memory needs a source of truth elsewhere, and why a bigger machine eventually stops being an option.',
+    lesson: 'scaling-load-balancers',
+  },
+  {
+    id: 'vm',
+    term: 'VM',
+    expansion: 'Virtual machine',
+    short:
+      'A software-defined computer on shared physical hardware, with its own operating system.',
+    definition:
+      'A hypervisor divides one physical server into several isolated machines, each running its own operating system. Cloud instances are virtual machines: moving to a bigger instance type is vertical scaling; adding more instances is horizontal scaling.',
+    lesson: 'scaling-load-balancers',
+  },
+  {
+    id: 'fifo',
+    term: 'FIFO',
+    expansion: 'First in, first out',
+    short: 'Items leave in the order they arrived: the oldest goes first.',
+    definition:
+      'An ordering rule. As a cache eviction policy, it evicts the entry inserted longest ago, however often it is read. For a queue, it means messages are delivered in the order they were sent.',
+    lesson: 'caching-strategies-eviction',
+  },
+  {
+    id: 'lru',
+    term: 'LRU',
+    expansion: 'Least recently used',
+    short: 'An eviction policy that removes the entry that has gone unread for the longest time.',
+    definition:
+      'When a cache is full, evict the entry whose last access is the oldest. It keeps whatever was used recently, so it follows changes in what is popular, at the cost of tracking the order of every access.',
+    lesson: 'caching-strategies-eviction',
+  },
+  {
+    id: 'rto',
+    term: 'RTO',
+    expansion: 'Recovery time objective',
+    short: 'How long a service may stay down after a disaster before the outage is unacceptable.',
+    definition:
+      'The business’s target for restoring service after a disruption. Together with the recovery point objective it decides which disaster-recovery strategy fits: a short RTO needs standby capacity that is already running.',
+    lesson: 'availability-patterns',
+  },
+  {
+    id: 'rpo',
+    term: 'RPO',
+    expansion: 'Recovery point objective',
+    short: 'How much recent data you can afford to lose after a disaster, measured as time.',
+    definition:
+      'The longest acceptable gap between the last recoverable copy of the data and the disruption. Periodic backups or asynchronous replication set a floor on it; an RPO of zero needs synchronous replication.',
+    lesson: 'availability-patterns',
+  },
+  {
+    id: 'spof',
+    term: 'SPOF',
+    expansion: 'Single point of failure',
+    short: 'One component whose failure takes the whole service down.',
+    definition:
+      'A part of a system with no redundancy: a lone database, a single load balancer, one region, or a shared dependency every request needs. Removing one means adding redundancy and a tested way to fail over.',
+    lesson: 'availability-patterns',
+  },
+  {
+    id: 'dlq',
+    term: 'DLQ',
+    expansion: 'Dead-letter queue',
+    short: 'Where messages go after failing too many times, so they stop blocking the rest.',
+    definition:
+      'A separate queue that receives messages a consumer could not process after a set number of attempts. It stops a poison message from being retried forever and gives people a place to inspect and replay failures.',
+    lesson: 'event-driven-queues',
+  },
+  {
     id: 'acid',
     term: 'ACID',
     expansion: 'Atomicity, consistency, isolation, durability',
@@ -679,6 +755,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = GlossaryEntrySchema.array().pa
   ...DRAFT,
   ...GLOSSARY_WEEK_3,
   ...GLOSSARY_WEEK_4,
+  ...GLOSSARY_WEEK_5,
+  ...GLOSSARY_WEEK_6,
 ]);
 
 export function glossaryEntry(id: string): GlossaryEntry | undefined {

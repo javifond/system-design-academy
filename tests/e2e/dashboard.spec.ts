@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { LESSONS } from '../../src/data/curriculum';
 import { FIRST_UNWRITTEN, WRITTEN_SLUGS } from './written';
 
 const L1 = 'client-server-request-lifecycle';
@@ -58,6 +59,7 @@ test('after lesson 1, Continue goes to lesson 2', async ({ page }) => {
 test('when the next lesson is not written yet, Continue is disabled and says so', async ({
   page,
 }) => {
+  test.skip(FIRST_UNWRITTEN === undefined, 'every lesson is written');
   await seed(page, submittedWritten);
   await expect(progress(page)).toContainText(`${String(WRITTEN_SLUGS.length)}/26`);
   await expect(page.getByRole('button', { name: /^Continue/ })).toBeDisabled();
@@ -76,12 +78,28 @@ test('the milestone map shows each lesson state', async ({ page }) => {
     'data-state',
     'locked',
   );
+  await map.locator(`[data-map-lesson="${L1}"]`).focus();
+  await expect(page.getByRole('tooltip')).toContainText('Narrate a request');
+});
+
+test('the milestone map marks the first unwritten lesson', async ({ page }) => {
+  test.skip(FIRST_UNWRITTEN === undefined, 'every lesson is written');
+  await seed(page, submittedL1);
+  const map = page.getByRole('region', { name: 'Your route' });
   await expect(map.locator(`[data-map-lesson="${String(FIRST_UNWRITTEN?.slug)}"]`)).toHaveAttribute(
     'data-state',
     'unwritten',
   );
-  await map.locator(`[data-map-lesson="${L1}"]`).focus();
-  await expect(page.getByRole('tooltip')).toContainText('Narrate a request');
+});
+
+test('with every lesson submitted, the dashboard says the course is finished', async ({ page }) => {
+  await seed(page, {
+    ...submittedL1,
+    lessons: Object.fromEntries(LESSONS.map((lesson) => [lesson.slug, submittedL1.lessons[L1]])),
+  });
+  await expect(progress(page)).toContainText('26/26');
+  await expect(page.getByText('You have finished all 26 lessons.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
 });
 
 test('Skip lock opens lesson 2 in the sidebar', async ({ page }) => {
