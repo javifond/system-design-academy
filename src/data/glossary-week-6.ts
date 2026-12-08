@@ -12,6 +12,54 @@ export const GLOSSARY_WEEK_6: GlossaryDraft[] = [
     lesson: 'event-driven-queues',
   },
   {
+    id: 'sqs',
+    term: 'SQS',
+    expansion: 'Amazon Simple Queue Service',
+    short:
+      'Amazon’s managed message queue: standard queues (at least once, best-effort order) and FIFO queues (ordered per group).',
+    definition:
+      'A managed queue on AWS. Standard queues deliver at least once and may reorder; FIFO queues keep order within a message group. A received message is hidden for a visibility timeout (30 seconds by default) and reappears if the consumer does not delete it in time.',
+    lesson: 'event-driven-queues',
+  },
+  {
+    id: 'consumer-group',
+    term: 'Consumer group',
+    short:
+      'Kafka consumers that share a topic’s partitions, each partition read by exactly one member at a time.',
+    definition:
+      'A set of Kafka consumers that divide a topic’s partitions between them so each message is processed by one member. Each partition goes to exactly one consumer in the group, so consumers beyond the partition count sit idle; a different group reads the same topic independently, with its own offsets.',
+    lesson: 'event-driven-queues',
+    aliases: ['consumer groups'],
+  },
+  {
+    id: 'consumer-lag',
+    term: 'Consumer lag',
+    short: 'How far a consumer is behind the newest message, in messages or seconds.',
+    definition:
+      'The gap between the newest message in a partition or queue and the last one a consumer has processed. It grows by the difference whenever producers outpace consumers and shrinks only as fast as spare consumer capacity allows.',
+    lesson: 'event-driven-queues',
+    aliases: ['lag'],
+  },
+  {
+    id: 'transactional-outbox',
+    term: 'Transactional outbox',
+    short:
+      'Writing an event to an outbox table in the same transaction as the data change, then publishing it separately.',
+    definition:
+      'A way to publish events reliably: the service writes its data change and an outbox row describing the event in one local database transaction, and a relay (polling, or change data capture) publishes the outbox rows to the broker. A crash can no longer save the change without the event or the reverse; consumers still de-duplicate, because the relay may publish twice.',
+    lesson: 'event-driven-queues',
+    aliases: ['outbox', 'outbox pattern'],
+  },
+  {
+    id: 'littles-law',
+    term: 'Little’s law',
+    short:
+      'In a steady state, items in a system = arrival rate × average time each spends there (L = λW).',
+    definition:
+      'Proved by John Little in 1961: for a stable system, the average number of items inside equals the arrival rate times the average time each item spends inside. Rearranged, a queue holding 20,000 messages and draining 1,000 a second makes a new message wait about 20 seconds.',
+    lesson: 'event-driven-queues',
+  },
+  {
     id: 'dom',
     term: 'DOM',
     expansion: 'Document Object Model',

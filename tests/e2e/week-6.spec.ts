@@ -23,6 +23,119 @@ const noPageScroll = async (page: Page): Promise<void> => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 };
 
+const L24 = '/lessons/event-driven-queues';
+
+async function queueWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
+  await seed(page, unlocked(theme), L24);
+  const widget = page.locator('figure.qb');
+  await widget.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
+  return widget;
+}
+
+const stat = (widget: Locator, name: string): Locator => widget.locator(`dd[data-stat="${name}"]`);
+
+test('queue widget: presets and sliders by keyboard, with every result announced', async ({
+  page,
+}) => {
+  const widget = await queueWidget(page);
+  const status = widget.locator('p[role="status"]');
+  await expect(stat(widget, 'peak')).toHaveText('none: the group keeps up');
+  await expect(status).toContainText('Consumers working: 4 of 4');
+
+  await widget.getByRole('radio', { name: 'Steady' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(widget.getByRole('radio', { name: 'Burst' })).toBeChecked();
+  await expect(stat(widget, 'peak')).toHaveText('20,000 messages at 30 s');
+  await expect(stat(widget, 'drain')).toHaveText('100 s after the peak');
+  await expect(stat(widget, 'wait')).toHaveText('about 20 s');
+  await expect(status).toContainText('Peak lag: 20,000 messages at 30 s');
+
+  await page.keyboard.press('ArrowRight');
+  await expect(widget.getByRole('radio', { name: 'More consumers than partitions' })).toBeChecked();
+  await expect(stat(widget, 'working')).toHaveText('4 of 6, 2 idle');
+  await expect(stat(widget, 'drain')).toContainText('cannot catch up');
+  await expect(widget.locator('.qb-consumer[data-state="idle"]')).toHaveCount(2);
+
+  // One more consumer changes nothing but the idle count.
+  const peakBefore = await stat(widget, 'peak').textContent();
+  await widget.getByRole('slider', { name: 'Consumers in the group' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(stat(widget, 'working')).toHaveText('4 of 7, 3 idle');
+  await expect(status).toContainText('4 of 7, 3 idle');
+  await expect(stat(widget, 'peak')).toHaveText(peakBefore ?? '');
+
+  // More partitions let all seven work, and the group keeps up.
+  await widget.getByRole('slider', { name: 'Partitions' }).focus();
+  await page.keyboard.press('End');
+  await expect(stat(widget, 'working')).toHaveText('7 of 7');
+  await expect(stat(widget, 'peak')).toHaveText('none: the group keeps up');
+
+  await widget.getByRole('slider', { name: 'Consumers in the group' }).focus();
+  await page.keyboard.press('Home');
+  await expect(stat(widget, 'wait')).toHaveText('unbounded: nothing reads the topic');
+  await expect(widget).toContainText('No consumers: nothing reads the topic.');
+  await expect(widget).not.toContainText(/NaN|Infinity/);
+});
+
+test('queue widget: the burst rate slider is disabled with the burst off, and focus stays on the toggle', async ({
+  page,
+}) => {
+  const widget = await queueWidget(page);
+  const toggle = widget.getByRole('checkbox', { name: /A burst/ });
+  const rate = widget.getByRole('slider', { name: 'Burst rate' });
+  await expect(rate).toBeDisabled();
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(rate).toBeEnabled();
+  await expect(stat(widget, 'peak')).toHaveText('20,000 messages at 30 s');
+  await page.keyboard.press('Space');
+  await expect(rate).toBeDisabled();
+  await expect(toggle).toBeFocused();
+  await expect(stat(widget, 'peak')).toHaveText('none: the group keeps up');
+});
+
+test.describe('queue widget at 375 px with reduced motion', () => {
+  test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`fits mid-interaction, ${theme}`, async ({ page }) => {
+      const widget = await queueWidget(page, theme);
+      await widget.getByRole('radio', { name: 'More consumers than partitions' }).check();
+      await widget.getByRole('slider', { name: 'Consumers in the group' }).focus();
+      await page.keyboard.press('End');
+      await expect(stat(widget, 'working')).toHaveText('4 of 12, 8 idle');
+      await noPageScroll(page);
+      const box = await widget.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+    });
+  }
+});
+
+test('the cheatsheet lists the four Week 6 lessons', async ({ page }) => {
+  await page.goto('/cheatsheet');
+  const main = page.locator('main');
+  for (const title of [
+    'Monolith vs microservices',
+    'Event-driven architecture and queues (Kafka, RabbitMQ)',
+    'Structural design patterns, with TypeScript LLD exercises',
+    'Case studies: ride location updates, payment idempotency, region failover',
+  ]) {
+    await expect(main.getByRole('link', { name: title, exact: true })).toBeVisible();
+  }
+});
+
+test('the mock interview page lists both Week 6 prompts', async ({ page }) => {
+  await page.goto('/mock');
+  await expect(page.locator('[data-mock="notification-service"]')).toContainText(
+    'A notification service (push, email, SMS)',
+  );
+  await expect(page.locator('[data-mock="event-bus"]')).toContainText(
+    'A typed in-process event bus in TypeScript',
+  );
+  await expect(page.locator('[data-mock="event-bus"]')).toContainText('Best after Week 6');
+});
+
 test('code exercise: the draft survives a reload, the solution opens, the rubric scores, Copy for review', async ({
   context,
   page,
