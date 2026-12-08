@@ -30,4 +30,24 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
       'A failure after a network partition or a mistaken failover, when an old leader keeps accepting writes while a new one has been promoted. The copies then diverge. Prevented by fencing: cutting the old leader off, or rejecting writes from an outdated leadership term.',
     lesson: 'replication-sync-async',
   },
+  // ---- Lesson 15: sharding and partitioning ----
+  {
+    id: 'shard-key',
+    term: 'Shard key',
+    aliases: ['shard keys', 'distribution column'],
+    short: 'The column or columns whose value decides which shard a row lives on.',
+    definition:
+      'The input to a sharded system’s placement rule (by range, by hash or through a lookup directory). A good one has many distinct values, is used evenly, appears in the hot queries and, for range sharding, does not grow monotonically. Changing it later means moving most of the data.',
+    lesson: 'sharding-partitioning',
+    seeAlso: ['scatter-gather'],
+  },
+  {
+    id: 'scatter-gather',
+    term: 'Scatter-gather',
+    short: 'A query sent to every shard, with the answers merged; as slow as the slowest shard.',
+    definition:
+      'How a sharded system answers a query that does not carry the shard key: send it to all shards in parallel and merge the results. Its latency follows the slowest shard and its cost grows with the shard count, so hot queries should carry the key.',
+    lesson: 'sharding-partitioning',
+    seeAlso: ['shard-key'],
+  },
 ];
