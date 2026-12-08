@@ -7,7 +7,7 @@ cheatsheet:
     - 'CAP, as proved by Gilbert and Lynch: when the network can lose messages, no system can make every read linearizable and also answer every request at every non-failing node. Partitions are not optional, so the choice is consistency or availability while one lasts.'
     - 'Brewer (2012): “2 of 3” was always misleading. Partitions are rare; plan a partition mode (detect, limit risky operations, recover and compensate), and make the choice per operation, not per system.'
     - 'PACELC (Abadi, 2012): if Partitioned, Availability or Consistency; Else, Latency or Consistency. The latency cost of keeping replicas consistent is paid on every request, not only in a crisis.'
-    - 'Labels like `CP`, `AP` and `PA/EL` describe default settings at a point in time, not products. Spanner is technically `CP` but “yes in effect” highly available, because partitions are rare on its network.'
+    - 'Labels like `CP`, `AP` and `PA/EL` describe default settings at a point in time, not products. Spanner is technically `CP`; asked whether it is `CA`, Brewer answers “yes” in effect, because partitions are rare on its network.'
   sayAloud: 'During a partition I decide per operation: taking money or the last seat must refuse rather than diverge; carts and likes keep working and reconcile later. And in normal running I state the latency I pay for consistency, because that cost is there every day, not just during a partition.'
 numbers:
   - label: Spanner availability, per Brewer (2017)

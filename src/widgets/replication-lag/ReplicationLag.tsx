@@ -95,30 +95,39 @@ function Lane({
           {serves ? ', serves the read' : ''}
         </span>
       </p>
-      <svg viewBox={`-10 0 ${String(VIEW_WIDTH + 20)} ${String(LANE_HEIGHT)}`} preserveAspectRatio="none" aria-hidden="true">
-        <line x1={0} x2={VIEW_WIDTH} y1={MID} y2={MID} stroke="var(--border)" strokeWidth={2} />
-        {arrives && (
-          <line x1={x(at)} x2={VIEW_WIDTH} y1={MID} y2={MID} stroke="var(--accent)" strokeOpacity={0.35} strokeWidth={8} />
-        )}
-        {down && <rect x={x(crash)} y={0} width={VIEW_WIDTH - x(crash)} height={LANE_HEIGHT} fill="var(--danger)" fillOpacity={0.12} />}
-        {node === 'leader' && result.acknowledged && (
-          <rect x={x(result.ackMs) - 3} y={2} width={6} height={LANE_HEIGHT - 4} fill="var(--success)" />
-        )}
-        {arrives ? (
-          <circle cx={x(at)} cy={MID} r={7} fill="var(--accent)" />
-        ) : (
-          <circle cx={x(at)} cy={MID} r={6} fill="var(--surface)" stroke="var(--muted)" strokeWidth={2} strokeDasharray="3 3" />
-        )}
-        <line
-          x1={x(input.readAtMs)}
-          x2={x(input.readAtMs)}
-          y1={0}
-          y2={LANE_HEIGHT}
-          stroke={serves ? 'var(--line-4)' : 'var(--muted)'}
-          strokeWidth={serves ? 4 : 1.5}
-          strokeDasharray={serves ? undefined : '4 4'}
-        />
-      </svg>
+      <div className="rl-strip" aria-hidden="true">
+        <svg viewBox={`0 0 ${String(VIEW_WIDTH)} ${String(LANE_HEIGHT)}`} preserveAspectRatio="none">
+          <line x1={0} x2={VIEW_WIDTH} y1={MID} y2={MID} stroke="var(--border)" strokeWidth={2} />
+          {arrives && (
+            <line
+              x1={x(at)}
+              x2={down ? x(crash) : VIEW_WIDTH}
+              y1={MID}
+              y2={MID}
+              stroke="var(--accent)"
+              strokeOpacity={0.35}
+              strokeWidth={8}
+            />
+          )}
+          {down && (
+            <rect x={x(crash)} y={0} width={VIEW_WIDTH - x(crash)} height={LANE_HEIGHT} fill="var(--danger)" fillOpacity={0.12} />
+          )}
+          {node === 'leader' && result.acknowledged && (
+            <rect x={x(result.ackMs) - 3} y={2} width={6} height={LANE_HEIGHT - 4} fill="var(--success)" />
+          )}
+          <line
+            x1={x(input.readAtMs)}
+            x2={x(input.readAtMs)}
+            y1={0}
+            y2={LANE_HEIGHT}
+            stroke={serves ? 'var(--line-4)' : 'var(--muted)'}
+            strokeWidth={serves ? 4 : 1.5}
+            strokeDasharray={serves ? undefined : '4 4'}
+          />
+        </svg>
+        {/* Dots are HTML so they stay round however wide the strip is. */}
+        <span className="rl-dot" data-kind={arrives ? 'has' : 'missing'} style={{ left: `${String((x(at) / VIEW_WIDTH) * 100)}%` }} />
+      </div>
     </li>
   );
 }

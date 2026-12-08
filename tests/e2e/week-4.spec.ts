@@ -1,0 +1,148 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { seed, submittedState } from './helpers';
+
+const L14 = '/lessons/replication-sync-async';
+const L16 = '/lessons/consistent-hashing';
+
+// Lessons 14–18 sit behind Lesson 13, which this worktree does not have yet, so skip the lock.
+const unlocked = (theme: 'system' | 'light' | 'dark' = 'system') =>
+  submittedState([], { settings: { skipLock: true, theme } });
+
+async function hydrated(page: Page, widget: Locator): Promise<void> {
+  await widget.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
+}
+
+async function replicationWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
+  await seed(page, unlocked(theme), L14);
+  const widget = page.locator('figure.rl');
+  await hydrated(page, widget);
+  return widget;
+}
+
+async function ringWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
+  await seed(page, unlocked(theme), L16);
+  const widget = page.locator('figure.hr');
+  await hydrated(page, widget);
+  return widget;
+}
+
+const stat = (widget: Locator, name: string): Locator => widget.locator(`dd[data-stat="${name}"]`);
+
+test('replication widget: stale read, read-your-writes and failover, all by keyboard', async ({ page }) => {
+  const widget = await replicationWidget(page);
+  await expect(stat(widget, 'read')).toHaveText('the new value');
+
+  await widget.getByRole('radio', { name: 'Healthy' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(widget.getByRole('radio', { name: 'Lagging follower' })).toBeChecked();
+  await expect(stat(widget, 'served')).toHaveText('Follower 2');
+  await expect(stat(widget, 'read')).toHaveText('the old value (stale)');
+
+  await widget.getByRole('checkbox', { name: /Read-your-writes/ }).focus();
+  await page.keyboard.press('Space');
+  await expect(stat(widget, 'served')).toHaveText('Leader');
+  await expect(stat(widget, 'read')).toHaveText('the new value');
+
+  await widget.getByRole('slider', { name: 'Read at' }).focus();
+  await page.keyboard.press('End');
+  await expect(stat(widget, 'served')).toHaveText('Follower 2');
+  await expect(stat(widget, 'read')).toHaveText('the new value');
+
+  await widget.getByRole('radio', { name: 'Lagging follower' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(widget.getByRole('radio', { name: 'Failover' })).toBeChecked();
+  await expect(stat(widget, 'ack')).toHaveText('at 50 ms');
+  await expect(stat(widget, 'failover')).toHaveText('Follower 1 promoted. An acknowledged write is lost.');
+
+  await widget.getByRole('radio', { name: /^Sync/ }).focus();
+  await page.keyboard.press('Space');
+  await expect(stat(widget, 'ack')).toContainText('never');
+  await expect(stat(widget, 'failover')).toHaveText('Follower 1 promoted. No acknowledged write is lost.');
+  await expect(widget).not.toContainText(/NaN|Infinity/);
+});
+
+test('hash ring: adding, removing and re-adding nodes and switching virtual nodes, by keyboard', async ({ page }) => {
+  const widget = await ringWidget(page);
+  await expect(stat(widget, 'moved-ring')).toHaveText('–');
+
+  await widget.getByRole('button', { name: 'Add a node' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(stat(widget, 'change')).toHaveText('added node-E');
+  const addedRing = (await stat(widget, 'moved-ring').textContent()) ?? '';
+  const addedMod = (await stat(widget, 'moved-mod').textContent()) ?? '';
+  const count = (text: string): number => Number(/^([\d,]+) of 1,000/.exec(text)?.[1]?.replace(',', '') ?? Number.NaN);
+  expect(count(addedRing)).toBeGreaterThan(0);
+  expect(count(addedRing)).toBeLessThan(count(addedMod));
+  expect(count(addedMod)).toBeGreaterThan(500);
+
+  await widget.getByRole('button', { name: 'Remove node-E' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(stat(widget, 'change')).toHaveText('removed node-E');
+  // Removing the node moves back exactly the keys it took.
+  await expect(stat(widget, 'moved-ring')).toHaveText(addedRing);
+
+  await widget.getByRole('radio', { name: /^16 virtual nodes/ }).focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(widget.getByRole('radio', { name: '1 point' })).toBeChecked();
+  await expect(stat(widget, 'change')).toHaveText('virtual nodes 16 → 1');
+  await expect(stat(widget, 'moved-mod')).toHaveText('0 of 1,000 (0%)');
+  await expect(stat(widget, 'busiest')).toContainText('× the mean of 250');
+  await expect(widget).not.toContainText(/NaN|Infinity/);
+});
+
+test.describe('at 375 px with reduced motion', () => {
+  test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
+
+  const noPageScroll = async (page: Page): Promise<void> => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  };
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`replication widget mid-interaction fits, ${theme}`, async ({ page }) => {
+      const widget = await replicationWidget(page, theme);
+      await widget.getByRole('radio', { name: 'Failover' }).check();
+      await widget.getByRole('checkbox', { name: /Read-your-writes/ }).check();
+      await widget.getByRole('slider', { name: 'Follower 2 lag' }).focus();
+      await page.keyboard.press('End');
+      await expect(stat(widget, 'failover')).toContainText('promoted');
+      await noPageScroll(page);
+      const box = await widget.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+    });
+
+    test(`hash ring mid-interaction fits and does not animate key moves, ${theme}`, async ({ page }) => {
+      const widget = await ringWidget(page, theme);
+      await widget.getByRole('button', { name: 'Add a node' }).click();
+      await widget.getByRole('button', { name: 'Remove node-B' }).click();
+      await expect(stat(widget, 'change')).toHaveText('removed node-B');
+      await noPageScroll(page);
+      const box = await widget.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+      const durations = await widget
+        .locator('circle.hr-key')
+        .first()
+        .evaluate((el) => getComputedStyle(el).transitionDuration);
+      expect(Math.max(...durations.split(',').map((d) => Number.parseFloat(d)))).toBeLessThan(0.001);
+    });
+  }
+});
+
+test('the cheatsheet lists the five Week 4 lessons', async ({ page }) => {
+  await page.goto('/cheatsheet');
+  const main = page.locator('main');
+  for (const title of [
+    'Replication, sync vs async',
+    'Sharding and partitioning',
+    'Consistent hashing',
+    'Consistency patterns',
+    'CAP and PACELC',
+  ]) {
+    await expect(main.getByRole('link', { name: title, exact: true })).toBeVisible();
+  }
+});
+
+test('the mock interview page lists the key-value store prompt', async ({ page }) => {
+  await page.goto('/mock');
+  await expect(page.locator('[data-mock="key-value-store"]')).toContainText('A distributed key-value store');
+});
