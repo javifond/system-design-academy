@@ -56,7 +56,7 @@ export default [
     id: 'l16-rendezvous',
     lesson,
     front: 'Rendezvous (highest random weight) hashing?',
-    back: 'Score every server with a hash of key and server name, pick the highest. Only a leaving server’s keys move; no ring, but a lookup costs one hash per server.',
+    back: 'An alternative to the ring (Thaler and Ravishankar, 1998): each object name maps to one server in the cluster, the same one every time, with no ring to maintain. How it scores servers is marked ⚠ verify in the lesson.',
     kind: 'concept',
   },
   {

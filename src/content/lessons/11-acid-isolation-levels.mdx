@@ -129,7 +129,7 @@ The point to take away: “one task at a time” is easy to promise and expensiv
 Theo Härder and Andreas Reuter named the four properties of a transaction, and the acronym <Term id="acid">ACID</Term>, in 1983 <Cite id="haerder-reuter-1983" />:
 
 - **Atomicity:** all of the transaction happens, or none of it, and you know which.
-- **Consistency:** a committed transaction leaves the data in a legal state, by the rules of the application and its constraints. This is not the “consistency” of CAP in Lesson 18, which is about replicas agreeing.
+- **Consistency:** a committed transaction leaves the data in a legal state, by the rules of the application and its constraints. This is not the “consistency” of CAP in Lesson 18, which means linearizability: every read sees the latest completed write, as if there were one copy.
 - **Isolation:** transactions running at the same time do not see each other’s work in progress.
 - **Durability:** once committed, the result survives a crash. Databases usually get this from a write-ahead log, Lesson 13.
 
@@ -199,7 +199,7 @@ Pick an engine, a level and an anomaly, and step through the two transactions. E
 
 <IsolationSimulator client:visible />
 
-Things to notice. Start on the default, PostgreSQL-style read committed with **Lost update**: the second update waits politely, then writes 11 over 11. Switch the level to **Repeatable read** and the same script ends with the second transaction rolled back with `40001`: correct, but only if your code retries. Try **Write skew** at repeatable read, then at serializable: snapshot isolation alone lets both doctors leave. Then switch to the lock-based engine: the same anomalies are prevented by waiting, and at repeatable read and above, two transactions that hold read locks on rows the other wants to write end in a deadlock.
+Things to notice. Start on the default, PostgreSQL-style read committed with **Lost update**: the second update waits politely, then writes 11 over 11. Switch the level to **Repeatable read** and the same script ends with the second transaction rolled back with `40001`: correct, but only if your code retries. Try **Write skew** at repeatable read, then at serializable: snapshot isolation alone lets both doctors leave. Then switch to the lock-based engine: read committed stops a dirty read by making the reader wait, but lost update and write skew still happen there; at repeatable read and above, two transactions that hold read locks on rows the other wants to write end in a deadlock, and one is rolled back.
 
 ### Fixing lost updates
 
@@ -231,7 +231,7 @@ The rule spans rows, so row-level fixes for lost updates miss it. Your options:
 
 - **Serializable, with retries.** PostgreSQL’s SSI detects this pattern and rolls one back <Cite id="pg-isolation" />. The retry sees one doctor and refuses.
 - **Lock the rows you read.** `SELECT … FROM doctors WHERE on_call FOR UPDATE` makes the second transaction wait for the first. PostgreSQL’s docs warn that at repeatable read, business rules “are not likely to work correctly without careful use of explicit locks to block conflicting transactions” <Cite id="pg-isolation" />.
-- **Turn the rule into a constraint or a single row.** A unique constraint, a check constraint, or one row that every transaction must update (an on-call roster per shift) makes the conflict a write–write conflict that every level catches.
+- **Turn the rule into a constraint or a single row.** A unique constraint or a check constraint makes the database enforce the rule at every level. A single row works too (an on-call roster per shift), but only if every transaction updates it before it checks, or keeps the count on that row and puts the check in the `UPDATE`’s `WHERE` (`SET on_call = on_call - 1 WHERE shift_id = $1 AND on_call > 1`). Then the second transaction waits for the first, and either re-checks against its result (read committed) or is rolled back with `40001` (repeatable read and above). Only locking the row with `SELECT ... FOR UPDATE` is enough at read committed but not at repeatable read: PostgreSQL rolls the waiting transaction back only if the first one “actually updated or deleted the row, not just locked it” <Cite id="pg-isolation" />, so the check still reads the old snapshot.
 
 ### Retrying safely
 

@@ -80,7 +80,7 @@
   .rl-stats dd {
     font-weight: 600;
   }
-  .rl-stats dd[data-sees='old'] {
+  .rl-stats dd[data-verdict='stale'] {
     color: var(--danger);
   }
   .rl-legend {

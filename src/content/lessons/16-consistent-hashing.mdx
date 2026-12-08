@@ -105,14 +105,14 @@ import HashRing from '../../widgets/hash-ring/HashRing';
 
 Think of a school sorting pupils into classes.
 
-| At school                                                                                               | In the system                     | What it teaches you                                                                     |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
-| Pupils go to class “register number mod 4”. A fifth class opens and the rule becomes “mod 5”           | `hash mod N`                      | Almost every pupil changes class, though only a fifth needed to                         |
-| Teachers stand at random spots round a circular playground; each pupil goes to the next teacher clockwise | The hash ring                    | A new teacher takes pupils only from the teacher just clockwise of them                 |
-| Each teacher sends deputies to stand at 16 spots round the circle                                       | Virtual nodes                     | Classes come out much the same size, and a teacher who leaves is replaced by many colleagues, a few pupils each |
-| A senior teacher sends more deputies than a new one                                                     | Weighting by capacity             | Bigger machines own more of the ring                                                    |
-| A class is full, so the next pupil walks on to the next teacher with room                               | Bounded loads                     | No class grows past a set multiple of the average                                       |
-| One pupil brings a famous visitor and the whole school crowds into that classroom                       | A hot key                         | Fair sorting of pupils is not fair sorting of attention                                 |
+| At school                                                                                                 | In the system         | What it teaches you                                                                                             |
+| --------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Pupils go to class “register number mod 4”. A fifth class opens and the rule becomes “mod 5”              | `hash mod N`          | Almost every pupil changes class, though only a fifth needed to                                                 |
+| Teachers stand at random spots round a circular playground; each pupil goes to the next teacher clockwise | The hash ring         | A new teacher takes pupils only from the teacher just clockwise of them                                         |
+| Each teacher sends deputies to stand at 16 spots round the circle                                         | Virtual nodes         | Classes come out much the same size, and a teacher who leaves is replaced by many colleagues, a few pupils each |
+| A senior teacher sends more deputies than a new one                                                       | Weighting by capacity | Bigger machines own more of the ring                                                                            |
+| A class is full, so the next pupil walks on to the next teacher with room                                 | Bounded loads         | No class grows past a set multiple of the average                                                               |
+| One pupil brings a famous visitor and the whole school crowds into that classroom                         | A hot key             | Fair sorting of pupils is not fair sorting of attention                                                         |
 
 Keep two ideas. The rule for placing keys should only move what it must when the set of servers changes. And even placement of keys is not even load: the busiest key still lands somewhere.
 
@@ -128,7 +128,10 @@ For a database that is a huge migration. For a cache it is worse: every moved ke
 
 ### The hash ring
 
-<Term id="consistent-hashing">Consistent hashing</Term>, introduced by Karger and colleagues in 1997 to relieve hot spots on the web, asks for a mapping that changes minimally when the set of servers changes. Their monotonicity property says it precisely: when servers are added, an item may move from an old server to a new one, but never from one old server to another <Cite id="karger-1997" />.
+<Term id="consistent-hashing">Consistent hashing</Term>, introduced by Karger and colleagues in 1997
+to relieve hot spots on the web, asks for a mapping that changes minimally when the set of servers
+changes. Their monotonicity property says it precisely: when servers are added, an item may move
+from an old server to a new one, but never from one old server to another <Cite id="karger-1997" />.
 
 The usual construction is the ring, as Amazon’s Dynamo paper describes it <Cite id="dynamo-2007" />:
 
@@ -169,14 +172,14 @@ The ring is the best known answer, not the only one.
 
 <Compare title="Hash mod N vs ring vs ring with virtual nodes vs jump hash vs rendezvous">
 
-|                                   | Hash mod N                   | Ring, one point per server          | Ring with virtual nodes                      | Jump hash                                   | Rendezvous                                  |
-| --------------------------------- | ---------------------------- | ----------------------------------- | -------------------------------------------- | ------------------------------------------- | ------------------------------------------- |
-| Keys moved when a server joins    | About N/(N + 1)              | About 1/N, all from one neighbour   | About 1/N, a little from each server         | About 1/N                                   | About 1/N, a little from each server         |
-| Balance                           | Even                         | Uneven: arcs vary in size           | Close to even; better with more points       | Even                                        | Even                                        |
-| Memory per client                 | None                         | One point per server                | Points × servers, sorted                     | None                                        | The server list                             |
-| Lookup cost                       | One hash                     | One hash and a binary search        | One hash and a binary search                 | A few arithmetic steps                      | One hash per server                         |
-| Servers can be                    | Any, but every change hurts  | Added or removed anywhere           | Added or removed anywhere, weighted          | Added or removed only at the end            | Added or removed anywhere, weighted         |
-| Typical use                       | Fixed pools that never change | Small, simple setups              | Cassandra, Dynamo-style stores, cache clients, Envoy’s ring hash | Data storage with numbered shards | Caches and proxies choosing among a few servers |
+|                                | Hash mod N                    | Ring, one point per server        | Ring with virtual nodes                                          | Jump hash                         | Rendezvous <Verify note="The 1998 paper’s body was not read; this column follows from the scoring mechanism described above, also unverified." /> |
+| ------------------------------ | ----------------------------- | --------------------------------- | ---------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keys moved when a server joins | About N/(N + 1)               | About 1/N, all from one neighbour | About 1/N, a little from each server                             | About 1/N                         | About 1/N, a little from each server                                                                                                              |
+| Balance                        | Even                          | Uneven: arcs vary in size         | Close to even; better with more points                           | Even                              | Even                                                                                                                                              |
+| Memory per client              | None                          | One point per server              | Points × servers, sorted                                         | None                              | The server list                                                                                                                                   |
+| Lookup cost                    | One hash                      | One hash and a binary search      | One hash and a binary search                                     | A few arithmetic steps            | One hash per server                                                                                                                               |
+| Servers can be                 | Any, but every change hurts   | Added or removed anywhere         | Added or removed anywhere, weighted                              | Added or removed only at the end  | Added or removed anywhere                                                                                                                         |
+| Typical use                    | Fixed pools that never change | Small, simple setups              | Cassandra, Dynamo-style stores, cache clients, Envoy’s ring hash | Data storage with numbered shards | Caches and proxies choosing among a few servers                                                                                                   |
 
 </Compare>
 

@@ -71,11 +71,11 @@ export default {
       'Design the indexes for a support tool on PostgreSQL 19 with 50 million tickets, 95% of them closed. Agents list open tickets for their team, filtered by status, newest update first, and page through them. Customers list their own tickets by creation date. Every change to a ticket sets `updated_at`, and tickets change often. What do you index, what do you leave out, and what does it cost?',
     modelAnswer: `**Agents’ queue.** A multicolumn index that matches the query: equality columns first, then the sort, then a tiebreaker for paging, as a partial index over open tickets only:
 
-\`CREATE INDEX CONCURRENTLY tickets_team_queue ON tickets (team_id, status, updated_at DESC, id) WHERE status <> 'closed';\`
+\`CREATE INDEX CONCURRENTLY tickets_team_queue ON tickets (team_id, status, updated_at, id) WHERE status <> 'closed';\`
 
 Leaving out the 95% of tickets that are closed keeps the index a small fraction of the table. Page with a keyset cursor on \`(updated_at, id)\`, not \`OFFSET\`, so deep pages cost the same as the first.
 
-**Customers’ list.** \`(customer_id, created_at DESC, id)\`, with the same keyset paging. Add \`INCLUDE\` columns only for the few fields the list shows, and only if \`EXPLAIN\` shows index-only scans actually happening; on a table that changes this often the visibility map may rarely help.
+**Customers’ list.** \`(customer_id, created_at, id)\`, with the same keyset paging. Add \`INCLUDE\` columns only for the few fields the list shows, and only if \`EXPLAIN\` shows index-only scans actually happening; on a table that changes this often the visibility map may rarely help.
 
 **What I leave out.** No single-column index on \`status\` (few distinct values, and the partial index covers the real query) and none on \`updated_at\` alone.
 

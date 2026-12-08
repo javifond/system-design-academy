@@ -81,7 +81,8 @@ function Lane({
   const down = node === 'leader' && crash !== null;
   const promoted = result.failover?.promoted === node;
   let note: string;
-  if (node === 'leader') note = down ? `crashes at ${formatMs(crash)}` : `commits at ${formatMs(at)}`;
+  if (node === 'leader')
+    note = down ? `crashes at ${formatMs(crash)}` : `commits at ${formatMs(at)}`;
   else if (!arrives) note = 'never gets the change';
   else note = `applies at ${formatMs(at)}`;
 
@@ -96,7 +97,10 @@ function Lane({
         </span>
       </p>
       <div className="rl-strip" aria-hidden="true">
-        <svg viewBox={`0 0 ${String(VIEW_WIDTH)} ${String(LANE_HEIGHT)}`} preserveAspectRatio="none">
+        <svg
+          viewBox={`0 0 ${String(VIEW_WIDTH)} ${String(LANE_HEIGHT)}`}
+          preserveAspectRatio="none"
+        >
           <line x1={0} x2={VIEW_WIDTH} y1={MID} y2={MID} stroke="var(--border)" strokeWidth={2} />
           {arrives && (
             <line
@@ -110,10 +114,23 @@ function Lane({
             />
           )}
           {down && (
-            <rect x={x(crash)} y={0} width={VIEW_WIDTH - x(crash)} height={LANE_HEIGHT} fill="var(--danger)" fillOpacity={0.12} />
+            <rect
+              x={x(crash)}
+              y={0}
+              width={VIEW_WIDTH - x(crash)}
+              height={LANE_HEIGHT}
+              fill="var(--danger)"
+              fillOpacity={0.12}
+            />
           )}
           {node === 'leader' && result.acknowledged && (
-            <rect x={x(result.ackMs) - 3} y={2} width={6} height={LANE_HEIGHT - 4} fill="var(--success)" />
+            <rect
+              x={x(result.ackMs) - 3}
+              y={2}
+              width={6}
+              height={LANE_HEIGHT - 4}
+              fill="var(--success)"
+            />
           )}
           <line
             x1={x(input.readAtMs)}
@@ -126,7 +143,11 @@ function Lane({
           />
         </svg>
         {/* Dots are HTML so they stay round however wide the strip is. */}
-        <span className="rl-dot" data-kind={arrives ? 'has' : 'missing'} style={{ left: `${String((x(at) / VIEW_WIDTH) * 100)}%` }} />
+        <span
+          className="rl-dot"
+          data-kind={arrives ? 'has' : 'missing'}
+          style={{ left: `${String((x(at) / VIEW_WIDTH) * 100)}%` }}
+        />
       </div>
     </li>
   );
@@ -149,8 +170,14 @@ export default function ReplicationLag() {
   let ackText = `at ${formatMs(result.ackMs)}`;
   if (!result.acknowledged)
     ackText = `never: the leader crashed at ${formatMs(input.leaderCrashAtMs ?? 0)}, before it could acknowledge, so the client sees an error`;
-  const readText =
-    result.read.sees === 'new' ? 'the new value' : 'the old value (stale)';
+  const readTexts: Record<ReplicationResult['readVerdict'], string> = {
+    new: 'the new value',
+    stale: 'the old value (stale)',
+    'not-acknowledged': result.acknowledged
+      ? 'the old value, which is correct: the write was not acknowledged yet'
+      : 'the old value, which is correct: the write never completed',
+  };
+  const readText = readTexts[result.readVerdict];
   let failoverText = 'none';
   if (result.failover) {
     const name = NODE_LABELS[result.failover.promoted];
@@ -316,6 +343,9 @@ export default function ReplicationLag() {
         <span>{formatMs(AXIS_MS)}</span>
       </p>
 
+      <p role="status" className="sr-only">
+        The read saw {readText}. Client acknowledged {ackText}. Failover: {failoverText}
+      </p>
       <dl className="rl-stats">
         <div>
           <dt>Client acknowledged</dt>
@@ -327,7 +357,7 @@ export default function ReplicationLag() {
         </div>
         <div>
           <dt>The read saw</dt>
-          <dd data-stat="read" data-sees={result.read.sees}>
+          <dd data-stat="read" data-sees={result.read.sees} data-verdict={result.readVerdict}>
             {readText}
           </dd>
         </div>

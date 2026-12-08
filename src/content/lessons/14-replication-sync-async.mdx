@@ -184,7 +184,7 @@ The leader can answer the client at different moments, and each moment is a diff
 - `on` (the default): the standby has flushed it to durable storage.
 - `remote_apply`: the standby has also applied it, “so that it has become visible to queries on the standby”. Only this level makes a read on that standby see the write the client was just told about <Cite id="pg-wal-config" />.
 
-The price is availability. If the only synchronous standby stops answering, commits wait: the documentation warns that commits “may never be completed if any one of the synchronous standbys should crash”, and its remedy is to wait for fewer standbys <Cite id="pg-warm-standby" />. A quorum softens this: `ANY 1 (s1, s2)` waits for whichever of two standbys answers first <Cite id="pg-replication-config" />.
+The price is availability. If the only synchronous standby stops answering, commits wait: the documentation warns that commits “may never be completed if any one of the synchronous standbys should crash”, and its remedy is to wait for fewer standbys <Cite id="pg-warm-standby" />. A quorum softens this: `ANY 1 (s1, s2)` waits for whichever of two standbys answers first <Cite id="pg-replication-config" />. It follows that a confirmed commit may be on only one of them, so failover must promote the standby that has received the furthest log position, not just any synchronous one.
 
 **The same choice elsewhere.** A Kafka partition leader tracks its in-sync replicas. With the producer setting `acks=all`, a write waits for all of them <Cite id="kafka-producer-configs" />, and the topic setting `min.insync.replicas` sets how many, counting the leader, must exist for a write to succeed at all <Cite id="kafka-topic-configs" />. Kafka’s documentation calls this “a trade-off between consistency and availability”: fewer replicas than the minimum, and the partition refuses writes rather than risk losing them <Cite id="kafka-design" />. Amazon Aurora takes another route: its storage keeps six copies of each item across three <Term id="az">AZs</Term>, a write needs four of them and a read three, so it can lose a whole AZ and still accept writes <Cite id="aurora-2017" />. That is a quorum rather than a leader and followers, which Lesson 17 covers.
 
@@ -200,7 +200,7 @@ Things to notice: with async acknowledgement the client hears “done” at 50 m
 | -------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Client hears “done” when         | The leader has committed                    | One replica has received and flushed the change                  | The standby has flushed it (`on`) or applied it (`remote_apply`)         |
 | Commit latency                   | Local disk only                             | Plus one round trip to the nearest replica                       | Plus a round trip and the standby’s flush, or its replay                 |
-| Acknowledged write lost on failover? | Possible                               | Not while semi-sync holds; possible after it falls back to async | No, if you promote that standby                                          |
+| Acknowledged write lost on failover? | Possible                               | Not while semi-sync holds; possible after it falls back to async | No, if you promote the standby with the most log                                        |
 | Read on that replica right after | May be stale                                | May be stale: received is not applied                            | Stale with `on`; fresh with `remote_apply`                               |
 | When the replica stops answering | Nothing changes                             | Waits for the timeout, then silently becomes async               | Commits wait until it returns or you reconfigure                         |
 
@@ -263,7 +263,7 @@ Kafka makes the last-resort choice explicit. If every in-sync replica is lost, i
 
 ## Production scenario
 
-<Simplified from="GitHub’s October 2018 post-incident analysis" />
+<Simplified from="GitHub’s October 2018 post-incident analysis and GitLab’s January 2017 postmortem" />
 
 **GitHub, 21 October 2018.** During routine maintenance to replace failing optical equipment, GitHub lost connectivity between its East Coast network hub and its primary East Coast data centre. Connectivity “was restored in 43 seconds” <Cite id="github-2018" />. That was long enough.
 

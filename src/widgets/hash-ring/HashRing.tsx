@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { COPY } from './copy';
 import {
   KEYS,
@@ -23,7 +23,8 @@ const point = (position: number, radius: number): { x: number; y: number } => {
   const angle = (position / TURN) * 2 * Math.PI - Math.PI / 2;
   return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
 };
-const colour = (node: string): string => `var(--hr-${String(Math.max(0, NODE_NAMES.indexOf(node)))})`;
+const colour = (node: string): string =>
+  `var(--hr-${String(Math.max(0, NODE_NAMES.indexOf(node)))})`;
 const share = (moved: number): string =>
   `${moved.toLocaleString('en-GB')} of ${KEYS.length.toLocaleString('en-GB')} (${String(Math.round((moved / KEYS.length) * 100))}%)`;
 
@@ -39,21 +40,56 @@ export default function HashRing() {
   const [state, setState] = useState<RingState>(initialRingState);
   const [previous, setPrevious] = useState<RingState | null>(null);
 
+  // Remove deletes the focused button, and the last Add disables its own: say where focus goes next.
+  const nodeList = useRef<HTMLUListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<{ removedIndex: number } | { addedTo: readonly string[] } | null>(
+    null,
+  );
+
   const act = (action: RingAction): void => {
     const next = ringReducer(state, action);
     if (next === state) return;
+    if (action.type === 'remove')
+      pendingFocus.current = { removedIndex: state.nodes.indexOf(action.node) };
+    if (action.type === 'add' && next.nodes.length >= MAX_NODES)
+      pendingFocus.current = { addedTo: state.nodes };
     setPrevious(state);
     setState(next);
   };
 
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    pendingFocus.current = null;
+    if (!pending) return;
+    const removeButtons = [
+      ...(nodeList.current?.querySelectorAll<HTMLButtonElement>('button.hr-remove') ?? []),
+    ];
+    if ('removedIndex' in pending) {
+      const target = removeButtons[Math.min(pending.removedIndex, removeButtons.length - 1)];
+      (target && !target.disabled ? target : addButton.current)?.focus();
+      return;
+    }
+    const added = state.nodes.find((node) => !pending.addedTo.includes(node));
+    removeButtons
+      .find((button) => button.getAttribute('aria-label') === `Remove ${added ?? ''}`)
+      ?.focus();
+  }, [state.nodes]);
+
   const ring = useMemo(() => buildRing(state.nodes, state.vnodes), [state.nodes, state.vnodes]);
-  const assignment = useMemo(() => ringAssign(state.nodes, state.vnodes, KEYS), [state.nodes, state.vnodes]);
+  const assignment = useMemo(
+    () => ringAssign(state.nodes, state.vnodes, KEYS),
+    [state.nodes, state.vnodes],
+  );
   const before = useMemo(
     () => (previous ? ringAssign(previous.nodes, previous.vnodes, KEYS) : null),
     [previous],
   );
   const load = loads(assignment, state.nodes);
-  const busiest = state.nodes.reduce((top, node) => ((load[node] ?? 0) > (load[top] ?? 0) ? node : top), state.nodes[0] ?? '');
+  const busiest = state.nodes.reduce(
+    (top, node) => ((load[node] ?? 0) > (load[top] ?? 0) ? node : top),
+    state.nodes[0] ?? '',
+  );
   const mean = KEYS.length / state.nodes.length;
   const ratio = maxOverMean(load);
 
@@ -129,10 +165,14 @@ export default function HashRing() {
             <p className="text-sm font-medium">
               Nodes ({state.nodes.length} of {MAX_NODES})
             </p>
-            <ul className="hr-nodes" aria-label="Nodes and their keys">
+            <ul ref={nodeList} className="hr-nodes" aria-label="Nodes and their keys">
               {state.nodes.map((node) => (
                 <li key={node} className="hr-node">
-                  <span className="hr-swatch" style={{ background: colour(node) }} aria-hidden="true" />
+                  <span
+                    className="hr-swatch"
+                    style={{ background: colour(node) }}
+                    aria-hidden="true"
+                  />
                   <span className="font-medium">{node}</span>
                   <span className="text-muted tabular-nums" data-load={node}>
                     {load[node] ?? 0} keys
@@ -152,6 +192,7 @@ export default function HashRing() {
               ))}
             </ul>
             <button
+              ref={addButton}
               type="button"
               className="hr-add"
               disabled={state.nodes.length >= MAX_NODES}
@@ -165,6 +206,11 @@ export default function HashRing() {
         </div>
       </div>
 
+      <p role="status" className="sr-only">
+        {state.last
+          ? `Last change: ${state.last.change}. ${share(state.last.movedRing)} keys moved on the ring; ${share(state.last.movedMod)} with hash mod N.`
+          : ''}
+      </p>
       <dl className="hr-stats">
         <div className="hr-stats-wide">
           <dt>Last change</dt>
@@ -181,7 +227,8 @@ export default function HashRing() {
         <div className="hr-stats-wide">
           <dt>Busiest node on the ring</dt>
           <dd data-stat="busiest">
-            {busiest} with {load[busiest] ?? 0} keys: {ratio.toFixed(2)}× the mean of {Math.round(mean)}
+            {busiest} with {load[busiest] ?? 0} keys: {ratio.toFixed(2)}× the mean of{' '}
+            {Math.round(mean)}
           </dd>
         </div>
       </dl>

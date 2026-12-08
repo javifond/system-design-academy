@@ -26,6 +26,11 @@ export interface ReplicationResult {
   acknowledged: boolean;
   appliedMs: [number, number];
   read: { servedBy: NodeId; sees: 'new' | 'old' };
+  /**
+   * `stale` only when the client had been told the write succeeded, at or before the read, and the
+   * read still missed it. An old value read before that is the correct answer, not a stale one.
+   */
+  readVerdict: 'new' | 'stale' | 'not-acknowledged';
   failover: null | { promoted: FollowerId; lostAcknowledgedWrite: boolean };
 }
 
@@ -52,7 +57,8 @@ export function clampInput(input: ReplicationInput): ReplicationInput {
     ...input,
     lagMs: [clampOr(input.lagMs[0], LIMITS.lagMs), clampOr(input.lagMs[1], LIMITS.lagMs)],
     readAtMs: clampOr(input.readAtMs, LIMITS.readAtMs),
-    leaderCrashAtMs: crash === null || !Number.isFinite(crash) ? null : clamp(crash, LIMITS.crashAtMs),
+    leaderCrashAtMs:
+      crash === null || !Number.isFinite(crash) ? null : clamp(crash, LIMITS.crashAtMs),
   };
 }
 
@@ -78,18 +84,27 @@ export function simulate(raw: ReplicationInput): ReplicationResult {
   const failover =
     crash === null
       ? null
-      : { promoted, lostAcknowledgedWrite: acknowledged && appliedMs[followerIndex(promoted)] > crash };
+      : {
+          promoted,
+          lostAcknowledgedWrite: acknowledged && appliedMs[followerIndex(promoted)] > crash,
+        };
 
   let servedBy: NodeId = input.readFrom;
   if (input.readYourWrites && servedBy !== 'leader' && !sees(servedBy)) servedBy = 'leader';
   if (servedBy === 'leader' && crash !== null && input.readAtMs >= crash) servedBy = promoted;
+
+  const seesNew = sees(servedBy);
+  let readVerdict: ReplicationResult['readVerdict'] = 'new';
+  if (!seesNew)
+    readVerdict = acknowledged && ackMs <= input.readAtMs ? 'stale' : 'not-acknowledged';
 
   return {
     commitMs,
     ackMs,
     acknowledged,
     appliedMs,
-    read: { servedBy, sees: sees(servedBy) ? 'new' : 'old' },
+    read: { servedBy, sees: seesNew ? 'new' : 'old' },
+    readVerdict,
     failover,
   };
 }
@@ -105,7 +120,8 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'healthy',
     label: 'Healthy',
-    description: 'Both followers are a fraction of a second behind; a read half a second later sees the write anywhere.',
+    description:
+      'Both followers are a fraction of a second behind; a read half a second later sees the write anywhere.',
     input: {
       lagMs: [80, 120],
       ack: 'async',
@@ -118,7 +134,8 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'lagging-follower',
     label: 'Lagging follower',
-    description: 'Follower 2 is 2.5 seconds behind. The user saves, reloads after a second, and the read lands there.',
+    description:
+      'Follower 2 is 2.5 seconds behind. The user saves, reloads after a second, and the read lands there.',
     input: {
       lagMs: [100, 2500],
       ack: 'async',
@@ -131,7 +148,8 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'failover',
     label: 'Failover',
-    description: 'The leader acknowledges at once, then crashes before either follower has the write.',
+    description:
+      'The leader acknowledges at once, then crashes before either follower has the write.',
     input: {
       lagMs: [800, 1500],
       ack: 'async',

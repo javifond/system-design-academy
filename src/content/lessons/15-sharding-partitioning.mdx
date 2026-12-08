@@ -216,7 +216,7 @@ The lesson is to shape the data so that the operations that must be atomic, such
 
 Sooner or later a shard is too big or too busy, and data must move while the system keeps running. Three strategies:
 
-- **Many fixed partitions, moved whole.** Create far more partitions than machines and move whole partitions when machines join. Elasticsearch fixes the number of primary shards when an index is created and balances shard copies across nodes automatically <Cite id="elasticsearch-shards" />. Couchbase hashes each key to one of 1,024 vBuckets (with its default storage engine) and redistributes vBuckets across nodes during a rebalance <Cite id="couchbase-vbuckets" />.
+- **Many fixed partitions, moved whole.** Create far more partitions than machines and move whole partitions when machines join. Elasticsearch fixes the number of primary shards when an index is created and balances shard copies across nodes automatically <Cite id="elasticsearch-shards" />. Couchbase hashes each key to one of a fixed number of vBuckets (1,024 with the Couchstore engine; Magma buckets can use 128) and redistributes vBuckets across nodes during a rebalance <Cite id="couchbase-vbuckets" />.
 - **Split ranges as they grow.** MongoDB divides key ranges into chunks, 128 MB by default, splits them and moves them between shards. A chunk that represents a single key value cannot be split: a “jumbo chunk” <Cite id="mongodb-partitioning" />. Since version 5.0 MongoDB can also reshard a collection onto a new shard key <Cite id="mongodb-partitioning" />.
 - **Copy, verify, switch.** Vitess reshards by copying data to new shards with its replication tooling, then switching traffic with `SwitchTraffic`, then removing the old shards with `complete` <Cite id="vitess-reshard" />.
 

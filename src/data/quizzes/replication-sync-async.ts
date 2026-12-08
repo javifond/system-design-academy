@@ -8,9 +8,9 @@ export default {
     options: [
       {
         id: 'A',
-        text: 'Make replication synchronous: list two standbys in `synchronous_standby_names` with `ANY 1`, keep `synchronous_commit = on`, and only ever promote a synchronous standby. Commits get slower by a round trip and a remote flush, and stall if neither standby answers.',
+        text: 'Make replication synchronous: list two standbys in `synchronous_standby_names` with `ANY 1`, keep `synchronous_commit = on`, and on failover promote whichever synchronous standby has received the furthest log position. Commits get slower by a round trip and a remote flush, and stall if neither standby answers.',
         correct: true,
-        why: 'A confirmed payment is then on durable storage on at least one standby before the API answers, so promoting that standby loses nothing. Waiting for any one of two keeps a single slow or dead standby from stopping every commit. The price is commit latency on every write, and a stall, not data loss, if both standbys are gone.',
+        why: 'A confirmed payment is then on durable storage on at least one standby before the API answers. With `ANY 1`, only one of the two is sure to have it, so failover must promote the standby with the furthest log position; promoting that one loses nothing. Waiting for any one of two keeps a single slow or dead standby from stopping every commit. The price is commit latency on every write, and a stall, not data loss, if both standbys are gone.',
       },
       {
         id: 'B',
@@ -82,7 +82,7 @@ export default {
 - A customer’s own orders right after checkout: the leader, or a replica that has replayed past the order’s log position, so the new order is always there (read-your-writes).
 - Sessions pinned to one replica to keep reads monotonic.
 
-**Failover.** Automatic only within Frankfurt, and only to a synchronous standby, so nothing acknowledged is lost. Fence the old leader before promoting (cut its network access or storage) to avoid split brain. Promoting North America is a manual decision, because its async replica may be missing recent orders; write down how much loss that means and when it is worth it.
+**Failover.** Automatic only within Frankfurt, and only to the synchronous standby that has received the furthest log position (with a quorum, only one may have the latest commits), so nothing acknowledged is lost. Fence the old leader before promoting (cut its network access or storage) to avoid split brain. Promoting North America is a manual decision, because its async replica may be missing recent orders; write down how much loss that means and when it is worth it.
 
 **Operations.** Alert on lag per replica and on log retained for replication slots; restore a backup regularly, because replicas copy mistakes too.`,
     rubric: [

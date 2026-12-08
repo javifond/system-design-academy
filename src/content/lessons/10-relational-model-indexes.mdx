@@ -336,7 +336,7 @@ Illustrative: 30 million orders, 2,000 for this customer. The sequential scan re
 
 **The fix, in order:**
 
-1. **Add the index without an outage:** `CREATE INDEX CONCURRENTLY orders_customer_created ON orders (customer_id, created_at DESC, id) INCLUDE (status, total_cents);`, then confirm it is valid before relying on it <Cite id="pg-create-index" />. The `INCLUDE` columns let the list itself be an index-only scan where pages are all-visible <Cite id="pg-index-only" />.
+1. **Add the index without an outage:** `CREATE INDEX CONCURRENTLY orders_customer_created ON orders (customer_id, created_at, id) INCLUDE (status, total_cents);`, then confirm it is valid before relying on it <Cite id="pg-create-index" />. The `INCLUDE` columns let the list itself be an index-only scan where pages are all-visible <Cite id="pg-index-only" />.
 2. **Replace `OFFSET` with a keyset cursor** on `(created_at, id)`, so page 50 costs the same as page 1 <Cite id="pg-limit" />.
 3. **Load line items in one query** for all 20 orders, with the ORM’s eager loading <Cite id="rails-n-plus-one" />.
 4. **Select only the columns the page shows,** instead of `SELECT *`.

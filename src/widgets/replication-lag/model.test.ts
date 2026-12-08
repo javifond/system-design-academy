@@ -26,7 +26,10 @@ describe('worked examples', () => {
   });
 
   test('the same follower serves the new value once commit time plus its lag has passed', () => {
-    expect(run({ readAtMs: COMMIT_MS + 200 }).read).toEqual({ servedBy: 'follower-1', sees: 'new' });
+    expect(run({ readAtMs: COMMIT_MS + 200 }).read).toEqual({
+      servedBy: 'follower-1',
+      sees: 'new',
+    });
   });
 
   test('each follower applies at commit time plus its own lag', () => {
@@ -48,9 +51,19 @@ describe('worked examples', () => {
   });
 
   test('read-your-writes sends the read to the leader while the chosen follower is behind', () => {
-    const behind = run({ readFrom: 'follower-2', lagMs: [100, 3000], readAtMs: 1000, readYourWrites: true });
+    const behind = run({
+      readFrom: 'follower-2',
+      lagMs: [100, 3000],
+      readAtMs: 1000,
+      readYourWrites: true,
+    });
     expect(behind.read).toEqual({ servedBy: 'leader', sees: 'new' });
-    const caughtUp = run({ readFrom: 'follower-2', lagMs: [100, 3000], readAtMs: 4000, readYourWrites: true });
+    const caughtUp = run({
+      readFrom: 'follower-2',
+      lagMs: [100, 3000],
+      readAtMs: 4000,
+      readYourWrites: true,
+    });
     expect(caughtUp.read).toEqual({ servedBy: 'follower-2', sees: 'new' });
   });
 
@@ -93,14 +106,29 @@ describe('failover', () => {
   });
 
   test('after the crash, reads meant for the leader go to the promoted follower', () => {
-    const lost = run({ lagMs: [800, 1500], leaderCrashAtMs: 500, readFrom: 'leader', readAtMs: 3000 });
+    const lost = run({
+      lagMs: [800, 1500],
+      leaderCrashAtMs: 500,
+      readFrom: 'leader',
+      readAtMs: 3000,
+    });
     expect(lost.read).toEqual({ servedBy: 'follower-1', sees: 'old' });
-    const kept = run({ lagMs: [100, 1500], leaderCrashAtMs: 500, readFrom: 'leader', readAtMs: 3000 });
+    const kept = run({
+      lagMs: [100, 1500],
+      leaderCrashAtMs: 500,
+      readFrom: 'leader',
+      readAtMs: 3000,
+    });
     expect(kept.read).toEqual({ servedBy: 'follower-1', sees: 'new' });
   });
 
   test('a follower that had not applied the write by the crash never gets it', () => {
-    const result = run({ lagMs: [100, 1500], leaderCrashAtMs: 500, readFrom: 'follower-2', readAtMs: 6000 });
+    const result = run({
+      lagMs: [100, 1500],
+      leaderCrashAtMs: 500,
+      readFrom: 'follower-2',
+      readAtMs: 6000,
+    });
     expect(result.read).toEqual({ servedBy: 'follower-2', sees: 'old' });
   });
 });
@@ -108,7 +136,17 @@ describe('failover', () => {
 // Review Focus 2: invariants over a grid of inputs.
 const LAGS = [0, 1, 199, 200, 1000, 2500, 4999, 5000];
 const TIMES = [0, 1, COMMIT_MS - 1, COMMIT_MS, COMMIT_MS + 1, 250, 1000, 2550, 5050, 6000];
-const CRASHES: (number | null)[] = [null, 0, COMMIT_MS - 1, COMMIT_MS, COMMIT_MS + 1, 250, 1050, 5050, 6000];
+const CRASHES: (number | null)[] = [
+  null,
+  0,
+  COMMIT_MS - 1,
+  COMMIT_MS,
+  COMMIT_MS + 1,
+  250,
+  1050,
+  5050,
+  6000,
+];
 const NODES: NodeId[] = ['leader', 'follower-1', 'follower-2'];
 
 function* grid(): Generator<ReplicationInput> {
@@ -119,7 +157,14 @@ function* grid(): Generator<ReplicationInput> {
           for (const readFrom of NODES)
             for (const readYourWrites of [false, true])
               for (const leaderCrashAtMs of CRASHES)
-                yield { lagMs: [lag1, lag2], ack, readAtMs, readFrom, readYourWrites, leaderCrashAtMs };
+                yield {
+                  lagMs: [lag1, lag2],
+                  ack,
+                  readAtMs,
+                  readFrom,
+                  readYourWrites,
+                  leaderCrashAtMs,
+                };
 }
 
 describe('invariants over a grid of inputs', () => {
@@ -145,7 +190,9 @@ describe('invariants over a grid of inputs', () => {
   test('sync mode never loses an acknowledged write', () => {
     for (const input of grid()) {
       if (input.ack !== 'sync') continue;
-      expect(simulate(input).failover?.lostAcknowledgedWrite ?? false, JSON.stringify(input)).toBe(false);
+      expect(simulate(input).failover?.lostAcknowledgedWrite ?? false, JSON.stringify(input)).toBe(
+        false,
+      );
     }
   });
 
@@ -155,7 +202,8 @@ describe('invariants over a grid of inputs', () => {
       const result = simulate(input);
       const promotedIndex = result.failover?.promoted === 'follower-2' ? 1 : 0;
       const expected =
-        result.ackMs <= input.leaderCrashAtMs && result.appliedMs[promotedIndex] > input.leaderCrashAtMs;
+        result.ackMs <= input.leaderCrashAtMs &&
+        result.appliedMs[promotedIndex] > input.leaderCrashAtMs;
       expect(result.failover?.lostAcknowledgedWrite, JSON.stringify(input)).toBe(expected);
     }
   });
@@ -213,7 +261,10 @@ describe('clampInput', () => {
   });
 
   test('simulate clamps its input', () => {
-    expect(simulate({ ...base, lagMs: [-10, 9e9] }).appliedMs).toEqual([COMMIT_MS, COMMIT_MS + LIMITS.lagMs.max]);
+    expect(simulate({ ...base, lagMs: [-10, 9e9] }).appliedMs).toEqual([
+      COMMIT_MS,
+      COMMIT_MS + LIMITS.lagMs.max,
+    ]);
   });
 });
 
@@ -228,5 +279,41 @@ describe('presets', () => {
 
   test('every preset is already inside the slider ranges', () => {
     for (const preset of PRESETS) expect(clampInput(preset.input)).toEqual(preset.input);
+  });
+});
+
+describe('read verdict', () => {
+  test('an old value is stale when the write was acknowledged before the read', () => {
+    expect(run({ readAtMs: 100 }).readVerdict).toBe('stale');
+  });
+
+  test('an old value read before the acknowledgement is not stale', () => {
+    expect(run({ readAtMs: 20 }).readVerdict).toBe('not-acknowledged');
+    expect(run({ ack: 'sync', lagMs: [700, 100], readAtMs: 300 }).readVerdict).toBe(
+      'not-acknowledged',
+    );
+  });
+
+  test('in the failover preset with sync, the write never completes, so the old value is not stale', () => {
+    const failover = PRESETS.find((preset) => preset.id === 'failover');
+    if (!failover) throw new Error('failover preset missing');
+    const result = simulate({ ...failover.input, ack: 'sync' });
+    expect(result.acknowledged).toBe(false);
+    expect(result.read.sees).toBe('old');
+    expect(result.readVerdict).toBe('not-acknowledged');
+  });
+
+  test('stale means: acknowledged at or before the read, and the serving node lacks the write', () => {
+    for (const ack of ['async', 'sync'] as const)
+      for (const readAtMs of [0, 30, 50, 120, 400, 1000, 3000])
+        for (const leaderCrashAtMs of [null, 40, 100, 600])
+          for (const readFrom of ['leader', 'follower-1', 'follower-2'] as const) {
+            const result = run({ ack, readAtMs, leaderCrashAtMs, readFrom, lagMs: [300, 900] });
+            const stale =
+              result.read.sees === 'old' && result.acknowledged && result.ackMs <= readAtMs;
+            const expected =
+              result.read.sees === 'new' ? 'new' : stale ? 'stale' : 'not-acknowledged';
+            expect(result.readVerdict).toBe(expected);
+          }
   });
 });
