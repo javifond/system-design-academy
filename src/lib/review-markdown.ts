@@ -113,7 +113,8 @@ export function mockReviewMarkdown({ mock, attempt, url }: MockReviewInput): str
 }
 
 export interface LldReviewInput {
-  exercise: LldExercise;
+  /** The solution is not needed: the reviewer grades my code against the rubric. */
+  exercise: Omit<LldExercise, 'solution'>;
   progress: { draft?: string; selfScore?: string[] } | undefined;
   url: string;
 }
