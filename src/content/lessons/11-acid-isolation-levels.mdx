@@ -106,19 +106,19 @@ import IsolationSimulator from '../../widgets/isolation-simulator/IsolationSimul
 
 Picture a clinic’s front desk, where two receptionists share one paper diary of appointments and supplies.
 
-| At the front desk                                                                    | In the database                     | What it teaches you                                                                  |
-| ------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| A booking is written in full or torn out; never half an entry                        | Atomicity                           | A failure halfway leaves nothing behind                                              |
-| House rules: no room booked twice, every booking names a doctor                      | Consistency                         | Each change must leave the diary within the rules                                    |
-| Each receptionist works from a photocopy of the diary made when she started          | Snapshot isolation                  | Neither waits for the other, but neither sees the other’s new pencil marks           |
-| Copying a pencilled booking the other is about to rub out                            | Dirty read                          | Acting on something that was never confirmed                                         |
-| Looking at the same page twice and finding it changed in between                     | Non-repeatable read                 | Two reads in one task disagree                                                       |
-| Counting free slots twice and finding a new one appeared                             | Phantom                             | The set of matching entries changed                                                  |
-| Both read “10 vaccines left”, both write “9” after using one each                    | Lost update                         | One change silently overwrites the other                                             |
-| Each checks that another doctor is on call, then signs herself off                   | Write skew                          | Two safe-looking changes break a rule together                                       |
-| Taking the diary and making the other wait until you are done                        | Locking                             | Safe, but people queue, and two people can each wait for the other                   |
-| A manager who compares both photocopies afterwards and says “one of you, do it again” | Serializable with retries           | Nobody waits, but someone may have to start over                                     |
-| A carbon copy filed offsite before a booking counts                                  | Durability                          | Once confirmed, a fire does not undo it                                              |
+| At the front desk                                                                     | In the database           | What it teaches you                                                        |
+| ------------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------- |
+| A booking is written in full or torn out; never half an entry                         | Atomicity                 | A failure halfway leaves nothing behind                                    |
+| House rules: no room booked twice, every booking names a doctor                       | Consistency               | Each change must leave the diary within the rules                          |
+| Each receptionist works from a photocopy of the diary made when she started           | Snapshot isolation        | Neither waits for the other, but neither sees the other’s new pencil marks |
+| Copying a pencilled booking the other is about to rub out                             | Dirty read                | Acting on something that was never confirmed                               |
+| Looking at the same page twice and finding it changed in between                      | Non-repeatable read       | Two reads in one task disagree                                             |
+| Counting free slots twice and finding a new one appeared                              | Phantom                   | The set of matching entries changed                                        |
+| Both read “10 vaccines left”, both write “9” after using one each                     | Lost update               | One change silently overwrites the other                                   |
+| Each checks that another doctor is on call, then signs herself off                    | Write skew                | Two safe-looking changes break a rule together                             |
+| Taking the diary and making the other wait until you are done                         | Locking                   | Safe, but people queue, and two people can each wait for the other         |
+| A manager who compares both photocopies afterwards and says “one of you, do it again” | Serializable with retries | Nobody waits, but someone may have to start over                           |
+| A carbon copy filed offsite before a booking counts                                   | Durability                | Once confirmed, a fire does not undo it                                    |
 
 The point to take away: “one task at a time” is easy to promise and expensive to deliver. Every isolation level is a choice of which of these surprises you accept, and who pays to avoid the rest: by waiting, or by starting over.
 
@@ -160,16 +160,16 @@ The <Term id="sql">SQL</Term> standard defines four levels, read uncommitted, re
 
 - At **read committed**, each statement sees a snapshot taken when that statement starts. An `UPDATE` that finds a row already changed by a concurrent transaction “will wait for the first updating transaction to commit or roll back”; if it commits, the second “will attempt to apply its operation to the updated version of the row”, re-checking its `WHERE` clause first <Cite id="pg-isolation" />. That rule is what makes `SET n = n + 1` and conditional updates safe at this level.
 - **Repeatable read** “is implemented using a technique known in academic database literature and in some other database products as Snapshot Isolation”. Its snapshot is taken at the first statement of the transaction. If it tries to update a row that another transaction changed and committed after that snapshot, it fails with `could not serialize access due to concurrent update`, and the application “should abort the current transaction and retry the whole transaction from the beginning” <Cite id="pg-isolation" />.
-- **Serializable** uses Serializable Snapshot Isolation (<Term id="ssi">SSI</Term>), which “builds on Snapshot Isolation by adding checks for serialization anomalies”. It “works exactly the same as Repeatable Read except that it also monitors for conditions which could make execution of a concurrent set of serializable transactions behave in a manner inconsistent with all possible serial (one at a time) executions”, and rolls one transaction back <Cite id="pg-isolation" />. Ports and Grittner, who built it, describe the check: SSI looks for “a ‘dangerous structure’ of two adjacent rw-antidependency edges”, roughly, one transaction read what a second then changed, which read what a third then changed, and it “may have false positives” <Cite id="ports-grittner-2012" />. Serializable adds no blocking beyond repeatable read <Cite id="pg-isolation" />; you pay in retries instead.
+- **Serializable** uses Serializable Snapshot Isolation (<Term id="ssi">SSI</Term>), which “builds on Snapshot Isolation by adding checks for serialization anomalies”. It “works exactly the same as Repeatable Read except that it also monitors for conditions which could make execution of a concurrent set of serializable transactions behave in a manner inconsistent with all possible serial (one at a time) executions”, and rolls one transaction back <Cite id="pg-isolation" />. Ports and Grittner, who built it, describe the check: SSI looks for “a ‘dangerous structure’ of two adjacent rw-antidependency edges”, roughly, one transaction read what a second then changed, which read what a third then changed, and it “may have false positives” <Cite id="ports-grittner-2012" />. Serializable adds no blocking beyond repeatable read, with one exception: a `SERIALIZABLE READ ONLY DEFERRABLE` transaction waits for a snapshot that is safe to read from, and “will block until it can establish this fact” <Cite id="pg-isolation" />. Otherwise you pay in retries instead.
 
 <Compare title="PostgreSQL isolation levels vs the five anomalies">
 
-| Level                                 | Dirty read                   | Non-repeatable read | Phantom          | Lost update (read, then write the value)                   | Write skew                     |
-| ------------------------------------- | ---------------------------- | ------------------- | ---------------- | ---------------------------------------------------------- | ------------------------------ |
-| Read uncommitted (runs as read committed) | Not possible             | Possible            | Possible         | Possible (derived)                                         | Possible (derived)             |
-| Read committed (default)              | Not possible                 | Possible            | Possible         | Possible (derived)                                         | Possible (derived)             |
-| Repeatable read (snapshot isolation)  | Not possible                 | Not possible        | Not possible     | Prevented: the second writer fails with `40001`            | Possible (derived)             |
-| Serializable (SSI)                    | Not possible                 | Not possible        | Not possible     | Prevented: one transaction fails with `40001` (derived)    | Prevented: one fails with `40001` |
+| Level                                     | Dirty read   | Non-repeatable read | Phantom      | Lost update (read, then write the value)                | Write skew                        |
+| ----------------------------------------- | ------------ | ------------------- | ------------ | ------------------------------------------------------- | --------------------------------- |
+| Read uncommitted (runs as read committed) | Not possible | Possible            | Possible     | Possible (derived)                                      | Possible (derived)                |
+| Read committed (default)                  | Not possible | Possible            | Possible     | Possible (derived)                                      | Possible (derived)                |
+| Repeatable read (snapshot isolation)      | Not possible | Not possible        | Not possible | Prevented: the second writer fails with `40001`         | Possible (derived)                |
+| Serializable (SSI)                        | Not possible | Not possible        | Not possible | Prevented: one transaction fails with `40001` (derived) | Prevented: one fails with `40001` |
 
 </Compare>
 
@@ -181,13 +181,13 @@ The first three columns are PostgreSQL’s own table <Cite id="pg-isolation" />.
 
 <Compare title="Same level names, three engines">
 
-|                                | PostgreSQL 19                                                  | MySQL 8.4 (InnoDB)                                                   | Oracle Database 23                                          |
-| ------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Default                        | Read committed                                                 | Repeatable read                                                      | Read committed                                              |
-| Read uncommitted               | Behaves as read committed                                      | Offered                                                              | Not offered; dirty reads are never permitted                |
-| Repeatable read means          | Snapshot isolation; second writer of a row fails               | Snapshot for plain reads; writes see and lock the latest rows        | Not offered                                                 |
-| Serializable means             | Snapshot isolation plus conflict checks; one transaction fails | Repeatable read, with plain reads turned into shared-lock reads      | Snapshot as of transaction start; `ORA-08177` on a conflict |
-| What the application must do   | Retry on `40001` at repeatable read and serializable           | Use locking reads; handle deadlocks                                  | Handle `ORA-08177`                                          |
+|                              | PostgreSQL 19                                                  | MySQL 8.4 (InnoDB)                                              | Oracle Database 23                                          |
+| ---------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------- |
+| Default                      | Read committed                                                 | Repeatable read                                                 | Read committed                                              |
+| Read uncommitted             | Behaves as read committed                                      | Offered                                                         | Not offered; dirty reads are never permitted                |
+| Repeatable read means        | Snapshot isolation; second writer of a row fails               | Snapshot for plain reads; writes see and lock the latest rows   | Not offered                                                 |
+| Serializable means           | Snapshot isolation plus conflict checks; one transaction fails | Repeatable read, with plain reads turned into shared-lock reads | Snapshot as of transaction start; `ORA-08177` on a conflict |
+| What the application must do | Retry on `40001` at repeatable read and serializable           | Use locking reads; handle deadlocks                             | Handle `ORA-08177`                                          |
 
 </Compare>
 
@@ -212,14 +212,14 @@ The lost update is the race you are most likely to ship, because the default lev
 
 <Compare title="Pessimistic vs optimistic concurrency">
 
-|                       | Pessimistic: lock first                                      | Optimistic: check at write time                                           |
-| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| How                   | `SELECT … FOR UPDATE`, then write                            | A version column or a conditional write; retry on mismatch                |
-| Under low contention  | Pays for locks it rarely needed                              | Almost free                                                               |
-| Under high contention | Transactions queue on the lock; throughput drops to one at a time per row | Many attempts fail and retry; wasted work                        |
-| Failure mode          | Deadlocks; locks held across slow code                       | Retry storms on hot rows                                                  |
-| Holds across a user’s think time | Never: a lock left open blocks everyone           | Yes: an edit form can carry the version for minutes, like `If-Match` in Lesson 6 |
-| Good for              | Short transactions on contended rows: stock, balances        | Rarely conflicting edits: profiles, documents, settings                   |
+|                                  | Pessimistic: lock first                                                   | Optimistic: check at write time                                                  |
+| -------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| How                              | `SELECT … FOR UPDATE`, then write                                         | A version column or a conditional write; retry on mismatch                       |
+| Under low contention             | Pays for locks it rarely needed                                           | Almost free                                                                      |
+| Under high contention            | Transactions queue on the lock; throughput drops to one at a time per row | Many attempts fail and retry; wasted work                                        |
+| Failure mode                     | Deadlocks; locks held across slow code                                    | Retry storms on hot rows                                                         |
+| Holds across a user’s think time | Never: a lock left open blocks everyone                                   | Yes: an edit form can carry the version for minutes, like `If-Match` in Lesson 6 |
+| Good for                         | Short transactions on contended rows: stock, balances                     | Rarely conflicting edits: profiles, documents, settings                          |
 
 </Compare>
 

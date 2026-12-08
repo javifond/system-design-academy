@@ -188,17 +188,17 @@ related:
 
 Think of an international airport.
 
-| At the airport                                                                                          | In a system                         | What it teaches you                                                     |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
-| One security checkpoint every passenger passes, whichever airline they fly                               | API gateway                         | Check identity, screen and count once, not at every gate                |
-| Signs and staff that send each passenger to the right terminal                                           | Routing                             | One entrance, many destinations                                         |
-| The checkpoint opens only so many lanes; at peak, the queue waits                                        | Rate limiting                       | Protect what is behind the door, and say when to come back              |
-| Staff at the gate spreading passengers across boarding lanes                                             | Load balancer                       | Spreads load across copies of the same thing                            |
-| Behind the scenes, crews badge through every internal door and talk by radio                             | Service mesh                        | Traffic between services has its own rules and security                |
-| A family desk and a business desk, each run by people who know those travellers                          | BFF per experience                  | Tailored help, owned by the team closest to the traveller               |
-| The family desk keeps your passports in its safe and gives you a numbered tag                            | BFF holding browser tokens          | The valuable thing never leaves the counter                             |
-| Security starts checking in bags and selling tickets too                                                 | God gateway                         | Business logic at the door makes every change slow and risky            |
-| The single checkpoint closes, and nobody flies, whatever their airline                                   | Single point of failure             | Everything shares the front door’s bad day                              |
+| At the airport                                                                  | In a system                | What it teaches you                                          |
+| ------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------ |
+| One security checkpoint every passenger passes, whichever airline they fly      | API gateway                | Check identity, screen and count once, not at every gate     |
+| Signs and staff that send each passenger to the right terminal                  | Routing                    | One entrance, many destinations                              |
+| The checkpoint opens only so many lanes; at peak, the queue waits               | Rate limiting              | Protect what is behind the door, and say when to come back   |
+| Staff at the gate spreading passengers across boarding lanes                    | Load balancer              | Spreads load across copies of the same thing                 |
+| Behind the scenes, crews badge through every internal door and talk by radio    | Service mesh               | Traffic between services has its own rules and security      |
+| A family desk and a business desk, each run by people who know those travellers | BFF per experience         | Tailored help, owned by the team closest to the traveller    |
+| The family desk keeps your passports in its safe and gives you a numbered tag   | BFF holding browser tokens | The valuable thing never leaves the counter                  |
+| Security starts checking in bags and selling tickets too                        | God gateway                | Business logic at the door makes every change slow and risky |
+| The single checkpoint closes, and nobody flies, whatever their airline          | Single point of failure    | Everything shares the front door’s bad day                   |
 
 The checkpoint is for everyone and does the same thing for everyone. The desks exist because travellers are different. Keep those two jobs apart.
 
@@ -220,14 +220,14 @@ Netflix’s edge service Zuul is a concrete example: a chain of filters that run
 
 <Compare title="API gateway vs load balancer vs service mesh">
 
-|                    | Load balancer                                    | API gateway                                                         | Service mesh                                                        |
-| ------------------ | ------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Traffic            | Into one service’s copies                        | Entering the system from clients (north-south)                      | Between services inside the system (east-west)                      |
-| Main job           | Spread load, drop unhealthy instances            | Routing by API, authentication, rate limits, API keys, logging      | Mutual TLS, routing rules, retries, telemetry for every call        |
-| Knows about        | Instances and health                             | Clients, APIs, plans and quotas                                     | Services and their identities                                       |
-| Where it runs      | In front of a pool                               | At the edge, as a few shared instances                              | A proxy next to every workload, or one per node                     |
-| Owned by           | Platform or network team                         | Platform team, with per-API config from product teams               | Platform team                                                       |
-| Typical tools      | Cloud load balancers (Lesson 19), Envoy          | Amazon API Gateway, Kong, Apigee, Envoy, Zuul                       | Istio, Linkerd                                                      |
+|               | Load balancer                           | API gateway                                                    | Service mesh                                                 |
+| ------------- | --------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| Traffic       | Into one service’s copies               | Entering the system from clients (north-south)                 | Between services inside the system (east-west)               |
+| Main job      | Spread load, drop unhealthy instances   | Routing by API, authentication, rate limits, API keys, logging | Mutual TLS, routing rules, retries, telemetry for every call |
+| Knows about   | Instances and health                    | Clients, APIs, plans and quotas                                | Services and their identities                                |
+| Where it runs | In front of a pool                      | At the edge, as a few shared instances                         | A proxy next to every workload, or one per node              |
+| Owned by      | Platform or network team                | Platform team, with per-API config from product teams          | Platform team                                                |
+| Typical tools | Cloud load balancers (Lesson 19), Envoy | Amazon API Gateway, Kong, Apigee, Envoy, Zuul                  | Istio, Linkerd                                               |
 
 </Compare>
 
@@ -239,12 +239,12 @@ A rate limit protects the services behind the gateway and shares capacity fairly
 
 <Compare title="Rate-limiting algorithms">
 
-|                          | How it counts                                                         | Good at                                             | Weak at                                                       |
-| ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
-| Fixed window             | Requests per calendar minute; the count resets on the minute          | Simplest: one counter per client                    | Bursts at the boundary: a full minute’s quota on each side of it |
-| Sliding window           | Weights the previous window’s count by how much of it still overlaps  | Smooth limits from just two counters                | An approximation of the true rate                             |
-| Token bucket             | Tokens drip in at a steady rate up to a capacity; each request takes one | Allows short bursts, caps the long-run rate      | Two numbers to tune: rate and burst                           |
-| Concurrency limit        | Requests in flight right now                                          | Protects slow, expensive endpoints                  | Says nothing about rate; needs a release on every completion   |
+|                   | How it counts                                                            | Good at                                     | Weak at                                                          |
+| ----------------- | ------------------------------------------------------------------------ | ------------------------------------------- | ---------------------------------------------------------------- |
+| Fixed window      | Requests per calendar minute; the count resets on the minute             | Simplest: one counter per client            | Bursts at the boundary: a full minute’s quota on each side of it |
+| Sliding window    | Weights the previous window’s count by how much of it still overlaps     | Smooth limits from just two counters        | An approximation of the true rate                                |
+| Token bucket      | Tokens drip in at a steady rate up to a capacity; each request takes one | Allows short bursts, caps the long-run rate | Two numbers to tune: rate and burst                              |
+| Concurrency limit | Requests in flight right now                                             | Protects slow, expensive endpoints          | Says nothing about rate; needs a release on every completion     |
 
 </Compare>
 
@@ -300,13 +300,13 @@ Netflix moved its studio applications to federation after seeing teams build “
 
 <Compare title="BFF vs one general gateway vs GraphQL federation">
 
-|                         | One general gateway with aggregation             | BFF per experience                                  | GraphQL federation                                           |
-| ----------------------- | ------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------ |
-| Who shapes responses    | The gateway team, for every client               | Each client team, for its own client                | Each client, through queries against one graph               |
-| Release coupling        | Every client change waits on one team            | A client and its BFF ship together                  | Schema changes coordinate through the graph’s rules          |
-| Duplication             | None, but one bloated codebase                   | Some, accepted                                      | Little: each team owns its part of the graph                 |
-| New moving parts        | None beyond the gateway                          | One service per experience                          | A router, subgraphs and schema governance                     |
-| Fits                    | Few clients, small team                          | Clients with clearly different needs and teams      | Many teams owning data, many clients, GraphQL skills in place |
+|                      | One general gateway with aggregation  | BFF per experience                             | GraphQL federation                                            |
+| -------------------- | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| Who shapes responses | The gateway team, for every client    | Each client team, for its own client           | Each client, through queries against one graph                |
+| Release coupling     | Every client change waits on one team | A client and its BFF ship together             | Schema changes coordinate through the graph’s rules           |
+| Duplication          | None, but one bloated codebase        | Some, accepted                                 | Little: each team owns its part of the graph                  |
+| New moving parts     | None beyond the gateway               | One service per experience                     | A router, subgraphs and schema governance                     |
+| Fits                 | Few clients, small team               | Clients with clearly different needs and teams | Many teams owning data, many clients, GraphQL skills in place |
 
 </Compare>
 
@@ -322,7 +322,7 @@ Gateway products make the budget explicit. Envoy’s route `timeout` defaults to
 ### Failure modes
 
 - **The front door goes down, and everything with it.** On 12 June 2025 a policy change with “unintended blank fields” was replicated globally within seconds to Service Control, the binary that checks every Google Cloud API request. A code path without error handling hit a null pointer and crashed; dozens of products returned `503` errors, for about three hours <Cite id="google-cloud-2025" />.
-- **Recovery that causes a second overload.** In the same incident, restarting tasks in a large region created “a herd effect” on the database they read from, because Service Control “did not have the appropriate randomized exponential backoff”; that region took about 2 hours 40 minutes to recover. The follow-up: make the checks “fail open” <Cite id="google-cloud-2025" />.
+- **Recovery that causes a second overload.** In the same incident, restarting tasks in a large region created “a herd effect” on the database they read from, because Service Control “did not have the appropriate randomized exponential backoff”; that region took about 2 hours 40 minutes to recover. The follow-up: rebuild Service Control so that its functionality “is isolated and fails open” <Cite id="google-cloud-2025" />.
 - **A bad rule reaches every edge at once.** On 2 July 2019 a new web application firewall (<Term id="waf">WAF</Term>) rule at Cloudflare contained a regular expression that “backtracked enormously” and exhausted CPU on every core serving HTTP and HTTPS. Visitors to any Cloudflare site saw `502` errors for 27 minutes. The rule skipped the staged rollout other code used, by design, so it could respond quickly to threats <Cite id="cloudflare-2019" />. In November 2025, a configuration file that doubled in size went past a size limit in Cloudflare’s core proxy and caused its worst outage since 2019 <Cite id="cloudflare-2025" />.
 - **The god gateway.** One gateway serving many different clients “will be growing and evolving based on many different requirements” until it is “similar to a monolithic application”, and, if one team owns it, a development bottleneck <Cite id="dotnet-gateway" />.
 - **A bottleneck or single point of failure** if it runs as one instance or is sized for average load, not peaks <Cite id="azure-gateway-offloading" />.

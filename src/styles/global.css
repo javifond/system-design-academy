@@ -1452,7 +1452,10 @@
   .tt-axis svg,
   .tt-lane svg {
     display: block;
-    width: 100%;
+    /* Room for marks centred on the first and last moments. */
+    width: calc(100% - 1rem);
+    margin-inline: 0.5rem;
+    overflow: visible;
   }
   .tt-axis svg {
     height: 1.25rem;

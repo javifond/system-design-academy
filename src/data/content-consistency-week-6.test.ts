@@ -19,138 +19,172 @@ const cards = (list: { front: string; back: string }[]): string =>
   list.map((c) => `${c.front}\n${c.back}`).join('\n');
 
 /**
- * Every company or product figure a Week 6 lesson prints, next to the sentence it comes from,
- * copied from the source as fetched for the research notes. A figure must appear in its quote.
+ * Every company or product figure a Week 6 lesson prints, next to the sentence it comes from and
+ * that sentence's source.
+ *
+ * Each quote was copied from its source when the lesson was researched. The research notes are not
+ * in this repository, so a quote here is a literal: these tests catch a lesson that drifts from its
+ * quote, or a quote whose source the lesson no longer cites, but not a quote copied wrongly in the
+ * first place. To recheck a figure, open its source URL and compare the sentence.
  */
-const FIGURES: { text: string; printed: string; figure: string; quote: string }[] = [
-  {
-    text: L23,
-    printed: 'About 2,200, grouped into 70 domains',
-    figure: '2,200',
-    quote:
-      'As Uber has grown to around 2,200 critical microservices, we experienced these tradeoffs first hand.',
-  },
-  {
-    text: L23,
-    printed: '70 domains',
-    figure: '70 domains',
-    quote:
-      'we were able to classify 2200 microservices into 70 domains. Roughly 50% of which have been implemented',
-  },
-  {
-    text: L23,
-    printed: 'consolidate the now over 140 services into a single service',
-    figure: 'over 140 services',
-    quote:
-      'The first item on the list was to consolidate the now over 140 services into a single service.',
-  },
-  {
-    text: L23,
-    printed: '3 full-time engineers',
-    figure: '3 full-time engineers',
-    quote: 'with 3 full-time engineers spending most of their time just keeping the system alive.',
-  },
-  {
-    text: L23,
-    printed: '32 improvements to its shared libraries; in the year after, 46',
-    figure: '46 improvements',
-    quote:
-      'we made 32 improvements to our shared libraries. One year later, we’ve made 46 improvements.',
-  },
-  {
-    text: L23,
-    printed: 'reduced our infrastructure cost by over 90%',
-    figure: 'over 90%',
-    quote: 'Moving our service to a monolith reduced our infrastructure cost by over 90%.',
-  },
-  {
-    text: L23,
-    printed: 'around 5% of the expected load',
-    figure: '5% of the expected load',
-    quote: 'caused us to hit a hard scaling limit at around 5% of the expected load.',
-  },
-  {
-    text: L23,
-    printed: 'over 2.8 million lines of Ruby code and 500,000 commits',
-    figure: '2.8 million lines',
-    quote: 'Shopify’s core monolith has over 2.8 million lines of Ruby code and 500,000 commits.',
-  },
-  {
-    text: L23,
-    printed: '37 components',
-    figure: '37 components',
-    quote: 'We currently have 37 components in our main monolith',
-  },
-  {
-    text: L24,
-    printed: 'nearly 4.2 million extra producers per hour',
-    figure: '4.2 million extra producers per hour',
-    quote:
-      'Kafka ended up tracking nearly 4.2 million extra producers per hour at peak. This is 84 times higher than our typical number of new producers.',
-  },
-  {
-    text: L24,
-    printed: '84 times its usual rate',
-    figure: '84 times',
-    quote: 'This is 84 times higher than our typical number of new producers.',
-  },
-  {
-    text: L24,
-    printed: 'The default visibility timeout for a queue is 30 seconds',
-    figure: '30 seconds',
-    quote: 'The default visibility timeout for a queue is 30 seconds, but you can adjust this',
-  },
-  {
-    text: L24,
-    printed: 'enforce a default `delivery-limit` of 20',
-    figure: '`delivery-limit` of 20',
-    quote:
-      'Starting with RabbitMQ 4.0, quorum queues enforce a default `delivery-limit` of 20 based on `delivery-count`.',
-  },
-  {
-    text: L25,
-    printed: '20+ locally relevant payment methods worldwide in just 14 months',
-    figure: '20+ locally relevant payment methods worldwide in just 14 months',
-    quote: 'How Airbnb rolled out 20+ locally relevant payment methods worldwide in just 14 months',
-  },
-  {
-    text: L26,
-    printed: 'up to 255 characters',
-    figure: '255 characters',
-    quote: 'Idempotency keys are up to 255 characters long.',
-  },
-  {
-    text: L26,
-    printed: 'at least 24 hours',
-    figure: 'at least 24 hours',
-    quote:
-      'For API v1, you can remove keys from the system automatically after they’re at least 24 hours old.',
-  },
-  {
-    text: L26,
-    printed: 'Up to 64 characters',
-    figure: '64 characters',
-    quote: 'The <key> is a unique identifier for the message with a maximum of 64 characters.',
-  },
-  {
-    text: L26,
-    printed: '7 to 14 days',
-    figure: '7 to 14 days',
-    quote: 'Idempotency keys are valid for a period of 7 to 14 days after first submission.',
-  },
-  {
-    text: L26,
-    printed: 'levels from 0 to 30 down to cells about 1 cm across',
-    figure: '1cm across',
-    quote: 'each about 1cm across on the Earth’s surface.',
-  },
-];
+const FIGURES: { text: string; printed: string; source: string; figure: string; quote: string }[] =
+  [
+    {
+      text: L23,
+      printed: 'About 2,200, grouped into 70 domains',
+      source: 'https://www.uber.com/blog/microservice-architecture/',
+      figure: '2,200',
+      quote:
+        'As Uber has grown to around 2,200 critical microservices, we experienced these tradeoffs first hand.',
+    },
+    {
+      text: L23,
+      printed: '70 domains',
+      source: 'https://www.uber.com/blog/microservice-architecture/',
+      figure: '70 domains',
+      quote:
+        'we were able to classify 2200 microservices into 70 domains. Roughly 50% of which have been implemented',
+    },
+    {
+      text: L23,
+      printed: 'consolidate the now over 140 services into a single service',
+      source: 'https://www.twilio.com/en-us/blog/developers/best-practices/goodbye-microservices',
+      figure: 'over 140 services',
+      quote:
+        'The first item on the list was to consolidate the now over 140 services into a single service.',
+    },
+    {
+      text: L23,
+      printed: '3 full-time engineers',
+      source: 'https://www.twilio.com/en-us/blog/developers/best-practices/goodbye-microservices',
+      figure: '3 full-time engineers',
+      quote:
+        'with 3 full-time engineers spending most of their time just keeping the system alive.',
+    },
+    {
+      text: L23,
+      printed: '32 improvements to its shared libraries; in the year after, 46',
+      source: 'https://www.twilio.com/en-us/blog/developers/best-practices/goodbye-microservices',
+      figure: '46 improvements',
+      quote:
+        'we made 32 improvements to our shared libraries. One year later, we’ve made 46 improvements.',
+    },
+    {
+      text: L23,
+      printed: 'reduced our infrastructure cost by over 90%',
+      source:
+        'https://web.archive.org/web/2023/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90',
+      figure: 'over 90%',
+      quote: 'Moving our service to a monolith reduced our infrastructure cost by over 90%.',
+    },
+    {
+      text: L23,
+      printed: 'around 5% of the expected load',
+      source:
+        'https://web.archive.org/web/2023/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90',
+      figure: '5% of the expected load',
+      quote: 'caused us to hit a hard scaling limit at around 5% of the expected load.',
+    },
+    {
+      text: L23,
+      printed: 'over 2.8 million lines of Ruby code and 500,000 commits',
+      source: 'https://shopify.engineering/shopify-monolith',
+      figure: '2.8 million lines',
+      quote: 'Shopify’s core monolith has over 2.8 million lines of Ruby code and 500,000 commits.',
+    },
+    {
+      text: L23,
+      printed: '37 components',
+      source: 'https://shopify.engineering/shopify-monolith',
+      figure: '37 components',
+      quote: 'We currently have 37 components in our main monolith',
+    },
+    {
+      text: L24,
+      printed: 'nearly 4.2 million extra producers per hour',
+      source:
+        'https://www.pagerduty.com/eng/august-28-kafka-outages-what-happened-and-how-were-improving/',
+      figure: '4.2 million extra producers per hour',
+      quote:
+        'Kafka ended up tracking nearly 4.2 million extra producers per hour at peak. This is 84 times higher than our typical number of new producers.',
+    },
+    {
+      text: L24,
+      printed: '84 times its usual rate',
+      source:
+        'https://www.pagerduty.com/eng/august-28-kafka-outages-what-happened-and-how-were-improving/',
+      figure: '84 times',
+      quote: 'This is 84 times higher than our typical number of new producers.',
+    },
+    {
+      text: L24,
+      printed: 'The default visibility timeout for a queue is 30 seconds',
+      source:
+        'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html',
+      figure: '30 seconds',
+      quote: 'The default visibility timeout for a queue is 30 seconds, but you can adjust this',
+    },
+    {
+      text: L24,
+      printed: 'enforce a default `delivery-limit` of 20',
+      source: 'https://www.rabbitmq.com/docs/quorum-queues',
+      figure: '`delivery-limit` of 20',
+      quote:
+        'Starting with RabbitMQ 4.0, quorum queues enforce a default `delivery-limit` of 20 based on `delivery-count`.',
+    },
+    {
+      text: L25,
+      printed: '20+ locally relevant payment methods worldwide in just 14 months',
+      source: 'https://airbnb.tech/payments/pay-as-a-local/',
+      figure: '20+ locally relevant payment methods worldwide in just 14 months',
+      quote:
+        'How Airbnb rolled out 20+ locally relevant payment methods worldwide in just 14 months',
+    },
+    {
+      text: L26,
+      printed: 'up to 255 characters',
+      source: 'https://docs.stripe.com/api/idempotent_requests',
+      figure: '255 characters',
+      quote: 'Idempotency keys are up to 255 characters long.',
+    },
+    {
+      text: L26,
+      printed: 'at least 24 hours',
+      source: 'https://docs.stripe.com/api/idempotent_requests',
+      figure: 'at least 24 hours',
+      quote:
+        'For API v1, you can remove keys from the system automatically after they’re at least 24 hours old.',
+    },
+    {
+      text: L26,
+      printed: 'Up to 64 characters',
+      source: 'https://docs.adyen.com/development-resources/api-idempotency/',
+      figure: '64 characters',
+      quote: 'The <key> is a unique identifier for the message with a maximum of 64 characters.',
+    },
+    {
+      text: L26,
+      printed: '7 to 14 days',
+      source: 'https://docs.adyen.com/development-resources/api-idempotency/',
+      figure: '7 to 14 days',
+      quote: 'Idempotency keys are valid for a period of 7 to 14 days after first submission.',
+    },
+    {
+      text: L26,
+      printed: 'levels from 0 to 30 down to cells about 1 cm across',
+      source: 'https://s2geometry.io/devguide/s2cell_hierarchy',
+      figure: '1cm across',
+      quote: 'each about 1cm across on the Earth’s surface.',
+    },
+  ];
 
 describe('Week 6 printed figures match their first-party sources', () => {
-  for (const { text, printed, figure, quote } of FIGURES) {
+  for (const { text, printed, source, figure, quote } of FIGURES) {
     test(`“${printed}”`, () => {
       expect(text).toContain(printed);
       expect(quote).toContain(figure);
+      // The quote's source is one the lesson lists, so the figure is cited where it is printed.
+      expect(text).toContain(`url: ${source}\n`);
     });
   }
 });

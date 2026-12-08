@@ -5,14 +5,38 @@ import {
   finishedAttempts,
   formatClock,
   mockClock,
+  otherNotes,
   usedMs,
   type MockAttempt,
 } from './mock-model';
 
+describe('otherNotes', () => {
+  const phases = [{ id: 'requirements' }, { id: 'design' }];
+
+  test('lists non-empty notes saved under phase ids the interview no longer has, by id', () => {
+    expect(
+      otherNotes(phases, {
+        requirements: 'kept',
+        'zz-old': ' second ',
+        'deep-dive': 'Saved before the phase was renamed',
+        blank: '   ',
+      }),
+    ).toEqual([
+      { phaseId: 'deep-dive', text: 'Saved before the phase was renamed' },
+      { phaseId: 'zz-old', text: 'second' },
+    ]);
+  });
+
+  test('is empty when every note belongs to a current phase', () => {
+    expect(otherNotes(phases, { requirements: 'a', design: 'b' })).toEqual([]);
+  });
+});
+
 const MIN = 60_000;
 const PHASES = [5, 5, 10, 10, 10, 5].map((minutes) => ({ minutes }));
 const START = '2026-12-08T10:00:00.000Z';
-const at = (minutes: number, seconds = 0): number => Date.parse(START) + minutes * MIN + seconds * 1000;
+const at = (minutes: number, seconds = 0): number =>
+  Date.parse(START) + minutes * MIN + seconds * 1000;
 
 describe('mockClock', () => {
   test('the phases add up to the 45-minute interview', () => {
@@ -54,7 +78,11 @@ describe('mockClock', () => {
   });
 
   test('a start time in the future (clock changed) counts as just started', () => {
-    expect(mockClock(PHASES, START, at(-3))).toMatchObject({ elapsedMs: 0, phaseIndex: 0, overtimeMs: 0 });
+    expect(mockClock(PHASES, START, at(-3))).toMatchObject({
+      elapsedMs: 0,
+      phaseIndex: 0,
+      overtimeMs: 0,
+    });
   });
 
   test('an unparsable start time counts as just started, never NaN', () => {

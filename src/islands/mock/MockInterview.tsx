@@ -6,6 +6,7 @@ import {
   finishedAttempts,
   formatClock,
   mockClock,
+  otherNotes,
   usedMs,
   type MockAttempt,
 } from '../../lib/mock-model';
@@ -36,7 +37,9 @@ const formatDate = (iso: string): string => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? 'Unknown date'
-    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+        date,
+      );
 };
 
 function Html({ html, className }: { html: string; className?: string }) {
@@ -118,9 +121,13 @@ export default function MockInterview({ mocks, pageUrl }: Props) {
       <ul className="grid gap-4" aria-label="Interview prompts">
         {mocks.map(({ mock, html }) => (
           <li key={mock.id}>
-            <article data-mock={mock.id} className="mock-card border-border grid gap-3 rounded-lg border p-5">
+            <article
+              data-mock={mock.id}
+              className="mock-card border-border grid gap-3 rounded-lg border p-5"
+            >
               <p className="text-muted text-sm">
-                {KIND_LABEL[mock.kind]} interview, {MOCK_MINUTES} minutes. Best after Week {mock.bestAfterWeek}.
+                {KIND_LABEL[mock.kind]} interview, {MOCK_MINUTES} minutes. Best after Week{' '}
+                {mock.bestAfterWeek}.
               </p>
               <h2 className="text-xl font-semibold tracking-tight">{mock.title}</h2>
               <Html html={html.prompt} className="prose prose-sda max-w-[44rem] font-serif" />
@@ -155,13 +162,16 @@ export default function MockInterview({ mocks, pageUrl }: Props) {
               if (!mock) return null;
               const { earned, total } = rubricScore(mock.rubric, attempt.selfScore ?? []);
               return (
-                <li key={attempt.startedAt} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <li
+                  key={attempt.startedAt}
+                  className="flex flex-wrap items-center justify-between gap-3 p-4"
+                >
                   <div className="grid gap-0.5">
                     <p className="font-medium">{mock.title}</p>
                     <p className="text-muted text-sm">
                       {formatDate(attempt.startedAt)}, took{' '}
-                      <span className="tabular-nums">{formatClock(usedMs(attempt))}</span>, self-score {earned}/
-                      {total}
+                      <span className="tabular-nums">{formatClock(usedMs(attempt))}</span>,
+                      self-score {earned}/{total}
                     </p>
                   </div>
                   <button
@@ -255,8 +265,16 @@ function Running({
     pending.current.set(phaseId, text);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      for (const [p, t] of pending.current) saveMockNotes(startedAt, p, t);
+      const saved = [...pending.current];
+      for (const [p, t] of saved) saveMockNotes(startedAt, p, t);
       pending.current.clear();
+      // Once saved, show the stored notes again, so a newer write from another tab replaces them
+      // instead of being hidden (and later overwritten) by this tab's older copy.
+      setEdits((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).filter(([p, t]) => !saved.some(([sp, st]) => sp === p && st === t)),
+        ),
+      );
     }, NOTES_DELAY_MS);
   }
 
@@ -284,10 +302,18 @@ function Running({
           {mock.title}
         </h2>
         <Html html={html.prompt} className="prose prose-sda max-w-[44rem] font-serif" />
-        {html.scale && <Html html={html.scale} className="prose prose-sda prose-sm text-muted max-w-[44rem] font-serif" />}
+        {html.scale && (
+          <Html
+            html={html.scale}
+            className="prose prose-sda prose-sm text-muted max-w-[44rem] font-serif"
+          />
+        )}
       </section>
 
-      <section aria-label="Clock" className="mock-clock border-border grid gap-3 rounded-lg border p-4">
+      <section
+        aria-label="Clock"
+        className="mock-clock border-border grid gap-3 rounded-lg border p-4"
+      >
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           {timeUp ? (
             <div className="grid">
@@ -397,7 +423,9 @@ function Running({
             rows={10}
             className="border-border bg-surface w-full resize-y rounded-md border p-3 text-sm leading-relaxed"
           />
-          <p className="text-muted text-xs">Saved as you type. Talk through your answer out loud too.</p>
+          <p className="text-muted text-xs">
+            Saved as you type. Talk through your answer out loud too.
+          </p>
         </div>
       </div>
 
@@ -435,7 +463,8 @@ function Running({
           setConfirm(null);
         }}
       >
-        You have {formatClock(clock.totalRemainingMs)} left. Ending stops the clock and shows the rubric.
+        You have {formatClock(clock.totalRemainingMs)} left. Ending stops the clock and shows the
+        rubric.
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === 'discard'}
@@ -476,6 +505,7 @@ function Results({
   const [manualText, setManualText] = useState<string | null>(null);
   const checked = new Set(attempt.selfScore ?? []);
   const { earned, total } = rubricScore(mock.rubric, attempt.selfScore ?? []);
+  const others = otherNotes(mock.phases, attempt.notes);
   const id = useId();
 
   useEffect(() => {
@@ -496,19 +526,29 @@ function Results({
   return (
     <div data-mock-results className="grid gap-8">
       <header className="grid gap-2">
-        <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight focus:outline-none">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight focus:outline-none"
+        >
           How did it go?
         </h2>
         <p className="text-muted">
           {mock.title}, {formatDate(attempt.startedAt)}. You took{' '}
-          <span className="tabular-nums">{formatClock(usedMs(attempt))}</span> of {MOCK_MINUTES} minutes.
+          <span className="tabular-nums">{formatClock(usedMs(attempt))}</span> of {MOCK_MINUTES}{' '}
+          minutes.
         </p>
       </header>
 
       <details className="border-border rounded-md border p-4">
         <summary className="cursor-pointer font-medium">The prompt</summary>
         <Html html={html.prompt} className="prose prose-sda mt-3 max-w-none font-serif" />
-        {html.scale && <Html html={html.scale} className="prose prose-sda prose-sm text-muted max-w-[44rem] font-serif" />}
+        {html.scale && (
+          <Html
+            html={html.scale}
+            className="prose prose-sda prose-sm text-muted max-w-[44rem] font-serif"
+          />
+        )}
       </details>
 
       <section aria-labelledby={`${id}-notes`} className="grid gap-3">
@@ -523,12 +563,30 @@ function Results({
                 <dt className="text-muted text-sm font-medium">
                   {phase.name} ({phase.minutes} min)
                 </dt>
-                <dd className={`mt-1 text-sm whitespace-pre-wrap ${text ? '' : 'text-muted italic'}`}>
+                <dd
+                  className={`mt-1 text-sm whitespace-pre-wrap ${text ? '' : 'text-muted italic'}`}
+                >
                   {text || 'No notes'}
                 </dd>
               </div>
             );
           })}
+          {others.length > 0 && (
+            <div data-other-notes className="border-border rounded-md border p-3">
+              <dt className="text-muted text-sm font-medium">Other notes</dt>
+              <dd className="mt-1 grid gap-2 text-sm">
+                <p className="text-muted text-xs">
+                  Saved under phases this interview no longer has.
+                </p>
+                {others.map(({ phaseId, text }) => (
+                  <div key={phaseId}>
+                    <p className="font-medium">{phaseId}</p>
+                    <p className="whitespace-pre-wrap">{text}</p>
+                  </div>
+                ))}
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -579,7 +637,11 @@ function Results({
         >
           Copy for review
         </button>
-        <button type="button" onClick={onBack} className="border-border rounded-md border px-4 py-2 text-sm font-medium">
+        <button
+          type="button"
+          onClick={onBack}
+          className="border-border rounded-md border px-4 py-2 text-sm font-medium"
+        >
           Back to mock interviews
         </button>
         <p role="status" className="text-muted basis-full text-sm">

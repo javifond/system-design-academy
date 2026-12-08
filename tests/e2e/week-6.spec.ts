@@ -3,7 +3,8 @@ import { seed, submittedState } from './helpers';
 
 const L25 = '/lessons/structural-design-patterns';
 
-// Lessons 23–26 sit behind Lesson 22, which this worktree does not have, so skip the lock.
+// Lessons 23–26 sit behind Lesson 22; skip the lock rather than submit every earlier quiz
+// (week-4.spec.ts walks one real unlock).
 const unlocked = (
   theme: 'system' | 'light' | 'dark' = 'system',
   extra: Record<string, unknown> = {},
@@ -147,7 +148,10 @@ test('code exercise: the draft survives a reload, the solution opens, the rubric
   await expect(answer()).toHaveValue(/export interface PaymentGateway/);
   // The prompt keeps prose styling: its requirements read as a numbered list.
   expect(
-    await exercise.locator('ol').first().evaluate((el) => getComputedStyle(el).listStyleType),
+    await exercise
+      .locator('ol')
+      .first()
+      .evaluate((el) => getComputedStyle(el).listStyleType),
   ).toBe('decimal');
 
   await answer().fill('export class LarkPayAdapter {}\n');

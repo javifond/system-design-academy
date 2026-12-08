@@ -16,7 +16,7 @@ export default {
         id: 'B',
         text: 'Serializable is slower because its read locks block writers.',
         correct: false,
-        why: 'PostgreSQL’s serializable level is built on snapshots: reads take no blocking locks, and the docs say its monitoring adds no blocking beyond repeatable read. Its cost is aborted transactions and retries, not waiting.',
+        why: 'PostgreSQL’s serializable level is built on snapshots: reads take no blocking locks, and the docs say its monitoring adds no blocking beyond repeatable read (the one exception is a `SERIALIZABLE READ ONLY DEFERRABLE` transaction, which waits for a safe snapshot before it starts). Its cost is aborted transactions and retries, not waiting.',
       },
       {
         id: 'C',
@@ -47,22 +47,26 @@ export default {
     rubric: [
       {
         id: 'semantics',
-        criterion: 'Explains that PostgreSQL’s repeatable read aborts the second writer while InnoDB’s lets it write over the latest row',
+        criterion:
+          'Explains that PostgreSQL’s repeatable read aborts the second writer while InnoDB’s lets it write over the latest row',
         points: 2,
       },
       {
         id: 'double-booking',
-        criterion: 'Connects the MySQL double bookings to the races PostgreSQL now refuses, and does not lower the isolation level',
+        criterion:
+          'Connects the MySQL double bookings to the races PostgreSQL now refuses, and does not lower the isolation level',
         points: 1,
       },
       {
         id: 'retry',
-        criterion: 'Retries whole transactions generically on `40001`, with a cap and backoff, and keeps side effects safe to repeat',
+        criterion:
+          'Retries whole transactions generically on `40001`, with a cap and backoff, and keeps side effects safe to repeat',
         points: 1,
       },
       {
         id: 'constraint',
-        criterion: 'Adds a constraint or conditional write that makes double booking impossible regardless of level',
+        criterion:
+          'Adds a constraint or conditional write that makes double booking impossible regardless of level',
         points: 1,
       },
     ],
@@ -82,22 +86,26 @@ export default {
     rubric: [
       {
         id: 'write-skew',
-        criterion: 'Identifies the race as write skew and explains why row locks and snapshot isolation do not stop it',
+        criterion:
+          'Identifies the race as write skew and explains why row locks and snapshot isolation do not stop it',
         points: 2,
       },
       {
         id: 'options',
-        criterion: 'Compares at least two of: serializable with retries, an explicit lock, a single-row conditional update',
+        criterion:
+          'Compares at least two of: serializable with retries, an explicit lock, a single-row conditional update',
         points: 1,
       },
       {
         id: 'backstop',
-        criterion: 'Adds a constraint or puts the rule in one row so it holds whatever level a code path uses',
+        criterion:
+          'Adds a constraint or puts the rule in one row so it holds whatever level a code path uses',
         points: 1,
       },
       {
         id: 'user',
-        criterion: 'Describes contention and what the user sees, and makes approval requests idempotent',
+        criterion:
+          'Describes contention and what the user sees, and makes approval requests idempotent',
         points: 1,
       },
     ],

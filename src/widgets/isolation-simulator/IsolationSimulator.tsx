@@ -1,4 +1,4 @@
-import { useId, useReducer } from 'react';
+import { useEffect, useId, useReducer, useRef } from 'react';
 import {
   BASIS,
   COPY,
@@ -36,8 +36,9 @@ function Choice<T extends string>(props: {
   onChange: (option: T) => void;
   hint?: string;
 }) {
+  const hintId = `${props.name}-hint`;
   return (
-    <fieldset className="grid gap-1.5">
+    <fieldset className="grid gap-1.5" aria-describedby={props.hint ? hintId : undefined}>
       <legend className="mb-1 text-sm font-medium">{props.legend}</legend>
       <div className="flex flex-wrap gap-1.5">
         {props.options.map((option) => (
@@ -59,7 +60,11 @@ function Choice<T extends string>(props: {
           </label>
         ))}
       </div>
-      {props.hint ? <p className="text-muted text-xs">{props.hint}</p> : null}
+      {props.hint ? (
+        <p id={hintId} className="text-muted text-xs">
+          {props.hint}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -96,6 +101,30 @@ export default function IsolationSimulator() {
   const current = shown.at(-1);
   const set = (action: Omit<Extract<SimAction, { type: 'set' }>, 'type'>) => {
     dispatch({ type: 'set', ...action });
+  };
+
+  // Step disables itself at the end, Back and Reset at the start: move focus to a live button.
+  const stepButton = useRef<HTMLButtonElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<'step' | 'back' | null>(null);
+  useEffect(() => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (target === 'step') stepButton.current?.focus();
+    if (target === 'back') backButton.current?.focus();
+  }, [state.step]);
+  const move = (type: 'step' | 'back' | 'reset'): void => {
+    const next =
+      type === 'reset'
+        ? 0
+        : Math.max(0, Math.min(result.steps.length, state.step + (type === 'step' ? 1 : -1)));
+    const active = document.activeElement;
+    const leaving = active === backButton.current || active === resetButton.current;
+    if (next === 0 && leaving) pendingFocus.current = 'step';
+    if (next === result.steps.length && active === stepButton.current)
+      pendingFocus.current = 'back';
+    dispatch({ type });
   };
 
   const announcement = current
@@ -171,11 +200,12 @@ export default function IsolationSimulator() {
 
       <div className="lc-nav">
         <button
+          ref={backButton}
           type="button"
           className="lc-nav-button"
           disabled={state.step === 0}
           onClick={() => {
-            dispatch({ type: 'back' });
+            move('back');
           }}
         >
           {COPY.back}
@@ -185,21 +215,23 @@ export default function IsolationSimulator() {
         </span>
         <span className="flex gap-2">
           <button
+            ref={resetButton}
             type="button"
             className="lc-nav-button"
             disabled={state.step === 0}
             onClick={() => {
-              dispatch({ type: 'reset' });
+              move('reset');
             }}
           >
             {COPY.reset}
           </button>
           <button
+            ref={stepButton}
             type="button"
             className="lc-nav-button iso-step-button"
             disabled={done}
             onClick={() => {
-              dispatch({ type: 'step' });
+              move('step');
             }}
           >
             {COPY.step}

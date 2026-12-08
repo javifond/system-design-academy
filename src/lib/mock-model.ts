@@ -81,3 +81,18 @@ export function usedMs(attempt: MockAttempt): number {
   const used = Date.parse(attempt.endedAt) - Date.parse(attempt.startedAt);
   return Number.isFinite(used) ? Math.max(0, used) : 0;
 }
+
+/**
+ * Notes saved under a phase id the interview no longer has (a phase renamed or removed after the
+ * attempt began): non-empty ones, sorted by id, so results and review can still show them.
+ */
+export function otherNotes(
+  phases: readonly { id: string }[],
+  notes: Readonly<Record<string, string>>,
+): { phaseId: string; text: string }[] {
+  const current = new Set(phases.map((phase) => phase.id));
+  return Object.entries(notes)
+    .filter(([phaseId, text]) => !current.has(phaseId) && text.trim() !== '')
+    .map(([phaseId, text]) => ({ phaseId, text: text.trim() }))
+    .toSorted((a, b) => a.phaseId.localeCompare(b.phaseId));
+}

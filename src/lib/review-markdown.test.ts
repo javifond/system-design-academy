@@ -73,6 +73,42 @@ test('marks a correct Q1 answer', () => {
   expect(markdown).toContain('**My answer:** B) b — ✅ correct');
 });
 
+test('mock review keeps notes saved under phases the interview no longer has', () => {
+  const markdown = mockReviewMarkdown({
+    mock: TEST_MOCK,
+    url: 'https://example.com/mock',
+    attempt: {
+      id: 'test-hld',
+      startedAt: '2026-12-08T10:00:00.000Z',
+      endedAt: '2026-12-08T10:41:30.000Z',
+      notes: { requirements: 'Read heavy', 'deep-dive': 'Cache the scoreboard\nper match' },
+    },
+  });
+  expect(markdown).toContain(`### High-level design (35 min)
+
+_No notes_
+
+### Other notes
+
+Saved under phases this interview no longer has.
+
+#### deep-dive
+
+Cache the scoreboard
+per match
+
+## Rubric (my self-check)`);
+});
+
+test('mock review has no Other notes section when every note has its phase', () => {
+  const markdown = mockReviewMarkdown({
+    mock: TEST_MOCK,
+    url: 'https://example.com/mock',
+    attempt: { id: 'test-hld', startedAt: '2026-12-08T10:00:00.000Z', notes: { design: 'x' } },
+  });
+  expect(markdown).not.toContain('Other notes');
+});
+
 test('builds the mock interview review Markdown', () => {
   const markdown = mockReviewMarkdown({
     mock: TEST_MOCK,

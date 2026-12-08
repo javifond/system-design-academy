@@ -42,7 +42,7 @@ export default [
     id: 'l11-pg-serializable',
     lesson,
     front: 'How does PostgreSQL’s serializable level work?',
-    back: 'Serializable snapshot isolation: repeatable read plus monitoring for read-write patterns that no serial order could produce. It rolls one transaction back with `40001`. No extra blocking; the cost is retries and some false positives.',
+    back: 'Serializable snapshot isolation: repeatable read plus monitoring for read-write patterns that no serial order could produce. It rolls one transaction back with `40001`. No extra blocking, except that a `READ ONLY DEFERRABLE` transaction can wait for a safe snapshot; the cost is retries and some false positives.',
     kind: 'concept',
   },
   {

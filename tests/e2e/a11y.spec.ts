@@ -76,6 +76,47 @@ async function expectNoViolations(page: Page): Promise<void> {
   expect(found).toEqual([]);
 }
 
+test('two copy dialogs on one page keep unique ids, each named by its own heading', async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+    });
+  });
+  // Lesson 25 with its quiz submitted: the quiz's dialog is mounted; a code exercise opens another.
+  const L25 = 'structural-design-patterns';
+  await seed(
+    page,
+    submittedState([L25], { settings: { skipLock: true, theme: 'light' } }),
+    `/lessons/${L25}`,
+  );
+  await openQuiz(page);
+  await expect(page.locator('[data-model-answer]').first()).toBeVisible();
+  const exercise = page.locator('[data-lld]').first();
+  await hydrated(page, exercise);
+  await exercise.getByRole('button', { name: 'Copy for review' }).click();
+  const open = page.locator('dialog[open]');
+  await expect(open).toHaveCount(1);
+  expect(await page.locator('dialog[aria-labelledby]').count()).toBeGreaterThan(1);
+
+  const duplicates = await page.evaluate(() => {
+    const counts = new Map<string, number>();
+    for (const el of document.querySelectorAll('[id]'))
+      counts.set(el.id, (counts.get(el.id) ?? 0) + 1);
+    return [...counts].filter(([, n]) => n > 1).map(([id, n]) => `${id} ×${String(n)}`);
+  });
+  expect(duplicates).toEqual([]);
+  const ownHeading = await open.evaluate(
+    (dialog) =>
+      document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.closest('dialog') ===
+      dialog,
+  );
+  expect(ownHeading).toBe(true);
+});
+
 for (const theme of THEMES) {
   test.describe(`axe, ${theme}`, () => {
     for (const route of ROUTES) {

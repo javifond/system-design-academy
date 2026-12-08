@@ -50,22 +50,26 @@ export default {
     rubric: [
       {
         id: 'inverted-timeouts',
-        criterion: 'Identifies that inner layers wait longer than outer ones, so the gateway fails while work continues',
+        criterion:
+          'Identifies that inner layers wait longer than outer ones, so the gateway fails while work continues',
         points: 1,
       },
       {
         id: 'retry-amplification',
-        criterion: 'Explains the 9× traffic as retries multiplying across layers, and limits retries to one layer',
+        criterion:
+          'Explains the 9× traffic as retries multiplying across layers, and limits retries to one layer',
         points: 2,
       },
       {
         id: 'idempotency',
-        criterion: 'Links double charges to retried `POST` requests and fixes them with an idempotency key',
+        criterion:
+          'Links double charges to retried `POST` requests and fixes them with an idempotency key',
         points: 1,
       },
       {
         id: 'budget',
-        criterion: 'Proposes a timeout budget where each layer gives up before its caller, with per-try timeouts inside it',
+        criterion:
+          'Proposes a timeout budget where each layer gives up before its caller, with per-try timeouts inside it',
         points: 1,
       },
     ],
@@ -83,27 +87,31 @@ export default {
 **Costs I accept:** an extra hop per request, some duplicated mapping code across BFFs, and more services to run.
 
 **What would change my mind:**
-- **Toward federation:** if the BFFs start duplicating the same data fetching across many services, or the number of client teams and data-owning teams keeps growing, a federated graph lets each backend team own its part and every client query it. It needs GraphQL skills, a router and schema governance.
-- **Toward keeping one layer:** if the clients really show the same data and change rarely, one general API is cheaper.`,
+- **Towards federation:** if the BFFs start duplicating the same data fetching across many services, or the number of client teams and data-owning teams keeps growing, a federated graph lets each backend team own its part and every client query it. It needs GraphQL skills, a router and schema governance.
+- **Towards keeping one layer:** if the clients really show the same data and change rarely, one general API is cheaper.`,
     rubric: [
       {
         id: 'diagnosis',
-        criterion: 'Recognises the single gateway with per-client aggregation as a coupling and ownership problem, not a staffing one',
+        criterion:
+          'Recognises the single gateway with per-client aggregation as a coupling and ownership problem, not a staffing one',
         points: 1,
       },
       {
         id: 'bff-ownership',
-        criterion: 'Proposes BFFs per experience owned by the client teams, and keeps cross-cutting work in a thin gateway',
+        criterion:
+          'Proposes BFFs per experience owned by the client teams, and keeps cross-cutting work in a thin gateway',
         points: 2,
       },
       {
         id: 'partners',
-        criterion: 'Keeps a stable, versioned, rate-limited partner API rather than a client-shaped one',
+        criterion:
+          'Keeps a stable, versioned, rate-limited partner API rather than a client-shaped one',
         points: 1,
       },
       {
         id: 'trade-offs',
-        criterion: 'Names the costs and the conditions that would favour federation or a single API instead',
+        criterion:
+          'Names the costs and the conditions that would favour federation or a single API instead',
         points: 1,
       },
     ],

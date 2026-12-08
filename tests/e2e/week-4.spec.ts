@@ -1,10 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
+import { WRITTEN_SLUGS } from './written';
 
 const L14 = '/lessons/replication-sync-async';
 const L16 = '/lessons/consistent-hashing';
 
-// Lessons 14–18 sit behind Lesson 13, which this worktree does not have yet, so skip the lock.
+// Lessons 14–18 sit behind Lesson 13; skip the lock rather than submit every earlier quiz.
+// The real unlock from Lesson 13 to 14 is walked once, at the end of this file.
 const unlocked = (theme: 'system' | 'light' | 'dark' = 'system') =>
   submittedState([], { settings: { skipLock: true, theme } });
 
@@ -196,4 +198,31 @@ test('hash ring: keyboard focus survives Remove and the last Add, and each chang
   for (let nodes = 3; nodes < 10; nodes += 1) await page.keyboard.press('Enter');
   await expect(add).toBeDisabled();
   await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^Remove node-/);
+});
+
+test('submitting Lesson 13’s quiz unlocks Lesson 14, without skip lock', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const L13 = 'choosing-a-database';
+  const before = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf(L13));
+  expect(before).toHaveLength(12);
+  await seed(page, submittedState(before), L14);
+  await expect(page.locator('[data-lock-overlay]')).toBeVisible();
+  await expect(page.locator('[data-lock-overlay]')).toContainText('Lesson 13');
+
+  await page.goto(`/lessons/${L13}`);
+  await expect(page.locator('[data-lock-overlay]')).toBeHidden();
+  await page.locator('#quiz').scrollIntoViewIfNeeded();
+  await expect(page.locator('#quiz astro-island')).not.toHaveAttribute('ssr', /.*/);
+  await page.locator('#quiz').getByRole('radio').first().check();
+  await page.getByRole('textbox', { name: 'Your answer' }).nth(0).fill('Find the hot query first.');
+  await page.getByRole('textbox', { name: 'Your answer' }).nth(1).fill('Pick by access pattern.');
+  await page.getByRole('button', { name: 'Submit answers' }).click();
+  await expect(page.locator('[data-unlock-banner]')).toContainText('Lesson 14 unlocked');
+
+  await page.goto(L14);
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await expect(page.locator('[data-lock-overlay]')).toBeHidden();
 });

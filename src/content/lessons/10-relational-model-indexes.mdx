@@ -97,7 +97,7 @@ sources:
     publisher: Oracle
     kind: official-docs
   - id: rfc9562
-    title: 'RFC 9562: Universally Unique IDentifiers (UUIDs), section 2.1 and 6.10'
+    title: 'RFC 9562: Universally Unique IDentifiers (UUIDs), sections 2.1 and 6.11'
     url: https://www.rfc-editor.org/rfc/rfc9562
     publisher: IETF
     kind: rfc
@@ -127,16 +127,16 @@ related:
 
 Think of a library.
 
-| At the library                                                       | In the database                             | What it teaches you                                                                                       |
-| -------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Books shelved in the order they arrived                              | A table’s rows, stored in a heap            | Without help, finding one book means walking every shelf: a sequential scan                               |
-| A card catalogue sorted by author                                    | A B-tree index                              | Go straight to the right drawer, then read cards in order; “authors from M to P” works too                |
-| A catalogue sorted by author, then title                             | A multicolumn index                         | Perfect for an author, or an author and title; little help for a title alone                              |
-| A catalogue card that also lists the page count                      | A covering index                            | Some questions are answered at the catalogue, without fetching the book                                   |
-| Every new book needs a card in every catalogue                       | The write cost of indexes                   | Each catalogue you add slows down every delivery of new books                                             |
-| A library that shelves books by catalogue number                     | A clustered index (InnoDB)                  | Looking up by number goes straight to the shelf; other catalogues give you the number, not the shelf      |
-| A visitor who asks for each author’s books in a separate trip        | N+1 queries                                 | One request for all of them is far cheaper than many small ones                                           |
-| The librarian plans a route from what they believe is on the shelves | The query planner, statistics and `EXPLAIN` | The route is only as good as the librarian’s picture of the shelves; an out-of-date picture, a bad route  |
+| At the library                                                       | In the database                             | What it teaches you                                                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Books shelved in the order they arrived                              | A table’s rows, stored in a heap            | Without help, finding one book means walking every shelf: a sequential scan                              |
+| A card catalogue sorted by author                                    | A B-tree index                              | Go straight to the right drawer, then read cards in order; “authors from M to P” works too               |
+| A catalogue sorted by author, then title                             | A multicolumn index                         | Perfect for an author, or an author and title; little help for a title alone                             |
+| A catalogue card that also lists the page count                      | A covering index                            | Some questions are answered at the catalogue, without fetching the book                                  |
+| Every new book needs a card in every catalogue                       | The write cost of indexes                   | Each catalogue you add slows down every delivery of new books                                            |
+| A library that shelves books by catalogue number                     | A clustered index (InnoDB)                  | Looking up by number goes straight to the shelf; other catalogues give you the number, not the shelf     |
+| A visitor who asks for each author’s books in a separate trip        | N+1 queries                                 | One request for all of them is far cheaper than many small ones                                          |
+| The librarian plans a route from what they believe is on the shelves | The query planner, statistics and `EXPLAIN` | The route is only as good as the librarian’s picture of the shelves; an out-of-date picture, a bad route |
 
 Two things to carry forward. A catalogue is a copy, sorted differently, that must be kept up to date. And the librarian, not the visitor, decides how to find the books.
 
@@ -177,14 +177,14 @@ Microsoft’s modelling guide for Cosmos DB puts the trade-off in two lines: “
 
 <Compare title="Normalised vs denormalised">
 
-|                         | Normalised                                                 | Denormalised                                                          |
-| ----------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
-| Where a fact lives      | Once                                                       | In every place that reads it                                          |
-| Reads                   | Need joins; fast when the join columns are indexed         | One lookup, fewer round trips                                         |
-| Writes                  | Change one row                                             | Change every copy, or accept that some copies are stale for a while   |
-| Correctness risk        | Low: constraints and foreign keys protect it               | Copies drift apart if one update path forgets a copy                  |
-| Good for                | Data that changes, and anything money or stock depends on  | Read-heavy views of data that rarely changes, such as an author’s name |
-| Typical relational form | Separate tables with foreign keys                          | A summary table or a copied column, refreshed by the writer or a job  |
+|                         | Normalised                                                | Denormalised                                                           |
+| ----------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Where a fact lives      | Once                                                      | In every place that reads it                                           |
+| Reads                   | Need joins; fast when the join columns are indexed        | One lookup, fewer round trips                                          |
+| Writes                  | Change one row                                            | Change every copy, or accept that some copies are stale for a while    |
+| Correctness risk        | Low: constraints and foreign keys protect it              | Copies drift apart if one update path forgets a copy                   |
+| Good for                | Data that changes, and anything money or stock depends on | Read-heavy views of data that rarely changes, such as an author’s name |
+| Typical relational form | Separate tables with foreign keys                         | A summary table or a copied column, refreshed by the writer or a job   |
 
 </Compare>
 
@@ -242,14 +242,14 @@ Two consequences follow. First, “if the primary key is long, the secondary ind
 
 <Compare title="Heap table (PostgreSQL) vs clustered index (InnoDB)">
 
-|                                  | Heap table: PostgreSQL                                              | Clustered index: InnoDB                                                   |
-| -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Where rows live                  | In the heap, in no particular order                                 | In the leaves of the primary key’s B-tree                                 |
-| What a secondary index points to | The row’s location in the heap                                      | The row’s primary key, followed by a second lookup                        |
-| Lookup by primary key            | Index, then heap                                                    | One B-tree walk straight to the row                                       |
-| Lookup by another index          | Index, then heap                                                    | Secondary index, then the clustered index                                 |
-| Primary key choice               | Matters less for layout                                             | Short and roughly increasing keys keep every index small and inserts local |
-| Covering reads                   | `INCLUDE` columns, if the visibility map allows an index-only scan  | Any secondary index already carries the primary key columns               |
+|                                  | Heap table: PostgreSQL                                             | Clustered index: InnoDB                                                    |
+| -------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Where rows live                  | In the heap, in no particular order                                | In the leaves of the primary key’s B-tree                                  |
+| What a secondary index points to | The row’s location in the heap                                     | The row’s primary key, followed by a second lookup                         |
+| Lookup by primary key            | Index, then heap                                                   | One B-tree walk straight to the row                                        |
+| Lookup by another index          | Index, then heap                                                   | Secondary index, then the clustered index                                  |
+| Primary key choice               | Matters less for layout                                            | Short and roughly increasing keys keep every index small and inserts local |
+| Covering reads                   | `INCLUDE` columns, if the visibility map allows an index-only scan | Any secondary index already carries the primary key columns                |
 
 </Compare>
 

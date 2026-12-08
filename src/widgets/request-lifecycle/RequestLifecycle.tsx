@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { DEFAULT_INPUT, lifecycle, type LifecycleInput, type SegmentId } from './model';
 import { STEPS } from './steps';
 
@@ -35,7 +35,7 @@ function Slider({ label, value, min, max, step, disabled = false, hint, onChange
     <div className="lc-slider">
       <label htmlFor={id} className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-medium">{label}</span>
-        <output htmlFor={id} className="tabular-nums text-muted">
+        <output htmlFor={id} className="text-muted tabular-nums">
           {formatMs(value)}
         </output>
       </label>
@@ -54,7 +54,7 @@ function Slider({ label, value, min, max, step, disabled = false, hint, onChange
         className="w-full accent-[var(--accent)] disabled:opacity-40"
       />
       {hint && (
-        <p id={`${id}-hint`} className="text-xs text-muted">
+        <p id={`${id}-hint`} className="text-muted text-xs">
           {hint}
         </p>
       )}
@@ -77,7 +77,7 @@ function Choice<T extends string>(props: {
         {props.options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-1 text-sm has-checked:border-accent has-checked:bg-accent-soft has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-focus"
+            className="border-border has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-focus flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-sm has-focus-visible:outline-2 has-disabled:cursor-not-allowed has-disabled:opacity-50"
           >
             <input
               type="radio"
@@ -103,6 +103,16 @@ export default function RequestLifecycle() {
   const [currentId, setCurrentId] = useState<SegmentId>('dns');
   const reduceMotion = useReducedMotion() ?? false;
   const id = useId();
+  // Previous disables itself on the first step and Next on the last: move focus to the live one.
+  const previousButton = useRef<HTMLButtonElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<'previous' | 'next' | null>(null);
+  useEffect(() => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (target === 'previous') previousButton.current?.focus();
+    if (target === 'next') nextButton.current?.focus();
+  }, [currentId]);
 
   const { segments, totalMs } = lifecycle(input);
   const index = Math.max(
@@ -118,8 +128,15 @@ export default function RequestLifecycle() {
     setInput((prev) => ({ ...prev, ...patch }));
   };
   const go = (to: number) => {
-    const target = segments[Math.min(Math.max(to, 0), segments.length - 1)];
-    if (target) setCurrentId(target.id);
+    const clamped = Math.min(Math.max(to, 0), segments.length - 1);
+    const target = segments[clamped];
+    if (!target) return;
+    const active = document.activeElement;
+    if (clamped === 0 && active === previousButton.current) pendingFocus.current = 'next';
+    if (clamped === segments.length - 1 && active === nextButton.current) {
+      pendingFocus.current = 'previous';
+    }
+    setCurrentId(target.id);
   };
 
   return (
@@ -192,7 +209,12 @@ export default function RequestLifecycle() {
       </div>
 
       <div className="lc-timeline">
-        <svg viewBox={`0 0 ${String(VIEW_WIDTH)} 44`} width="100%" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          viewBox={`0 0 ${String(VIEW_WIDTH)} 44`}
+          width="100%"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           {segments.map((segment) => (
             <rect
               key={segment.id}
@@ -218,7 +240,8 @@ export default function RequestLifecycle() {
           />
         </svg>
         <p className="lc-total">
-          <span className="text-muted">Total</span> <span className="lc-total-value">{formatMs(totalMs)}</span>
+          <span className="text-muted">Total</span>{' '}
+          <span className="lc-total-value">{formatMs(totalMs)}</span>
         </p>
       </div>
 
@@ -259,6 +282,7 @@ export default function RequestLifecycle() {
 
       <div className="lc-nav">
         <button
+          ref={previousButton}
           type="button"
           className="lc-nav-button"
           disabled={index === 0}
@@ -269,6 +293,7 @@ export default function RequestLifecycle() {
           Previous step
         </button>
         <button
+          ref={nextButton}
           type="button"
           className="lc-nav-button"
           disabled={index === segments.length - 1}

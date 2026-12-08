@@ -82,8 +82,9 @@ function assertMinorUnits(amount: Money): void {
 /** 1250 → "12.50", with integer arithmetic. Every currency in `Currency` has two decimal places. */
 function toDecimalString(amount: Money): string {
   assertMinorUnits(amount);
-  const units = Math.floor(amount.minor / 100);
   const cents = amount.minor % 100;
+  // A multiple of 100 divided by 100 is exact for every safe integer.
+  const units = (amount.minor - cents) / 100;
   return `${String(units)}.${String(cents).padStart(2, '0')}`;
 }
 

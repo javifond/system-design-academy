@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 interface Props {
   text: string;
@@ -10,6 +10,8 @@ interface Props {
 export default function ManualCopyDialog({ text, open, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Several islands on one page can each hold a dialog, so the heading id must be unique.
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -26,11 +28,11 @@ export default function ManualCopyDialog({ text, open, onClose }: Props) {
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      aria-labelledby="manual-copy-title"
+      aria-labelledby={titleId}
       className="border-border bg-surface text-fg m-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-lg border p-0 backdrop:bg-black/40"
     >
       <div className="grid gap-3 p-4">
-        <h2 id="manual-copy-title" className="text-lg font-semibold">
+        <h2 id={titleId} className="text-lg font-semibold">
           Copy your answers
         </h2>
         <p className="text-muted text-sm">

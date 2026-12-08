@@ -200,10 +200,15 @@ describe('invariants over a grid of inputs', () => {
     for (const input of grid()) {
       if (input.ack !== 'async' || input.leaderCrashAtMs === null) continue;
       const result = simulate(input);
-      const promotedIndex = result.failover?.promoted === 'follower-2' ? 1 : 0;
+      // Worked out from the input alone, not from the result: the follower with less lag is
+      // promoted (follower 1 on a tie); async acknowledges at commit.
+      const promotedIndex = input.lagMs[1] < input.lagMs[0] ? 1 : 0;
+      const promotedAppliedMs = COMMIT_MS + input.lagMs[promotedIndex];
       const expected =
-        result.ackMs <= input.leaderCrashAtMs &&
-        result.appliedMs[promotedIndex] > input.leaderCrashAtMs;
+        COMMIT_MS <= input.leaderCrashAtMs && promotedAppliedMs > input.leaderCrashAtMs;
+      expect(result.failover?.promoted, JSON.stringify(input)).toBe(
+        promotedIndex === 1 ? 'follower-2' : 'follower-1',
+      );
       expect(result.failover?.lostAcknowledgedWrite, JSON.stringify(input)).toBe(expected);
     }
   });

@@ -1,6 +1,6 @@
 import type { LldExercise, LldPattern, Mock, Quiz, RubricItem } from '../data/schemas';
 import { gradeQ1, rubricScore } from '../islands/quiz/quiz-model';
-import { MOCK_MINUTES, formatClock, usedMs, type MockAttempt } from './mock-model';
+import { MOCK_MINUTES, formatClock, otherNotes, usedMs, type MockAttempt } from './mock-model';
 import type { SubmittedAnswers } from './state-schema';
 
 export interface QuizReviewInput {
@@ -31,7 +31,10 @@ function openQuestion(
     '',
     '**Rubric (my self-check):**',
     '',
-    ...rubric.map((item) => `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`),
+    ...rubric.map(
+      (item) =>
+        `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`,
+    ),
     '',
     `**Self-score:** ${String(earned)}/${String(total)}`,
   ];
@@ -58,9 +61,21 @@ export function quizReviewMarkdown(input: QuizReviewInput): string {
     '',
     `**My answer:** ${answers.q1}) ${chosen?.text ?? ''} — ${verdict}`,
     '',
-    ...openQuestion('## Q2 — Production troubleshooting', quiz.q2.prompt, answers.q2, quiz.q2.rubric, selfScore.q2),
+    ...openQuestion(
+      '## Q2 — Production troubleshooting',
+      quiz.q2.prompt,
+      answers.q2,
+      quiz.q2.rubric,
+      selfScore.q2,
+    ),
     '',
-    ...openQuestion('## Q3 — Design decision', quiz.q3.prompt, answers.q3, quiz.q3.rubric, selfScore.q3),
+    ...openQuestion(
+      '## Q3 — Design decision',
+      quiz.q3.prompt,
+      answers.q3,
+      quiz.q3.rubric,
+      selfScore.q3,
+    ),
   ];
   return `${lines.join('\n')}\n`;
 }
@@ -75,6 +90,17 @@ const KIND_LABEL: Record<Mock['kind'], string> = {
   hld: 'System design (HLD)',
   lld: 'Code design (LLD)',
 };
+
+function otherNotesMarkdown(notes: { phaseId: string; text: string }[]): string[] {
+  if (notes.length === 0) return [];
+  return [
+    '',
+    '### Other notes',
+    '',
+    'Saved under phases this interview no longer has.',
+    ...notes.flatMap(({ phaseId, text }) => ['', `#### ${phaseId}`, '', text]),
+  ];
+}
 
 /** Markdown for a finished mock interview: prompt, my notes per phase, rubric and follow-ups. */
 export function mockReviewMarkdown({ mock, attempt, url }: MockReviewInput): string {
@@ -98,10 +124,14 @@ export function mockReviewMarkdown({ mock, attempt, url }: MockReviewInput): str
       const notes = attempt.notes[phase.id]?.trim();
       return ['', `### ${phase.name} (${String(phase.minutes)} min)`, '', notes || '_No notes_'];
     }),
+    ...otherNotesMarkdown(otherNotes(mock.phases, attempt.notes)),
     '',
     '## Rubric (my self-check)',
     '',
-    ...mock.rubric.map((item) => `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`),
+    ...mock.rubric.map(
+      (item) =>
+        `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`,
+    ),
     '',
     `**Self-score:** ${String(earned)}/${String(total)}`,
     '',
@@ -166,7 +196,8 @@ export function lldReviewMarkdown({ exercise, progress, url }: LldReviewInput): 
     '## Rubric (my self-check)',
     '',
     ...exercise.rubric.map(
-      (item) => `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`,
+      (item) =>
+        `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`,
     ),
     '',
     `**Self-score:** ${String(earned)}/${String(total)}`,

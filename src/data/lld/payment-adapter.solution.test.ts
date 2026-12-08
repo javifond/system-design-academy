@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   LarkPayAdapter,
@@ -148,11 +149,22 @@ describe('WrenPayAdapter', () => {
       [100, '1.00'],
       [1999, '19.99'],
       [123_456_789, '1234567.89'],
+      [Number.MAX_SAFE_INTEGER, '90071992547409.91'],
+      [9_007_199_254_740_900, '90071992547409.00'],
     ] as const) {
       const { api, calls } = fakeWren({ transactionId: 't', outcome: 'AUTHORISED' });
       await new WrenPayAdapter(api).charge({ ...request, amount: { minor, currency: 'USD' } });
       expect(calls[0]?.args[0]).toMatchObject({ value });
     }
+  });
+
+  test('the reference solution converts with integer operations only, as its comment says', () => {
+    // Learners read this code: "integer arithmetic" must not hide a floating-point division.
+    const source = readFileSync(new URL('./payment-adapter.solution.ts', import.meta.url), 'utf8');
+    const body = /\/\*\*[^\n]*\*\/\nfunction toDecimalString[\s\S]*?\n\}/.exec(source)?.[0] ?? '';
+    expect(body).toMatch(/integer arithmetic/);
+    expect(body).not.toMatch(/Math\.(floor|round|trunc)/);
+    expect(body).toMatch(/\(amount\.minor - cents\) \/ 100/);
   });
 
   test('rejects amounts that are not whole, non-negative minor units before calling the provider', async () => {

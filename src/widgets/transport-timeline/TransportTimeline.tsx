@@ -1,10 +1,20 @@
 import { useId, useState } from 'react';
 import { CLIENT_MESSAGES, COPY, LANES, PRESETS, type Preset } from './copy';
-import { LIMITS, TRANSPORTS, simulate, type Mark, type TimelineInput, type TransportResult } from './model';
+import {
+  LIMITS,
+  TRANSPORTS,
+  simulate,
+  type Mark,
+  type TimelineInput,
+  type TransportResult,
+} from './model';
 
-const VIEW_WIDTH = 1000;
+// Lanes stretch to the widget's width, so x is a percentage of it; y and every size are in
+// pixels, which keeps marks round and square at any width (a stretched viewBox squashed them).
 const LANE_HEIGHT = 34;
 const MID = LANE_HEIGHT / 2;
+const percent = (fraction: number): string =>
+  `${String(Math.min(1, Math.max(0, fraction)) * 100)}%`;
 
 const formatMs = (ms: number): string =>
   ms < 1000 ? `${String(Math.round(ms))} ms` : `${String(Math.round(ms / 100) / 10)} s`;
@@ -43,16 +53,38 @@ function Slider(props: {
   );
 }
 
-function MarkShape({ mark, x }: { mark: Mark; x: number }) {
+function MarkShape({ mark, x }: { mark: Mark; x: string }) {
   switch (mark.kind) {
     case 'request':
-      return <line x1={x} x2={x} y1={MID + 3} y2={LANE_HEIGHT - 2} stroke="var(--muted)" strokeWidth={3} />;
+      return (
+        <line
+          x1={x}
+          x2={x}
+          y1={MID + 3}
+          y2={LANE_HEIGHT - 2}
+          stroke="var(--muted)"
+          strokeWidth={3}
+        />
+      );
     case 'open':
-      return <line x1={x} x2={x} y1={3} y2={LANE_HEIGHT - 3} stroke="var(--line-2)" strokeWidth={4} />;
+      return (
+        <line x1={x} x2={x} y1={3} y2={LANE_HEIGHT - 3} stroke="var(--line-2)" strokeWidth={4} />
+      );
     case 'empty':
-      return <circle cx={x} cy={MID} r={5} fill="var(--surface)" stroke="var(--muted)" strokeWidth={2} />;
+      return (
+        <circle cx={x} cy={MID} r={5} fill="var(--surface)" stroke="var(--muted)" strokeWidth={2} />
+      );
     case 'send':
-      return <rect x={x - 5} y={MID - 5} width={10} height={10} fill="var(--line-3)" />;
+      return (
+        <rect
+          x={x}
+          y={MID - 5}
+          width={10}
+          height={10}
+          transform="translate(-5 0)"
+          fill="var(--line-3)"
+        />
+      );
     case 'response':
     case 'push':
       return <circle cx={x} cy={MID} r={6} fill="var(--accent)" />;
@@ -61,7 +93,7 @@ function MarkShape({ mark, x }: { mark: Mark; x: number }) {
 
 function Lane({ result, axisMs }: { result: TransportResult; axisMs: number }) {
   const lane = LANES[result.id];
-  const x = (ms: number): number => (ms / axisMs) * VIEW_WIDTH;
+  const x = (ms: number): string => percent(ms / axisMs);
   const visible = result.marks.filter((m) => m.atMs <= axisMs);
   return (
     <li className="tt-lane">
@@ -69,8 +101,8 @@ function Lane({ result, axisMs }: { result: TransportResult; axisMs: number }) {
         <h4 className="font-semibold">{lane.name}</h4>
         <p className="text-muted text-sm">{lane.note}</p>
       </div>
-      <svg viewBox={`-8 0 ${String(VIEW_WIDTH + 16)} ${String(LANE_HEIGHT)}`} preserveAspectRatio="none" aria-hidden="true">
-        <line x1={0} x2={VIEW_WIDTH} y1={MID} y2={MID} stroke="var(--border)" strokeWidth={2} />
+      <svg aria-hidden="true">
+        <line x1="0%" x2="100%" y1={MID} y2={MID} stroke="var(--border)" strokeWidth={2} />
         {result.deliveries.map((d, i) => (
           <line
             key={`wait-${String(i)}`}
@@ -130,8 +162,11 @@ export default function TransportTimeline() {
   };
   const results = TRANSPORTS.map((transport) => simulate(transport, input));
   // Shared axis: the window, stretched to the last delivery so no update falls off the end.
-  const axisMs = Math.max(preset.windowMs, ...results.flatMap((r) => r.deliveries.map((d) => d.deliveredMs)));
-  const tick = (ms: number): number => (ms / axisMs) * VIEW_WIDTH;
+  const axisMs = Math.max(
+    preset.windowMs,
+    ...results.flatMap((r) => r.deliveries.map((d) => d.deliveredMs)),
+  );
+  const tick = (ms: number): string => percent(ms / axisMs);
 
   return (
     <figure className="lc tt not-prose" aria-labelledby={`${id}-title`}>
@@ -190,7 +225,15 @@ export default function TransportTimeline() {
           format={formatMs}
           onChange={setLongPollTimeoutMs}
         />
-        <Slider label="Round trip time" value={rttMs} min={20} max={600} step={10} format={formatMs} onChange={setRttMs} />
+        <Slider
+          label="Round trip time"
+          value={rttMs}
+          min={20}
+          max={600}
+          step={10}
+          format={formatMs}
+          onChange={setRttMs}
+        />
         <label className="flex cursor-pointer items-center gap-2 self-center text-sm font-medium">
           <input
             type="checkbox"
@@ -206,9 +249,18 @@ export default function TransportTimeline() {
 
       <div className="tt-axis" aria-hidden="true">
         <p className="text-muted text-xs">Server updates</p>
-        <svg viewBox={`-8 0 ${String(VIEW_WIDTH + 16)} 20`} preserveAspectRatio="none">
+        <svg>
           {preset.events.map((ms, i) => (
-            <rect key={i} x={tick(ms) - 2} y={3} width={4} height={14} rx={1} fill="var(--fg)" />
+            <rect
+              key={i}
+              x={tick(ms)}
+              y={3}
+              width={4}
+              height={14}
+              rx={1}
+              transform="translate(-2 0)"
+              fill="var(--fg)"
+            />
           ))}
         </svg>
       </div>
