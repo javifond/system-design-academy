@@ -1,10 +1,30 @@
 import type { GlossaryEntry } from '../data/schemas';
 
 // Requirement keywords that standards write in capitals (RFC 2119), kept when quoting a standard verbatim.
-const RFC_KEYWORDS = ['MUST', 'NOT', 'REQUIRED', 'SHALL', 'SHOULD', 'RECOMMENDED', 'MAY', 'OPTIONAL'];
+const RFC_KEYWORDS = [
+  'MUST',
+  'NOT',
+  'REQUIRED',
+  'SHALL',
+  'SHOULD',
+  'RECOMMENDED',
+  'MAY',
+  'OPTIONAL',
+];
 
 /** Capitalised tokens that are not acronyms and need no glossary entry. */
-export const ACRONYM_ALLOWLIST: ReadonlySet<string> = new Set(['OK', 'Q1', 'Q2', 'Q3', 'TODO', ...RFC_KEYWORDS]);
+// Byte units and ID are symbols every reader knows, not terms to teach, so they need no glossary entry.
+const SYMBOLS = ['KB', 'MB', 'GB', 'TB', 'ID'];
+
+export const ACRONYM_ALLOWLIST: ReadonlySet<string> = new Set([
+  'OK',
+  'Q1',
+  'Q2',
+  'Q3',
+  'TODO',
+  ...SYMBOLS,
+  ...RFC_KEYWORDS,
+]);
 
 export interface TermIndex {
   lookup(token: string): GlossaryEntry | undefined;

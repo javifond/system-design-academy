@@ -37,6 +37,12 @@ describe('findTerms', () => {
     expect(tokens('the FOO service')).toEqual([{ token: 'FOO', id: undefined }]);
   });
 
+  test('ignores byte units and ID, which are symbols rather than terms to teach', () => {
+    expect(tokens('A 16 KB page, 400 KB items, 16 MB documents, 2 GB, 1 TB and shard IDs')).toEqual(
+      [],
+    );
+  });
+
   test('ignores allowlisted words, single letters and ordinary capitalised words', () => {
     expect(tokens('OK, A or I said Redis and Latency in Q1')).toEqual([]);
   });
@@ -48,5 +54,7 @@ describe('findTerms', () => {
 
 test('RFC requirement keywords quoted verbatim are not acronyms', () => {
   const index = buildTermIndex([]);
-  expect(findTerms('Clients MUST NOT and SHOULD, MAY, SHALL, REQUIRED, RECOMMENDED, OPTIONAL', index)).toEqual([]);
+  expect(
+    findTerms('Clients MUST NOT and SHOULD, MAY, SHALL, REQUIRED, RECOMMENDED, OPTIONAL', index),
+  ).toEqual([]);
 });

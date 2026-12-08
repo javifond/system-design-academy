@@ -1,19 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
+import { WRITTEN_SLUGS } from './written';
 
 const L1 = '/lessons/client-server-request-lifecycle';
 const ROUTES = ['/', L1, '/glossary', '/cheatsheet', '/flashcards', '/plan', '/mock', '/nope'];
-const WRITTEN_LESSONS = [
-  L1,
-  '/lessons/http-https',
-  '/lessons/dns',
-  '/lessons/latency-vs-throughput',
-  '/lessons/availability-sla-math',
-  '/lessons/rest-design-status-codes',
-  '/lessons/graphql-vs-grpc',
-  '/lessons/api-gateways-bff',
-  '/lessons/long-polling-websockets-sse',
-];
+const WRITTEN_LESSONS = WRITTEN_SLUGS.map((slug) => `/lessons/${slug}`);
 
 /** Scrolls to the bottom in steps so lazy content (islands, Mermaid) renders before measuring. */
 async function scrollThrough(page: Page): Promise<void> {

@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { FIRST_UNWRITTEN, WRITTEN_SLUGS } from './written';
 
 const L1 = 'client-server-request-lifecycle';
 
@@ -28,21 +29,9 @@ async function seed(page: Page, state: unknown): Promise<void> {
   await page.reload();
 }
 
-// Weeks 1–2 (lessons 1–9) are written; lesson 10 is the first one that is not.
-const WRITTEN = [
-  L1,
-  'http-https',
-  'dns',
-  'latency-vs-throughput',
-  'availability-sla-math',
-  'rest-design-status-codes',
-  'graphql-vs-grpc',
-  'api-gateways-bff',
-  'long-polling-websockets-sse',
-];
 const submittedWritten = {
   ...submittedL1,
-  lessons: Object.fromEntries(WRITTEN.map((slug) => [slug, submittedL1.lessons[L1]])),
+  lessons: Object.fromEntries(WRITTEN_SLUGS.map((slug) => [slug, submittedL1.lessons[L1]])),
 };
 
 const progress = (page: Page) => page.locator('[data-overall-progress]');
@@ -70,9 +59,11 @@ test('when the next lesson is not written yet, Continue is disabled and says so'
   page,
 }) => {
   await seed(page, submittedWritten);
-  await expect(progress(page)).toContainText('9/26');
+  await expect(progress(page)).toContainText(`${String(WRITTEN_SLUGS.length)}/26`);
   await expect(page.getByRole('button', { name: /^Continue/ })).toBeDisabled();
-  await expect(page.getByText('Lesson 10 arrives in a later phase')).toBeVisible();
+  await expect(
+    page.getByText(`Lesson ${String(FIRST_UNWRITTEN?.number)} arrives in a later phase`),
+  ).toBeVisible();
 });
 
 test('the milestone map shows each lesson state', async ({ page }) => {
@@ -85,7 +76,7 @@ test('the milestone map shows each lesson state', async ({ page }) => {
     'data-state',
     'locked',
   );
-  await expect(map.locator('[data-map-lesson="relational-model-indexes"]')).toHaveAttribute(
+  await expect(map.locator(`[data-map-lesson="${String(FIRST_UNWRITTEN?.slug)}"]`)).toHaveAttribute(
     'data-state',
     'unwritten',
   );

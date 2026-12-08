@@ -1,7 +1,10 @@
+import { GLOSSARY_WEEK_3 } from './glossary-week-3';
+import { GLOSSARY_WEEK_4 } from './glossary-week-4';
 import { GlossaryEntrySchema, type GlossaryEntry } from './schemas';
 
-type Draft = Omit<GlossaryEntry, 'aliases' | 'seeAlso'> &
+export type GlossaryDraft = Omit<GlossaryEntry, 'aliases' | 'seeAlso'> &
   Partial<Pick<GlossaryEntry, 'aliases' | 'seeAlso'>>;
+type Draft = GlossaryDraft;
 
 const DRAFT: Draft[] = [
   {
@@ -414,7 +417,8 @@ const DRAFT: Draft[] = [
     id: 'rpc',
     term: 'RPC',
     expansion: 'Remote procedure call',
-    short: 'Calling a function on another machine as if it were local: the API is a set of named operations.',
+    short:
+      'Calling a function on another machine as if it were local: the API is a set of named operations.',
     definition:
       'A style of API where the client calls named operations on a server, such as `cancelOrder(id)`, rather than acting on resources with standard methods. gRPC is a modern RPC framework; JSON over HTTP `POST` to action URLs is RPC in REST clothing.',
     lesson: 'rest-design-status-codes',
@@ -423,7 +427,8 @@ const DRAFT: Draft[] = [
     id: 'hateoas',
     term: 'HATEOAS',
     expansion: 'Hypermedia as the engine of application state',
-    short: 'The REST constraint that clients move through an API by following links the server sends.',
+    short:
+      'The REST constraint that clients move through an API by following links the server sends.',
     definition:
       'One of the four uniform-interface constraints in Fielding’s description of REST: responses include links to the actions and resources available next, so clients need not hard-code URLs. Few public APIs follow it fully.',
     lesson: 'rest-design-status-codes',
@@ -431,7 +436,8 @@ const DRAFT: Draft[] = [
   {
     id: 'graphql',
     term: 'GraphQL',
-    short: 'A query language for APIs: the client names exactly the fields it wants and gets that shape back in one response.',
+    short:
+      'A query language for APIs: the client names exactly the fields it wants and gets that shape back in one response.',
     definition:
       'A specification for querying a typed schema. Clients send a document naming the fields they need across related objects; resolvers on the server fetch each field. It suits many clients with different needs, at the cost of HTTP caching, N+1 resolver calls and query cost control, which the server must handle.',
     lesson: 'graphql-vs-grpc',
@@ -439,7 +445,8 @@ const DRAFT: Draft[] = [
   {
     id: 'grpc',
     term: 'gRPC',
-    short: 'An RPC framework that sends Protocol Buffers messages over HTTP/2, with generated clients, streaming and deadlines.',
+    short:
+      'An RPC framework that sends Protocol Buffers messages over HTTP/2, with generated clients, streaming and deadlines.',
     definition:
       'A remote procedure call framework, first built at Google. Services and messages are defined in `.proto` files and compiled into typed clients and servers. Calls run over HTTP/2 and can stream in either or both directions. Browsers need gRPC-Web and a proxy.',
     lesson: 'graphql-vs-grpc',
@@ -447,7 +454,8 @@ const DRAFT: Draft[] = [
   {
     id: 'api-gateway',
     term: 'API gateway',
-    short: 'The single entry point in front of many services: routing, authentication, rate limits and logging for every API.',
+    short:
+      'The single entry point in front of many services: routing, authentication, rate limits and logging for every API.',
     definition:
       'A reverse proxy at the edge of a system that every client request passes through. It routes requests to services and handles shared work once: TLS termination, token checks, rate limits, request logging. Business logic and per-client aggregation belong elsewhere.',
     lesson: 'api-gateways-bff',
@@ -456,7 +464,8 @@ const DRAFT: Draft[] = [
   {
     id: 'service-mesh',
     term: 'service mesh',
-    short: 'Proxies beside every service that handle service-to-service traffic: mutual TLS, retries, traffic shifting and telemetry.',
+    short:
+      'Proxies beside every service that handle service-to-service traffic: mutual TLS, retries, traffic shifting and telemetry.',
     definition:
       'An infrastructure layer for traffic between services inside a system. A proxy runs next to each workload, or one per node, and a control plane configures them all, so every call gets encryption, identity, retries and metrics without code changes. Istio and Linkerd are examples.',
     lesson: 'api-gateways-bff',
@@ -464,7 +473,8 @@ const DRAFT: Draft[] = [
   {
     id: 'token-bucket',
     term: 'token bucket',
-    short: 'A rate limit where tokens drip into a bucket at a steady rate; each request takes one, and an empty bucket means wait.',
+    short:
+      'A rate limit where tokens drip into a bucket at a steady rate; each request takes one, and an empty bucket means wait.',
     definition:
       'A rate-limiting algorithm with two settings: the refill rate (the long-run requests per second allowed) and the bucket capacity (the largest burst allowed). Amazon API Gateway, Envoy and Stripe all use it.',
     lesson: 'api-gateways-bff',
@@ -473,7 +483,8 @@ const DRAFT: Draft[] = [
     id: 'jwt',
     term: 'JWT',
     expansion: 'JSON Web Token',
-    short: 'A compact, signed token carrying claims, such as who the user is, that a server can verify without a lookup.',
+    short:
+      'A compact, signed token carrying claims, such as who the user is, that a server can verify without a lookup.',
     definition:
       'A token format defined in RFC 7519: a header, a set of claims and a signature, each encoded for use in URLs and headers. A gateway can verify it locally, which is fast, but a stolen token stays valid until it expires.',
     lesson: 'api-gateways-bff',
@@ -481,7 +492,8 @@ const DRAFT: Draft[] = [
   {
     id: 'oauth',
     term: 'OAuth',
-    short: 'The standard way for an app to act for a user with a limited access token, without ever seeing the user’s password.',
+    short:
+      'The standard way for an app to act for a user with a limited access token, without ever seeing the user’s password.',
     definition:
       'An authorisation framework (OAuth 2.0) in which an authorisation server issues access tokens to a client application after the user agrees. Resource servers accept the token as proof of what the client may do. For browser apps, the recommended pattern keeps tokens in a BFF.',
     lesson: 'api-gateways-bff',
@@ -490,7 +502,8 @@ const DRAFT: Draft[] = [
     id: 'waf',
     term: 'WAF',
     expansion: 'Web application firewall',
-    short: 'A filter in front of web applications that blocks requests matching attack patterns, such as injection attempts.',
+    short:
+      'A filter in front of web applications that blocks requests matching attack patterns, such as injection attempts.',
     definition:
       'A layer, usually at the edge or in the gateway, that inspects HTTP requests against rules and blocks those that look like attacks. Its rules change often and run on every request, so a bad rule can hurt every site behind it at once.',
     lesson: 'api-gateways-bff',
@@ -517,7 +530,8 @@ const DRAFT: Draft[] = [
   {
     id: 'long-polling',
     term: 'long polling',
-    short: 'The server holds each request open until it has news or a timeout passes; the client then asks again at once.',
+    short:
+      'The server holds each request open until it has news or a timeout passes; the client then asks again at once.',
     definition:
       'A way to push updates over plain HTTP. Each update is a full request and response, so it works through almost any network, but headers add overhead and events that arrive close together wait for the next request. RFC 6202 suggests a 30-second timeout.',
     lesson: 'long-polling-websockets-sse',
@@ -526,7 +540,8 @@ const DRAFT: Draft[] = [
   {
     id: 'websocket',
     term: 'WebSocket',
-    short: 'A protocol that upgrades one HTTP connection into a two-way channel of small frames, defined in RFC 6455.',
+    short:
+      'A protocol that upgrades one HTTP connection into a two-way channel of small frames, defined in RFC 6455.',
     definition:
       'After an HTTP handshake answered with `101 Switching Protocols`, client and server send text or binary frames whenever they like. It has ping and close frames, but no reconnection or resume: applications build those themselves.',
     lesson: 'long-polling-websockets-sse',
@@ -536,10 +551,68 @@ const DRAFT: Draft[] = [
     id: 'pub-sub',
     term: 'pub/sub',
     expansion: 'Publish-subscribe',
-    short: 'Senders publish messages to a topic; every subscriber to that topic receives a copy, without either side knowing the other.',
+    short:
+      'Senders publish messages to a topic; every subscriber to that topic receives a copy, without either side knowing the other.',
     definition:
       'A messaging pattern that decouples producers from consumers. Real-time systems use it to fan out: the server where an event happens publishes once, and every connection server with interested clients receives it and forwards it.',
     lesson: 'long-polling-websockets-sse',
+  },
+  {
+    id: 'sql',
+    term: 'SQL',
+    expansion: 'Structured Query Language',
+    short: 'The standard language for defining and querying relational databases.',
+    definition:
+      'A declarative language, an international standard, for defining tables and constraints and for reading and changing rows. You say what result you want; the database’s query planner decides how to get it. Every engine adds its own dialect on top of the standard.',
+    lesson: 'relational-model-indexes',
+  },
+  {
+    id: 'uuid',
+    term: 'UUID',
+    expansion: 'Universally unique identifier',
+    short:
+      'A 128-bit identifier that can be generated anywhere without coordination, with negligible risk of collision.',
+    definition:
+      'A 128-bit identifier, specified in RFC 9562. Random versions (v4) need no coordination between generators; time-ordered versions (v7) also sort roughly by creation time, which keeps inserts into a B-tree index close together.',
+    lesson: 'relational-model-indexes',
+  },
+  {
+    id: 'mvcc',
+    term: 'MVCC',
+    expansion: 'Multiversion concurrency control',
+    short:
+      'Keeps several versions of each row so readers see a consistent snapshot without blocking writers.',
+    definition:
+      'A write creates a new version of a row instead of overwriting it; each transaction reads the versions committed as of its snapshot. Readers do not block writers and writers do not block readers. Old versions are cleaned up later (vacuum in PostgreSQL, purge in InnoDB).',
+    lesson: 'acid-isolation-levels',
+  },
+  {
+    id: 'aws',
+    term: 'AWS',
+    expansion: 'Amazon Web Services',
+    short: 'Amazon’s cloud platform, home of DynamoDB and Aurora.',
+    definition:
+      'Amazon’s cloud computing platform. Several of its managed services, such as DynamoDB and Aurora, appear in these lessons as examples with public documentation.',
+    lesson: 'document-wide-column-key-value',
+  },
+  {
+    id: 'gsi',
+    term: 'GSI',
+    expansion: 'Global secondary index',
+    short: 'A DynamoDB index with its own partition key, updated from the table asynchronously.',
+    definition:
+      'In DynamoDB, an index whose partition key (and optional sort key) can differ from the table’s, so you can query by another attribute. The index is updated asynchronously, so a read from it can miss a write the table has already accepted.',
+    lesson: 'document-wide-column-key-value',
+  },
+  {
+    id: 'wal',
+    term: 'WAL',
+    expansion: 'Write-ahead log',
+    short:
+      'An append-only log of changes, flushed before the data files change, so a crash can be replayed.',
+    definition:
+      'Before a database changes its data files, it appends a record of the change to a log and flushes that to durable storage. After a crash, replaying the log restores every committed change. Replicas can follow the same log to stay in step with the leader.',
+    lesson: 'choosing-a-database',
   },
   {
     id: 'acid',
@@ -602,7 +675,11 @@ const DRAFT: Draft[] = [
   },
 ];
 
-export const GLOSSARY: readonly GlossaryEntry[] = GlossaryEntrySchema.array().parse(DRAFT);
+export const GLOSSARY: readonly GlossaryEntry[] = GlossaryEntrySchema.array().parse([
+  ...DRAFT,
+  ...GLOSSARY_WEEK_3,
+  ...GLOSSARY_WEEK_4,
+]);
 
 export function glossaryEntry(id: string): GlossaryEntry | undefined {
   return GLOSSARY.find((entry) => entry.id === id);

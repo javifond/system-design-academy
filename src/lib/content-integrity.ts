@@ -14,6 +14,8 @@ export interface IntegrityInput {
   quizzes: Record<string, Quiz>;
   flashcards: Record<string, Flashcard[]>;
   glossary: readonly GlossaryEntry[];
+  /** Lets a parallel-week worktree build lessons 14+ before 10–13 exist. Never set on main. */
+  allowLessonGaps?: boolean;
 }
 
 const CITE = /<Cite\s+id="([^"]+)"/g;
@@ -133,7 +135,7 @@ export function checkIntegrity(input: IntegrityInput): string[] {
   const missing = LESSONS.filter((l) => l.number <= highest && !written.has(l.number)).map(
     (l) => l.number,
   );
-  if (missing.length > 0) {
+  if (missing.length > 0 && input.allowLessonGaps !== true) {
     errors.push(`Written lessons must be a contiguous run from 1; missing: ${missing.join(', ')}.`);
   }
 

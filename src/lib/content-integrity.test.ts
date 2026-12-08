@@ -121,6 +121,16 @@ describe('checkIntegrity', () => {
     expectOneError(input, /contiguous run from 1; missing: 1/);
   });
 
+  test('a gap in the written lessons is allowed only when allowLessonGaps is set', () => {
+    const input = valid();
+    input.lessons[0] = { ...firstLesson(input), id: L2, fileNumber: 2 };
+    input.quizzes = { [L2]: { ...TEST_QUIZ, lesson: L2 } };
+    input.flashcards = { [L2]: [card('c1', L2)] };
+    input.lessons[0].data.related = [];
+    expect(checkIntegrity({ ...input, allowLessonGaps: true })).toEqual([]);
+    expect(checkIntegrity({ ...input, allowLessonGaps: false })).toHaveLength(1);
+  });
+
   test('each lesson needs a quiz', () => {
     const input = valid();
     input.quizzes = {};

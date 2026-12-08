@@ -32,7 +32,14 @@ export async function getStaticPaths() {
   }));
   const errors = [
     ...checkCurriculumAcronyms(GLOSSARY),
-    ...checkIntegrity({ lessons, quizzes: QUIZZES, flashcards: FLASHCARDS, glossary: GLOSSARY }),
+    ...checkIntegrity({
+      lessons,
+      quizzes: QUIZZES,
+      flashcards: FLASHCARDS,
+      glossary: GLOSSARY,
+      // Set only inside a parallel-week worktree; main always builds with the check on.
+      allowLessonGaps: process.env['SDA_ALLOW_LESSON_GAPS'] === '1',
+    }),
   ];
   if (errors.length > 0) {
     throw new Error(`Content integrity failed:\n${errors.join('\n')}`);

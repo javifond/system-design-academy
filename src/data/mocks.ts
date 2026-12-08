@@ -1,3 +1,5 @@
+import { MOCKS_WEEK_3 } from './mocks-week-3';
+import { MOCKS_WEEK_4 } from './mocks-week-4';
 import { MockSchema, type Mock } from './schemas';
 
 const HLD_PHASES = [
@@ -59,27 +61,32 @@ const DRAFT: Mock[] = [
     rubric: [
       {
         id: 'scope',
-        criterion: 'Clarified scope, ordering and correction of events, and the latency target before designing',
+        criterion:
+          'Clarified scope, ordering and correction of events, and the latency target before designing',
         points: 1,
       },
       {
         id: 'estimate',
-        criterion: 'Estimated peak connections, fan-out messages per second and egress bandwidth, with stated assumptions',
+        criterion:
+          'Estimated peak connections, fan-out messages per second and egress bandwidth, with stated assumptions',
         points: 2,
       },
       {
         id: 'snapshot',
-        criterion: 'Separated the join snapshot (cacheable, for example at a CDN) from the live stream',
+        criterion:
+          'Separated the join snapshot (cacheable, for example at a CDN) from the live stream',
         points: 1,
       },
       {
         id: 'transport',
-        criterion: 'Chose a transport (SSE, WebSockets or polling) and justified it against the alternatives for one-way updates',
+        criterion:
+          'Chose a transport (SSE, WebSockets or polling) and justified it against the alternatives for one-way updates',
         points: 2,
       },
       {
         id: 'fan-out',
-        criterion: 'Sized a fan-out tier: connection servers fed by publish/subscribe, scaled separately from ingest',
+        criterion:
+          'Sized a fan-out tier: connection servers fed by publish/subscribe, scaled separately from ingest',
         points: 2,
       },
       {
@@ -90,12 +97,14 @@ const DRAFT: Mock[] = [
       },
       {
         id: 'degrade',
-        criterion: 'Planned degradation: clients fall back to polling a cached snapshot when the push tier is overloaded',
+        criterion:
+          'Planned degradation: clients fall back to polling a cached snapshot when the push tier is overloaded',
         points: 1,
       },
       {
         id: 'observe',
-        criterion: 'Named an SLI for delivery latency (published to on screen) and how it would be measured',
+        criterion:
+          'Named an SLI for delivery latency (published to on screen) and how it would be measured',
         points: 1,
       },
     ],
@@ -155,39 +164,50 @@ const DRAFT: Mock[] = [
         id: 'wrap-up',
         name: 'Wrap-up and extensions',
         minutes: 5,
-        guidance: 'Explain how you would share limits across many gateway instances, and what that would cost you.',
+        guidance:
+          'Explain how you would share limits across many gateway instances, and what that would cost you.',
       },
     ],
     rubric: [
       {
         id: 'requirements',
-        criterion: 'Clarified per-key limits, bursts, per-call cost and what the caller does when refused',
+        criterion:
+          'Clarified per-key limits, bursts, per-call cost and what the caller does when refused',
         points: 1,
       },
       {
         id: 'api',
-        criterion: 'Small typed public API: one method that returns whether the call is allowed and how long to wait',
+        criterion:
+          'Small typed public API: one method that returns whether the call is allowed and how long to wait',
         points: 2,
       },
       {
         id: 'algorithm',
-        criterion: 'Chose an algorithm and explained its trade-off against at least one alternative',
+        criterion:
+          'Chose an algorithm and explained its trade-off against at least one alternative',
         points: 2,
       },
-      { id: 'clock', criterion: 'Injected the clock so behaviour is deterministic in tests', points: 1 },
+      {
+        id: 'clock',
+        criterion: 'Injected the clock so behaviour is deterministic in tests',
+        points: 1,
+      },
       {
         id: 'refill',
-        criterion: 'Correct lazy refill: tokens = min(capacity, tokens + elapsed × rate), with no per-key timers',
+        criterion:
+          'Correct lazy refill: tokens = min(capacity, tokens + elapsed × rate), with no per-key timers',
         points: 2,
       },
       {
         id: 'memory',
-        criterion: 'Bounded memory: idle keys are evicted (a key whose bucket would be full again carries no state)',
+        criterion:
+          'Bounded memory: idle keys are evicted (a key whose bucket would be full again carries no state)',
         points: 1,
       },
       {
         id: 'tests',
-        criterion: 'Named tests for bursts, refill, oversized cost, a clock going backwards and many keys',
+        criterion:
+          'Named tests for bursts, refill, oversized cost, a clock going backwards and many keys',
         points: 1,
       },
       {
@@ -210,4 +230,4 @@ export const MOCKS: readonly Mock[] = MockSchema.array()
   .refine((mocks) => new Set(mocks.map((m) => m.id)).size === mocks.length, {
     error: 'Mock ids must be unique',
   })
-  .parse(DRAFT);
+  .parse([...DRAFT, ...MOCKS_WEEK_3, ...MOCKS_WEEK_4]);
