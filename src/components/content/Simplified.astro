@@ -1,6 +1,19 @@
 ---
+interface Props {
+  /** The public write-up a real-system scenario is summarised from, e.g. "Discord’s engineering posts". */
+  from?: string;
+}
+const { from } = Astro.props;
 ---
 
-<p class="scenario-badge not-prose">
-  <strong>Simplified scenario.</strong> The shape of the problem is real; names, numbers and internals are illustrative, not a description of any specific company's systems.
-</p>
+{
+  from ? (
+    <p class="scenario-badge not-prose">
+      <strong>Simplified from a real system.</strong> Summarised from {from}; anything they did not publish is left out, not guessed.
+    </p>
+  ) : (
+    <p class="scenario-badge not-prose">
+      <strong>Simplified scenario.</strong> The shape of the problem is real; names, numbers and internals are illustrative, not a description of any specific company's systems.
+    </p>
+  )
+}
