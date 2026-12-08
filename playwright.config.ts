@@ -10,6 +10,9 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
+    // The offline worker precaches the whole site (about 12 MB) on first visit; in every test's
+    // fresh context that would swamp the shared preview server. offline.spec.ts opts back in.
+    serviceWorkers: 'block',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

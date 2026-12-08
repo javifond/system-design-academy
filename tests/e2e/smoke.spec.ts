@@ -4,7 +4,17 @@ import { WRITTEN_SLUGS } from './written';
 import { MOCKS } from '../../src/data/mocks';
 
 const L1 = '/lessons/client-server-request-lifecycle';
-const ROUTES = ['/', L1, '/glossary', '/cheatsheet', '/flashcards', '/plan', '/mock', '/nope'];
+const ROUTES = [
+  '/',
+  L1,
+  '/glossary',
+  '/cheatsheet',
+  '/flashcards',
+  '/plan',
+  '/mock',
+  '/offline',
+  '/nope',
+];
 const WRITTEN_LESSONS = WRITTEN_SLUGS.map((slug) => `/lessons/${slug}`);
 
 /** Scrolls to the bottom in steps so lazy content (islands, Mermaid) renders before measuring. */

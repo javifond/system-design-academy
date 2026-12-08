@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Source for every icon: the header's route-line mark on the accent colour. Full bleed, with the
+       mark inside the maskable safe zone. Regenerate the PNGs with `node scripts/make-icons.ts`. -->
+  <rect width="512" height="512" fill="#2346c8" />
+  <g transform="translate(64 24) scale(16)" fill="none" stroke-linecap="round">
+    <path d="M6 18V8h12v10" stroke="#c9d3f7" stroke-width="2" />
+    <path d="M3 18h18" stroke="#ffffff" stroke-width="3" />
+    <circle cx="6" cy="18" r="3" fill="#ffffff" />
+    <circle cx="18" cy="18" r="3" fill="#2346c8" stroke="#ffffff" stroke-width="2" />
+  </g>
+</svg>

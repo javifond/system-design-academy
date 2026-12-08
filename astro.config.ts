@@ -5,6 +5,7 @@ import { unified } from '@astrojs/markdown-remark';
 import tailwindcss from '@tailwindcss/vite';
 import pagefind from 'astro-pagefind';
 import { GLOSSARY } from './src/data/glossary';
+import offline from './src/integrations/offline';
 import remarkLessonStructure from './src/plugins/remark-lesson-structure';
 import remarkMermaid from './src/plugins/remark-mermaid';
 import remarkTerms from './src/plugins/remark-terms';
@@ -13,7 +14,8 @@ export default defineConfig({
   // Astro 7 defaults to 'jsx' whitespace handling, which glues inline elements
   // (e.g. glossary <abbr> terms) to neighbouring words.
   compressHTML: true,
-  integrations: [mdx(), react(), pagefind()],
+  // offline() must follow pagefind(): it precaches the search index that pagefind() writes.
+  integrations: [mdx(), react(), pagefind(), offline()],
   markdown: {
     // Astro 7 defaults to Sätteri; our content checks are remark plugins.
     processor: unified({
