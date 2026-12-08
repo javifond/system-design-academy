@@ -205,12 +205,12 @@ Resilience4j, the common Java library, is precise about the rules <Cite id="r4j-
 - **Windows.** “The count-based sliding window aggregrates the outcome of the last N calls”; a time-based window covers the last N seconds instead.
 - **Opening.** The state changes from `CLOSED` to `OPEN` “when the failure rate is equal or greater than a configurable threshold”, and also when the share of slow calls is.
 - **A minimum before judging.** No failure rate is computed until `minimumNumberOfCalls` calls have been recorded: “If only 9 calls have been evaluated the CircuitBreaker will not trip open even if all 9 calls have failed.”
-- **Open to half-open.** Open rejects calls with a `CallNotPermittedException`; after the wait it permits a configurable number of trial calls, rejecting others “until all permitted calls have completed”. By default (`automaticTransitionFromOpenToHalfOpenEnabled` is false), “the transition to `HALF_OPEN` only happens if a call is made, even after waitDurationInOpenState is passed”.
+- **Open to half-open.** Open rejects calls with a `CallNotPermittedException`; after the wait it permits a configurable number of trial calls, rejecting others “until all permitted calls have completed”. By default, with the automatic transition setting switched off, “the transition to `HALF_OPEN` only happens if a call is made, even after waitDurationInOpenState is passed”.
 - **Half-open to closed or open.** If the trial calls’ failure rate is at or above the threshold it opens again; below it, it closes.
 
 Two details live in the source rather than the guide. With a count-based window, a minimum above the window size “will be equal to” the window size <Cite id="r4j-config" />. And the open state moves on only when the current time is strictly after the end of the wait, so a call that arrives exactly as the wait ends is still rejected <Cite id="r4j-state-machine" />.
 
-The documented defaults are `failureRateThreshold` 50%, a count-based `slidingWindowSize` of 100 calls, `minimumNumberOfCalls` 100, `waitDurationInOpenState` 60,000 ms (60 s), `permittedNumberOfCallsInHalfOpenState` 10, and a slow call threshold of 60,000 ms <Cite id="r4j-circuitbreaker" />. Note what the defaults imply: a breaker cannot open until it has seen 100 calls, so on a low-traffic dependency it may never open at all.
+The documented defaults are `failureRateThreshold` 50%, a count-based `slidingWindowSize` of 100 calls, `minimumNumberOfCalls` 100, `waitDurationInOpenState` 60,000 ms (60 s), <code style={{ overflowWrap: 'anywhere' }}>permittedNumberOfCallsInHalfOpenState</code> 10, and a slow call threshold of 60,000 ms <Cite id="r4j-circuitbreaker" />. Note what the defaults imply: a breaker cannot open until it has seen 100 calls, so on a low-traffic dependency it may never open at all.
 
 The widget below uses smaller, illustrative values so that a minute of calls shows every state. Pick a pattern and change the settings.
 
