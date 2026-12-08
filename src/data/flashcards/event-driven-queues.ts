@@ -34,8 +34,8 @@ export default [
   {
     id: 'l24-auto-commit',
     lesson,
-    front: 'Why can Kafka’s default offset commit lose a message?',
-    back: '`enable.auto.commit` defaults to true and commits periodically in the background, possibly before your code finishes. Commit after processing for at-least-once.',
+    front: 'When can Kafka’s default automatic offset commit lose a message?',
+    back: 'When you poll again before finishing the records from the last poll, for example by handing them to other threads: the committed offset can get ahead of what you processed. Then commit yourself, after processing.',
     kind: 'concept',
   },
   {

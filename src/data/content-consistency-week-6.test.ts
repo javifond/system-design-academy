@@ -199,6 +199,15 @@ describe('Week 6 says only what its sources say', () => {
     expect(cards(queueCards)).toMatch(/Kafka 4\.2’s share groups are the exception/);
   });
 
+  test('automatic offset commits lose records only when polling runs ahead of processing', () => {
+    expect(L24).toMatch(
+      /you must consume all data returned from each call to poll\(Duration\) before any subsequent calls/,
+    );
+    expect(cards(queueCards)).toMatch(/poll again before finishing the records from the last poll/);
+    for (const text of [L24, cards(queueCards)])
+      expect(text).not.toMatch(/possibly before your code finishes|can mark a message done before/);
+  });
+
   test('the new rebalance protocol is described as opt-in for the Java consumer', () => {
     expect(L24).toMatch(/The group\.protocol configuration must be set to consumer to enable it/);
   });

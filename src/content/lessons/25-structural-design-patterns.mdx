@@ -335,7 +335,7 @@ TypeScript checks the shape, not the promise. A decorator that has the right typ
 - **Leaky adapters.** Vendor types, status strings or error codes escape through the target interface, so the next vendor change reaches every caller anyway.
 - **Unit and format assumptions in translation.** An adapter that converts minor units by dividing by 100 is wrong for currencies with no minor unit: Stripe’s documentation lists the yen as zero-decimal, so you send 500 to charge 500 yen <Cite id="stripe-currencies" />.
 - **Lowest common denominator.** An interface shaped to fit every vendor can hide the one feature you chose a vendor for. Give it a typed escape hatch rather than a second, secret path around it.
-- **Decorator order.** Retry outside a cache can retry a cached failure; auth outside retry signs once and replays an expired token. Write the intended order down next to the code that builds the stack.
+- **Decorator order.** A retry outside a cache that stores errors just replays the cached error; an auth decorator outside the retry attaches one token and every retry reuses it, even after it expires. Write the intended order down next to the code that builds the stack.
 - **Identity.** Proxies and decorators are new objects. Checks such as `===`, `instanceof`, `Set` membership or `WeakMap` keys fail when one side holds the wrapper and the other the original, which is exactly the Vue caveat above.
 - **Shared state mutated.** A flyweight that someone changes changes every user. Freeze shared objects.
 - **Cycles and throwing leaves in composites.** A tree that contains itself loops forever; a leaf that inherits child methods must refuse them clearly.

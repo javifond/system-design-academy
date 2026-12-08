@@ -161,7 +161,7 @@ These are assumptions for the exercise. Uber’s own posts do not give a driver 
    - A row exists with a different fingerprint: refuse. Stripe’s layer “compares incoming parameters to those of the original request and errors if they’re not the same to prevent accidental misuse” <Cite id="stripe-idempotency" />.
 3. **Pass a key to the provider.** Call the card processor with an idempotency key derived from your own, so a retry from your service is de-duplicated there too.
 4. **Store the outcome atomically.** Write the provider’s result, the payment’s new state and the stored response in one transaction, and only then answer the client.
-5. **Resolve the unknowns.** If the call to the provider timed out, you do not know whether the card was charged. Retry with the same key, or ask the provider for the result; never retry with a new key until you know the first one failed. A reconciliation job compares your records with the provider’s reports every day.
+5. **Resolve the unknowns.** If the call to the provider timed out, you do not know whether the card was charged. Retry with the same key, or ask the provider for the result; never retry with a new key until you know the first one failed. The same check finishes claims that a crash left in progress, and a reconciliation job compares your records with the provider’s reports every day.
 6. **Retry with backoff and jitter.** Stripe’s post recommends exponential backoff and random “jitter” so that clients do not all retry at once <Cite id="stripe-blog" />.
 
 **What the providers promise, and its limits.** Your own key table covers your side effects (the order, the ledger, the receipt email). The provider’s keys cover the charge, within limits you must design around.
