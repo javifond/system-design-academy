@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { quizReviewMarkdown } from './review-markdown';
+import { mockReviewMarkdown, quizReviewMarkdown } from './review-markdown';
+import { TEST_MOCK } from './test-mock';
 import { TEST_QUIZ } from './test-quiz';
 
 test('builds the fixed review Markdown', () => {
@@ -70,4 +71,61 @@ test('marks a correct Q1 answer', () => {
     selfScore: { q2: [], q3: [] },
   });
   expect(markdown).toContain('**My answer:** B) b — ✅ correct');
+});
+
+test('builds the mock interview review Markdown', () => {
+  const markdown = mockReviewMarkdown({
+    mock: TEST_MOCK,
+    url: 'https://example.com/mock',
+    attempt: {
+      id: 'test-hld',
+      startedAt: '2026-12-08T10:00:00.000Z',
+      endedAt: '2026-12-08T10:41:30.000Z',
+      notes: { requirements: 'Read heavy\nLow latency', design: '  ' },
+      selfScore: ['r1', 'r3'],
+    },
+  });
+  expect(markdown).toBe(`# Mock interview review: Design a thing
+Source: https://example.com/mock
+
+System design (HLD) mock interview. Time used: 41:30 of 45:00.
+
+Please grade this like an interviewer: what a strong candidate would have covered, what I missed, and any wrong claims. Then ask me the follow-up questions one at a time.
+
+## Prompt
+
+Design a thing for many users.
+
+Hypothetical scale.
+
+## My notes
+
+### Requirements (5 min)
+
+Read heavy
+Low latency
+
+### Estimation (5 min)
+
+_No notes_
+
+### High-level design (35 min)
+
+_No notes_
+
+## Rubric (my self-check)
+
+- [x] Clarified requirements (1 pt)
+- [ ] Estimated load (1 pt)
+- [x] Justified the transport (2 pt)
+- [ ] Planned for failure (1 pt)
+
+**Self-score:** 3/5
+
+## Follow-up questions for you to ask me
+
+1. What breaks first?
+2. How do you scale it ten times?
+3. What would you cut?
+`);
 });

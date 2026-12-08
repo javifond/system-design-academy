@@ -215,3 +215,71 @@ describe('plan', () => {
     expect(progress.$state.get().plan.manualChecked).toEqual([]);
   });
 });
+
+describe('mock interviews', () => {
+  const KNOWN = new Set(['hld-a', 'lld-b']);
+  const T0 = '2026-12-08T10:00:00.000Z';
+  const T1 = '2026-12-08T10:30:00.000Z';
+
+  test('startMock records an attempt and persists it', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    expect(progress.startMock('hld-a', T0, KNOWN)).toBe(true);
+    expect(progress.$state.get().mocks).toEqual([{ id: 'hld-a', startedAt: T0, notes: {} }]);
+    const saved = JSON.parse(backing.getItem(STATE_KEY) ?? '{}') as { mocks: unknown[] };
+    expect(saved.mocks).toHaveLength(1);
+  });
+
+  test('startMock is refused while another interview is running', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.startMock('hld-a', T0, KNOWN);
+    expect(progress.startMock('lld-b', T1, KNOWN)).toBe(false);
+    expect(progress.$state.get().mocks).toHaveLength(1);
+  });
+
+  test('an unfinished attempt for a removed prompt does not block a new one', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.startMock('gone', T0, new Set(['gone']));
+    expect(progress.startMock('hld-a', T1, KNOWN)).toBe(true);
+    expect(progress.$state.get().mocks.map((m) => m.id)).toEqual(['gone', 'hld-a']);
+  });
+
+  test('notes are saved per phase of the matching attempt', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.startMock('hld-a', T0, KNOWN);
+    progress.saveMockNotes(T0, 'requirements', 'read heavy');
+    progress.saveMockNotes(T0, 'estimation', '5M viewers');
+    progress.saveMockNotes(T0, 'requirements', 'read heavy, p99 2 s');
+    progress.saveMockNotes('2026-01-01T00:00:00.000Z', 'requirements', 'no such attempt');
+    expect(progress.$state.get().mocks[0]?.notes).toEqual({
+      requirements: 'read heavy, p99 2 s',
+      estimation: '5M viewers',
+    });
+  });
+
+  test('endMock sets the end once; later calls keep the first end time', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.startMock('hld-a', T0, KNOWN);
+    progress.endMock(T0, T1);
+    progress.endMock(T0, '2026-12-08T11:00:00.000Z');
+    expect(progress.$state.get().mocks[0]?.endedAt).toBe(T1);
+  });
+
+  test('self-score is stored only for a finished attempt', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.startMock('hld-a', T0, KNOWN);
+    progress.setMockSelfScore(T0, ['r1']);
+    expect(progress.$state.get().mocks[0]?.selfScore).toBeUndefined();
+    progress.endMock(T0, T1);
+    progress.setMockSelfScore(T0, ['r1', 'r3']);
+    expect(progress.$state.get().mocks[0]?.selfScore).toEqual(['r1', 'r3']);
+  });
+
+  test('discardMock removes only the matching attempt', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.startMock('hld-a', T0, KNOWN);
+    progress.endMock(T0, T1);
+    progress.startMock('lld-b', T1, KNOWN);
+    progress.discardMock(T1);
+    expect(progress.$state.get().mocks.map((m) => m.startedAt)).toEqual([T0]);
+  });
+});

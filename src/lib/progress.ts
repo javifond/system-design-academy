@@ -1,5 +1,6 @@
 import { atom, type ReadableAtom, type WritableAtom } from 'nanostores';
 import { LESSONS, lessonBySlug, type WeekNumber } from '../data/curriculum';
+import { activeAttempt, type MockAttempt } from './mock-model';
 import { schedule, type Grade } from './srs';
 import { createSafeStorage, type SafeStorage } from './storage';
 import {
@@ -163,6 +164,41 @@ export function togglePlanTask(id: string): void {
       : [...s.plan.manualChecked, id];
     return { ...s, plan: { ...s.plan, manualChecked: checked } };
   });
+}
+
+/**
+ * Starts a mock interview. Refused (false) while another interview for a known prompt is
+ * running: one interview at a time, in every tab.
+ */
+export function startMock(id: string, nowIso: string, knownIds: ReadonlySet<string>): boolean {
+  if (activeAttempt($state.get().mocks, knownIds)) return false;
+  update((s) => ({ ...s, mocks: [...s.mocks, { id, startedAt: nowIso, notes: {} }] }));
+  return true;
+}
+
+function updateAttempt(startedAt: string, recipe: (attempt: MockAttempt) => MockAttempt): void {
+  update((s) => {
+    if (!s.mocks.some((m) => m.startedAt === startedAt)) return s;
+    return { ...s, mocks: s.mocks.map((m) => (m.startedAt === startedAt ? recipe(m) : m)) };
+  });
+}
+
+export function saveMockNotes(startedAt: string, phaseId: string, text: string): void {
+  updateAttempt(startedAt, (m) => ({ ...m, notes: { ...m.notes, [phaseId]: text } }));
+}
+
+/** Ends an interview; the first end time is kept. */
+export function endMock(startedAt: string, nowIso: string): void {
+  updateAttempt(startedAt, (m) => (m.endedAt === undefined ? { ...m, endedAt: nowIso } : m));
+}
+
+/** Rubric ticks for a finished interview; ignored while it is running. */
+export function setMockSelfScore(startedAt: string, rubricIds: string[]): void {
+  updateAttempt(startedAt, (m) => (m.endedAt === undefined ? m : { ...m, selfScore: [...rubricIds] }));
+}
+
+export function discardMock(startedAt: string): void {
+  update((s) => ({ ...s, mocks: s.mocks.filter((m) => m.startedAt !== startedAt) }));
 }
 
 export function updateSettings(patch: Partial<Settings>): void {

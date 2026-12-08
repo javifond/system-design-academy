@@ -1,5 +1,6 @@
-import type { Quiz, RubricItem } from '../data/schemas';
+import type { Mock, Quiz, RubricItem } from '../data/schemas';
 import { gradeQ1, rubricScore } from '../islands/quiz/quiz-model';
+import { MOCK_MINUTES, formatClock, usedMs, type MockAttempt } from './mock-model';
 import type { SubmittedAnswers } from './state-schema';
 
 export interface QuizReviewInput {
@@ -60,6 +61,53 @@ export function quizReviewMarkdown(input: QuizReviewInput): string {
     ...openQuestion('## Q2 — Production troubleshooting', quiz.q2.prompt, answers.q2, quiz.q2.rubric, selfScore.q2),
     '',
     ...openQuestion('## Q3 — Design decision', quiz.q3.prompt, answers.q3, quiz.q3.rubric, selfScore.q3),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+export interface MockReviewInput {
+  mock: Mock;
+  attempt: MockAttempt;
+  url: string;
+}
+
+const KIND_LABEL: Record<Mock['kind'], string> = {
+  hld: 'System design (HLD)',
+  lld: 'Code design (LLD)',
+};
+
+/** Markdown for a finished mock interview: prompt, my notes per phase, rubric and follow-ups. */
+export function mockReviewMarkdown({ mock, attempt, url }: MockReviewInput): string {
+  const { earned, total } = rubricScore(mock.rubric, attempt.selfScore ?? []);
+  const ticked = new Set(attempt.selfScore ?? []);
+  const lines = [
+    `# Mock interview review: ${mock.title}`,
+    `Source: ${url}`,
+    '',
+    `${KIND_LABEL[mock.kind]} mock interview. Time used: ${formatClock(usedMs(attempt))} of ${formatClock(MOCK_MINUTES * 60_000)}.`,
+    '',
+    'Please grade this like an interviewer: what a strong candidate would have covered, what I missed, and any wrong claims. Then ask me the follow-up questions one at a time.',
+    '',
+    '## Prompt',
+    '',
+    mock.prompt.trim(),
+    ...(mock.scale ? ['', mock.scale.trim()] : []),
+    '',
+    '## My notes',
+    ...mock.phases.flatMap((phase) => {
+      const notes = attempt.notes[phase.id]?.trim();
+      return ['', `### ${phase.name} (${String(phase.minutes)} min)`, '', notes || '_No notes_'];
+    }),
+    '',
+    '## Rubric (my self-check)',
+    '',
+    ...mock.rubric.map((item) => `- [${ticked.has(item.id) ? 'x' : ' '}] ${item.criterion} (${String(item.points)} pt)`),
+    '',
+    `**Self-score:** ${String(earned)}/${String(total)}`,
+    '',
+    '## Follow-up questions for you to ask me',
+    '',
+    ...mock.followUps.map((question, index) => `${String(index + 1)}. ${question}`),
   ];
   return `${lines.join('\n')}\n`;
 }

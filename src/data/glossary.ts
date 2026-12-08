@@ -411,6 +411,91 @@ const DRAFT: Draft[] = [
     lesson: 'rest-design-status-codes',
   },
   {
+    id: 'rpc',
+    term: 'RPC',
+    expansion: 'Remote procedure call',
+    short: 'Calling a function on another machine as if it were local: the API is a set of named operations.',
+    definition:
+      'A style of API where the client calls named operations on a server, such as `cancelOrder(id)`, rather than acting on resources with standard methods. gRPC is a modern RPC framework; JSON over HTTP `POST` to action URLs is RPC in REST clothing.',
+    lesson: 'rest-design-status-codes',
+  },
+  {
+    id: 'hateoas',
+    term: 'HATEOAS',
+    expansion: 'Hypermedia as the engine of application state',
+    short: 'The REST constraint that clients move through an API by following links the server sends.',
+    definition:
+      'One of the four uniform-interface constraints in Fielding’s description of REST: responses include links to the actions and resources available next, so clients need not hard-code URLs. Few public APIs follow it fully.',
+    lesson: 'rest-design-status-codes',
+  },
+  {
+    id: 'graphql',
+    term: 'GraphQL',
+    short: 'A query language for APIs: the client names exactly the fields it wants and gets that shape back in one response.',
+    definition:
+      'A specification for querying a typed schema. Clients send a document naming the fields they need across related objects; resolvers on the server fetch each field. It suits many clients with different needs, at the cost of HTTP caching, N+1 resolver calls and query cost control, which the server must handle.',
+    lesson: 'graphql-vs-grpc',
+  },
+  {
+    id: 'grpc',
+    term: 'gRPC',
+    short: 'An RPC framework that sends Protocol Buffers messages over HTTP/2, with generated clients, streaming and deadlines.',
+    definition:
+      'A remote procedure call framework, first built at Google. Services and messages are defined in `.proto` files and compiled into typed clients and servers. Calls run over HTTP/2 and can stream in either or both directions. Browsers need gRPC-Web and a proxy.',
+    lesson: 'graphql-vs-grpc',
+  },
+  {
+    id: 'api-gateway',
+    term: 'API gateway',
+    short: 'The single entry point in front of many services: routing, authentication, rate limits and logging for every API.',
+    definition:
+      'A reverse proxy at the edge of a system that every client request passes through. It routes requests to services and handles shared work once: TLS termination, token checks, rate limits, request logging. Business logic and per-client aggregation belong elsewhere.',
+    lesson: 'api-gateways-bff',
+    seeAlso: ['bff', 'load-balancer', 'service-mesh'],
+  },
+  {
+    id: 'service-mesh',
+    term: 'service mesh',
+    short: 'Proxies beside every service that handle service-to-service traffic: mutual TLS, retries, traffic shifting and telemetry.',
+    definition:
+      'An infrastructure layer for traffic between services inside a system. A proxy runs next to each workload, or one per node, and a control plane configures them all, so every call gets encryption, identity, retries and metrics without code changes. Istio and Linkerd are examples.',
+    lesson: 'api-gateways-bff',
+  },
+  {
+    id: 'token-bucket',
+    term: 'token bucket',
+    short: 'A rate limit where tokens drip into a bucket at a steady rate; each request takes one, and an empty bucket means wait.',
+    definition:
+      'A rate-limiting algorithm with two settings: the refill rate (the long-run requests per second allowed) and the bucket capacity (the largest burst allowed). Amazon API Gateway, Envoy and Stripe all use it.',
+    lesson: 'api-gateways-bff',
+  },
+  {
+    id: 'jwt',
+    term: 'JWT',
+    expansion: 'JSON Web Token',
+    short: 'A compact, signed token carrying claims, such as who the user is, that a server can verify without a lookup.',
+    definition:
+      'A token format defined in RFC 7519: a header, a set of claims and a signature, each encoded for use in URLs and headers. A gateway can verify it locally, which is fast, but a stolen token stays valid until it expires.',
+    lesson: 'api-gateways-bff',
+  },
+  {
+    id: 'oauth',
+    term: 'OAuth',
+    short: 'The standard way for an app to act for a user with a limited access token, without ever seeing the user’s password.',
+    definition:
+      'An authorisation framework (OAuth 2.0) in which an authorisation server issues access tokens to a client application after the user agrees. Resource servers accept the token as proof of what the client may do. For browser apps, the recommended pattern keeps tokens in a BFF.',
+    lesson: 'api-gateways-bff',
+  },
+  {
+    id: 'waf',
+    term: 'WAF',
+    expansion: 'Web application firewall',
+    short: 'A filter in front of web applications that blocks requests matching attack patterns, such as injection attempts.',
+    definition:
+      'A layer, usually at the edge or in the gateway, that inspects HTTP requests against rules and blocks those that look like attacks. Its rules change often and run on every request, so a bad rule can hurt every site behind it at once.',
+    lesson: 'api-gateways-bff',
+  },
+  {
     id: 'bff',
     term: 'BFF',
     expansion: 'Backend for frontend',
@@ -427,6 +512,33 @@ const DRAFT: Draft[] = [
     short: 'A one-way stream of events from server to browser over a long-lived HTTP response.',
     definition:
       'A browser feature (the EventSource API) where the server keeps the HTTP response open, writing events as text. Messages flow server to client only; the browser reconnects automatically if the stream drops.',
+    lesson: 'long-polling-websockets-sse',
+  },
+  {
+    id: 'long-polling',
+    term: 'long polling',
+    short: 'The server holds each request open until it has news or a timeout passes; the client then asks again at once.',
+    definition:
+      'A way to push updates over plain HTTP. Each update is a full request and response, so it works through almost any network, but headers add overhead and events that arrive close together wait for the next request. RFC 6202 suggests a 30-second timeout.',
+    lesson: 'long-polling-websockets-sse',
+    seeAlso: ['sse', 'websocket'],
+  },
+  {
+    id: 'websocket',
+    term: 'WebSocket',
+    short: 'A protocol that upgrades one HTTP connection into a two-way channel of small frames, defined in RFC 6455.',
+    definition:
+      'After an HTTP handshake answered with `101 Switching Protocols`, client and server send text or binary frames whenever they like. It has ping and close frames, but no reconnection or resume: applications build those themselves.',
+    lesson: 'long-polling-websockets-sse',
+    seeAlso: ['sse', 'long-polling'],
+  },
+  {
+    id: 'pub-sub',
+    term: 'pub/sub',
+    expansion: 'Publish-subscribe',
+    short: 'Senders publish messages to a topic; every subscriber to that topic receives a copy, without either side knowing the other.',
+    definition:
+      'A messaging pattern that decouples producers from consumers. Real-time systems use it to fan out: the server where an event happens publishes once, and every connection server with interested clients receives it and forwards it.',
     lesson: 'long-polling-websockets-sse',
   },
   {

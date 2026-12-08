@@ -1,0 +1,354 @@
+---
+summary: What GraphQL and gRPC each optimise for, what they cost on the server, and why the usual answer is GraphQL at the edge and gRPC between services.
+milestone: 'Choose between REST, GraphQL and gRPC for a given boundary, and name the server-side costs each one brings: caching, query cost, deadlines and load balancing.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'GraphQL lets the client name the exact shape it needs, in one round trip across many backends. The costs: no per-object URL for HTTP caches, N+1 resolver calls, and queries that can be as expensive as the client likes. The answers: batching with DataLoader, persisted queries over `GET`, and depth and cost limits.'
+    - 'gRPC is Protocol Buffers over HTTP/2: generated typed clients and four call types, up to bidirectional streaming. Browsers need gRPC-Web through a proxy, and only get unary calls and server streaming.'
+    - 'gRPC sets no deadline by default: always set one and propagate it. Retry only `UNAVAILABLE`, with backoff, and only idempotent calls. Balance per call (an L7 proxy or client-side), not per connection.'
+    - 'The usual split: GraphQL or a BFF at the edge for many clients, gRPC between services. Evolve both by adding: never reuse a protobuf field number, and deprecate GraphQL fields before removing them.'
+  sayAloud: 'GraphQL lets each client ask for exactly the shape it needs in one round trip; gRPC gives my services typed contracts, deadlines and streaming. Neither is free: GraphQL hands me caching and cost control, gRPC needs HTTP/2 end to end and load balancing per call.'
+numbers:
+  - label: GitHub GraphQL API limits
+    value: '5,000 points an hour per user; 1 to 100 items per connection; 500,000 nodes per call'
+    illustrative: false
+    sourceId: github-graphql-limits
+  - label: Shopify GraphQL Admin API, most expensive single query allowed
+    value: '1,000 points'
+    illustrative: false
+    sourceId: shopify-graphql-limits
+  - label: Jitter gRPC applies to retry backoff
+    value: 'Plus or minus 20%'
+    illustrative: false
+    sourceId: grpc-retry
+  - label: Default gRPC deadline
+    value: 'None: calls can wait forever unless you set one'
+    illustrative: false
+    sourceId: grpc-deadlines
+sources:
+  - id: graphql-spec
+    title: 'GraphQL Specification, September 2026 Edition'
+    url: https://spec.graphql.org/September2026/
+    publisher: GraphQL Foundation
+    kind: spec
+  - id: graphql-http
+    title: 'Serving over HTTP (graphql.org)'
+    url: https://graphql.org/learn/serving-over-http/
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: graphql-over-http
+    title: 'GraphQL over HTTP specification (Stage 2 draft)'
+    url: https://github.com/graphql/graphql-over-http
+    publisher: GraphQL Foundation
+    kind: spec
+  - id: graphql-caching
+    title: 'Caching (graphql.org)'
+    url: https://graphql.org/learn/caching/
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: graphql-performance
+    title: 'Performance (graphql.org)'
+    url: https://graphql.org/learn/performance/
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: graphql-security
+    title: 'Security (graphql.org)'
+    url: https://graphql.org/learn/security/
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: dataloader
+    title: 'DataLoader (README)'
+    url: https://github.com/graphql/dataloader
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: apollo-apq
+    title: 'Automatic Persisted Queries (Apollo Server docs)'
+    url: https://www.apollographql.com/docs/apollo-server/performance/apq
+    publisher: Apollo GraphQL
+    kind: official-docs
+  - id: github-graphql-limits
+    title: 'Rate limits and query limits for the GraphQL API'
+    url: https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api
+    publisher: GitHub
+    kind: official-docs
+  - id: shopify-graphql-limits
+    title: 'GraphQL Admin API rate limits'
+    url: https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits
+    publisher: Shopify
+    kind: official-docs
+  - id: github-graphql-blog
+    title: 'The GitHub GraphQL API (September 2016)'
+    url: https://blog.github.com/developer-skills/github/the-github-graphql-api/
+    publisher: GitHub
+    kind: eng-blog
+  - id: fielding
+    title: 'Architectural Styles and the Design of Network-based Software Architectures, chapter 5: Representational State Transfer (Fielding, 2000)'
+    url: https://roy.gbiv.com/pubs/dissertation/rest_arch_style.htm
+    publisher: Roy T. Fielding (University of California, Irvine)
+    kind: paper
+  - id: grpc-intro
+    title: 'Introduction to gRPC'
+    url: https://grpc.io/docs/what-is-grpc/introduction/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-concepts
+    title: 'Core concepts, architecture and lifecycle (gRPC)'
+    url: https://grpc.io/docs/what-is-grpc/core-concepts/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-deadlines
+    title: 'Deadlines (gRPC guides)'
+    url: https://grpc.io/docs/guides/deadlines/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-http2
+    title: 'gRPC over HTTP2 (protocol description)'
+    url: https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md
+    publisher: gRPC Authors
+    kind: spec
+  - id: grpc-web
+    title: 'gRPC-Web (README)'
+    url: https://github.com/grpc/grpc-web
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-web-protocol
+    title: 'gRPC Web (protocol description)'
+    url: https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md
+    publisher: gRPC Authors
+    kind: spec
+  - id: grpc-status
+    title: 'Status codes and their use in gRPC'
+    url: https://github.com/grpc/grpc/blob/master/doc/statuscodes.md
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-lb
+    title: 'Load Balancing in gRPC'
+    url: https://github.com/grpc/grpc/blob/master/doc/load-balancing.md
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-lb-blog
+    title: 'gRPC Load Balancing (June 2017)'
+    url: https://grpc.io/blog/grpc-load-balancing/
+    publisher: gRPC Authors
+    kind: eng-blog
+  - id: grpc-performance
+    title: 'Performance Best Practices (gRPC guides)'
+    url: https://grpc.io/docs/guides/performance/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-retry
+    title: 'Retry (gRPC guides)'
+    url: https://grpc.io/docs/guides/retry/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-a6
+    title: 'A6: gRPC Retry Design (hedging)'
+    url: https://github.com/grpc/proposal/blob/master/A6-client-retries.md
+    publisher: gRPC Authors
+    kind: spec
+  - id: protobuf-updating
+    title: 'Language Guide (proto 3): Updating A Message Type'
+    url: https://protobuf.dev/programming-guides/proto3/#updating
+    publisher: Google
+    kind: official-docs
+  - id: protobuf-dos
+    title: 'Proto Best Practices'
+    url: https://protobuf.dev/best-practices/dos-donts/
+    publisher: Google
+    kind: official-docs
+  - id: protobuf-encoding
+    title: 'Encoding (Protocol Buffers)'
+    url: https://protobuf.dev/programming-guides/encoding/
+    publisher: Google
+    kind: official-docs
+  - id: thegraph-2020
+    title: 'DeFi is Eating the World: Outage Post-Mortem (June 2020)'
+    url: https://thegraph.com/blog/outage-post-mortem
+    publisher: The Graph
+    kind: eng-blog
+  - id: hostedgraphite-2020
+    title: 'Deadlines lies and videotape: The tale of a gRPC bug (November 2020)'
+    url: https://blog.hostedgraphite.com/blog/deadlines-lies-and-videotape-the-tale-of-a-grpc-bug
+    publisher: Hosted Graphite
+    kind: eng-blog
+related:
+  - rest-design-status-codes
+  - api-gateways-bff
+  - latency-vs-throughput
+  - scaling-load-balancers
+---
+
+## Real-life simile
+
+Think of a department store.
+
+| In the store                                                                                           | In a system                        | What it teaches you                                                      |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------ |
+| Each department’s counter sells fixed bundles; you walk to five counters                               | REST resources                     | Simple and cacheable, but one screen can mean many trips                 |
+| A personal shopper at the entrance takes your exact list and brings back one bag                       | GraphQL                            | One round trip, exactly the shape you asked for                          |
+| The shopper fetches shoes one pair per trip to the shoe department                                     | The N+1 problem                    | Batch the trips, or the shopper becomes the bottleneck                   |
+| Someone hands in a list asking for every item in every colour                                          | An expensive query                 | The desk needs limits on what one list may ask for                       |
+| Behind the scenes, departments order stock on numbered, pre-printed forms both sides keep a copy of     | gRPC with Protocol Buffers         | Compact, strict, and fast, as long as both ends share the form book      |
+| Every form says “must arrive by 3 pm”, and the warehouse stops working on late ones                    | Deadlines                          | Work nobody is waiting for any more is wasted work                       |
+| Shoppers cannot use the internal tube system; a clerk translates at the door                           | gRPC-Web through a proxy           | Browsers need a translator                                               |
+
+The shopper is for customers who all want different things. The forms are for departments that talk to each other all day and agree on the paperwork in advance.
+
+## Deep dive
+
+### Two answers to the same cost
+
+Lesson 6 quoted Fielding: “a uniform interface degrades efficiency, since information is transferred in a standardized form rather than one which is specific to an application’s needs” <Cite id="fielding" />. <Term id="graphql">GraphQL</Term> and <Term id="grpc">gRPC</Term> each buy that efficiency back, for different callers:
+
+- **GraphQL optimises for many different clients reading data.** The client sends a document that names exactly the fields it wants, across related objects, and gets that shape back in one round trip. GitHub moved its public API to GraphQL partly because REST “sometimes required two or three separate calls to assemble a complete view of a resource”, and because its REST API was “responsible for over 60% of the requests made to our database tier” <Cite id="github-graphql-blog" />.
+- **gRPC optimises for services calling each other.** A schema defines typed methods; code generation gives both sides matching clients and servers; messages are compact binary over long-lived HTTP/2 connections, with streaming in both directions and deadlines built in <Cite id="grpc-intro" /> <Cite id="grpc-concepts" />.
+
+<Compare title="REST vs GraphQL vs gRPC">
+
+|                       | REST (Lesson 6)                           | GraphQL                                               | gRPC                                                    |
+| --------------------- | ----------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
+| Contract              | Resources and methods; schema optional    | A typed schema the server publishes                   | `.proto` files compiled into client and server code     |
+| Who shapes responses  | The server                                | The client, field by field                            | The server, one message type per method                 |
+| Wire format           | Usually JSON, any media type              | JSON                                                  | Protocol Buffers (binary) by default                    |
+| Transport             | Any HTTP version                          | Usually one HTTP endpoint                             | HTTP/2, status in trailers                              |
+| HTTP caching          | Natural: one URL per resource             | Hard: one endpoint, mostly `POST`                     | None at the HTTP layer                                  |
+| Streaming             | Not built in                              | Subscriptions, transport left to you                  | Server, client and bidirectional streams                |
+| Browsers              | Native                                    | Native                                                | Through gRPC-Web and a proxy, partial streaming          |
+| Best at               | Public, cacheable, resource-shaped APIs   | Many clients with different needs, one round trip     | Service-to-service calls with strict contracts          |
+
+</Compare>
+
+### GraphQL on the server
+
+**What the spec covers.** The specification defines the query language, type system and execution: a `query` is “a read-only fetch”, a `mutation` is “a write followed by a fetch”, and a `subscription` is “a long-lived request that fetches data in response to a sequence of events over time” <Cite id="graphql-spec" />. It says nothing about transport. In practice GraphQL runs over HTTP at “a single URL/endpoint, usually `/graphql`”; `POST` must work for queries and mutations, and `GET` may be used only for queries <Cite id="graphql-http" />.
+
+**Errors don’t map onto status codes neatly.** A response can contain both `data` and `errors`. graphql.org’s guidance: if `data` is present and not `null`, answer with a 2xx “even if the response includes errors, since HTTP does not yet have a status code representing ‘partial success’”; with the newer `application/graphql-response+json` media type, a request that fails to execute gets a 4xx or 5xx <Cite id="graphql-http" />. The GraphQL-over-HTTP specification that defines this is still a Stage 2 draft <Cite id="graphql-over-http" />. Consequence for operations: your dashboards must read the `errors` array, not just status codes.
+
+**Resolvers and the N+1 problem.** Each field is resolved by a function. Ask for 50 orders and each order’s customer, and a naive server makes 1 call for the orders and 50 for the customers. graphql.org names it: “an initial request to an underlying data source … leads to N subsequent requests”, and the fix is batching, “using a tool like Facebook’s DataLoader” <Cite id="graphql-performance" />. DataLoader collects every load requested “within a single frame of execution” into one batch call, and caches results for the rest of the request <Cite id="dataloader" />.
+
+```mermaid
+flowchart LR
+  subgraph Naive
+    Q1[orders query] --> O1[(Orders: 1 call)]
+    Q1 --> C1[(Customers: 50 calls)]
+  end
+  subgraph Batched
+    Q2[orders query] --> O2[(Orders: 1 call)]
+    Q2 --> DL[DataLoader collects 50 ids]
+    DL --> C2[(Customers: 1 call)]
+  end
+```
+
+**Caching moves to the client and to persisted queries.** In a resource API, “the URL … is a globally unique identifier” a cache can key on; “in GraphQL, there’s no URL-like primitive”, so expose a globally unique `id` on objects for client caches <Cite id="graphql-caching" />. A CDN cannot cache a `POST` to `/graphql`. Persisted queries fix that: the client sends a hash of a query the server has already stored, which is short enough to send as a `GET`, and “persisted queries are especially effective when clients send queries as `GET` requests” <Cite id="apollo-apq" />.
+
+**Cost control is your job.** A client can write a query that walks friends of friends of friends. The defences graphql.org lists <Cite id="graphql-security" />:
+
+- **Depth limits**, with a smaller limit for nested lists, because nesting lists can grow the result exponentially.
+- **Query complexity analysis:** weight types and fields, estimate the cost before executing, refuse what is too expensive. The spec gives no rules for this, so you choose them.
+- **Trusted documents:** an allowlist of the operations your own apps send. It “can’t be used for public APIs”, whose queries you cannot know in advance.
+- **Introspection off** for APIs that only serve your own clients, but that is “security through obscurity” and not enough on its own.
+- **Timeouts** on every request.
+
+Public APIs price queries in points. GitHub allows 5,000 points an hour per user, requires `first` or `last` between 1 and 100 on every connection, and rejects calls that could return more than 500,000 nodes <Cite id="github-graphql-limits" />. Shopify calculates a cost for every query and refuses any single query above 1,000 points <Cite id="shopify-graphql-limits" />.
+
+### gRPC between services
+
+**The contract.** You write services and messages in `.proto` files; by default gRPC uses Protocol Buffers as both the interface definition language and the message format <Cite id="grpc-intro" />. There are four kinds of method <Cite id="grpc-concepts" />:
+
+- **Unary:** one request, one response.
+- **Server streaming:** one request, a stream of responses.
+- **Client streaming:** a stream of requests, one response.
+- **Bidirectional streaming:** both sides send streams on the same call.
+
+**On the wire.** gRPC is defined as framing on HTTP/2. The call’s status travels in HTTP/2 trailers as `grpc-status`, and it “must be sent in Trailers even if the status code is OK” <Cite id="grpc-http2" />. A Protocol Buffers message is a series of records keyed by field number; “field names are not encoded” at all <Cite id="protobuf-encoding" />. Small and fast to parse, but unreadable without the `.proto`.
+
+**Browsers can’t speak it directly.** HTTP/2 framing “is not, and will never be, directly exposed by browsers”, so gRPC-Web is a different protocol designed for a proxy to translate <Cite id="grpc-web-protocol" />. Envoy is the default proxy; gRPC-Web supports unary calls and server streaming (only in its text mode), and not client or bidirectional streaming <Cite id="grpc-web" />.
+
+**Deadlines.** “By default, gRPC does not set a deadline”, so a client can wait forever <Cite id="grpc-deadlines" />. Set one on every call, from a realistic latency estimate. When the time is up the call fails with `DEADLINE_EXCEEDED`, and a well-behaved server checks for that and stops working on it. Some implementations propagate the remaining time from an incoming call to the calls it makes, so a whole chain gives up together <Cite id="grpc-deadlines" />:
+
+```mermaid
+sequenceDiagram
+  participant App as Mobile app
+  participant B as BFF
+  participant O as Orders service
+  participant I as Inventory service
+  App->>B: GET /home (gives up after 1 s)
+  B->>O: GetOrders, deadline 300 ms
+  O->>I: CheckStock, 240 ms left
+  Note over I: Slow: 240 ms pass
+  I--xO: DEADLINE_EXCEEDED
+  O--xB: DEADLINE_EXCEEDED
+  Note over B: Render home without orders
+  B-->>App: 200, orders section hidden
+```
+
+`DEADLINE_EXCEEDED` does not mean nothing happened: for calls that change state, it “may be returned even if the operation has completed successfully” <Cite id="grpc-status" />. A blind retry of a non-idempotent call can still do the work twice, which is why Lesson 6’s idempotency keys matter here too.
+
+**Status codes and retries.** gRPC has its own status codes. `UNAVAILABLE` is “most likely a transient condition, which can be corrected by retrying with a backoff”, with the warning that “it is not always safe to retry non-idempotent operations”; beyond that “there is no fixed list of status codes on which it is appropriate to retry” <Cite id="grpc-status" />. Retries are configured per method: maximum attempts, exponential backoff with 20% jitter, which codes to retry, and a retry throttle that pauses retries when too many fail <Cite id="grpc-retry" />. gRPC also supports **hedging**, sending a second copy after a delay and keeping whichever answers first, the tail-latency trick from Lesson 4. It is only for methods that are safe to run more than once <Cite id="grpc-a6" />.
+
+**Load balancing is per call, not per connection.** gRPC’s own design: “load-balancing within gRPC happens on a per-call basis, not a per-connection basis” <Cite id="grpc-lb" />. Each client keeps long-lived HTTP/2 connections, and “streams … cannot be load balanced once they have started” <Cite id="grpc-performance" />. It follows that a load balancer that only sees connections (L4) sends every call on a connection to the same backend, and new servers get no traffic until clients reconnect. The gRPC docs state the per-call rule rather than this consequence, but it falls straight out of how HTTP/2 multiplexes calls over one connection. Balance per call instead, with an L7 proxy that understands HTTP/2, or in the client itself, which “is aware of multiple backend servers and chooses one to use for each RPC” <Cite id="grpc-lb-blog" />.
+
+<Compare title="Balancing gRPC traffic: per connection vs per call">
+
+|                            | Per connection (L4)                                     | Per call (L7 proxy or client-side)                            |
+| -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
+| What it sees               | Connections                                             | Each call (an HTTP/2 stream)                                  |
+| With long-lived connections | All of a client’s calls go to one backend              | Calls spread across backends                                  |
+| New backends               | Idle until clients reconnect                            | Used straight away                                            |
+| Cost                       | Cheapest, lowest added latency                          | A proxy hop, or smarter clients that must discover backends   |
+| Fits                       | Many small clients with short connections               | gRPC between services, uneven call costs                      |
+
+</Compare>
+
+### Evolving the contract
+
+**Protocol Buffers:** the field number is the contract. “Adding new fields is safe”, removing them is safe, but “changing field numbers for any existing field is not safe”, and a removed field’s number must go on a `reserved` list so nobody reuses it <Cite id="protobuf-updating" />. Reusing a number “messes up deserialization”; so does changing a field’s type. And “never add a required field” <Cite id="protobuf-dos" />.
+
+**GraphQL:** clients only receive fields they ask for, so adding fields is free. Removing one breaks every query that still names it: mark it deprecated, watch field-level usage until it drops to zero, then remove it.
+
+### Failure modes
+
+- **An expensive query reaches the database.** The Graph’s 2020 outage: “a misconfiguration caused the timeout to get dropped allowing overly complex queries to execute on our production database” <Cite id="thegraph-2020" />. Their follow-ups included more precise query cost estimation and rate limiting.
+- **N+1 in production.** A page that worked with 5 items makes 500 backend calls with 500 items; the database sees a flood of identical small queries <Cite id="graphql-performance" />.
+- **`200` hides errors.** Partial failures arrive with a success status; status-code dashboards stay green while users see empty sections <Cite id="graphql-http" />.
+- **No deadline.** A slow dependency holds every caller’s call open; by Little’s Law (Lesson 4) in-flight calls pile up until threads or connections run out <Cite id="grpc-deadlines" />.
+- **A deadline that isn’t enforced.** Hosted Graphite traced a stall to a gRPC bug: “the trigger for the blocking was the TCP send buffer filling up”, and one slow destination made a whole service stop forwarding to every destination <Cite id="hostedgraphite-2020" />. Test that deadlines actually fire under backpressure.
+- **Connection pinning.** gRPC behind an L4 balancer: one backend runs hot while new instances sit idle after a scale-out <Cite id="grpc-lb" />.
+- **A reused field number.** Old binaries decode new data into the wrong field, silently <Cite id="protobuf-dos" />.
+
+### When not to use it
+
+GraphQL:
+
+- **Public, cacheable content** that a CDN should serve: plain `GET` resources are simpler and cache for free.
+- **A few clients that need the same data.** A REST API with a couple of tailored endpoints costs less to run than a schema, resolvers and cost analysis.
+- **Large files and bulk exports.** Use plain HTTP downloads or a separate endpoint.
+
+gRPC:
+
+- **Public APIs for third parties** who expect JSON they can try with a browser or `curl`.
+- **Browser clients** that need client or bidirectional streaming: gRPC-Web can’t, so use WebSockets (Lesson 9).
+- **Infrastructure that can’t do HTTP/2 end to end,** or only balances connections: fix that first, or you get pinning.
+
+## Production scenario
+
+<Hypothetical />
+
+A retailer’s mobile home screen shows the user’s recent orders, recommended products with prices and stock, and offers. Behind it are five services. Today the app calls five REST endpoints, some in sequence because later calls need ids from earlier ones. The home screen’s p99 is 2.4 s on mobile networks and product wants it under 1 s.
+
+<Illustrative block>
+
+Illustrative: with a 150 ms round trip on mobile and three calls that must happen one after another, the app spends at least 450 ms on round trips before any server time. Inside the data centre a round trip is closer to 1 ms, so the same three calls made server-side cost a few milliseconds of network time.
+
+</Illustrative>
+
+The design:
+
+1. **One GraphQL endpoint for the app, run by the team that owns the app** (the BFF idea from Lesson 8). The home screen becomes one query: one mobile round trip, and the server-side fan-out happens on the fast network <Cite id="github-graphql-blog" />.
+2. **Batch every resolver with DataLoader,** so 20 recommended products mean one call to pricing and one to stock, not 40 <Cite id="dataloader" />.
+3. **Ship the app’s queries as persisted queries.** The API accepts only known operations from the app, and the anonymous variant of the home query can go over `GET` through the CDN <Cite id="apollo-apq" /> <Cite id="graphql-security" />.
+4. **gRPC from the GraphQL server to the five services,** with generated clients, and a deadline on every call taken from the remaining budget: if the screen must render in 800 ms, recommendations get 300 ms and the section is hidden if they miss it <Cite id="grpc-deadlines" />.
+5. **Retry only `UNAVAILABLE`, once, with jitter; hedge idempotent reads** such as price lookups after the p95 latency, to cut the tail <Cite id="grpc-retry" /> <Cite id="grpc-a6" />.
+6. **Per-call load balancing** between the GraphQL tier and the services, so a scale-out of the pricing service takes traffic immediately <Cite id="grpc-lb" />.
+7. **Monitor the `errors` array and per-field latency,** not just HTTP status codes, so a partial failure in offers shows up on a dashboard <Cite id="graphql-http" />.

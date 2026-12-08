@@ -1,8 +1,26 @@
 ---
-import Placeholder from '../components/pages/Placeholder.astro';
+import BaseLayout from '../components/layout/BaseLayout.astro';
+import { MOCKS } from '../data/mocks';
+import MockInterview from '../islands/mock/MockInterview';
+import { renderMock } from '../lib/render-mock';
+import { href } from '../lib/url';
+
+const mocks = await Promise.all(MOCKS.map((mock) => renderMock(mock)));
 ---
 
-<Placeholder
+<BaseLayout
   title="Mock interviews"
-  arrives="Timed 45-minute design interviews, with phases, notes and a rubric to score yourself, arrive with Week 2."
-/>
+  description="Timed 45-minute system design and code design mock interviews, with phases, notes and a rubric."
+>
+  <div class="mx-auto grid max-w-[60rem] gap-6">
+    <header class="grid max-w-[44rem] gap-2">
+      <h1 class="text-3xl font-semibold tracking-tight">Mock interviews</h1>
+      <p class="font-serif text-lg text-muted">
+        One prompt, 45 minutes, and a clock that keeps running if you close the tab. Answer out loud as if an
+        interviewer were listening and jot notes for each phase. Afterwards, tick the rubric and copy everything
+        for Claude to grade.
+      </p>
+    </header>
+    <MockInterview client:load mocks={mocks} pageUrl={href('/mock')} />
+  </div>
+</BaseLayout>

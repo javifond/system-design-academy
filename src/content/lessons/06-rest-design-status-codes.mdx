@@ -1,0 +1,379 @@
+---
+summary: Resource-oriented HTTP APIs, what each method promises about retries, the status codes clients act on, and how to evolve an API without breaking it.
+milestone: Design a resource API whose methods, status codes and errors tell clients exactly when to retry, when to fix the request and how to avoid lost or duplicate writes.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Methods are retry contracts. `GET`, `HEAD`, `PUT` and `DELETE` are idempotent, so a client may resend them after a dropped connection. `POST` and `PATCH` are not: give them an `Idempotency-Key` or a precondition.'
+    - 'Status codes are instructions. A 4xx means fix the request; do not retry it, except `408` and `429`. A 5xx means retry later with backoff and jitter, honouring `Retry-After`. `401`: we don’t know who you are. `403`: we do, and the answer is no.'
+    - 'Concurrent edits: send `ETag` and require `If-Match`, so the second writer gets `412 Precondition Failed` instead of silently overwriting. Lists that change: opaque cursors, not offsets.'
+    - 'Evolve by adding. New fields are safe; renaming or changing meaning breaks clients, so it waits for a new version (Stripe and GitHub use dated versions). Errors go out as `application/problem+json`.'
+  sayAloud: 'I model resources and pick methods for their retry semantics: anything that creates a booking or moves money takes an idempotency key, updates carry If-Match, and errors use honest status codes in Problem Details, so a client always knows whether to fix the request or retry it.'
+numbers:
+  - label: Forms of the Retry-After header
+    value: 'An HTTP date, or a number of seconds to wait'
+    illustrative: false
+    sourceId: rfc9110
+  - label: Status codes Google Cloud Storage treats as worth retrying
+    value: '408, 429 and 5xx'
+    illustrative: false
+    sourceId: gcs-retry
+  - label: Stripe list page size
+    value: '1 to 100 objects, default 10'
+    illustrative: false
+    sourceId: stripe-pagination
+  - label: How long Stripe keeps an idempotency key (API v1)
+    value: 'At least 24 hours'
+    illustrative: false
+    sourceId: stripe-idempotency
+  - label: GitHub support for the previous REST API version after a new one ships
+    value: 'At least 24 months'
+    illustrative: false
+    sourceId: github-versions
+sources:
+  - id: rfc9110
+    title: 'RFC 9110: HTTP Semantics (STD 97, June 2022)'
+    url: https://www.rfc-editor.org/rfc/rfc9110.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc5789
+    title: 'RFC 5789: PATCH Method for HTTP'
+    url: https://www.rfc-editor.org/rfc/rfc5789.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc6902
+    title: 'RFC 6902: JavaScript Object Notation (JSON) Patch'
+    url: https://www.rfc-editor.org/rfc/rfc6902.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc7396
+    title: 'RFC 7396: JSON Merge Patch'
+    url: https://www.rfc-editor.org/rfc/rfc7396.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc6585
+    title: 'RFC 6585: Additional HTTP Status Codes'
+    url: https://www.rfc-editor.org/rfc/rfc6585.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc9457
+    title: 'RFC 9457: Problem Details for HTTP APIs'
+    url: https://www.rfc-editor.org/rfc/rfc9457.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc8288
+    title: 'RFC 8288: Web Linking'
+    url: https://www.rfc-editor.org/rfc/rfc8288.html
+    publisher: IETF
+    kind: rfc
+  - id: draft-ratelimit
+    title: 'RateLimit header fields for HTTP (Internet-Draft 12, November 2026, work in progress)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
+    publisher: IETF
+    kind: spec
+  - id: draft-idempotency
+    title: 'The Idempotency-Key HTTP Header Field (Internet-Draft 09, November 2026, work in progress)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+    publisher: IETF
+    kind: spec
+  - id: fielding
+    title: 'Architectural Styles and the Design of Network-based Software Architectures, chapter 5: Representational State Transfer (Fielding, 2000)'
+    url: https://roy.gbiv.com/pubs/dissertation/rest_arch_style.htm
+    publisher: Roy T. Fielding (University of California, Irvine)
+    kind: paper
+  - id: aip-121
+    title: 'AIP-121: Resource-oriented design'
+    url: https://google.aip.dev/121
+    publisher: Google
+    kind: official-docs
+  - id: aip-136
+    title: 'AIP-136: Custom methods'
+    url: https://google.aip.dev/136
+    publisher: Google
+    kind: official-docs
+  - id: aip-158
+    title: 'AIP-158: Pagination'
+    url: https://google.aip.dev/158
+    publisher: Google
+    kind: official-docs
+  - id: stripe-pagination
+    title: 'Pagination (Stripe API reference)'
+    url: https://docs.stripe.com/api/pagination
+    publisher: Stripe
+    kind: official-docs
+  - id: stripe-versioning
+    title: 'Versioning (Stripe API reference)'
+    url: https://docs.stripe.com/api/versioning
+    publisher: Stripe
+    kind: official-docs
+  - id: stripe-blog-versioning
+    title: 'APIs as infrastructure: future-proofing Stripe with versioning (August 2017)'
+    url: https://stripe.com/blog/api-versioning
+    publisher: Stripe
+    kind: eng-blog
+  - id: stripe-idempotency
+    title: 'Idempotent requests (Stripe API reference)'
+    url: https://docs.stripe.com/api/idempotent_requests
+    publisher: Stripe
+    kind: official-docs
+  - id: github-pagination
+    title: 'Using pagination in the REST API'
+    url: https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api
+    publisher: GitHub
+    kind: official-docs
+  - id: github-versions
+    title: 'API Versions (GitHub REST API)'
+    url: https://docs.github.com/en/rest/about-the-rest-api/api-versions
+    publisher: GitHub
+    kind: official-docs
+  - id: slack-pagination
+    title: 'Evolving API Pagination at Slack (August 2017)'
+    url: https://slack.engineering/evolving-api-pagination-at-slack/
+    publisher: Slack
+    kind: eng-blog
+  - id: gcs-retry
+    title: 'Retry strategy (Cloud Storage)'
+    url: https://cloud.google.com/storage/docs/retry-strategy
+    publisher: Google Cloud
+    kind: official-docs
+  - id: azure-guidelines
+    title: 'Microsoft Azure REST API Guidelines: long-running operations'
+    url: https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md
+    publisher: Microsoft
+    kind: official-docs
+related:
+  - client-server-request-lifecycle
+  - http-https
+  - graphql-vs-grpc
+  - api-gateways-bff
+---
+
+## Real-life simile
+
+Think of a big public library that only accepts requests on standard slips.
+
+| At the library                                                                                  | In an API                                  | What it teaches you                                                     |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
+| Every book has a catalogue number                                                               | A resource with its own URL                | Name things, not actions                                                |
+| A handful of slips: look at, add, replace the record, amend part of it, withdraw                | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`    | A small, shared vocabulary everyone understands                         |
+| Handing in “look at” twice does no harm; “withdraw” twice still leaves it withdrawn             | Safe and idempotent methods                | Some slips can be resent blindly when you are not sure the first landed |
+| Handing in “add a new book” twice gives the library two copies                                  | `POST` is not idempotent                   | Repeat it only if the slip carries a reference the desk remembers       |
+| Reply slips: “here you are”, “not on our shelves”, “you need a card”, “your card doesn’t allow that” | Status codes                               | The reply tells you what to do next, not just whether it worked         |
+| “This record changed since you looked; check it again before amending”                          | `412 Precondition Failed`                  | Refuse the second editor instead of losing the first one’s work          |
+| “Too many slips today; come back at 3 pm”                                                       | `429 Too Many Requests` with `Retry-After` | Tell the client when, so it does not just hammer the desk               |
+
+Hold on to the reply slips. In a good API the status code is an instruction: fix your request, wait and resend, or stop.
+
+## Deep dive
+
+### What REST actually is
+
+<Term id="rest">REST</Term> is the architectural style Roy Fielding described in his 2000 dissertation, as a set of constraints on how the web’s components interact <Cite id="fielding" />. The two you will feel most in API design:
+
+- **Stateless:** “each request from client to server must contain all of the information necessary to understand the request, and cannot take advantage of any stored context on the server” <Cite id="fielding" />. That is what lets any server behind a load balancer answer any request (Lesson 1). The price is repeated data, such as a token, on every request.
+- **Uniform interface:** “identification of resources; manipulation of resources through representations; self-descriptive messages; and, hypermedia as the engine of application state” <Cite id="fielding" />. Every resource is handled the same way, so caches, proxies and gateways can understand traffic they were never written for.
+
+Fielding states the cost plainly: “a uniform interface degrades efficiency, since information is transferred in a standardized form rather than one which is specific to an application’s needs” <Cite id="fielding" />. That sentence is the reason GraphQL and gRPC exist (Lesson 7).
+
+Most APIs called REST keep the first two constraints and drop the last: few clients follow links the server sends (<Term id="hateoas">HATEOAS</Term>). What teams actually build is a **resource-oriented** HTTP API. Google’s API guidance describes the idea well: “individually-named resources (nouns)” and “a small number of standard methods (verbs)”, with custom methods “where the standard methods do not fit” <Cite id="aip-121" />, written as a colon and a verb, such as `POST /v1/orders/123:cancel` <Cite id="aip-136" />.
+
+<Compare title="Resource-oriented (REST-style) vs RPC-style over HTTP">
+
+|                         | Resource-oriented                                                 | RPC-style                                               |
+| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
+| URL names               | Things: `/orders/123`                                             | Actions: `/cancelOrder`                                 |
+| Methods                 | Standard ones, each with its own meaning                          | Usually only `POST`                                     |
+| Retries                 | Method tells infrastructure whether a resend is safe              | Every call looks unsafe to retry                        |
+| Caching                 | `GET` responses cacheable by browsers and a CDN                   | Needs custom work                                       |
+| Fits                    | Public APIs, data that maps onto nouns                            | Internal calls, operations that are naturally verbs     |
+| Where it hurts          | Workflows that are really verbs, screens that need many resources | Hard for third parties to explore; tools understand less |
+
+</Compare>
+
+### Methods are retry contracts
+
+HTTP defines two properties that infrastructure relies on <Cite id="rfc9110" />:
+
+- **Safe:** “essentially read-only”. `GET`, `HEAD`, `OPTIONS` and `TRACE` are safe. Crawlers, prefetchers and caches assume a safe request changes nothing, so a `GET` that deletes something will eventually be triggered by a bot.
+- **Idempotent:** “the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request”. `PUT`, `DELETE` and the safe methods are idempotent. They matter because “the request can be repeated automatically if a communication failure occurs before the client is able to read the server’s response” <Cite id="rfc9110" />.
+
+So the method you choose decides what happens when a mobile network drops a response:
+
+- `PUT` asks for the target’s state to be “created or replaced” by the one you send <Cite id="rfc9110" />. Sending it twice leaves the same state.
+- `POST` asks the resource to process what you send “according to the resource’s own specific semantics” <Cite id="rfc9110" />. Sending it twice may create two orders. When it creates something, answer `201 Created` with a `Location` header naming the new resource <Cite id="rfc9110" />.
+- `PATCH` sends a set of changes and “is neither safe nor idempotent” <Cite id="rfc5789" />. The server must apply the changes atomically. To make it safe to resend, make it conditional, for example with `If-Match` <Cite id="rfc5789" />.
+
+Two common `PATCH` formats: **JSON Merge Patch** sends a partial document, where `null` means “remove this field”, so it cannot set a field to `null` and is “not appropriate for all JSON syntaxes” <Cite id="rfc7396" />. **JSON Patch** sends a list of operations (`add`, `remove`, `replace`, `test`…), which is precise but harder to read <Cite id="rfc6902" />.
+
+<Compare title="The three write methods: replace, change or process">
+
+|                        | `PUT`                                    | `PATCH`                                       | `POST`                                                |
+| ---------------------- | ---------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
+| Sends                  | The whole new state                      | Changes to apply                              | Input for the resource to process                     |
+| Idempotent             | Yes                                      | No, unless made conditional                   | No                                                    |
+| Typical use            | Replace a settings document; create at a known URL | Change two fields of a large record   | Create a child resource; run an action               |
+| Safe to resend blindly | Yes                                      | Only with `If-Match`                          | Only with an idempotency key                          |
+| Main risk              | Overwrites fields the client didn’t know about | Merge-patch `null` removes the field   | Duplicates on retry                                   |
+
+</Compare>
+
+### Idempotency keys for `POST`
+
+For anything that creates a booking or moves money, the client generates a unique key per operation and sends it with every attempt. The server stores the first result under that key and replays it for retries. Lesson 1 covered the payment case; two details matter in design:
+
+- **What a retry returns.** Stripe saves “the status code and body of the first request” and returns that for retries with the same key, “including 500 errors”. It keeps keys for “at least 24 hours”, and rejects a reused key with different parameters <Cite id="stripe-idempotency" />.
+- **The header is being standardised, not yet standard.** The IETF draft “The Idempotency-Key HTTP Header Field” is at version 09 (November 2026) and is still work in progress. It suggests `422` when a key is reused with a different body, a conflict error while the first request is still running, and `400` when a required key is missing <Cite id="draft-idempotency" />.
+
+### Status codes clients act on
+
+The first digit is the class; the code tells the client what to do next. These are the ones worth getting right <Cite id="rfc9110" /> <Cite id="rfc6585" />:
+
+| Code                         | Meaning                                                                                 | What the client should do                               |
+| ---------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `200 OK`                     | Succeeded; the body depends on the method                                               | Use it                                                  |
+| `201 Created`                | Created; `Location` names the new resource                                              | Store the new URL                                       |
+| `202 Accepted`               | Accepted for processing, “but the processing has not been completed”                    | Poll the status monitor it points to                    |
+| `204 No Content`             | Succeeded, nothing to send back                                                         | Carry on                                                |
+| `304 Not Modified`           | Your cached copy is still good (Lesson 2)                                               | Use the cache                                           |
+| `400 Bad Request`            | Malformed: bad syntax or framing                                                        | Fix the request; never retry it unchanged               |
+| `401 Unauthorized`           | No valid credentials; must send `WWW-Authenticate`                                      | Authenticate, then retry                                |
+| `403 Forbidden`              | Understood and refused                                                                  | Do not retry with the same credentials                  |
+| `404 Not Found`              | No such resource, or the server won’t say                                               | Stop; `410 Gone` if it is gone for good                 |
+| `409 Conflict`               | Clashes with the resource’s current state                                               | Resolve the conflict, then resubmit                     |
+| `412 Precondition Failed`    | Your `If-Match` (or similar) condition was false                                        | Fetch the latest, reapply, resend                       |
+| `422 Unprocessable Content`  | Well-formed, but the instructions can’t be processed (a rule was broken)                | Fix the data                                            |
+| `429 Too Many Requests`      | Rate limited; may include `Retry-After`                                                 | Wait, then retry                                        |
+| `500 Internal Server Error`  | Unexpected server failure                                                               | Retry later if the method is idempotent                 |
+| `502` / `504`                | A gateway got a bad answer, or none in time, from the server behind it                   | Retry later with backoff                                |
+| `503 Service Unavailable`    | Temporary overload or maintenance; may include `Retry-After`                            | Retry later, honouring `Retry-After`                    |
+
+Google Cloud Storage’s retry guidance is a good default: retry `408`, `429` and 5xx responses, plus socket timeouts, with exponential backoff, and “consider the idempotency of the request” before you do <Cite id="gcs-retry" />. `Retry-After` can be a date or a number of seconds <Cite id="rfc9110" />.
+
+The pair people confuse most:
+
+<Compare title="401 vs 403">
+
+|                          | `401 Unauthorized`                               | `403 Forbidden`                                                    |
+| ------------------------ | ------------------------------------------------ | ------------------------------------------------------------------ |
+| Really means             | Not authenticated: we don’t know who you are     | Not allowed: we know who you are, and no                           |
+| Required header          | `WWW-Authenticate` with a challenge              | None                                                               |
+| Retry with same credentials | Pointless: they are missing or invalid        | “SHOULD NOT” automatically repeat <Cite id="rfc9110" />            |
+| Client’s next step       | Log in or refresh the token                      | Ask for access, or show a permission error                         |
+| Hiding existence         | Not applicable                                   | May answer `404` instead, to not reveal that the resource exists   |
+
+</Compare>
+
+Two more distinctions. `400` is the general client error, typically malformed syntax; `422` is for a request that is well formed but cannot be acted on, such as a booking in the past <Cite id="rfc9110" />. And redirects: after `301` or `302` a client “MAY change the request method from `POST` to `GET`”, so use `308` or `307` when a `POST` must stay a `POST` <Cite id="rfc9110" />.
+
+### Long-running work: 202 and a status monitor
+
+Some operations take minutes: an export, a bulk import. Do not hold the connection; return `202 Accepted` and a URL the client can poll. HTTP has “no facility … for re-sending a status code from an asynchronous operation”, so the `202` body should point to a status monitor <Cite id="rfc9110" />. Microsoft’s Azure guidelines make this a rule: return `202` with an `operation-location` header holding the status monitor’s URL, and the client polls it until the operation ends <Cite id="azure-guidelines" />.
+
+### Errors: Problem Details
+
+Every API invents an error format unless you pick one. RFC 9457 defines one, served as `application/problem+json` <Cite id="rfc9457" />:
+
+```json
+{
+  "type": "https://api.example.com/problems/slot-taken",
+  "title": "Slot already booked",
+  "status": 409,
+  "detail": "The 10:00 slot with Dr Patel was booked by another patient.",
+  "instance": "/bookings/attempts/7f3c"
+}
+```
+
+- `type` is a URL naming the kind of problem, and the client’s primary identifier for it.
+- `status` must match the real status code; it is “only advisory”.
+- `detail` is for humans: clients “SHOULD NOT parse” it. Put anything a program needs in extra members, which clients that don’t know them must ignore <Cite id="rfc9457" />.
+
+### Lost updates and conditional requests
+
+Two receptionists open the same appointment. Both change it, both press save. Without a check, the second save silently wipes the first. `If-Match` exists “to prevent the ‘lost update’ problem” <Cite id="rfc9110" />:
+
+```mermaid
+sequenceDiagram
+  participant A as Receptionist A
+  participant S as API
+  participant B as Receptionist B
+  A->>S: GET /appointments/42
+  S-->>A: 200, ETag "v7"
+  B->>S: GET /appointments/42
+  S-->>B: 200, ETag "v7"
+  A->>S: PATCH, If-Match "v7"
+  S-->>A: 200, ETag "v8"
+  B->>S: PATCH, If-Match "v7"
+  S-->>B: 412 Precondition Failed
+  Note over B: Reload, see A's change, reapply
+```
+
+The server compares the `ETag` strongly and refuses with `412` when it no longer matches <Cite id="rfc9110" />. If clients forget to send the condition, a server can insist on it with `428 Precondition Required`, whose stated purpose is avoiding the lost update <Cite id="rfc6585" />.
+
+### Pagination
+
+**Offsets** (`?page=3`, or `LIMIT` and `OFFSET` in the database) are simple and let users jump to page 40, but Slack found two problems at scale: the database “still has to read up to offset + count rows” before discarding most of them, and when items are added during paging, “the page window becomes unreliable, potentially skipping or returning duplicate results” <Cite id="slack-pagination" />.
+
+**Cursors** point at the last item seen and ask for the next ones after it. Stripe’s list endpoints take `starting_after` (an object’s id), a `limit` from 1 to 100, and return `has_more` <Cite id="stripe-pagination" />. Make cursors opaque: Google’s guidance says page tokens “must not be user-parseable”, because if clients can decode them “they will do so”, and your pagination internals become part of the API <Cite id="aip-158" />. Hand clients the next page as a link too: the `Link` header with `rel="next"` <Cite id="rfc8288" />, as GitHub does <Cite id="github-pagination" />.
+
+<Compare title="Offset vs cursor pagination">
+
+|                            | Offset (`page=40`)                                 | Cursor (`after=opaque-token`)                            |
+| -------------------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| Jump to any page           | Yes                                                | No, only next and previous                               |
+| Total count                | Easy to show                                       | Not without a separate count                             |
+| Deep pages                 | Slower: database reads and discards offset rows    | Same cost at any depth, with an index on the sort key    |
+| Items added while paging   | Duplicates or skips                                | Stable                                                   |
+| Requires                   | Nothing                                            | A unique, ordered sort key <Cite id="slack-pagination" /> |
+| Fits                       | Small admin tables with page numbers               | Feeds, sync, exports, anything large or live             |
+
+</Compare>
+
+### Versioning and evolution
+
+Clients you do not control will keep calling your API for years. Two rules keep them working:
+
+- **Adding is safe; changing meaning is not.** New optional fields and new endpoints do not break a client that ignores what it does not understand. Renaming, removing, changing a type or changing what a field means does.
+- **Breaking changes go into a new version, and old versions keep working.** Stripe names versions by release date, pins each account to the version of its first request, and has “maintained compatibility with every version of our API since the company’s inception in 2011”. Its code formats every response at the current version, then “walks back through time”, applying version change modules until it reaches the caller’s version <Cite id="stripe-blog-versioning" />. Since late 2024, Stripe ships non-breaking versions monthly and breaking ones twice a year <Cite id="stripe-versioning" />. GitHub uses dated versions chosen with an `X-GitHub-Api-Version` header and supports the previous version for at least 24 months after a new one <Cite id="github-versions" />.
+
+### Rate limits
+
+Answer `429 Too Many Requests`, explain why in the body, and add `Retry-After` <Cite id="rfc6585" />. The RFC deliberately does not define “how the origin server identifies the user, nor how it counts requests”: that is your design (Lesson 8 covers algorithms). An IETF draft defines `RateLimit-Policy` and `RateLimit` headers so clients can slow down before hitting the limit; it is at version 12 and still work in progress <Cite id="draft-ratelimit" />.
+
+### Failure modes
+
+- **Retrying a `POST` without a key.** A timeout on “create payment” is retried by the app, the gateway and the client library. The customer pays three times. Idempotency keys on every create that matters.
+- **Errors returned as `200` with `"success": false`.** Caches store them, monitoring counts them as successes, and retry logic never fires. Use the real status code.
+- **Validation errors returned as `500`.** Clients and gateways treat 5xx as retryable <Cite id="gcs-retry" />, so every bad request is sent three more times, and real server errors hide in the noise. A rule broken by the client is a 4xx.
+- **Last write wins.** No `ETag`, no `If-Match`: two editors, one silently lost change <Cite id="rfc9110" />.
+- **Offset pagination on a live feed.** A sync job skips or duplicates items when new ones arrive mid-export <Cite id="slack-pagination" />.
+- **`301` on a `POST` endpoint.** Some clients turn the redirected `POST` into a `GET` and the write is lost; use `308` <Cite id="rfc9110" />.
+- **Retries without backoff and jitter on `503`.** Every client retries at the same moment and the recovering service falls over again: the retry storm from Lesson 1.
+- **A breaking change shipped as a fix.** A field renamed “for consistency” breaks every mobile app version still in users’ pockets.
+
+### When not to use it
+
+- **One screen needs ten resources.** Ten round trips from a phone is slow; put a BFF or GraphQL in front (Lessons 7 and 8).
+- **High-volume internal calls with strict contracts and streaming.** gRPC fits better (Lesson 7).
+- **The server must push.** Use the real-time transports in Lesson 9, not a polled resource.
+- **The operation is really a verb.** Don’t contort “approve the invoice” into a `PATCH` on a status field with side effects; use a custom method such as `POST /invoices/7:approve` <Cite id="aip-136" />.
+- **Hypermedia for internal clients you ship yourself.** Following links at runtime rarely pays when you deploy both ends together.
+
+## Production scenario
+
+<Hypothetical />
+
+A clinic group runs an appointments API used by a patient app, the receptionists’ desk tool and partner booking sites. Three complaints arrive in the same month: patients are sometimes booked twice, receptionists lose edits, and a partner’s nightly sync misses appointments.
+
+<Illustrative block>
+
+Illustrative figures: 40,000 bookings a day; about 1% of mobile requests time out on bad networks and the app retries up to twice; the partner sync pages through 200,000 appointments with `?page=` while new ones are being booked.
+
+</Illustrative>
+
+What is going on, and the fixes:
+
+1. **Double bookings: a `POST` retried without a key.** The first request booked the slot; the response was lost; the retry booked another. Fix: the app sends an `Idempotency-Key` on `POST /bookings`; the server stores the result for 24 hours and replays it <Cite id="stripe-idempotency" />. A second patient trying the same slot gets `409 Conflict` with a Problem Details body whose `type` says the slot is taken <Cite id="rfc9457" />.
+2. **Lost edits: last write wins.** Responses carry an `ETag`; the desk tool sends `If-Match`; a stale save gets `412`, and the tool reloads and shows both versions <Cite id="rfc9110" />. Once every client sends it, the server answers `428` to any update without one <Cite id="rfc6585" />.
+3. **Missed appointments in the sync: offset paging on live data.** Switch the partner feed to an opaque cursor ordered by last update, with `has_more` and a `Link: rel="next"` header <Cite id="aip-158" /> <Cite id="rfc8288" />.
+4. **And make failures honest.** Validation failures become `422` instead of `500`, so partners stop retrying them; overload becomes `503` or `429` with `Retry-After`, so they back off <Cite id="rfc9110" /> <Cite id="rfc6585" />.
+5. **Ship it without breaking partners.** Everything above is additive except the paging change, so the cursor feed is a new dated version, and the old version stays supported while partners move <Cite id="github-versions" />.

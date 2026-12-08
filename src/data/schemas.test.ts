@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LessonFrontmatterSchema, QuizSchema } from './schemas';
+import { LessonFrontmatterSchema, MockSchema, QuizSchema } from './schemas';
 
 const validQuiz = {
   lesson: 'client-server-request-lifecycle',
@@ -100,5 +100,42 @@ describe('LessonFrontmatterSchema', () => {
   test('rejects a summary over 160 characters', () => {
     const fm = { ...structuredClone(validFrontmatter), summary: 'x'.repeat(161) };
     expect(LessonFrontmatterSchema.safeParse(fm).success).toBe(false);
+  });
+});
+
+describe('MockSchema', () => {
+  const phases = [
+    { id: 'requirements', name: 'Requirements', minutes: 5, guidance: 'Ask.' },
+    { id: 'design', name: 'Design', minutes: 40, guidance: 'Draw.' },
+  ];
+  const rubric = ['a', 'b', 'c', 'd'].map((id) => ({ id, criterion: id, points: 1 }));
+  const valid = {
+    id: 'hld-x',
+    kind: 'hld',
+    title: 'Design X',
+    prompt: 'Design X.',
+    bestAfterWeek: 2,
+    phases,
+    rubric,
+    followUps: ['one', 'two', 'three'],
+  };
+
+  test('accepts phases that add up to 45 minutes', () => {
+    expect(MockSchema.safeParse(valid).success).toBe(true);
+  });
+
+  test('rejects phases that do not add up to 45 minutes', () => {
+    const bad = { ...valid, phases: [{ ...phases[0], minutes: 10 }, phases[1]] };
+    expect(MockSchema.safeParse(bad).success).toBe(false);
+  });
+
+  test('rejects duplicate phase ids and duplicate rubric ids', () => {
+    expect(MockSchema.safeParse({ ...valid, phases: [phases[0], { ...phases[1], id: 'requirements' }] }).success).toBe(false);
+    expect(MockSchema.safeParse({ ...valid, rubric: [...rubric.slice(0, 3), { ...rubric[0] }] }).success).toBe(false);
+  });
+
+  test('needs at least four rubric items and three follow-ups', () => {
+    expect(MockSchema.safeParse({ ...valid, rubric: rubric.slice(0, 3) }).success).toBe(false);
+    expect(MockSchema.safeParse({ ...valid, followUps: ['one', 'two'] }).success).toBe(false);
   });
 });

@@ -3,12 +3,16 @@ import { seed, submittedState } from './helpers';
 
 const L1 = '/lessons/client-server-request-lifecycle';
 const ROUTES = ['/', L1, '/glossary', '/cheatsheet', '/flashcards', '/plan', '/mock', '/nope'];
-const WEEK_1_LESSONS = [
+const WRITTEN_LESSONS = [
   L1,
   '/lessons/http-https',
   '/lessons/dns',
   '/lessons/latency-vs-throughput',
   '/lessons/availability-sla-math',
+  '/lessons/rest-design-status-codes',
+  '/lessons/graphql-vs-grpc',
+  '/lessons/api-gateways-bff',
+  '/lessons/long-polling-websockets-sse',
 ];
 
 /** Scrolls to the bottom in steps so lazy content (islands, Mermaid) renders before measuring. */
@@ -44,7 +48,7 @@ test.describe('at 375 px', () => {
     });
   }
 
-  for (const lesson of WEEK_1_LESSONS) {
+  for (const lesson of WRITTEN_LESSONS) {
     test(`${lesson}, unlocked, has no horizontal scroll`, async ({ page }) => {
       await seed(
         page,
@@ -68,16 +72,20 @@ test('the cheatsheet collects each written lesson', async ({ page }) => {
     page.locator('main').getByRole('link', { name: 'Client-server model and request lifecycle' }),
   ).toBeVisible();
   await expect(page.getByRole('table', { name: 'Numbers to remember' })).toContainText('243×');
+  // Week 2 lessons are collected too.
+  await expect(
+    page.locator('main').getByRole('link', { name: 'Long polling, WebSockets, SSE' }),
+  ).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Numbers to remember' })).toContainText(
+    'Recommended at least 100',
+  );
 });
 
-test('the mock interview placeholder says what arrives and links back to the dashboard', async ({
-  page,
-}) => {
+test('the mock interview page lists a system design and a code design prompt', async ({ page }) => {
   await page.goto('/mock');
-  await expect(page.locator('main')).toContainText(/arrive/);
-  await expect(
-    page.locator('main').getByRole('link', { name: 'Back to the dashboard' }),
-  ).toHaveAttribute('href', '/');
+  await expect(page.locator('[data-mock]')).toHaveCount(2);
+  await expect(page.locator('main')).toContainText('System design interview');
+  await expect(page.locator('main')).toContainText('Code design interview');
 });
 
 test('blocked storage: a banner explains, and the quiz still works in memory', async ({

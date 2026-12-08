@@ -1,0 +1,337 @@
+---
+summary: Four ways to push news from server to client, what each costs, and how long-lived connections fail at deploys and in reconnect storms.
+milestone: 'Pick a real-time transport for a feature and defend it: direction, latency, cost per connection, what cuts idle connections, how clients resume, and how a deploy avoids a reconnect storm.'
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Short polling asks on a timer: simple, mostly empty answers, updates wait for the next poll. Long polling holds each request until there is news or about 30 seconds pass: near-instant on average, but every message is a full HTTP exchange.'
+    - 'SSE is one never-ending HTTP response, server to client only, with automatic reconnection and resume through `Last-Event-ID`. WebSocket upgrades one connection to two-way frames, and leaves reconnection and resume to you.'
+    - 'Every layer cuts idle connections, from about 30 seconds to 10 minutes: send heartbeats more often than the shortest timeout. Long-lived connections need fan-out through pub/sub, routing that survives reconnects, and deploys that drain gradually.'
+    - 'Reconnects come all at once after a deploy or outage. Use exponential backoff with jitter, make reconnecting cheap (resume, don’t reload), and limit new connections at the edge. Apps in the background get push notifications, not sockets.'
+  sayAloud: 'I start from direction and frequency: mostly server to client, I use SSE over HTTP/2; truly two-way and chatty, a WebSocket; rare updates, polling is fine. Then I design for the connection’s whole life: heartbeats under every idle timeout, a resume point so reconnects are cheap, jittered backoff, and deploys that drain connections slowly.'
+numbers:
+  - label: Long-poll timeout that RFC 6202 calls safer
+    value: '30 s (experiments succeeded up to 120 s)'
+    illustrative: false
+    sourceId: rfc6202
+  - label: Amazon Application Load Balancer idle timeout
+    value: '60 s by default, configurable from 1 to 4,000 s'
+    illustrative: false
+    sourceId: aws-alb-attributes
+  - label: Amazon API Gateway WebSocket limits
+    value: '10 minutes idle, 2 hours per connection; neither can be raised'
+    illustrative: false
+    sourceId: aws-apigw-websocket
+  - label: HTTP/2 concurrent streams per connection
+    value: 'Recommended at least 100'
+    illustrative: false
+    sourceId: rfc9113
+  - label: Keep-alive comment on an SSE stream
+    value: 'Every 15 seconds or so'
+    illustrative: false
+    sourceId: html-sse
+sources:
+  - id: rfc6202
+    title: 'RFC 6202: Known Issues and Best Practices for the Use of Long Polling and Streaming in Bidirectional HTTP'
+    url: https://www.rfc-editor.org/rfc/rfc6202
+    publisher: IETF
+    kind: rfc
+  - id: html-sse
+    title: 'HTML Living Standard, section 9.2: Server-sent events'
+    url: https://html.spec.whatwg.org/multipage/server-sent-events.html
+    publisher: WHATWG
+    kind: spec
+  - id: rfc6455
+    title: 'RFC 6455: The WebSocket Protocol'
+    url: https://www.rfc-editor.org/rfc/rfc6455
+    publisher: IETF
+    kind: rfc
+  - id: rfc8441
+    title: 'RFC 8441: Bootstrapping WebSockets with HTTP/2'
+    url: https://www.rfc-editor.org/rfc/rfc8441
+    publisher: IETF
+    kind: rfc
+  - id: rfc9220
+    title: 'RFC 9220: Bootstrapping WebSockets with HTTP/3'
+    url: https://www.rfc-editor.org/rfc/rfc9220
+    publisher: IETF
+    kind: rfc
+  - id: rfc9113
+    title: 'RFC 9113: HTTP/2, section 6.5.2'
+    url: https://www.rfc-editor.org/rfc/rfc9113#section-6.5.2
+    publisher: IETF
+    kind: rfc
+  - id: webtransport
+    title: 'WebTransport (Candidate Recommendation Snapshot, 30 July 2026)'
+    url: https://www.w3.org/TR/webtransport/
+    publisher: World Wide Web Consortium
+    kind: spec
+  - id: aws-alb-listeners
+    title: 'Listeners for your Application Load Balancers: WebSockets'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-listeners.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-alb-attributes
+    title: 'Edit attributes for your Application Load Balancer: connection idle timeout'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-alb-deregistration
+    title: 'Edit target group attributes: deregistration delay'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-apigw-websocket
+    title: 'Quotas for configuring and running a WebSocket in API Gateway'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudflare-websockets
+    title: 'WebSockets (Cloudflare network docs)'
+    url: https://developers.cloudflare.com/network/websockets/
+    publisher: Cloudflare
+    kind: official-docs
+  - id: cloud-run-websockets
+    title: 'Using WebSockets (Cloud Run)'
+    url: https://docs.cloud.google.com/run/docs/triggering/websockets
+    publisher: Google Cloud
+    kind: official-docs
+  - id: gcp-backend-timeout
+    title: 'Backend services overview: backend service timeout'
+    url: https://docs.cloud.google.com/load-balancing/docs/backend-service
+    publisher: Google Cloud
+    kind: official-docs
+  - id: slack-realtime
+    title: 'Real-time Messaging (April 2023)'
+    url: https://slack.engineering/real-time-messaging/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: slack-2022
+    title: 'Slack’s Incident on 2-22-22 (April 2022)'
+    url: https://slack.engineering/slacks-incident-on-2-22-22/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: discord-2017
+    title: 'How Discord Scaled Elixir to 5,000,000 Concurrent Users (July 2017)'
+    url: https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users
+    publisher: Discord
+    kind: eng-blog
+  - id: aws-builders-jitter
+    title: 'Timeouts, retries, and backoff with jitter (Amazon Builders’ Library)'
+    url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: apple-background
+    title: 'Preparing your UI to run in the background'
+    url: https://developer.apple.com/documentation/uikit/preparing-your-ui-to-run-in-the-background
+    publisher: Apple
+    kind: official-docs
+  - id: apple-push
+    title: 'Setting up a remote notification server'
+    url: https://developer.apple.com/documentation/usernotifications/setting-up-a-remote-notification-server
+    publisher: Apple
+    kind: official-docs
+  - id: firebase-messaging
+    title: 'Firebase Cloud Messaging'
+    url: https://firebase.google.com/docs/cloud-messaging
+    publisher: Google
+    kind: official-docs
+widgets:
+  - transport-timeline
+related:
+  - http-https
+  - api-gateways-bff
+  - latency-vs-throughput
+  - event-driven-queues
+---
+
+import TransportTimeline from '../../widgets/transport-timeline/TransportTimeline';
+
+## Real-life simile
+
+Think of waiting for news about a parcel.
+
+| Waiting for a parcel                                                                                      | In a system                     | What it teaches you                                                          |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
+| You ring the depot every hour: “Anything yet?” Usually “no”                                               | Short polling                   | Simple, mostly wasted calls, and news waits until you next ring              |
+| You ring and they keep you on hold until there is news, or hang up after half an hour and you ring back   | Long polling                    | News arrives almost at once, but every update is a whole new call            |
+| They read out updates over a radio channel you keep tuned in to; you can’t talk back on it                | Server-sent events              | One-way, cheap, and if the signal drops your radio retunes by itself         |
+| An open phone line where both of you can talk whenever you like                                           | WebSocket                       | Two-way, but you must notice a dead line and redial yourself                 |
+| The operator hangs up on any line that has been silent for a minute                                       | Idle timeouts                   | Say something now and then, or the line gets cut                             |
+| The depot switches phone systems and every customer redials in the same second                            | Reconnect storm                 | Redialling at random times keeps the switchboard alive                       |
+| When you leave the house, they put a card through your letterbox instead                                  | Push notifications              | A phone in your pocket can’t keep a line open; the platform delivers for you |
+
+The question is never “which is best?” but who needs to talk, how often, and what happens when the line drops.
+
+## Deep dive
+
+### Four ways to get news from the server
+
+HTTP was built for the client to ask and the server to answer. There are four common ways to get news to the client as it happens:
+
+- **Short polling:** ask on a timer. Each request is answered at once, usually with nothing new.
+- **<Term id="long-polling">Long polling</Term>:** the server tries to “hold open (not immediately reply to) each HTTP request, responding only when there are events to deliver”; the client then asks again straight away <Cite id="rfc6202" />.
+- **Server-sent events (<Term id="sse">SSE</Term>):** one HTTP response that never ends; the server writes events into it as they happen. Server to client only <Cite id="html-sse" />.
+- **<Term id="websocket">WebSocket</Term>:** an HTTP request asks to upgrade the connection; after that, both sides send frames whenever they like <Cite id="rfc6455" />.
+
+<Compare title="Short polling vs long polling vs SSE vs WebSocket">
+
+|                          | Short polling                       | Long polling                                     | SSE                                                     | WebSocket                                              |
+| ------------------------ | ----------------------------------- | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------ |
+| Direction                | Client asks                         | Client asks, server answers when ready           | Server to client; client sends with normal requests     | Both ways on one connection                            |
+| Delay for an update      | Up to one poll interval             | Usually one trip; up to three when events bunch  | One trip                                                | One trip                                               |
+| Cost per message         | A full HTTP exchange, even if empty | A full HTTP exchange                             | A few bytes of text                                     | A few bytes of frame header                            |
+| Reconnection             | Nothing to reconnect                | Client just asks again                           | Built in, with `Last-Event-ID` to resume                | Yours to build                                         |
+| Data                     | Anything                            | Anything                                         | Text only                                               | Text or binary                                         |
+| Through proxies and CDNs | Works everywhere                    | Works; idle timeouts apply                       | Works, unless something buffers the response            | Needs intermediaries that allow the upgrade            |
+| Server cost              | Requests, no held connections       | One held request per client                      | One open response per client                            | One open connection per client                         |
+
+</Compare>
+
+Try them side by side. Each row is the client’s view of one transport receiving the same server updates.
+
+<TransportTimeline client:visible />
+
+Things to notice: with **Quiet**, short polling needs seven requests for four updates, and each update waits for the next poll: 2.7 seconds on average, against 50 ms for the others. Drag the poll interval down to 1 second and the wait shrinks, but most answers come back empty. With **Burst** and a round trip of 400 ms, long polling has to send each answer back and a new request out before the next event can travel, so updates close together queue up and arrive together. Turn on **The client also sends messages** and SSE adds a request for each one, while the WebSocket reuses its connection.
+
+### Long polling
+
+Long polling works through anything that speaks HTTP, which is why it was the default before the alternatives were widely supported. RFC 6202 records its costs <Cite id="rfc6202" />:
+
+- **Headers on every message.** Every update is a complete HTTP request and response; “for small, infrequent messages, the headers can represent a large percentage of the data transmitted.”
+- **Bunched events wait.** The average delay is close to one network trip, but “the maximal latency is over three network transits”: the answer, the next request, then the next answer.
+- **Held requests are not free.** Gateways, proxies and servers limit how many requests can be outstanding.
+- **Timeouts.** Something along the path will cut a request that waits too long. “Several experiments have shown success with timeouts as high as 120 seconds, but generally 30 seconds is a safer value.”
+- **One per browser.** Apps should share “a single long poll” between tabs and windows, because browsers cap connections per server.
+
+### Server-sent events
+
+The browser’s `EventSource` opens a `GET`; the server answers with `Content-Type: text/event-stream` and keeps writing <Cite id="html-sse" />:
+
+```text
+id: 4211
+event: bid
+data: {"lot": 88, "amount": 1250}
+
+: keep-alive
+
+retry: 5000
+```
+
+Each event is a few lines ended by a blank line. `data` carries the payload, `event` names its type, `id` sets the stream position, `retry` tells the browser how many milliseconds to wait before reconnecting, and a line starting with a colon is a comment <Cite id="html-sse" />.
+
+**Reconnection and resume are built in.** If the connection drops, the browser reconnects and sends a `Last-Event-ID` header with the last `id` it saw, so the server can replay what was missed <Cite id="html-sse" />. That only works if the server keeps recent events somewhere it can read them back, for long enough to cover a reconnect. The wait before reconnecting is “implementation-defined”, “probably in the region of a few seconds”, and backoff is optional: browsers “might introduce an exponential backoff delay” <Cite id="html-sse" />.
+
+**A trap in the error handling.** A `204` response tells the browser to stop reconnecting, which is useful. But so does any status other than `200`, or the wrong content type: “once the user agent has failed the connection, it does not attempt to reconnect” <Cite id="html-sse" />. If your servers answer `503` during a deploy, every `EventSource` that hits one stops for good, silently, unless your code listens for the error and opens a new one.
+
+**Connection limits.** On HTTP/1.1, each stream uses one of the few connections a browser allows per server, and the spec warns that pages with an `EventSource` each “might run into trouble” <Cite id="html-sse" />. HTTP/2 fixes most of this: each stream is one of many on a single connection, and servers are encouraged to allow “no smaller than 100” at once <Cite id="rfc9113" />.
+
+**Proxies.** An intermediary is allowed “to buffer the entire response before sending any data to the client”, and “HTTP streaming will not work with such intermediaries” <Cite id="rfc6202" />. Some proxies also drop quiet connections, so the spec suggests a comment line “every 15 seconds or so” <Cite id="html-sse" />.
+
+### WebSockets
+
+A WebSocket starts as an HTTP request that asks to switch protocols <Cite id="rfc6455" />:
+
+```http
+GET /live HTTP/1.1
+Host: auction.example
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Sec-WebSocket-Version: 13
+Origin: https://auction.example
+
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+```
+
+Any status other than `101` means the handshake failed and “the semantics of HTTP still apply” <Cite id="rfc6455" />. After it, both sides exchange frames. A small frame has a 2-byte header; frames from the client add a 4-byte masking key. Masking exists because researchers showed attacks that could poison caching proxies; masking every client frame means a script cannot make its data look like an HTTP request to a proxy along the way <Cite id="rfc6455" />.
+
+What the protocol gives you: `Ping` and `Pong` frames, which “may serve either as a keepalive or as a means to verify that the remote endpoint is still responsive”, and a closing handshake so both sides know no more data is coming <Cite id="rfc6455" />. What it doesn’t: reconnection, resume after a drop, message acknowledgements or ordering across connections. If you need them, design them yourself, for example with sequence numbers and a replay buffer, as SSE does with `Last-Event-ID`.
+
+**Security.** Browsers send an `Origin` header; servers meant only for certain sites “SHOULD verify the |Origin| field”, and answer `403` if it is wrong. A non-browser client can send any origin it likes, so the check protects your users’ browsers, not your server <Cite id="rfc6455" />. Authenticate the handshake as you would any request.
+
+**Over HTTP/2 and HTTP/3.** The upgrade above needs HTTP/1.1. RFC 8441 runs a WebSocket “over a single stream of an HTTP/2 connection”, so one TCP connection can carry both <Cite id="rfc8441" />; RFC 9220 does the same for HTTP/3 <Cite id="rfc9220" />. WebTransport, which adds streams and datagrams over HTTP/3, is still a Candidate Recommendation and not yet a finished standard <Cite id="webtransport" />.
+
+### Long-lived connections on the server
+
+Request-response servers handle a request and forget it. Real-time servers hold every client’s connection for minutes or hours, which changes how you run them.
+
+**Memory per connection, not per request.** Each open connection holds a socket and buffers, plus whatever your code keeps per client. Discord reported that one of its servers “can have up to 500,000 live sessions on it”, at nearly five million concurrent users <Cite id="discord-2017" />. Proxies in the path matter too: “most proxies are not designed to hold many open connections” <Cite id="rfc6202" />.
+
+**Idle timeouts at every layer.** Each hop closes connections that have been quiet too long:
+
+| Layer                                        | Default idle or request limit                                 |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| Amazon Application Load Balancer             | 60 s idle, configurable from 1 to 4,000 s <Cite id="aws-alb-attributes" /> |
+| Google Cloud load balancers                  | 30 s backend service timeout by default <Cite id="gcp-backend-timeout" /> |
+| Google Cloud Run                             | Request timeout applies to WebSockets: 5 minutes by default, up to 60 <Cite id="cloud-run-websockets" /> |
+| Amazon API Gateway WebSocket APIs            | 10 minutes idle, 2 hours per connection, fixed <Cite id="aws-apigw-websocket" /> |
+| Cloudflare                                   | Closes WebSockets idle “for a period of time” <Cite id="cloudflare-websockets" /> |
+
+The fix is a heartbeat: application-level pings, WebSocket `Ping` frames or SSE comments, sent more often than the shortest idle timeout in the path. Two details catch people out. Amazon’s load balancer does not count HTTP/2 `PING` frames as activity, and it recommends that your application’s idle timeout be longer than the load balancer’s <Cite id="aws-alb-attributes" />. And a limit like API Gateway’s two hours means every connection ends eventually: reconnection is normal operation, not an error path <Cite id="aws-apigw-websocket" />.
+
+**Routing that survives reconnects.** A client that reconnects may land on a different server: “Without session affinity, a WebSocket reconnect may land on a different origin that does not have the session state” <Cite id="cloudflare-websockets" />. Affinity helps but is best effort, so Google’s advice is to “synchronize data between instances” <Cite id="cloud-run-websockets" />. Better still, keep connection servers free of state you can’t rebuild from a shared store.
+
+**Fan-out through pub/sub.** The server holding a client’s connection is rarely the one where the event happens. Discord says most of its features boil down to <Term id="pub-sub">pub/sub</Term>: each user’s session subscribes to their servers’ processes, and anything published there “is fanned out to every session connected to it” <Cite id="discord-2017" />. Slack separates the two jobs: channel servers own channels, mapped by consistent hashing (Lesson 16), and gateway servers hold the WebSocket connections in many regions. A channel server sends each message to every gateway server, anywhere in the world, that is subscribed to that channel, and each gateway sends it on to its connected clients <Cite id="slack-realtime" />.
+
+```mermaid
+flowchart LR
+  P[Sender] -->|POST message| API[Web API]
+  API --> CS[Channel server: owns the channel]
+  CS -->|publish| G1[Gateway server, region A]
+  CS -->|publish| G2[Gateway server, region B]
+  G1 -->|WebSocket| C1[Clients in A]
+  G2 -->|WebSocket| C2[Clients in B]
+```
+
+**Deploys and draining.** Restarting a connection server disconnects everyone on it. Cloudflare says plainly that when it releases new code, “we may restart servers, which terminates WebSockets connections” <Cite id="cloudflare-websockets" />. Load balancers help you leave gracefully: Amazon’s waits 300 seconds by default before finishing deregistration, and if a target closes connections before then, clients get 5xx errors <Cite id="aws-alb-deregistration" />. Stop accepting new connections, then close existing ones a few at a time over minutes, not all at once.
+
+**Reconnect storms.** When many clients lose their connections together, after a deploy, a network blip or an outage, they all come back together. Backoff alone does not spread them out: “if all the failed calls back off to the same time, they cause contention or overload again when they are retried. Our solution is jitter” <Cite id="aws-builders-jitter" />. Jitter is necessary but not always enough. In Slack’s February 2022 incident, clients that could not start a session retried, and although “Slack’s clients use retries with exponentially increasing backoff periods and jitter”, “automated retries still contributed to the load” on an already overloaded database <Cite id="slack-2022" />. The cost of each reconnect matters as much as their number: a client that reloads all its state on reconnect turns a storm into a flood.
+
+### Mobile apps in the background
+
+A socket only lives while its app runs. On iOS, an app that leaves the foreground moves to the background “briefly before UIKit suspends it”, and apps “don’t normally receive any extra execution time” there; the system may terminate them to free memory <Cite id="apple-background" />. So mobile apps use a socket or stream while open, and push notifications when not: your server sends a request to Apple’s push service or Firebase Cloud Messaging, which delivers “small amounts of data … even when your app isn’t running” <Cite id="apple-push" /> <Cite id="firebase-messaging" />. When the app opens again, it reconnects and resumes from its last known position.
+
+### Failure modes
+
+- **Silent buffering.** A proxy or a compression layer holds the stream; events arrive in bursts or not at all <Cite id="rfc6202" /> <Cite id="html-sse" />.
+- **Idle cuts.** Connections drop every 60 seconds of quiet because a load balancer’s idle timeout is shorter than your heartbeat interval <Cite id="aws-alb-attributes" />.
+- **`EventSource` gives up for good** after one `503` during a deploy <Cite id="html-sse" />.
+- **Lost messages on reconnect.** No `id` on events, or no replay buffer behind them, so everything sent while the client was away is gone.
+- **Deploys that drop everyone at once,** followed by a reconnect storm against authentication and state loading <Cite id="cloudflare-websockets" /> <Cite id="slack-2022" />.
+- **Retries that pile up.** Discord describes nearly 5,000,000 sessions stampeding ten processes, retrying after backoff and getting “into an unrecoverable state” <Cite id="discord-2017" />.
+- **State stranded on one server,** so a reconnect to a different one loses the session <Cite id="cloudflare-websockets" />.
+
+### When not to use it
+
+- **Short polling:** don’t use it when updates must arrive within a second or two, or when there are many clients and few changes. It is fine for dashboards that refresh every minute.
+- **Long polling:** don’t choose it for frequent small messages, where headers dominate. Keep it as a fallback for networks that block the others.
+- **SSE:** don’t use it when the client sends as often as it receives, such as multiplayer games or collaborative editing, or when you need binary data. Over HTTP/1.1, mind the per-server connection limit.
+- **WebSocket:** don’t use it for one-way updates that SSE handles with less code; you would be rebuilding reconnection and resume. Avoid it where corporate proxies block upgrades.
+- **Any open connection:** don’t rely on one for a mobile app in the background. Use push notifications.
+
+## Production scenario
+
+<Hypothetical />
+
+An online auction house runs a charity auction with a celebrity lot. Up to 800,000 people watch the lot page; a few thousand bid. Bids must appear for everyone within a second. Last year the page used long polling and the servers were overwhelmed by requests; then a mid-auction deploy disconnected everyone and the authentication service fell over under the reconnects.
+
+<Illustrative block>
+
+Illustrative: 800,000 viewers at 40,000 connections per server is 20 connection servers. A deploy that restarts 5 at once drops 200,000 clients; if they all reconnect within one second, that is 200,000 handshakes and token checks a second. Spread with jitter over 60 seconds, it is about 3,300 a second.
+
+</Illustrative>
+
+The design:
+
+1. **SSE over HTTP/2 for watching, a normal `POST` for bidding.** Traffic is overwhelmingly server to client, so SSE gives automatic reconnection and resume without a custom protocol; bids go through the regular API with idempotency keys (Lesson 6) <Cite id="html-sse" /> <Cite id="rfc9113" />.
+2. **Every event has an `id`, and the last few minutes of events are kept in a shared store,** so a reconnecting client gets only what it missed, from any server. Reconnecting costs a token check and a small replay, not a full page reload <Cite id="html-sse" />.
+3. **Connection servers hold no unique state.** They subscribe to the lot’s channel in a pub/sub system and fan out to their own clients, so any server can take any client <Cite id="slack-realtime" /> <Cite id="discord-2017" />.
+4. **Heartbeats every 15 seconds,** under every idle timeout in the path, and load balancer timeouts set longer than that <Cite id="html-sse" /> <Cite id="aws-alb-attributes" />.
+5. **Clients reconnect with exponential backoff and full jitter, capped at 30 seconds,** and the client code recreates the `EventSource` itself when the browser gives up after a non-`200` answer. The server sends a `retry` value it can raise during an incident <Cite id="aws-builders-jitter" /> <Cite id="html-sse" />.
+6. **The edge limits new connections per second** and answers the excess with `503` and `Retry-After`, so a storm queues at the door instead of reaching authentication <Cite id="slack-2022" />.
+7. **Deploys drain one server at a time:** stop accepting, then close its connections over a few minutes, within the load balancer’s deregistration delay <Cite id="aws-alb-deregistration" />.
+8. **The mobile app uses push notifications** for “you’ve been outbid” when it is in the background, and the stream only while open <Cite id="apple-push" /> <Cite id="firebase-messaging" />.

@@ -1,0 +1,363 @@
+---
+summary: What an API gateway should and should not do, how rate limiting works, when each client deserves its own backend, and how the front door takes everything down.
+milestone: 'Draw the edge of a platform with several kinds of client: what the gateway does, where each BFF sits and who owns it, how rate limits and timeouts are set, and how the edge fails.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'An API gateway is the front door: routing, TLS termination, authentication, rate limits and logging, done once for every API. Keep business logic and per-client aggregation out of it, run several instances, and make backends accept traffic only through it.'
+    - 'Rate limits: a token bucket per client allows bursts up to the bucket size and a steady refill rate; answer `429` with `Retry-After`. Per-instance limits multiply by the number of gateway instances; a shared counter fixes that. If the limiter’s store fails, fail open.'
+    - 'BFF: one backend per user experience, owned by the team that builds that client. It aggregates, reshapes and degrades gracefully, at the cost of a hop and some duplicated code. For browsers it is the most secure OAuth pattern: tokens stay on the server, the browser holds a session cookie.'
+    - 'A gateway handles traffic entering the system; a service mesh handles traffic between services; GraphQL federation joins many teams’ schemas behind one router. Roll edge config out in stages, give outer layers longer timeouts than inner ones, and retry at one layer only.'
+  sayAloud: 'Every client comes through one front door that does the cross-cutting work, authentication, rate limits, TLS and routing, and nothing else. Each client experience gets its own backend owned by its team, which shapes the data and keeps browser tokens on the server. Because everything passes through the edge, I run it redundantly, roll its config out in stages, and retry at only one layer.'
+numbers:
+  - label: Amazon API Gateway default throttle per account and Region
+    value: '10,000 requests a second, with a bucket of 5,000 for bursts (2,500 and 1,250 in some newer Regions)'
+    illustrative: false
+    sourceId: aws-apigw-quotas
+  - label: Amazon API Gateway REST integration timeout
+    value: '50 ms to 29 s; Regional and private APIs can ask for more'
+    illustrative: false
+    sourceId: aws-apigw-rest-limits
+  - label: Envoy default route timeout
+    value: '15 s, including all retries'
+    illustrative: false
+    sourceId: envoy-route
+  - label: Three attempts at each of five layers
+    value: 'Up to 243 times the load on the database'
+    illustrative: false
+    sourceId: aws-builders-timeouts
+sources:
+  - id: azure-gateway-routing
+    title: 'Gateway Routing pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-routing
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-gateway-aggregation
+    title: 'Gateway Aggregation pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-aggregation
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-gateway-offloading
+    title: 'Gateway Offloading pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-offloading
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-bff
+    title: 'Backends for Frontends pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: dotnet-gateway
+    title: 'The API gateway pattern versus the direct client-to-microservice communication'
+    url: https://learn.microsoft.com/en-us/dotnet/architecture/microservices/architect-microservice-container-applications/direct-client-to-microservice-communication-versus-the-api-gateway-pattern
+    publisher: Microsoft Learn
+    kind: official-docs
+  - id: newman-bff
+    title: 'Pattern: Backends For Frontends (Sam Newman, 2015)'
+    url: https://samnewman.io/patterns/architectural/bff/
+    publisher: Sam Newman
+    kind: eng-blog
+  - id: netflix-api-redesign
+    title: 'Embracing the Differences: Inside the Netflix API Redesign (July 2012)'
+    url: https://netflixtechblog.com/embracing-the-differences-inside-the-netflix-api-redesign-15fd8b3dc49d
+    publisher: Netflix Technology Blog
+    kind: eng-blog
+  - id: netflix-zuul
+    title: 'Announcing Zuul: Edge Service in the Cloud (June 2013)'
+    url: https://netflixtechblog.com/announcing-zuul-edge-service-in-the-cloud-ab3af5be08ee
+    publisher: Netflix Technology Blog
+    kind: eng-blog
+  - id: netflix-federation
+    title: 'How Netflix Scales its API with GraphQL Federation, Part 1 (November 2020)'
+    url: https://netflixtechblog.com/how-netflix-scales-its-api-with-graphql-federation-part-1-ae3557c187e2
+    publisher: Netflix Technology Blog
+    kind: eng-blog
+  - id: apollo-federation
+    title: 'Introduction to Apollo Federation'
+    url: https://www.apollographql.com/docs/graphos/schema-design/federated-schemas/federation
+    publisher: Apollo GraphQL
+    kind: official-docs
+  - id: aws-apigw-throttling
+    title: 'Throttle requests to your REST APIs for better throughput in API Gateway'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-apigw-quotas
+    title: 'Amazon API Gateway quotas'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-apigw-rest-limits
+    title: 'Amazon API Gateway quotas for configuring and running a REST API'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: envoy-what-is
+    title: 'What is Envoy'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/what_is_envoy
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-global-rl
+    title: 'Global rate limiting (Envoy architecture overview)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-local-rl
+    title: 'Local rate limit filter (Envoy)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/local_rate_limit_filter
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-route
+    title: 'Route components: timeout and per_try_timeout (Envoy API reference)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/route/v3/route_components.proto
+    publisher: Envoy Project
+    kind: official-docs
+  - id: gateway-api
+    title: 'Gateway API: Introduction'
+    url: https://gateway-api.sigs.k8s.io/docs/
+    publisher: Kubernetes SIG Network
+    kind: official-docs
+  - id: istio-what-is
+    title: 'What is Istio?'
+    url: https://istio.io/latest/docs/overview/what-is-istio/
+    publisher: Istio
+    kind: official-docs
+  - id: istio-gateways
+    title: 'Traffic management: Gateways (Istio)'
+    url: https://istio.io/latest/docs/concepts/traffic-management/#gateways
+    publisher: Istio
+    kind: official-docs
+  - id: rfc6750
+    title: 'RFC 6750: The OAuth 2.0 Authorization Framework: Bearer Token Usage'
+    url: https://www.rfc-editor.org/rfc/rfc6750
+    publisher: IETF
+    kind: rfc
+  - id: rfc7519
+    title: 'RFC 7519: JSON Web Token'
+    url: https://www.rfc-editor.org/rfc/rfc7519
+    publisher: IETF
+    kind: rfc
+  - id: rfc7662
+    title: 'RFC 7662: OAuth 2.0 Token Introspection'
+    url: https://www.rfc-editor.org/rfc/rfc7662
+    publisher: IETF
+    kind: rfc
+  - id: rfc10017
+    title: 'RFC 10017: OAuth 2.0 for Browser-Based Applications (best current practice, August 2026)'
+    url: https://www.rfc-editor.org/rfc/rfc10017
+    publisher: IETF
+    kind: rfc
+  - id: stripe-rate-limiters
+    title: 'Scaling your API with rate limiters (March 2017)'
+    url: https://stripe.com/blog/rate-limiters
+    publisher: Stripe
+    kind: eng-blog
+  - id: cloudflare-rate-limiting
+    title: 'How we built rate limiting capable of scaling to millions of domains (June 2017)'
+    url: https://blog.cloudflare.com/counting-things-a-lot-of-different-things/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: aws-builders-timeouts
+    title: 'Timeouts, retries, and backoff with jitter (Amazon Builders’ Library)'
+    url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: google-cloud-2025
+    title: 'Multiple GCP products are experiencing Service issues (incident report, 12 June 2025)'
+    url: https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW
+    publisher: Google Cloud
+    kind: eng-blog
+  - id: cloudflare-2019
+    title: 'Details of the Cloudflare outage on July 2, 2019'
+    url: https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: cloudflare-2025
+    title: 'Cloudflare outage on November 18, 2025'
+    url: https://blog.cloudflare.com/18-november-2025-outage/
+    publisher: Cloudflare
+    kind: eng-blog
+related:
+  - rest-design-status-codes
+  - graphql-vs-grpc
+  - scaling-load-balancers
+  - resiliency-circuit-breakers
+---
+
+## Real-life simile
+
+Think of an international airport.
+
+| At the airport                                                                                          | In a system                         | What it teaches you                                                     |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
+| One security checkpoint every passenger passes, whichever airline they fly                               | API gateway                         | Check identity, screen and count once, not at every gate                |
+| Signs and staff that send each passenger to the right terminal                                           | Routing                             | One entrance, many destinations                                         |
+| The checkpoint opens only so many lanes; at peak, the queue waits                                        | Rate limiting                       | Protect what is behind the door, and say when to come back              |
+| Staff at the gate spreading passengers across boarding lanes                                             | Load balancer                       | Spreads load across copies of the same thing                            |
+| Behind the scenes, crews badge through every internal door and talk by radio                             | Service mesh                        | Traffic between services has its own rules and security                |
+| A family desk and a business desk, each run by people who know those travellers                          | BFF per experience                  | Tailored help, owned by the team closest to the traveller               |
+| The family desk keeps your passports in its safe and gives you a numbered tag                            | BFF holding browser tokens          | The valuable thing never leaves the counter                             |
+| Security starts checking in bags and selling tickets too                                                 | God gateway                         | Business logic at the door makes every change slow and risky            |
+| The single checkpoint closes, and nobody flies, whatever their airline                                   | Single point of failure             | Everything shares the front door’s bad day                              |
+
+The checkpoint is for everyone and does the same thing for everyone. The desks exist because travellers are different. Keep those two jobs apart.
+
+## Deep dive
+
+### What the gateway is for
+
+Without a gateway, every client calls every service directly. Microsoft’s microservices guide lists what that costs: clients “coupled to the internal microservices”, “too many round trips” because one screen “might require several calls to multiple services”, every service “exposed to the ‘external world’”, and every public service handling its own authorisation <Cite id="dotnet-gateway" />. An <Term id="api-gateway">API gateway</Term> puts one endpoint in front of them. Its three jobs, as the Azure patterns name them:
+
+- **Routing:** “Route requests to multiple services or multiple service instances using a single endpoint”, by path, header, host or address <Cite id="azure-gateway-routing" />.
+- **Offloading** cross-cutting work: “client-facing certificate management, authentication, TLS termination, monitoring, protocol translation, and throttling on behalf of backend services” <Cite id="azure-gateway-offloading" />.
+- **Aggregation:** receive one client request, call several backends and combine the results <Cite id="azure-gateway-aggregation" />. The same page suggests that rather than build aggregation into the gateway, you consider “placing an aggregation service behind the gateway”, because aggregation has different resource needs and can hurt routing for everyone else.
+
+Two rules keep a gateway healthy. “Never offload business logic to the gateway.” And configure backends “to accept requests only through the intended gateway path”, or clients can go around it and skip authentication, throttling and logging <Cite id="azure-gateway-offloading" />.
+
+Netflix’s edge service Zuul is a concrete example: a chain of filters that run as requests are routed, doing authentication, routing, canary testing, load shedding and multi-region resilience, in front of an API that handled “over 50,000 requests per second during peak hours” from “over 1,000 different device types” <Cite id="netflix-zuul" />.
+
+**Authentication at the edge.** A bearer token works for whoever holds it, so it must be “protected from disclosure in storage and in transport” <Cite id="rfc6750" />. The gateway can check a token in one of two ways. If it is a <Term id="jwt">JWT</Term>, “a compact, URL-safe means of representing claims”, the gateway verifies its signature locally: fast, but a stolen token stays valid until it expires <Cite id="rfc7519" />. Or it asks the authorisation server whether the token is still active, using token introspection: one more call per request (cacheable for a short time), but revocation takes effect straight away <Cite id="rfc7662" />. Either way, services behind the gateway get a verified identity, not a raw credential to check again.
+
+<Compare title="API gateway vs load balancer vs service mesh">
+
+|                    | Load balancer                                    | API gateway                                                         | Service mesh                                                        |
+| ------------------ | ------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Traffic            | Into one service’s copies                        | Entering the system from clients (north-south)                      | Between services inside the system (east-west)                      |
+| Main job           | Spread load, drop unhealthy instances            | Routing by API, authentication, rate limits, API keys, logging      | Mutual TLS, routing rules, retries, telemetry for every call        |
+| Knows about        | Instances and health                             | Clients, APIs, plans and quotas                                     | Services and their identities                                       |
+| Where it runs      | In front of a pool                               | At the edge, as a few shared instances                              | A proxy next to every workload, or one per node                     |
+| Owned by           | Platform or network team                         | Platform team, with per-API config from product teams               | Platform team                                                       |
+| Typical tools      | Cloud load balancers (Lesson 19), Envoy          | Amazon API Gateway, Kong, Apigee, Envoy, Zuul                       | Istio, Linkerd                                                      |
+
+</Compare>
+
+The lines are blurring. Envoy describes itself as “an L7 proxy and communication bus” and powers both gateways and meshes <Cite id="envoy-what-is" />. A mesh has gateways of its own: Istio runs “standalone Envoy proxies … at the edge of the mesh” to control what enters and leaves <Cite id="istio-gateways" />, and sidecars or per-node proxies for everything inside <Cite id="istio-what-is" />. Kubernetes’ Gateway API, “the next generation of Kubernetes Ingress”, configures “both North-South (Ingress) and East-West (Mesh) traffic” with the same resources <Cite id="gateway-api" />. In an interview, separate the jobs, not the products.
+
+### Rate limiting
+
+A rate limit protects the services behind the gateway and shares capacity fairly between clients. When a client is over its limit, answer `429` with `Retry-After` (Lesson 6), so well-behaved clients back off instead of retrying at once.
+
+<Compare title="Rate-limiting algorithms">
+
+|                          | How it counts                                                         | Good at                                             | Weak at                                                       |
+| ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
+| Fixed window             | Requests per calendar minute; the count resets on the minute          | Simplest: one counter per client                    | Bursts at the boundary: a full minute’s quota on each side of it |
+| Sliding window           | Weights the previous window’s count by how much of it still overlaps  | Smooth limits from just two counters                | An approximation of the true rate                             |
+| Token bucket             | Tokens drip in at a steady rate up to a capacity; each request takes one | Allows short bursts, caps the long-run rate      | Two numbers to tune: rate and burst                           |
+| Concurrency limit        | Requests in flight right now                                          | Protects slow, expensive endpoints                  | Says nothing about rate; needs a release on every completion   |
+
+</Compare>
+
+The <Term id="token-bucket">token bucket</Term> is the common choice. Amazon API Gateway uses it: the rate is how fast “tokens are added to the token bucket” and the burst is “the capacity of the token bucket” <Cite id="aws-apigw-throttling" />. By default an account gets 10,000 requests a second per Region with a bucket of 5,000 <Cite id="aws-apigw-quotas" />. Stripe gives “every Stripe user” a bucket, kept in Redis <Cite id="stripe-rate-limiters" />.
+
+<Illustrative block>
+
+Illustrative: a fixed window of 100 requests a minute lets a client send 100 requests at 12:00:59 and 100 more at 12:01:00, so 200 requests in two seconds. Cloudflare’s sliding window weights the previous minute instead: 15 seconds into the current minute, with 42 requests last minute and 18 so far, the estimate is 42 × 45/60 + 18 = 49.5.
+
+</Illustrative>
+
+Cloudflare measured that approximation over 400 million requests: only “0.003% of requests have been wrongly allowed or rate limited” <Cite id="cloudflare-rate-limiting" />.
+
+**Where to count.** Envoy’s local rate limit applies a token bucket “per Envoy process” by default <Cite id="envoy-local-rl" />: with 10 gateway instances, a per-instance limit of 100 a second lets a client through at up to 1,000. A global limit asks a shared rate-limit service on each request, which is accurate but adds a call and a dependency; Envoy suggests combining them, with local buckets absorbing large bursts “that might otherwise overwhelm a global rate limit service” <Cite id="envoy-global-rl" />.
+
+**More than one limiter.** Stripe runs four: a request rate limiter, “by far the most important one”, a concurrent requests limiter, and two load shedders that drop lower-priority traffic, such as listing charges, to keep critical traffic, such as creating charges, flowing when the fleet is busy <Cite id="stripe-rate-limiters" />. And if the limiter breaks, the API should not: Stripe made sure that if Redis went down, errors would “fail open and the API would still stay functional” <Cite id="stripe-rate-limiters" />.
+
+### Backends for frontends
+
+A general-purpose API serves every client the same way. Netflix found “substantial limitations in the traditional one-size-fits-all” approach and let each device team write its own server-side adapter, which fans out to the services and shapes the response for that device <Cite id="netflix-api-redesign" />. Sam Newman documented the pattern in 2015: “one backend per user experience”, a name he credits to Phil Calçado at SoundCloud <Cite id="newman-bff" />. The rules that make a <Term id="bff">BFF</Term> work:
+
+- **One experience, one BFF.** A web app and a mobile app usually need different shapes. Two apps that offer the same experience can share one <Cite id="newman-bff" />.
+- **Owned by the client team.** The BFF is “typically … maintained by the same team as the user interface”, so the API and the client can change and ship together <Cite id="newman-bff" />. Microsoft adds that a separate backend team “can create a disconnect” <Cite id="azure-bff" />.
+- **Accept some duplication.** Merging BFFs back into one “general-purpose aggregating Edge API service” has “proven time and again to lead to highly bloated code” <Cite id="newman-bff" />. Shared logic belongs in the services underneath.
+- **Degrade, don’t fail.** If the inventory service is down, the BFF can drop the stock indicator rather than fail the page <Cite id="newman-bff" />.
+- **Keep cross-cutting work out.** Authentication checks, logging and rate limits belong in the gateway, upstream of all BFFs <Cite id="azure-bff" /> <Cite id="newman-bff" />.
+
+The costs are real: an extra network hop, duplicated code, and more services to deploy and run <Cite id="azure-bff" />. Netflix noted another: client teams writing server code “have the potential to bring down the servers” <Cite id="netflix-api-redesign" />. Give each BFF its own resources, deadlines and alerts.
+
+**The BFF as a security boundary for browsers.** Single-page apps used to keep <Term id="oauth">OAuth</Term> access tokens in the browser, where any injected script can steal them. RFC 10017, the best current practice for browser-based apps, lists its architecture patterns “in decreasing order of security”, and the BFF comes first <Cite id="rfc10017" />. The BFF “becomes the OAuth client”: it runs the sign-in flow, keeps the access and refresh tokens on the server, and gives the browser an `HttpOnly` session cookie, which scripts cannot read. “Since tokens are only available to the BFF, there are no tokens available to extract from the browser” <Cite id="rfc10017" />. It is not magic: a malicious script running in your page can still send requests through the BFF while the page is open, but it can no longer walk away with tokens <Cite id="rfc10017" />.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant F as Web BFF
+  participant A as Authorisation server
+  participant S as Orders service
+  B->>F: Sign in
+  F->>A: Authorisation code flow
+  A-->>F: Access and refresh tokens (kept here)
+  F-->>B: Set-Cookie: session (HttpOnly, Secure)
+  B->>F: GET /orders with session cookie
+  F->>S: GET /orders, Authorization: Bearer token
+  S-->>F: Orders
+  F-->>B: Orders shaped for the web page
+```
+
+### GraphQL federation as the alternative
+
+If many teams each own part of the data, a single GraphQL API can do the aggregation instead of a BFF per client. With Apollo Federation, each team runs a subgraph and a router combines them into one supergraph; clients send one request to the router, which plans and distributes the calls. “Clients should only query the router, and only the router should query the constituent APIs” <Cite id="apollo-federation" />. Microsoft notes that with GraphQL and client-specific resolvers, separate BFFs “might not add value” <Cite id="azure-bff" />.
+
+Netflix moved its studio applications to federation after seeing teams build “duplicative data-fetching code and aggregation layers”, both in BFFs and in mid-tier services, and after a single central graph team became a bottleneck <Cite id="netflix-federation" />. Note the scope: that post covers the studio ecosystem, not the consumer app.
+
+<Compare title="BFF vs one general gateway vs GraphQL federation">
+
+|                         | One general gateway with aggregation             | BFF per experience                                  | GraphQL federation                                           |
+| ----------------------- | ------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------ |
+| Who shapes responses    | The gateway team, for every client               | Each client team, for its own client                | Each client, through queries against one graph               |
+| Release coupling        | Every client change waits on one team            | A client and its BFF ship together                  | Schema changes coordinate through the graph’s rules          |
+| Duplication             | None, but one bloated codebase                   | Some, accepted                                      | Little: each team owns its part of the graph                 |
+| New moving parts        | None beyond the gateway                          | One service per experience                          | A router, subgraphs and schema governance                     |
+| Fits                    | Few clients, small team                          | Clients with clearly different needs and teams      | Many teams owning data, many clients, GraphQL skills in place |
+
+</Compare>
+
+### Timeouts across layers
+
+Every layer between the client and the database has a timeout, and most have retries. Two settings go wrong together:
+
+- **Inner layers that wait longer than outer ones.** If the gateway gives up after 15 seconds and the service behind it is still working, the client sees a `504` for work that may still succeed, and often tries again. No standard states the rule, but it follows: give each layer a little less time than the layer calling it, so inner layers give up first and their callers can still answer. Amazon’s advice is to set a timeout on every remote call, chosen from the downstream service’s latency percentiles <Cite id="aws-builders-timeouts" />.
+- **Retries at every layer.** Amazon’s example: “a five-deep stack of service calls” with “three retries at each layer” can increase the load on the database “243x” <Cite id="aws-builders-timeouts" />. The sum counts three tries per layer, 3⁵ = 243, as in Lesson 1. Retry at one layer, usually the one nearest the client that knows whether the request is idempotent.
+
+Gateway products make the budget explicit. Envoy’s route `timeout` defaults to 15 seconds and “includes all retries”, with a separate `per_try_timeout` for each attempt <Cite id="envoy-route" />, so the per-try timeout must be well below the route timeout for a retry to fit. Amazon API Gateway caps REST integrations at 29 seconds by default; Regional and private APIs can raise it, possibly at the cost of account throughput <Cite id="aws-apigw-rest-limits" />. Anything that might run longer than that belongs behind an asynchronous `202` (Lesson 6).
+
+### Failure modes
+
+- **The front door goes down, and everything with it.** On 12 June 2025 a policy change with “unintended blank fields” was replicated globally within seconds to Service Control, the binary that checks every Google Cloud API request. A code path without error handling hit a null pointer and crashed; dozens of products returned `503` errors, for about three hours <Cite id="google-cloud-2025" />.
+- **Recovery that causes a second overload.** In the same incident, restarting tasks in a large region created “a herd effect” on the database they read from, because Service Control “did not have the appropriate randomized exponential backoff”; that region took about 2 hours 40 minutes to recover. The follow-up: make the checks “fail open” <Cite id="google-cloud-2025" />.
+- **A bad rule reaches every edge at once.** On 2 July 2019 a new web application firewall (<Term id="waf">WAF</Term>) rule at Cloudflare contained a regular expression that “backtracked enormously” and exhausted CPU on every core serving HTTP and HTTPS. Visitors to any Cloudflare site saw `502` errors for 27 minutes. The rule skipped the staged rollout other code used, by design, so it could respond quickly to threats <Cite id="cloudflare-2019" />. In November 2025, a configuration file that doubled in size went past a size limit in Cloudflare’s core proxy and caused its worst outage since 2019 <Cite id="cloudflare-2025" />.
+- **The god gateway.** One gateway serving many different clients “will be growing and evolving based on many different requirements” until it is “similar to a monolithic application”, and, if one team owns it, a development bottleneck <Cite id="dotnet-gateway" />.
+- **A bottleneck or single point of failure** if it runs as one instance or is sized for average load, not peaks <Cite id="azure-gateway-offloading" />.
+- **The bypass.** Backends that also accept direct traffic let clients skip authentication and limits <Cite id="azure-gateway-offloading" />.
+- **The high-value target.** The gateway holds certificates and checks every request; a compromise “can expose all downstream services” <Cite id="azure-gateway-offloading" />.
+- **Limits that multiply.** Per-instance rate limits grow with every gateway instance you add <Cite id="envoy-local-rl" />.
+
+### When not to use it
+
+- **One client, a handful of services:** a load balancer and a well-designed API do the job. A gateway adds a hop, a component to run and another place for config mistakes.
+- **A BFF for clients that share an experience,** or when GraphQL with client-specific resolvers already shapes responses <Cite id="azure-bff" />.
+- **Aggregation inside the shared gateway:** move it to a BFF or an aggregation service behind the gateway <Cite id="azure-gateway-aggregation" />.
+- **Federation for a small organisation** with one or two teams: a router, subgraphs and schema governance cost more than a single GraphQL server or a couple of BFFs.
+- **A service mesh** to get one or two features, such as mutual TLS between three services: a proxy beside every workload is a lot of machinery to run.
+
+## Production scenario
+
+<Hypothetical />
+
+A ticketing company serves a web app, iOS and Android apps, and partner resellers through one shared gateway. Over three years the platform team has added aggregation endpoints for each client, so every client release waits on them. The web app keeps OAuth tokens in browser storage. Last month a malformed routing rule, pushed to all gateway instances at once, returned errors for every client for 40 minutes, and during a big on-sale the gateway retried timed-out checkout calls, which the checkout service was also retrying.
+
+The design:
+
+1. **A thin edge gateway** doing only shared work: TLS, token checks, per-client rate limits, the web application firewall, routing and request logs. No business logic and no aggregation <Cite id="azure-gateway-offloading" />.
+2. **A web BFF owned by the web team,** which is also the OAuth client: tokens stay on the server and the browser gets an `HttpOnly` session cookie <Cite id="rfc10017" />.
+3. **One mobile BFF owned by the mobile team,** shared by iOS and Android because they offer the same experience <Cite id="newman-bff" />. It degrades rather than fails: if seat maps are slow, it returns the event page without them.
+4. **The partner API stays a general, versioned REST API** (Lesson 6) behind the gateway, with a token bucket per partner key and published limits, answering `429` with `Retry-After` <Cite id="aws-apigw-throttling" />.
+5. **Limits in layers:** local buckets at each gateway instance for bursts, a shared counter for the per-partner quota, a concurrency limit on checkout, and a load shedder that drops browsing traffic before checkout traffic. If the counter store fails, the limiter fails open <Cite id="envoy-global-rl" /> <Cite id="stripe-rate-limiters" />.
+
+<Illustrative block>
+
+Illustrative timeout budget for checkout: the app waits 10 s; the gateway route allows 8 s with no retries; the BFF calls checkout with a 6 s deadline and one retry only for `503` with an idempotency key; checkout calls payments with 4 s. Each layer gives up before its caller does.
+
+</Illustrative>
+
+6. **Retries at one layer** with backoff and jitter, and idempotency keys on every payment `POST`, so retries cannot charge twice <Cite id="aws-builders-timeouts" />.
+7. **Edge config ships in stages,** to one region, then a few, then all, with automatic validation of size and required fields first, because one bad file at the edge takes down every client at once <Cite id="cloudflare-2019" /> <Cite id="cloudflare-2025" /> <Cite id="google-cloud-2025" />.
+8. **At least three gateway instances across zones,** sized for on-sale peaks, and services that only accept traffic from the gateway and BFFs <Cite id="azure-gateway-offloading" />.

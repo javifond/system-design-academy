@@ -107,6 +107,41 @@ export const PlanTaskSchema = z.object({
   path: z.string().startsWith('/'),
 });
 
+/** Every mock interview runs for this many minutes. */
+export const MOCK_TOTAL_MINUTES = 45;
+
+export const MockPhaseSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  name: z.string().min(1),
+  minutes: z.number().int().min(1),
+  /** Markdown, rendered at build. */
+  guidance: z.string().min(1),
+});
+
+export const MockSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  kind: z.enum(['hld', 'lld']),
+  title: z.string().min(1),
+  /** Markdown, rendered at build. */
+  prompt: z.string().min(1),
+  /** Markdown note on the scale figures, e.g. that they are hypothetical. */
+  scale: z.string().min(1).optional(),
+  bestAfterWeek: z.number().int().min(1).max(6),
+  phases: z
+    .array(MockPhaseSchema)
+    .min(1)
+    .refine(hasUniqueIds, { error: 'Phase ids must be unique' })
+    .refine((phases) => phases.reduce((sum, p) => sum + p.minutes, 0) === MOCK_TOTAL_MINUTES, {
+      error: `Phases must add up to ${String(MOCK_TOTAL_MINUTES)} minutes`,
+    }),
+  rubric: z
+    .array(RubricItemSchema)
+    .min(4)
+    .refine(hasUniqueIds, { error: 'Rubric ids must be unique' }),
+  /** Markdown; questions an interviewer would ask next. */
+  followUps: z.array(z.string().min(1)).min(3),
+});
+
 export type Source = z.infer<typeof SourceSchema>;
 export type CheatsheetNumber = z.infer<typeof CheatsheetNumberSchema>;
 export type LessonFrontmatter = z.infer<typeof LessonFrontmatterSchema>;
@@ -117,3 +152,5 @@ export type RubricItem = z.infer<typeof RubricItemSchema>;
 export type Quiz = z.infer<typeof QuizSchema>;
 export type Flashcard = z.infer<typeof FlashcardSchema>;
 export type PlanTask = z.infer<typeof PlanTaskSchema>;
+export type MockPhase = z.infer<typeof MockPhaseSchema>;
+export type Mock = z.infer<typeof MockSchema>;
