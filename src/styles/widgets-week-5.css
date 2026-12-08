@@ -130,4 +130,68 @@
     font-size: 0.6875rem;
     font-weight: 400;
   }
+
+  /* ---- Circuit breaker (L22) ---- */
+  .cb-timeline svg {
+    display: block;
+    width: 100%;
+    height: 4.5rem;
+  }
+  .cb-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+  }
+  .cb-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .cb-key {
+    display: inline-block;
+    width: 0.35rem;
+    height: 0.8rem;
+  }
+  .cb-key-short {
+    height: 0.4rem;
+    opacity: 0.5;
+  }
+  .cb-key-wide {
+    width: 1.25rem;
+    height: 0.6rem;
+    opacity: 0.75;
+  }
+  .cb-key-thin {
+    height: 0.3rem;
+    opacity: 0.6;
+  }
+  .cb-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--surface-2);
+    font-size: 0.875rem;
+  }
+  .cb-stats div {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .cb-stats-wide {
+    grid-column: 1 / -1;
+  }
+  .cb-stats dt {
+    color: var(--muted);
+  }
+  .cb-stats dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cb-transitions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1rem;
+    font-weight: 400;
+  }
 }
