@@ -116,4 +116,15 @@ export const GLOSSARY_WEEK_4: GlossaryDraft[] = [
       'Amazon’s object storage service. Since December 2020 it gives strong read-after-write consistency for object writes and deletes in all Regions; concurrent writes to one key are settled by the latest timestamp, and bucket configuration changes are eventually consistent.',
     lesson: 'consistency-patterns',
   },
+  // ---- Lesson 18: CAP and PACELC ----
+  {
+    id: 'network-partition',
+    term: 'Network partition',
+    aliases: ['partition mode'],
+    short: 'A network failure that splits nodes into groups that cannot reach each other, while each keeps running.',
+    definition:
+      'Messages between some nodes are lost or delayed indefinitely, often only partly or in one direction. CAP says that while one lasts, a replicated store must refuse some requests or let replicas diverge. Brewer (2012) recommends an explicit partition mode: detect it, limit risky operations, then recover and compensate.',
+    lesson: 'cap-pacelc',
+    seeAlso: ['split-brain'],
+  },
 ];
