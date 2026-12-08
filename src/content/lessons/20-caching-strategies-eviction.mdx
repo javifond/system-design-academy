@@ -1,0 +1,266 @@
+---
+summary: Where caches sit, how reads and writes flow through them, how they go stale or stampede, and which keys to throw out when they are full.
+milestone: 'Choose where to cache and with which read and write pattern, keep stale data and stampedes in check, and pick an eviction policy for a workload.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Cache-aside is the default: read the cache; on a miss, read the database and fill the cache; on a write, update the database and delete the key. Deletes are idempotent; updates race.'
+    - 'Write-through keeps the cache fresh but pays two writes and caches data nobody reads; write-behind acknowledges before the database has the data. A TTL bounds how long any mistake lives.'
+    - 'Stampedes come from a hot key expiring or a cold cache after a flush or restart. Coalesce misses (leases or one request per key), jitter TTLs, refresh early, cache errors briefly, and warm caches before they take traffic.'
+    - 'LRU follows shifting popularity but a one-off scan flushes it; LFU keeps popular keys but needs decay; FIFO is simplest and scales best but misses more. Redis approximates LRU and LFU by sampling, and by default does not evict at all.'
+  sayAloud: 'I use cache-aside with delete on write and a TTL as a safety net, protect the database from stampedes with request coalescing and jittered expiry, and size the database for the hit rate I can lose, because once I depend on a cache, a cold cache is an outage.'
+numbers:
+  - label: Redis default `maxmemory-policy`
+    value: '`noeviction`: writes fail when memory is full'
+    illustrative: false
+    sourceId: redis-conf
+  - label: Redis default `maxmemory-samples`
+    value: '5 keys sampled per eviction'
+    illustrative: false
+    sourceId: redis-conf
+  - label: Facebook’s leases, peak database query rate for keys prone to thundering herds (2013)
+    value: '17,000 a second without, 1,300 a second with'
+    illustrative: false
+    sourceId: fb-memcache-2013
+  - label: Facebook’s lease token rate, default
+    value: 'One token per key every 10 seconds'
+    illustrative: false
+    sourceId: fb-memcache-2013
+  - label: Meta’s graph cache, writes consistent within five minutes (2022, by Meta’s measure)
+    value: '99.99999999%'
+    illustrative: false
+    sourceId: meta-cache-consistent
+sources:
+  - id: aws-elasticache-strategies
+    title: 'Caching strategies for Memcached: lazy loading, write-through, adding TTL'
+    url: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html
+    publisher: Amazon ElastiCache documentation
+    kind: official-docs
+  - id: azure-cache-aside
+    title: 'Cache-Aside pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: aws-caching-challenges
+    title: 'Caching challenges and strategies (December 2019)'
+    url: https://aws.amazon.com/builders-library/caching-challenges-and-strategies/
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: aws-elasticache-whitepaper
+    title: 'Performance at Scale with Amazon ElastiCache (whitepaper, March 2021): the thundering herd'
+    url: https://docs.aws.amazon.com/pdfs/whitepapers/latest/scale-performance-elasticache/scale-performance-elasticache.pdf
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rfc5861
+    title: 'RFC 5861: HTTP Cache-Control Extensions for Stale Content'
+    url: https://www.rfc-editor.org/rfc/rfc5861
+    publisher: IETF (Informational)
+    kind: rfc
+  - id: fb-memcache-2013
+    title: 'Scaling Memcache at Facebook (2013)'
+    url: https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala
+    publisher: Nishtala et al., Facebook
+    kind: paper
+  - id: meta-cache-consistent
+    title: 'Cache made consistent (June 2022)'
+    url: https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/
+    publisher: Engineering at Meta
+    kind: eng-blog
+  - id: xfetch-2015
+    title: 'Optimal Probabilistic Cache Stampede Prevention (2015)'
+    url: https://www.vldb.org/pvldb/vol8/p886-vattani.pdf
+    publisher: Vattani, Chierichetti and Lowenstein
+    kind: paper
+  - id: redis-eviction
+    title: 'Key eviction'
+    url: https://redis.io/docs/latest/develop/reference/eviction/
+    publisher: Redis documentation
+    kind: official-docs
+  - id: redis-conf
+    title: 'redis.conf, 8.0 branch: memory management section'
+    url: https://raw.githubusercontent.com/redis/redis/8.0/redis.conf
+    publisher: Redis source repository
+    kind: official-docs
+  - id: memcached-modern-lru
+    title: 'Modern LRU (October 2018)'
+    url: https://memcached.org/blog/modern-lru/
+    publisher: memcached project blog
+    kind: eng-blog
+  - id: s3fifo-2023
+    title: 'FIFO Queues are All You Need for Cache Eviction (2023)'
+    url: https://jasony.me/publication/sosp23-s3fifo.pdf
+    publisher: Yang et al.
+    kind: paper
+  - id: sieve-2024
+    title: 'SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for Web Caches (2024)'
+    url: https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo
+    publisher: Zhang et al.
+    kind: paper
+  - id: slack-2022
+    title: 'Slack’s Incident on 2-22-22 (April 2022)'
+    url: https://slack.engineering/slacks-incident-on-2-22-22/
+    publisher: Engineering at Slack (Laura Nolan)
+    kind: eng-blog
+  - id: facebook-2010
+    title: 'More Details on Today’s Outage (September 2010)'
+    url: https://engineering.fb.com/2010/09/23/uncategorized/more-details-on-today-s-outage/
+    publisher: Engineering at Meta (Robert Johnson)
+    kind: eng-blog
+widgets:
+  - cache-eviction
+related:
+  - http-https
+  - document-wide-column-key-value
+  - consistent-hashing
+  - availability-patterns
+---
+
+import CacheEviction from '../../widgets/cache-eviction/CacheEviction';
+
+## Real-life simile
+
+Think of a home kitchen with a small fridge next to the cooker and a supermarket across town.
+
+| In the kitchen                                                                            | In the system              | What it teaches you                                                               |
+| ----------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------- |
+| The fridge is next to you; the supermarket has everything but takes half an hour          | Cache and database         | The cache is fast and small; the database is slow, complete and the truth         |
+| Look in the fridge; if the milk is not there, go to the shop and bring back extra         | Cache-aside (lazy loading) | The cache fills with what you actually use, after a slow first trip               |
+| Every shopping trip restocks the fridge too, including things nobody eats                 | Write-through              | The fridge is always current, and full of things nobody wanted                    |
+| A use-by date on every carton                                                             | TTL                        | Even a wrong item leaves on its own, eventually                                   |
+| The fridge is full: throw out what you touched longest ago, or use least, or bought first | LRU, LFU, FIFO eviction    | Each rule guesses what you will want next, and each guesses wrong for some habits |
+| The milk runs out and the whole family drives to the shop at once                         | A cache stampede           | One person should go; the rest should wait for them                               |
+| A note on the fridge: “the shop is out of oat milk, don’t bother”                         | Negative caching           | Remembering a “no” saves as many trips as remembering a “yes”                     |
+| A new, empty fridge arrives on the busiest Saturday                                       | A cold cache               | If the house relies on the fridge, the shop is suddenly overwhelmed               |
+
+Keep two lessons. The fridge only helps if what you want is usually in it, and the shop must still cope on the days it is not. And every copy in the fridge can be out of date; the question is how stale, for how long, and who notices.
+
+## Deep dive
+
+### Where caches sit
+
+A request can meet several caches on its way to the data.
+
+- **The browser and the CDN** cache whole HTTP responses under the rules in `Cache-Control`; Lesson 2 covers the headers. One extension matters for availability: `stale-if-error` lets a cache “return a stale response when an error … is encountered, rather than returning a "hard" error. This improves availability.” <Cite id="rfc5861" />
+- **The application** keeps a cache in its own memory (fast, per process, lost on restart) or in a shared cache such as <Term id="redis">Redis</Term> or Memcached (one network hop, shared by every server).
+- **The database** keeps recently used pages in memory too, which is why the second run of a slow query is often faster.
+
+This lesson is about the application layer, where you choose the pattern. Amazon distinguishes two shapes. A side cache is a separate store that “the application code directly manipulates … before and after calls to the data source”; an inline cache, “or read-through/write-through caches, embed cache management into the main data access API” <Cite id="aws-caching-challenges" />.
+
+### Reading and writing through a cache
+
+**Cache-aside**, also called lazy loading, is the common side-cache pattern: “a caching strategy that loads data into the cache only when necessary” <Cite id="aws-elasticache-strategies" />. Read the cache; on a miss, read the database and put the result in the cache. On a write, Microsoft’s guidance is that the application “writes the change to the data store and then invalidates the corresponding item in the cache” <Cite id="azure-cache-aside" />. Facebook’s memcache works this way, as “a demand-filled look-aside cache”, and deletes rather than updates on writes: “We choose to delete cached data instead of updating it because deletes are idempotent.” <Cite id="fb-memcache-2013" /> A delete sent twice does no harm; two updates arriving out of order leave the older value in the cache.
+
+Cache-aside costs a slow first read (“Each cache miss results in three trips”) and allows staleness: “If data is written to the cache only when there is a cache miss, data in the cache can become stale.” <Cite id="aws-elasticache-strategies" /> Microsoft is plain that it “doesn’t guarantee consistency between the data store and the cache” <Cite id="azure-cache-aside" />.
+
+**Read-through** moves the miss handling into the cache library or service: the application asks only the cache, and the cache loads from the database. Microsoft notes that an application “can emulate the functionality of read-through caching by implementing the Cache-Aside pattern” <Cite id="azure-cache-aside" />; the difference is where the code lives, not what it does.
+
+**Write-through** “adds data or updates data in the cache whenever data is written to the database” <Cite id="aws-elasticache-strategies" />. Amazon lists the trade: “Data in the cache is never stale”, but “Every write involves two trips”, a new node starts with missing data, and “Most data is never read, which is a waste of resources.” <Cite id="aws-elasticache-strategies" /> “Never stale” assumes one writer per key; two writers can still interleave their database and cache writes in different orders, so keep a TTL.
+
+**Write-behind**, also called write-back, goes a step further. Microsoft only names it, among features that “Many commercial caching systems provide” <Cite id="azure-cache-aside" />. <Verify note="No fetched primary source defines write-behind; the AWS and Azure pages do not describe its mechanics or risks.">The cache acknowledges the write at once and writes to the database later, often in batches, so for a while an acknowledged write exists only in the cache, and is lost if the cache node is.</Verify>
+
+Amazon’s advice is to combine them: “Lazy loading allows for stale data but doesn’t fail with empty nodes. Write-through ensures that data is always fresh, but can fail with empty nodes and can populate the cache with superfluous data.” Add a TTL to both <Cite id="aws-elasticache-strategies" />.
+
+<Compare title="Cache-aside vs read-through vs write-through vs write-behind">
+
+|                     | Cache-aside                               | Read-through                                       | Write-through                                  | Write-behind                                            |
+| ------------------- | ----------------------------------------- | -------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| Who fills the cache | The application, on a miss                | The cache, on a miss                               | The writer, on every write                     | The writer; the cache updates the database later        |
+| Write path          | Database, then delete the key             | Usually paired with cache-aside or write-through   | Database and cache together                    | Cache only; database later                              |
+| Staleness           | Until the delete or the TTL               | As cache-aside                                     | Fresh, barring racing writers                  | The database is the stale one                           |
+| Cost                | Slow first read; misses after every write | A cache library or service that knows the database | Two writes each time; caches data nobody reads | Writes can be lost if the cache fails before it flushes |
+| Cold or new node    | Works, slowly, filling as it goes         | Same                                               | Misses data written before it joined           | Same as write-through                                   |
+| Use it for          | The default for read-heavy data           | Hiding cache logic behind one data access layer    | Data read soon after it is written             | Write-heavy counters or logs that can lose a little     |
+
+</Compare>
+
+### Invalidation and stale data
+
+Deleting on write does not end staleness. Facebook named the race: “A stale set occurs when a web server sets a value in memcache that does not reflect the latest value that should be cached. This can occur when concurrent updates to memcache get reordered.” <Cite id="fb-memcache-2013" /> A reader misses, reads the old row, and is slow to write it to the cache; meanwhile a writer updates the row and deletes the key; then the slow reader’s old value lands in the cache and stays there until its TTL runs out.
+
+Facebook’s fix was **leases**: on a miss the cache hands the client a token, a later set must present it, and a delete in the meantime invalidates the token so the late set is refused <Cite id="fb-memcache-2013" />. Versions work the same way: a cache that knows each value’s version can refuse to overwrite a newer one. Meta’s 2022 write-up on its `TAO` cache puts the principle simply, “older data should never overwrite newer data”, and shows how even that can fail when the newer entry is evicted before the older one arrives <Cite id="meta-cache-consistent" />. Meta reports raising cache consistency “by one measure” from six nines to ten, with “99.99999999 percent of cache writes are consistent within five minutes”, and warns that “In some cases, cache inconsistencies are almost as bad as data loss on a database.” <Cite id="meta-cache-consistent" />
+
+The practical rules: delete rather than update; put a TTL on everything as a safety net; and for data where staleness costs money, version the values or read from the database.
+
+### Stampedes and cold caches
+
+A **stampede**, or thundering herd, is many requests missing on the same key at once and all running the same database query. Amazon’s whitepaper describes it as “what happens when many different application processes simultaneously request a cache key, get a cache miss, and then each hits the same database query in parallel” <Cite id="aws-elasticache-whitepaper" />. It happens when a hot key expires, when a write deletes a hot key, and when a cache node is replaced or flushed. The defences:
+
+- **Coalesce misses.** Let one request per key go to the database and make the rest wait for its answer. Amazon calls it request coalescing, “where the servers or external cache ensure that only one pending request is out for uncached resources” <Cite id="aws-caching-challenges" />. Facebook’s leases do it too: by default a server hands out a lease token for a key “only once every 10 seconds”, and other clients wait and retry <Cite id="fb-memcache-2013" />. For keys prone to thundering herds, the peak database query rate fell from 17,000 a second without leases to 1,300 with them <Cite id="fb-memcache-2013" />.
+- **Jitter the TTL.** With the same TTL everywhere, “many of your cache keys might expire within the same time window, even after prewarming your cache”; Amazon’s suggestion is “to add some randomness to your TTL” <Cite id="aws-elasticache-whitepaper" />. Spread it both ways around the target, for example ±10%.
+- **Refresh early, at random.** XFetch, from a 2015 paper, has each reader decide at random to recompute a value shortly before it expires, more likely the closer expiry is and the longer the recompute takes; its tuning parameter “defaults to 1 and already provides effective prevention against cache stampedes” <Cite id="xfetch-2015" />. It needs the recompute time stored with the value.
+- **Soft and hard TTLs.** Refresh after the soft TTL, but if the database “is unavailable or otherwise doesn’t respond to the request, then the existing cache data will continue to be used until the hard TTL is reached” <Cite id="aws-caching-challenges" />.
+- **Cache negative answers.** “Not found” and errors deserve a short TTL of their own. Amazon has “seen real-world examples in which a failure to cache negative responses led to increased failure rates and faults” <Cite id="aws-caching-challenges" />.
+- **Warm before serving.** Amazon’s whitepaper suggests a script that replays typical requests against a new cache node before it joins <Cite id="aws-elasticache-whitepaper" />.
+
+The bigger danger is a cold cache across the board, after a flush, a restart or a resize (Lesson 16’s `mod N`). Amazon warns that a cold or unavailable cache “could cause a surge of traffic to downstream services that can lead to outages both in our dependencies and in our service” <Cite id="aws-caching-challenges" />. If the database cannot serve the full load without the cache, the cache is not an optimisation any more: it is part of your availability, and you must plan for it being empty.
+
+### Eviction: what to throw out
+
+When the cache is full, a new key must push an old one out. Three classic rules:
+
+- **<Term id="lru">LRU</Term>** evicts the key whose last access is oldest. It follows changes in popularity quickly, but a one-off scan of many keys (a batch job, a crawler) pushes out everything popular.
+- **<Term id="lfu">LFU</Term>** evicts the key read the fewest times. It shrugs off scans, but without some decay it keeps keys that were popular last week.
+- **<Term id="fifo">FIFO</Term>** evicts the key inserted longest ago, however often it is read. It is the simplest, needs no bookkeeping on a hit, and usually misses more.
+
+<Verify note="Belady (1966) could not be fetched; this is the standard statement of the optimal offline policy, not a quote.">
+  The theoretical best, Belady’s optimal policy, evicts the key whose next use is furthest in the
+  future. No real cache knows the future, so it serves as a yardstick for simulations.
+</Verify>
+
+Try the three on the same requests. The playground replays a trace through three caches of the same size and counts hits.
+
+<CacheEviction client:visible />
+
+Things to notice. On **A scan**, LFU keeps the three popular keys and wins by a wide margin; LRU and FIFO let the scan push them out. On **Popularity shifts**, LFU holds on to A and B for their old counts while C, D and E evict each other, and LRU and FIFO win. On **Steady favourites**, the three land within a few points of each other. Step through a trace and watch the counts in the LFU column; then raise the cache size until every key fits and the policies stop mattering.
+
+<Compare title="LRU vs LFU vs FIFO">
+
+|                        | LRU                                             | LFU                                                          | FIFO                                                  |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| Evicts                 | The key unused for longest                      | The key used least often                                     | The key inserted first                                |
+| Work on a hit          | Move the key to the front                       | Increment a counter                                          | None                                                  |
+| One-off scans          | Flushed: popular keys pushed out                | Protected: scanned keys have a count of 1                    | Flushed                                               |
+| Popularity that shifts | Follows it at once                              | Lags until old counts decay                                  | Follows it, crudely                                   |
+| Typical implementation | Hash map plus doubly linked list; Redis samples | Counters with decay; Redis uses small probabilistic counters | A queue; the base of `S3-FIFO` and `SIEVE`            |
+| Good for               | General-purpose caches                          | Stable popular sets with scans or crawlers                   | Very high throughput, where hits must not take a lock |
+
+</Compare>
+
+**Redis.** Out of the box Redis does not evict: `redis.conf` sets `maxmemory-policy noeviction`, under which writes fail when memory is full, and the documentation suggests `allkeys-lru` as “a good default option if you have no reason to prefer any others” <Cite id="redis-conf" /> <Cite id="redis-eviction" />. Its LRU is an approximation: it “samples a small number of keys at random and then evicts the ones with the longest time since last access”, because a true LRU “costs more memory” <Cite id="redis-eviction" />. The sample is 5 keys by default; 10 “Approximates very closely true LRU but costs more CPU” <Cite id="redis-conf" />. Its LFU uses “a probabilistic counter, called a Morris counter … combined with a decay period so that the counter is reduced over time”, by default once a minute <Cite id="redis-eviction" />. The `volatile-*` policies only consider keys with a TTL.
+
+**Memcached**, as its maintainers described it in 2018, splits each LRU into hot, warm and cold segments, borrowing from 2Q and segmented LRU designs. New items enter hot; when they reach its end they move to warm if they have been read again, or to cold if not; the warm segment “acts as a buffer for scanning workloads, like web crawlers reading old posts”; and items are evicted from the tail of cold <Cite id="memcached-modern-lru" />. It is a way to get LRU’s responsiveness without letting a scan flush the popular items.
+
+**Newer research favours FIFO-based designs, not plain FIFO.** The `S3-FIFO` authors (2023) state the received view, “Compared to LRU, FIFO is simpler and more scalable, with the drawback of it being less efficient”, then build an algorithm from three FIFO queues that, on their evaluation of 6,594 traces, had lower miss ratios than the state-of-the-art algorithms they compared, and “6× higher throughput compared to optimized LRU at 16 threads” <Cite id="s3fifo-2023" />. Their insight: most objects in skewed workloads are read only once in a short window, so evict newcomers quickly. The `SIEVE` authors (2024) describe “an algorithm that is simpler than LRU and provides better than state-of-the-art efficiency and scalability for web cache workloads”, built from one FIFO queue and a moving pointer <Cite id="sieve-2024" />. These are the authors’ own results on their traces; neither paper claims that plain FIFO beats LRU.
+
+### Failure modes
+
+- **A hot key expires or is deleted under load,** and every server runs the same query at once.
+- **A cold cache:** a flush, a restart, a failover to an empty replica, or a resize that remaps keys. Slack’s incident below is this case.
+- **Stale sets:** a slow reader writes an old value after a writer’s delete, and it lives until its TTL.
+- **Treating an error as a miss,** so every failure triggers more database load. Facebook’s 2010 outage below is this case.
+- **No negative caching,** so missing keys hit the database every time.
+- **A rollout that changes the cached format.** Amazon warns that discarding mismatched entries “can lead to mass refreshes of caches, which can lead to dependent service throttling or brownouts” <Cite id="aws-caching-challenges" />.
+
+### When not to use it
+
+- **When the read must be current,** such as a balance before a payment or stock at checkout: read the source of truth.
+- **When reuse is low.** A cache with a poor hit rate adds a hop to every request and helps few of them.
+- **When writes dominate.** Every write deletes or rewrites cache entries, so the cache mostly churns.
+- **When the database can comfortably serve the load.** A cache is another system to run, another place for data to be wrong, and a new way to fail when it is cold.
+- **For personalised responses in a shared cache:** one user’s page served to another (Lesson 2).
+
+## Production scenario
+
+<Simplified from="Slack’s post on its 22 February 2022 incident and Facebook’s post on its 23 September 2010 outage" />
+
+**Slack, 22 February 2022.** Slack serves frequently used data from Memcached, routed by Mcrouter with consistent hashing; on a miss or an update, the application reads from its Vitess databases and fills the cache <Cite id="slack-2022" />. A control plane, Mcrib, watches the service discovery system and, when a cache node disappears, promotes a spare; nodes that rejoin are flushed first to avoid inconsistent data <Cite id="slack-2022" />.
+
+That week Slack was rolling out a new version of its Consul agent, restarting agents one host at a time. Each restart briefly removed a cache node from the service catalogue, so Mcrib replaced it with an empty one. Two earlier steps had gone smoothly; on 22 February the step reached peak traffic. “As cache nodes were removed sequentially from the fleet, Mcrib continued to update the mcrouter configuration, promoting spare nodes to serving state and flushing nodes that left and rejoined. This caused the cache hit rate to drop.” <Cite id="slack-2022" />
+
+Misses landed on an expensive query. When clients start up (“boot”), they fetch the members of their group conversations, and that data lived in a table sharded by user, so finding a conversation’s members meant a scatter query to every shard (Lesson 15) <Cite id="slack-2022" />. “The database was overwhelmed as the read load increased superlinearly in relation to the percentage of cache misses.” Slack describes the tipping point: normally high hit rates keep database load healthy, but when something destabilises the system, “lower cache hit rates result in high database load and problems filling the cache” <Cite id="slack-2022" />. Timeouts meant the cache could not refill, so the misses continued.
+
+The way out was to shed load. Slack throttled client boots, accepting that users not yet connected would struggle so that connected users would see normal service, and because “reducing load would reduce the number of database queries timing out, and thus allow the cache to fill” <Cite id="slack-2022" />. Raising the limit too quickly overloaded the database again, so they raised it in smaller steps. Afterwards they changed the problem query to read from a table sharded by channel <Cite id="slack-2022" />, and Slack noted that “Mcrib’s efficiency increased the churn in the cache tier and contributed to the severity of the incident.”
+
+**A second way it goes wrong: Facebook, 23 September 2010.** An automated system checked for invalid configuration values in the cache and replaced them from the database. That day, a change to the copy in the database was itself interpreted as invalid, so every client saw an invalid value and tried to fix it, and the database cluster “was quickly overwhelmed by hundreds of thousands of queries a second” <Cite id="facebook-2010" />. Worse, “every time a client got an error attempting to query one of the databases it interpreted it as an invalid value, and deleted the corresponding cache key”, so the queries continued after the original problem was fixed. The only way to break the loop was to “stop all traffic to this database cluster, which meant turning off the site”; Facebook was down or unreachable for about 2.5 hours <Cite id="facebook-2010" />.
+
+The lessons: if the database cannot carry the load at a cold cache, then anything that empties the cache (a rollout, a resize, a failover) is a risk to plan and pace like a database migration. Recover by shedding load until the cache refills. And never let an error count as a miss that deletes or refetches a key: cache the error briefly instead.
