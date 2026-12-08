@@ -14,6 +14,31 @@ async function openSimulator(page: Page, theme: 'light' | 'dark' = 'light') {
   return widget;
 }
 
+const WEEK_3_TITLES = [
+  'Relational model and indexes',
+  'ACID and isolation levels',
+  'Document, wide-column, key-value stores',
+  'Choosing a database (B-tree vs LSM-tree)',
+];
+
+test('the cheatsheet lists the four Week 3 lessons and their numbers', async ({ page }) => {
+  await page.goto('/cheatsheet');
+  for (const title of WEEK_3_TITLES) {
+    await expect(page.locator('main').getByRole('link', { name: title, exact: true })).toBeVisible();
+  }
+  const numbers = page.getByRole('table', { name: 'Numbers to remember' });
+  await expect(numbers).toContainText('16 KB');
+  await expect(numbers).toContainText('400 KB');
+  await expect(numbers).toContainText('16 mebibytes');
+});
+
+test('the mock interview page lists the Week 3 seat reservations prompt', async ({ page }) => {
+  await page.goto('/mock');
+  const mock = page.locator('[data-mock="seat-booking"]');
+  await expect(mock).toContainText('Seat reservations for a concert on-sale');
+  await expect(mock).toContainText(/week 3/i);
+});
+
 test.describe('isolation simulator', () => {
   test('runs start to finish from the keyboard, announcing each step once', async ({ page }) => {
     const widget = await openSimulator(page);
