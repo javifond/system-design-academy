@@ -5,6 +5,7 @@ import {
   WrenPayAdapter,
   type ChargeRequest,
   type LarkPayClient,
+  type RefundRequest,
   type WrenPayApi,
 } from './payment-adapter.solution';
 import type { PaymentGateway as StarterGateway } from './payment-adapter.starter';
@@ -13,6 +14,13 @@ const request: ChargeRequest = {
   orderId: 'order-42',
   amount: { minor: 1250, currency: 'EUR' },
   idempotencyKey: 'key-1',
+};
+
+/** A retried refund must not pay out twice, so it carries its own key, as a charge does. */
+const refund: RefundRequest = {
+  paymentId: 'pay_1',
+  amount: { minor: 500, currency: 'GBP' },
+  idempotencyKey: 'refund-key-1',
 };
 
 type LarkPayment = Awaited<ReturnType<LarkPayClient['createPayment']>>;
@@ -40,8 +48,8 @@ function fakeWren(result: WrenOutcome | Error) {
       calls.push({ method: 'submitPayment', args: [body, options] });
       return result instanceof Error ? Promise.reject(result) : Promise.resolve(result);
     },
-    refund: (transactionId, body) => {
-      calls.push({ method: 'refund', args: [transactionId, body] });
+    refund: (transactionId, body, options) => {
+      calls.push({ method: 'refund', args: [transactionId, body, options] });
       return Promise.resolve();
     },
   };
@@ -103,10 +111,15 @@ describe('LarkPayAdapter', () => {
     );
   });
 
-  test('refunds in minor units', async () => {
+  test('refunds in minor units, with the refund’s own idempotency key', async () => {
     const { client, calls } = fakeLark({ id: 'p', state: 'paid' });
-    await new LarkPayAdapter(client).refund('pay_1', { minor: 500, currency: 'GBP' });
-    expect(calls).toEqual([{ method: 'refundPayment', args: ['pay_1', { amount: 500 }] }]);
+    await new LarkPayAdapter(client).refund(refund);
+    expect(calls).toEqual([
+      {
+        method: 'refundPayment',
+        args: ['pay_1', { amount: 500, idempotencyKey: 'refund-key-1' }],
+      },
+    ]);
   });
 });
 
@@ -176,11 +189,14 @@ describe('WrenPayAdapter', () => {
     await expect(new WrenPayAdapter(api).charge(request)).rejects.toBe(network);
   });
 
-  test('refunds with a decimal string', async () => {
+  test('refunds with a decimal string and the refund’s key as requestId', async () => {
     const { api, calls } = fakeWren({ transactionId: 't', outcome: 'AUTHORISED' });
-    await new WrenPayAdapter(api).refund('tx_1', { minor: 250, currency: 'GBP' });
+    await new WrenPayAdapter(api).refund({ ...refund, paymentId: 'tx_1' });
     expect(calls).toEqual([
-      { method: 'refund', args: ['tx_1', { value: '2.50', currencyCode: 'GBP' }] },
+      {
+        method: 'refund',
+        args: ['tx_1', { value: '5.00', currencyCode: 'GBP' }, { requestId: 'refund-key-1' }],
+      },
     ]);
   });
 });

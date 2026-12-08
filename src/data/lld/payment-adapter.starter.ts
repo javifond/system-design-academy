@@ -14,6 +14,13 @@ export interface ChargeRequest {
   idempotencyKey: string;
 }
 
+export interface RefundRequest {
+  paymentId: string;
+  amount: Money;
+  /** The same key on every retry of one refund, so a retry cannot pay the money back twice. */
+  idempotencyKey: string;
+}
+
 export type ChargeResult =
   | { status: 'succeeded'; paymentId: string }
   | { status: 'requires_action'; paymentId: string; actionUrl: string }
@@ -21,7 +28,7 @@ export type ChargeResult =
 
 export interface PaymentGateway {
   charge(request: ChargeRequest): Promise<ChargeResult>;
-  refund(paymentId: string, amount: Money): Promise<void>;
+  refund(request: RefundRequest): Promise<void>;
 }
 
 // ---- The providers' client libraries, as they ship. Both are made up; you cannot change them. ----
@@ -39,7 +46,10 @@ export interface LarkPayClient {
     failureCode?: string;
     authenticationUrl?: string;
   }>;
-  refundPayment(id: string, params: { amount: number }): Promise<{ id: string }>;
+  refundPayment(
+    id: string,
+    params: { amount: number; idempotencyKey: string },
+  ): Promise<{ id: string }>;
 }
 
 /** Wren Pay: decimal strings such as "12.50", throws on a decline, key sent as `requestId`. */
@@ -48,7 +58,11 @@ export interface WrenPayApi {
     body: { value: string; currencyCode: string; merchantReference: string },
     options: { requestId: string },
   ): Promise<{ transactionId: string; outcome: 'AUTHORISED' | 'CHALLENGE'; challengeUrl?: string }>;
-  refund(transactionId: string, body: { value: string; currencyCode: string }): Promise<void>;
+  refund(
+    transactionId: string,
+    body: { value: string; currencyCode: string },
+    options: { requestId: string },
+  ): Promise<void>;
 }
 
 export class WrenDeclinedError extends Error {

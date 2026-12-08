@@ -14,6 +14,13 @@ export interface ChargeRequest {
   idempotencyKey: string;
 }
 
+export interface RefundRequest {
+  paymentId: string;
+  amount: Money;
+  /** The same key on every retry of one refund, so a retry cannot pay the money back twice. */
+  idempotencyKey: string;
+}
+
 export type ChargeResult =
   | { status: 'succeeded'; paymentId: string }
   | { status: 'requires_action'; paymentId: string; actionUrl: string }
@@ -21,7 +28,7 @@ export type ChargeResult =
 
 export interface PaymentGateway {
   charge(request: ChargeRequest): Promise<ChargeResult>;
-  refund(paymentId: string, amount: Money): Promise<void>;
+  refund(request: RefundRequest): Promise<void>;
 }
 
 // ---- The providers' client libraries (unchanged from the starter) ----
@@ -38,7 +45,10 @@ export interface LarkPayClient {
     failureCode?: string;
     authenticationUrl?: string;
   }>;
-  refundPayment(id: string, params: { amount: number }): Promise<{ id: string }>;
+  refundPayment(
+    id: string,
+    params: { amount: number; idempotencyKey: string },
+  ): Promise<{ id: string }>;
 }
 
 export interface WrenPayApi {
@@ -46,7 +56,11 @@ export interface WrenPayApi {
     body: { value: string; currencyCode: string; merchantReference: string },
     options: { requestId: string },
   ): Promise<{ transactionId: string; outcome: 'AUTHORISED' | 'CHALLENGE'; challengeUrl?: string }>;
-  refund(transactionId: string, body: { value: string; currencyCode: string }): Promise<void>;
+  refund(
+    transactionId: string,
+    body: { value: string; currencyCode: string },
+    options: { requestId: string },
+  ): Promise<void>;
 }
 
 export class WrenDeclinedError extends Error {
@@ -101,9 +115,12 @@ export class LarkPayAdapter implements PaymentGateway {
     }
   }
 
-  async refund(paymentId: string, amount: Money): Promise<void> {
-    assertMinorUnits(amount);
-    await this.lark.refundPayment(paymentId, { amount: amount.minor });
+  async refund(request: RefundRequest): Promise<void> {
+    assertMinorUnits(request.amount);
+    await this.lark.refundPayment(request.paymentId, {
+      amount: request.amount.minor,
+      idempotencyKey: request.idempotencyKey,
+    });
   }
 }
 
@@ -137,10 +154,11 @@ export class WrenPayAdapter implements PaymentGateway {
     }
   }
 
-  async refund(paymentId: string, amount: Money): Promise<void> {
-    await this.wren.refund(paymentId, {
-      value: toDecimalString(amount),
-      currencyCode: amount.currency,
-    });
+  async refund(request: RefundRequest): Promise<void> {
+    await this.wren.refund(
+      request.paymentId,
+      { value: toDecimalString(request.amount), currencyCode: request.amount.currency },
+      { requestId: request.idempotencyKey },
+    );
   }
 }

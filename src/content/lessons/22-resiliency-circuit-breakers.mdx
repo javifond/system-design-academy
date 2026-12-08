@@ -183,7 +183,7 @@ Timeouts also form a budget across layers. Lesson 8 set the rule: each layer get
 
 A retry turns a transient failure into a success, and turns an overload into a worse one. Amazon is direct: “Retries can amplify the load on a dependent system. If calls to a system are timing out, and that system is overloaded, retries can make the overload worse instead of better.” <Cite id="aws-timeouts" />
 
-**What to retry.** Transient failures only: a dropped connection, `503`, gRPC’s `UNAVAILABLE` (Lesson 7). Never a validation error. And only requests that are safe to repeat: idempotent methods, or writes carrying an idempotency key (Lessons 1 and 6).
+**What to retry.** Transient failures only: a dropped connection, a `503` (after its `Retry-After`, if it sends one; Lesson 6), gRPC’s `UNAVAILABLE` (Lesson 7). Never a validation error. And only requests that are safe to repeat: idempotent methods, or writes carrying an idempotency key (Lessons 1 and 6).
 
 **Where to retry.** At one layer. Lesson 1’s arithmetic: up to three attempts at each of five layers multiplies to 3⁵ = 243 times the load at the bottom. In Amazon’s words, “If each layer retries independently, the load on the database will increase 243x, making it unlikely to ever recover.” <Cite id="aws-timeouts" /> Google’s rule is that “requests should only be retried at the layer immediately above the layer that is rejecting them” <Cite id="sre-overload" />.
 
@@ -210,7 +210,7 @@ Resilience4j, the common Java library, is precise about the rules <Cite id="r4j-
 
 Two details live in the source rather than the guide. With a count-based window, a minimum above the window size “will be equal to” the window size <Cite id="r4j-config" />. And the open state moves on only when the current time is strictly after the end of the wait, so a call that arrives exactly as the wait ends is still rejected <Cite id="r4j-state-machine" />.
 
-The documented defaults are `failureRateThreshold` 50%, a count-based `slidingWindowSize` of 100 calls, `minimumNumberOfCalls` 100, `waitDurationInOpenState` 60,000 ms (60 s), <code style={{ overflowWrap: 'anywhere' }}>permittedNumberOfCallsInHalfOpenState</code> 10, and a slow call threshold of 60,000 ms <Cite id="r4j-circuitbreaker" />. Note what the defaults imply: a breaker cannot open until it has seen 100 calls, so on a low-traffic dependency it may never open at all.
+The documented defaults are `failureRateThreshold` 50%, a count-based `slidingWindowSize` of 100 calls, `minimumNumberOfCalls` 100, `waitDurationInOpenState` 60,000 ms (60 s), <code style={{ overflowWrap: 'anywhere' }}>permittedNumberOfCallsInHalfOpenState</code> 10, and a slow call threshold of 60,000 ms <Cite id="r4j-circuitbreaker" />. Note what the defaults imply, because the minimum is easy to misread. It only delays the first judgement, after start-up and again after each close: until 100 calls have been recorded, no rate is computed. Once the count-based window is full, the minimum no longer matters, and the reaction time is threshold × window: 50 failures among the last 100 calls. At 30 calls a minute, one every 2 seconds, the 50th failure arrives 98 seconds into an outage, and that is when the breaker opens. Slow, but it opens. A breaker that never opens has a different cause: a time-based window whose minimum is more calls than arrive within it, or calls that hang without a timeout and so are never recorded at all.
 
 The widget below uses smaller, illustrative values so that a minute of calls shows every state. Pick a pattern and change the settings.
 
@@ -261,14 +261,14 @@ You only know these mechanisms work by making failures happen. “Chaos Engineer
 - **No timeout,** so a hung dependency holds every thread.
 - **Retries at several layers, or without jitter,** multiplying load and synchronising clients.
 - **Retrying non-idempotent writes** without a key: double charges (Lesson 1).
-- **A breaker that never opens,** because its minimum number of calls is higher than the dependency’s traffic, or one that opens on any blip and rejects good calls for the whole wait.
+- **A breaker that never opens,** because calls hang without a timeout and are never recorded, or because a time-based window’s minimum is more calls than arrive within it; or one that opens on any blip and rejects good calls for the whole wait.
 - **One shared pool for every dependency,** so the slowest one takes everything down.
 - **A fallback or buffer with a latent bug,** found only during a long outage. The scenario below is one.
 - **Retries that sustain an overload** after the trigger has gone: a metastable failure.
 
 ### When not to use it
 
-- **Don’t retry what cannot succeed:** validation errors, authorisation failures, or a dependency that has told you it is overloaded.
+- **Don’t retry what cannot succeed, or what you were told not to:** validation errors, authorisation failures, an explicit “don’t retry” signal, or a `Retry-After` longer than your remaining deadline. Google’s servers send such a signal: “When we decide that a given request can't be served and shouldn't be retried, we use an "overloaded; don't retry" error” <Cite id="sre-overload" />. A `503` with a short `Retry-After` is different: wait, then retry (Lesson 6).
 - **Don’t add a breaker where failing fast does not help,** for example a batch job that can simply wait and retry later with backoff.
 - **Don’t build a fallback you will not test.** Prefer failing clearly, or a degraded mode exercised regularly.
 - **Don’t treat breakers as capacity.** If a dependency is overloaded every day at peak, fix its capacity or your call pattern.

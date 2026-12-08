@@ -70,7 +70,7 @@ export default [
     id: 'l21-shuffle',
     lesson,
     front: 'Shuffle sharding with 8 workers in pairs?',
-    back: '28 combinations: each customer gets a random pair. A poison customer’s pair fails, but any other customer shares at most one worker with it, so retrying on the other keeps it working. Impact: 1/28, 7× better than 4 plain shards.',
+    back: '28 combinations: each customer gets a random pair. A poison customer’s pair fails, and so do the customers on the same pair (1/28 of them). A customer on a different pair shares at most one worker with it, so retrying on the other keeps it working. 7× better than 4 plain shards.',
     kind: 'number',
   },
   {

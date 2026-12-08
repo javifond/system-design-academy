@@ -81,11 +81,18 @@ export default [
     kind: 'number',
   },
   {
+    id: 'l24-saga',
+    lesson,
+    front: 'What is a saga, and what makes its compensations safe?',
+    back: 'A sequence of local transactions, one per service, each triggering the next by an event or command; if a step fails, compensations undo the earlier ones in business terms (release, refund, cancel). Compensations must be idempotent and retryable, and steps that cannot be undone go last. Coordinate by choreography (events) or an orchestrator (commands), each step published through an outbox.',
+    kind: 'concept',
+  },
+  {
     id: 'l24-littles-law',
     lesson,
     front:
       'Lag is 20,000 messages and consumers drain 1,000 a second. How long does a new message wait?',
-    back: 'About 20 seconds: W = L ÷ λ, Little’s law rearranged. It holds exactly only in a steady state, so during a burst it is an estimate.',
+    back: 'About 20 seconds: lag ÷ consumption rate, because it waits behind every message ahead of it. That is drain arithmetic, exact while the rate holds. Little’s law (L = λW) is different: it uses the arrival rate and holds on average, in a steady state.',
     kind: 'number',
   },
 ] satisfies Flashcard[];

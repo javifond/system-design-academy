@@ -45,7 +45,7 @@ export const MOCKS_WEEK_6: Mock[] = [
         name: 'Deep dive',
         minutes: 10,
         guidance:
-          'Take the riskiest part and go deep: never notifying twice when a worker crashes mid-send; a campaign that must not delay security alerts; an email provider outage and failing over to another; provider rate limits and per-user limits; scheduling around quiet hours across time zones.',
+          'Take the riskiest part and go deep: a worker that crashes between sending and recording, and how close you can get to notifying once; a campaign that must not delay security alerts; an email provider outage and failing over to another; provider rate limits and per-user limits; scheduling around quiet hours across time zones.',
       },
       {
         id: 'wrap-up',
@@ -65,7 +65,7 @@ export const MOCKS_WEEK_6: Mock[] = [
       {
         id: 'dedupe',
         criterion:
-          'Idempotency keys on the send call and de-duplication before each provider call, so a retry or a crashed worker does not notify a user twice; says delivery is at least once',
+          'Idempotency keys on the send call, and a key derived from the message ID passed to each provider that accepts one; minimises duplicates; names the window between send and record, where a crashed worker can notify twice (send first) or not at all (record first); says delivery is at least once',
         points: 2,
       },
       {

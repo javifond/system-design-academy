@@ -293,7 +293,13 @@ interface Search {
 class LazySearch implements Search {
   #real: Promise<Search> | undefined;
   query(text: string): Promise<string[]> {
-    this.#real ??= import('./full-text-search').then((module) => new module.FullTextSearch());
+    this.#real ??= import('./full-text-search').then(
+      (module) => new module.FullTextSearch(),
+      (error: unknown) => {
+        this.#real = undefined; // forget a failed load (a network blip), so the next query retries
+        throw error;
+      },
+    );
     return this.#real.then((search) => search.query(text));
   }
 }

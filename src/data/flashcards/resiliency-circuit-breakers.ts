@@ -14,7 +14,7 @@ export default [
     id: 'l22-retry-what',
     lesson,
     front: 'Which failures should you retry?',
-    back: 'Transient ones (dropped connection, `503`, gRPC `UNAVAILABLE`), and only for idempotent requests or writes with an idempotency key. Never validation or authorisation errors, nor a dependency that says it is overloaded.',
+    back: 'Transient ones (dropped connection, `503` after any short `Retry-After`, gRPC `UNAVAILABLE`), and only for idempotent requests or writes with an idempotency key. Never validation or authorisation errors, an explicit “overloaded; don’t retry” error, or a `Retry-After` beyond your deadline.',
     kind: 'concept',
   },
   {

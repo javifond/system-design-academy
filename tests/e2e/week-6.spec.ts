@@ -167,8 +167,8 @@ test('code exercise: the draft survives a reload, the solution opens, the rubric
 
   await exercise.getByRole('checkbox', { name: /Checkout depends only on/ }).focus();
   await page.keyboard.press('Space');
-  await expect(exercise.locator('[data-lld-score]')).toHaveText('(2/8)');
-  await expect(exercise.getByRole('status')).toHaveText('Self-score: 2 of 8.');
+  await expect(exercise.locator('[data-lld-score]')).toHaveText('(2/9)');
+  await expect(exercise.getByRole('status')).toHaveText('Self-score: 2 of 9.');
 
   await exercise.getByRole('button', { name: 'Copy for review' }).click();
   await expect(exercise.getByRole('status')).toContainText('Copied');
@@ -179,7 +179,7 @@ test('code exercise: the draft survives a reload, the solution opens, the rubric
   expect(clipboard).toContain('Write `LarkPayAdapter` and `WrenPayAdapter`');
   expect(clipboard).toContain('```ts\nexport class LarkPayAdapter {}\n// last line\n```');
   expect(clipboard).toContain('- [x] Checkout depends only on `PaymentGateway`');
-  expect(clipboard).toContain('**Self-score:** 2/8');
+  expect(clipboard).toContain('**Self-score:** 2/9');
   expect(clipboard).not.toContain('class WrenPayAdapter implements');
 });
 

@@ -44,7 +44,7 @@ export default {
 **Fix, in this order.**
 
 1. **Stop the duplicates now:** raise the visibility timeout above the worst processing time, or extend it while a message is being worked on (\`ChangeMessageVisibility\`).
-2. **Make the consumer idempotent:** record each message’s ID (or the email’s natural key, such as campaign and recipient) in a table with a unique constraint, and skip a message already recorded. Pass an idempotency key to the provider if it accepts one. A longer timeout reduces duplicates; only idempotency removes them.
+2. **Make sending idempotent, as far as email allows:** derive a key from the message ID (or the email’s natural key, such as campaign and recipient) and pass it to the provider as an idempotency key, so the provider drops a repeat. That is the only way to remove duplicates. If the provider takes no key, a table of sent keys in your own database narrows the gap but cannot close it: there is a window between sending and recording. Record first and a crash in that window loses the email (at most once); send first and a crash sends it again (at least once). For marketing email, send first and accept a rare duplicate. A longer visibility timeout reduces duplicates; it does not remove them.
 3. **Apply back-pressure:** cap concurrent sends at the provider’s rate limit, so slow calls do not pile up, and scale consumers within that limit.
 4. **Alert on the age of the oldest message,** not only on the queue length.`,
     rubric: [
@@ -63,7 +63,7 @@ export default {
       {
         id: 'idempotent',
         criterion:
-          'Makes the consumer idempotent (processed-message table or a natural key), not only a longer timeout',
+          'Passes the provider a key derived from the message ID, names the window between sending and recording (record first: at most once; send first: at least once), and does not rely only on a longer timeout',
         points: 1,
       },
       {
@@ -82,7 +82,7 @@ export default {
 
 **Consumers.** One consumer group per consumer (inventory, email, search, analytics), each with its own offsets, so a slow analytics job never delays inventory.
 - **Inventory:** processes in partition order, records each event ID in the same transaction as the stock change, and skips duplicates.
-- **Email:** de-duplicates by event ID before sending, and passes an idempotency key to the email provider if it supports one.
+- **Email:** passes the email provider an idempotency key derived from the event ID, so a redelivered event does not send twice. If the provider takes no key, nothing can promise “never twice”: a table of sent event IDs narrows duplicates, but there is a window between sending and recording. Record first and a crash loses the email (at most once); send first and a crash repeats it (at least once). For an order confirmation, send first and accept a rare duplicate.
 - **Search and analytics:** idempotent upserts; analytics can batch.
 
 **Failures.** Retries with backoff; after a few attempts, a dead-letter topic per consumer with an alert, so one bad event does not stall a partition. Alert on lag per consumer group, in messages and seconds.
@@ -104,7 +104,7 @@ export default {
       {
         id: 'idempotency',
         criterion:
-          'Makes inventory and email idempotent by event ID, since delivery is at least once',
+          'Makes inventory idempotent by recording the event ID in the stock change’s transaction, and email by passing the provider a key derived from the event ID, naming the window between sending and recording; delivery is at least once',
         points: 2,
       },
       {

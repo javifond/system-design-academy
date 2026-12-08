@@ -56,7 +56,7 @@ export const GLOSSARY_WEEK_6: GlossaryDraft[] = [
     short:
       'In a steady state, items in a system = arrival rate × average time each spends there (L = λW).',
     definition:
-      'Proved by John Little in 1961: for a stable system, the average number of items inside equals the arrival rate times the average time each item spends inside. Rearranged, a queue holding 20,000 messages and draining 1,000 a second makes a new message wait about 20 seconds.',
+      'Proved by John Little in 1961: for a system in a steady state, the average number of items inside equals the arrival rate times the average time each item spends inside. It is a long-run average, and it uses the arrival rate. The wait of one new message behind a backlog is plain drain arithmetic instead: 20,000 messages ahead of it, consumed at 1,000 a second, is about 20 seconds.',
     lesson: 'event-driven-queues',
   },
   {
@@ -75,7 +75,7 @@ export const GLOSSARY_WEEK_6: GlossaryDraft[] = [
     short:
       'Uber’s hexagonal hierarchical spatial index: the map divided into hexagonal cells at several resolutions.',
     definition:
-      'A spatial index that divides the map into hexagons at a series of resolutions. Uber chose hexagons partly because a hexagon has the same distance to each of its neighbours, which keeps “nearby” calculations simple for things that move.',
+      'A spatial index, published by Uber, that divides the map into hexagons at a series of resolutions. A hexagon’s centre is the same distance from each of its six neighbours’ centres, where a square has two distances (edge and corner neighbours), which keeps “nearby” calculations simple. Uber’s own post gives this as a reason for choosing hexagons, but Lesson 26 marks that reading unverified: the post was read only through a summary.',
     lesson: 'case-studies',
   },
   {

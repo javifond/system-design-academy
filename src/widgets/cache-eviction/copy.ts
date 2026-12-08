@@ -8,11 +8,11 @@ export const POLICY_NAMES: Record<Policy, string> = {
 };
 
 export const PRESET_TEXT: Record<Preset['id'], string> = {
-  scan: 'Three popular keys, interrupted twice by a one-off scan of keys nobody reads again. LRU and FIFO let the scan push the popular keys out; LFU keeps them, because each scanned key has been read only once.',
+  scan: 'Three popular keys, interrupted twice by a one-off scan of keys nobody reads again. At cache size 4, LRU and FIFO let the scan push the popular keys out; LFU keeps them, because each scanned key has been read only once. Other sizes can change the result.',
   shift:
-    'A and B are popular for a while, then C, D and E take over for good. LRU and FIFO follow the change within a few requests; LFU keeps the old favourites for their high counts, so the new popular keys keep evicting each other.',
+    'A and B are popular for a while, then C, D and E take over for good. At cache size 3, LRU and FIFO follow the change within a few requests; LFU keeps the old favourites for their high counts, so the new popular keys keep evicting each other. Other sizes can change the result.',
   stable:
-    'A steady popular set, A to D, with occasional reads of rarer keys. When popularity barely changes and nothing scans, the three policies land within a few points of each other.',
+    'A steady popular set, A to D, with occasional reads of rarer keys. At cache size 4, with popularity barely changing and nothing scanning, the three policies land within a few points of each other. Try size 3: they spread apart.',
 };
 
 export const COPY = {

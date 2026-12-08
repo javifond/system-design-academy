@@ -10,7 +10,7 @@ export default {
         id: 'A',
         text: 'Pilot light: replicate the database continuously to a second Region, keep application servers deployed but switched off, and rehearse turning them on.',
         correct: true,
-        why: 'Continuous replication keeps data loss within minutes, well inside a 15-minute RPO, and starting and scaling the application tier fits in 4 hours with a rehearsed runbook. It is cheap because only the data layer runs all the time. Keep point-in-time backups too: replication copies corruption.',
+        why: 'Continuous replication keeps data loss within minutes, well inside a 15-minute RPO, and starting and scaling the application tier fits in 4 hours with a rehearsed runbook. It is cheap because only the data layer runs all the time. Its risk: starting and scaling servers are control plane operations, which may struggle in the same regional event, so the 4 hours must leave room for that. Keep point-in-time backups too: replication copies corruption.',
       },
       {
         id: 'B',
@@ -78,7 +78,7 @@ export default {
       'You run a multi-tenant API for 5,000 business customers in one Region with three zones. Twice this year one customer’s malformed requests crashed servers and took the whole API down, and a bad deploy did the same once. Leadership wants a design that stops one customer or one deploy taking everyone down, and that survives losing a zone with no visible impact. Propose the architecture and say what it costs.',
     modelAnswer: `**Cells.** Split the service into, say, 10 independent cells, each a full stack (app servers, cache, database shard) serving a subset of customers, with no shared state between cells. A thin routing layer maps each customer to a cell by customer ID. A poison request or a flood from one customer now reaches only its cell: about 10% of customers.
 
-**Shuffle sharding within or across cells.** Where workers are shared, give each customer a random pair or small set of workers, so a customer that crashes its workers shares at most one with any other customer, and clients that retry on another worker keep working.
+**Shuffle sharding within or across cells.** Where workers are shared, give each customer a random pair of workers. A customer that crashes its pair takes down only the customers on the same pair; a customer on a different pair shares at most one of those workers, and keeps working if its client retries on the other.
 
 **Deploys.** Release to one cell at a time, starting with a canary cell, with automated rollback on error rates. A bad deploy then hurts one cell for minutes.
 

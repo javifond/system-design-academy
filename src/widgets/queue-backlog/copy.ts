@@ -7,7 +7,7 @@ export const COPY = {
   assumption:
     'A simplified model. Within a consumer group each partition is read by exactly one consumer (Kafka’s documentation), so consumers beyond the partition count sit idle. That follows from the rule and holds for consumer groups only: Kafka 4.2’s share groups let more consumers than partitions share a topic. Keys are spread evenly across partitions, partitions are shared out as evenly as the counts allow, and lag changes each second by what was produced minus what was consumed.',
   waitNote:
-    'Wait at the peak is lag ÷ the rate it is being consumed: Little’s law (L = λW) rearranged. The law holds exactly only in a steady state, so read it as an estimate of how long a message arriving then waits.',
+    'Wait at the peak is lag ÷ the rate it is being consumed: a message arriving then waits behind everything ahead of it. That is drain arithmetic, exact while the rate holds. It is not Little’s law (L = λW), which uses the arrival rate and holds on average, in a steady state.',
   producerLabel: 'Producers send',
   perConsumerLabel: 'Each consumer reads',
   partitionsLabel: 'Partitions',

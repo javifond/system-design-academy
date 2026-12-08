@@ -132,6 +132,16 @@ sources:
     url: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
     publisher: Debezium
     kind: official-docs
+  - id: azure-saga
+    title: 'Saga distributed transactions pattern (last updated November 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-compensating
+    title: 'Compensating Transaction pattern (last updated April 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/compensating-transaction
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
   - id: little-1961
     title: 'A Proof for the Queuing Formula: L = λW (Operations Research, 1961)'
     url: https://ideas.repec.org/a/inm/oropre/v9y1961i3p383-387.html
@@ -229,7 +239,7 @@ RabbitMQ producers publish to an **exchange**, which routes copies to queues thr
 
 - **Standard queues** “ensure at-least-once message delivery, but due to the highly distributed architecture, more than one copy of a message might be delivered, and messages may occasionally arrive out of order” <Cite id="sqs-standard" />.
 - **<Term id="fifo">FIFO</Term> queues** keep order per message group: “Within a message group ID, all messages are sent and received in strict order.” <Cite id="sqs-fifo" /> Amazon calls their de-duplication “exactly-once processing”: retried sends within a de-duplication interval do not create duplicates, and FIFO queues have a lower limit on transactions per second. It does not make your consumer’s side effects happen once.
-- **Visibility timeout.** A received message is hidden, not deleted. “The default visibility timeout for a queue is 30 seconds”, and if the consumer does not delete it in time, “the message becomes visible again in the queue and can be retrieved by another consumer” <Cite id="sqs-visibility" />. Processing that takes longer than the timeout is processed twice.
+- **Visibility timeout.** A received message is hidden, not deleted. “The default visibility timeout for a queue is 30 seconds”, and if the consumer does not delete it in time, “the message becomes visible again in the queue and can be retrieved by another consumer” <Cite id="sqs-visibility" />. A message whose processing takes longer than the timeout can be processed twice.
 - **Dead-letter queues.** A redrive policy’s `maxReceiveCount` “is the number of times a consumer can receive a message from a source queue before it is moved to a dead-letter queue” <Cite id="sqs-dlq" />. Amazon warns against a dead-letter queue on a FIFO queue when the exact order of operations must not break <Cite id="sqs-dlq" />.
 
 <Compare title="Kafka vs RabbitMQ vs SQS">
@@ -251,7 +261,7 @@ RabbitMQ producers publish to an **exchange**, which routes copies to queues thr
 
 Kafka’s documentation defines the three guarantees in terms you can reuse for any broker: at most once means messages may be lost but are never redelivered; at least once means they are never lost but may be redelivered; exactly once means each is processed once and only once <Cite id="kafka-design" />. Which one you get depends on when the consumer records its progress: before processing (a crash loses the message) or after (a crash repeats it).
 
-Exactly once is real, inside a boundary. “Kafka supports exactly-once delivery in Kafka Streams, and the transactional producer and the consumer using read-committed isolation level can be used generally to provide exactly-once delivery when reading, processing and writing data on Kafka topics. Exactly-once delivery for other destination systems generally requires cooperation with such systems”; otherwise, “Kafka guarantees at-least-once delivery by default” <Cite id="kafka-design" />. The producer side is covered too: “Idempotence is enabled by default if no conflicting configurations are set” <Cite id="kafka-producer-configs" />, and the broker “assigns each producer an ID and deduplicates messages using a sequence number” <Cite id="kafka-design" />, so a retried send does not write a duplicate into the log.
+Exactly once is real, inside a boundary. “Kafka supports exactly-once delivery in Kafka Streams, and the transactional producer and the consumer using read-committed isolation level can be used generally to provide exactly-once delivery when reading, processing and writing data on Kafka topics. Exactly-once delivery for other destination systems generally requires cooperation with such systems”; otherwise, “Kafka guarantees at-least-once delivery by default” <Cite id="kafka-design" />. The producer side is covered too: “Idempotence is enabled by default if no conflicting configurations are set” <Cite id="kafka-producer-configs" />, and the broker “assigns each producer an ID and deduplicates messages using a sequence number” <Cite id="kafka-design" />, so a retry the producer client makes itself, within one producer session, does not write a duplicate into the log. That is its whole scope. A send your own code repeats, or one from a restarted producer, which gets a new producer ID, is a new record to the broker.
 
 None of that reaches the side effect your consumer performs: the row it writes, the email it sends, the card it charges. For those, exactly once is something you build.
 
@@ -275,6 +285,8 @@ Since redelivery is normal, a consumer must give the same result when it sees a 
 2. **A processed-messages table.** Store each message’s ID in the same database transaction as its effect, under a unique constraint; a duplicate fails the constraint and is skipped. This is the idempotency key from Lesson 1, applied to a consumer.
 3. **Conditional writes.** Apply the change only if the stored version is older than the message’s, which also protects against out-of-order delivery.
 
+All three work because the record of the message and its effect commit together, in one database. An effect outside that database, such as an email, an SMS or a webhook, cannot join the transaction, so there is always a window between sending it and recording that you did. Record first, and a crash in the window loses the effect: at most once. Send first, and a crash repeats it: at least once. Choose per effect; most notifications would rather arrive twice than not at all. Only the receiver can close the window: pass it an idempotency key derived from the message ID, if it accepts one, and it drops the repeat. That is the “cooperation” Kafka’s documentation says other destination systems must give.
+
 ### The transactional outbox
 
 The bug every event-driven system meets first: a service saves an order to its database, then publishes `OrderPlaced` to the broker. If it crashes between the two, the order exists and nobody hears about it. Publish first and save second, and you announce an order that does not exist. Two writes to two systems cannot be made atomic by writing them one after the other.
@@ -283,13 +295,32 @@ The <Term id="transactional-outbox">transactional outbox</Term> fixes it with on
 
 The relay can publish an event twice (it crashes after publishing, before marking the row sent), so consumers still de-duplicate. Debezium puts each event’s ID in a header, and notes “You can use this ID, for example, to remove duplicate messages.” <Cite id="debezium-outbox" />
 
+### Sagas: compensating instead of rolling back
+
+Lesson 23 left a gap: once an order and its stock reservation live in different services, no transaction covers both. A saga fills it. In Microsoft’s words, the pattern “manages transactions by breaking them into a sequence of local transactions”; each one “Completes its work atomically within a single service” and “Initiates the next transaction via an event or message”, and “If a local transaction fails, the saga performs a series of compensating transactions to reverse the changes that the preceding local transactions made.” <Cite id="azure-saga" />
+
+A compensation is an undo in business terms, not a rollback: release the reservation, refund the charge, mark the order cancelled. Microsoft notes it is “usually application specific” <Cite id="azure-compensating" />, and everyone can see the intermediate states while the saga runs. Three rules follow:
+
+- **Compensations must be idempotent and retryable.** They “might not always succeed” <Cite id="azure-saga" />, so record progress and retry; “A step might run multiple times when retried, so design each step as an idempotent command.” <Cite id="azure-compensating" />
+- **Some steps cannot be undone, so put them last.** An email that has gone out, or a parcel that has shipped, cannot be called back. Microsoft calls the point of no return the pivot transaction: every step after it must complete, so those steps are made retryable and idempotent <Cite id="azure-saga" />. Its advice: “Design the workflow so that irreversible steps occur only after all critical validations succeed.” <Cite id="azure-compensating" />
+- **There is no isolation between sagas.** Other requests see each step’s result before the saga finishes, so plan for the anomalies Microsoft lists, such as lost updates and dirty reads <Cite id="azure-saga" />.
+
+There are two ways to coordinate the steps <Cite id="azure-saga" />:
+
+- **Choreography.** “each local transaction publishes domain events that trigger local transactions in other services”, with no central controller. It suits a short flow with few services, and gets hard to follow as steps are added.
+- **Orchestration.** “a centralized controller, or orchestrator, handles all the transactions and tells the participants which operation to perform”, keeps each saga’s state and runs the compensations. The flow is in one place; the price is coordination logic and one more component that can fail.
+
+This is the split between events and commands from earlier in this lesson: choreography reacts to events, an orchestrator sends commands. Either way, every step changes its own database and announces the result, which is the dual write the outbox removes. Each participant writes its change and its event (or its reply to the orchestrator) in one local transaction, the relay publishes it, and the next participant consumes it idempotently, because the relay may deliver it twice.
+
 ### Lag, back-pressure and Little’s law
 
 **<Term id="consumer-lag">Consumer lag</Term>** is how far a consumer is behind the newest message. Kafka publishes it per consumer, for example `records-lag-max`, “The maximum lag in terms of number of records for any partition in this window” <Cite id="kafka-monitoring" />. Cloudflare puts the meaning plainly: “When a service is lagging behind, it means that the consumption is at a slower rate than new messages being produced.” <Cite id="cloudflare-consumers" />
 
 The arithmetic is simple, and it is ours rather than a quotation: each second, lag grows by what was produced minus what was consumed, and never goes below zero. A burst of 2,000 messages a second against 1,000 a second of consumption adds 1,000 messages of lag every second it lasts; when it ends, lag drains only as fast as spare capacity allows.
 
-How long does a new message wait? <Term id="littles-law">Little’s law</Term>, proved by John Little in 1961, relates the average number of items in a system (L), their arrival rate (λ) and the average time each spends there (W): L = λW, provided the system is in a steady state <Cite id="little-1961" />. Rearranged, W = L ÷ λ: 20,000 messages of lag drained at 1,000 a second means a new message waits about 20 seconds. During a burst the system is not in a steady state, so treat it as an estimate.
+How long does a new message wait? Within a partition, messages are read in order, so a new one waits for everything ahead of it: lag ÷ consumption rate. 20,000 messages of lag drained at 1,000 a second means a new message waits about 20 seconds. That is drain arithmetic, ours again, and exact for as long as the consumption rate holds, burst or not.
+
+<Term id="littles-law">Little’s law</Term> answers a different question. Proved by John Little in 1961, it relates the average number of items in a system (L), their arrival rate (λ) and the average time each spends there (W): L = λW, provided the system is in a steady state <Cite id="little-1961" />. It uses the arrival rate, not the consumption rate, and it holds on average over a long run: a topic that averages 5,000 messages waiting while 1,000 a second arrive keeps each one about 5 seconds. During a burst the system is not in a steady state, and the law says nothing about one message’s wait.
 
 Try it. Start with **Steady**, switch to **Burst**, then choose **More consumers than partitions** and add consumers.
 

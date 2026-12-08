@@ -20,14 +20,14 @@ export const LLD_EXERCISES: readonly LldExercise[] = LldExercisesSchema.parse([
 Write \`LarkPayAdapter\` and \`WrenPayAdapter\`. Each implements \`PaymentGateway\` and wraps one client. Both providers are made up for this exercise, and you cannot change their client libraries:
 
 - **Lark Pay** takes amounts in minor units and lower-case currency codes, and reports a decline as a payment whose state is \`failed\`.
-- **Wren Pay** takes amounts as decimal strings such as \`"12.50"\`, throws \`WrenDeclinedError\` when a card is declined, and takes the idempotency key as a \`requestId\` option.
+- **Wren Pay** takes amounts as decimal strings such as \`"12.50"\`, throws \`WrenDeclinedError\` when a card is declined, and takes the idempotency key as a \`requestId\` option, for payments and refunds alike.
 
 Requirements:
 
 1. Amounts stay integers in minor units in checkout code. Convert exactly, without floating-point arithmetic on money. All three currencies here have two decimal places.
 2. Map each provider’s outcome to \`ChargeResult\`, including the case where the bank wants the customer to authenticate (\`requires_action\`).
 3. A decline is a result, not an exception. Errors that may be temporary, such as a network failure, must still throw, so the caller can retry with the same idempotency key (Lesson 1).
-4. Pass the idempotency key to both providers, in the form each expects.`,
+4. Pass the idempotency key to both providers, in the form each expects. Refunds carry their own key too (\`RefundRequest\`): a retried refund must not pay the money back twice.`,
     starter: paymentAdapterStarter,
     solution: paymentAdapterSolution,
     rubric: [
@@ -61,6 +61,12 @@ Requirements:
         points: 1,
       },
       {
+        id: 'refund-key',
+        criterion:
+          'Gives a refund its own idempotency key and passes it to both providers, so a retried refund cannot pay out twice',
+        points: 1,
+      },
+      {
         id: 'thin',
         criterion:
           'Keeps each adapter thin (no retries, routing or business rules) and tests it against a fake client',
@@ -80,13 +86,13 @@ Requirements:
     prompt: `Every service call in your app goes through one function type, \`HttpClient\`: it takes a request and returns a promise of a response, like \`fetch\`. Add two behaviours without touching the client or its callers, as decorators that each return a new \`HttpClient\`:
 
 - \`withTimeout(client, ms)\` fails a call with \`TimeoutError\` after \`ms\` milliseconds and aborts the underlying request. A caller’s own \`AbortSignal\` must keep working.
-- \`withRetry(client, options)\` retries failures that are safe to retry: thrown errors (network failures, timeouts) and the statuses 429, 502, 503 and 504. Between attempts it waits with capped exponential backoff and full jitter: a random delay from 0 up to \`min(maxDelayMs, baseDelayMs × 2^(attempt − 1))\`.
+- \`withRetry(client, options)\` retries failures that are safe to retry: thrown errors (network failures, timeouts) and the statuses 408, 429, 502, 503 and 504. Between attempts it waits with capped exponential backoff and full jitter: a random delay from 0 up to \`min(maxDelayMs, baseDelayMs × 2^(attempt − 1))\`.
 
 Rules:
 
 1. Retry only requests that are safe to send twice: \`GET\`, \`HEAD\`, \`OPTIONS\`, \`PUT\` and \`DELETE\`, or any request carrying an \`Idempotency-Key\` header. Never retry other client errors, such as 400 or 404.
 2. Stop after \`maxAttempts\` attempts, counting the first, and return the last response or throw the last error.
-3. If the caller aborts, stop at once; do not retry.
+3. If the caller aborts, stop at once, even in the middle of a backoff wait, and make no further attempt.
 4. Take \`sleep\` and \`random\` as options, so tests run without real waiting.
 
 Then choose the order, \`withRetry(withTimeout(client, 2000), …)\` or \`withTimeout(withRetry(client, …), 2000)\`, and say why. Lesson 22 adds a circuit breaker to the same stack.`,
@@ -113,7 +119,7 @@ Then choose the order, \`withRetry(withTimeout(client, 2000), …)\` or \`withTi
       {
         id: 'abort',
         criterion:
-          'The timeout aborts the underlying request, not just the waiting, and the caller’s own abort still works and stops retries',
+          'The timeout aborts the underlying request, not just the waiting, and the caller’s own abort still works and stops retries, even during a backoff wait',
         points: 2,
       },
       {

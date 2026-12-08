@@ -28,7 +28,7 @@ export default {
         id: 'D',
         text: 'Rely on the payment provider’s idempotency keys and store nothing yourself.',
         correct: false,
-        why: 'The provider de-duplicates the charge, within its own window and scope (Adyen keeps keys 7 to 14 days and does not check them across its regions). Your own side effects, such as the order, the ledger entry and the receipt email, still happen twice unless you de-duplicate them yourself.',
+        why: 'The provider de-duplicates the charge, within its own window and scope (Adyen keeps keys 7 to 14 days and does not check them across its regions). Your own side effects still happen twice unless you de-duplicate them: the order and the ledger entry with your own key table, in the same transaction; the receipt email with a key the email provider de-duplicates on, because between sending an email and recording it there is always a window.',
       },
     ],
   },
@@ -43,7 +43,7 @@ export default {
 
 **Fix, in this order.**
 
-1. **Stabilise B now:** rate-limit and shed non-essential traffic, make clients back off with jitter, and scale B up. If possible, turn uploads off cleanly rather than letting them fail slowly.
+1. **Stabilise B now:** rate-limit and shed non-essential traffic and make clients back off with jitter. Add capacity to B if its provisioning still works, but do not count on it: launching servers is a control plane call, which may be degraded in a regional event, and that is why step 3 pre-provisions. If possible, turn uploads off cleanly rather than letting them fail slowly.
 2. **Reconcile the missing orders** when region A’s data is reachable: compare what A committed with what B has, replay or re-create the missing orders idempotently, and tell affected customers. Do not fail back until this is understood, or you risk losing B’s new writes as well.
 3. **Afterwards:** map every cross-region dependency; pre-provision B for the full load (static stability); switch traffic with data-plane controls; and rehearse losing a whole region, not single services.`,
     rubric: [

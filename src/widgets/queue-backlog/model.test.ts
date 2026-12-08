@@ -46,7 +46,7 @@ describe('worked examples', () => {
     expect(result.drainSec).toBe(100);
   });
 
-  test('wait at the peak is lag divided by the consumption rate then (Little’s law)', () => {
+  test('wait at the peak is lag divided by the consumption rate then (drain arithmetic)', () => {
     expect(run({ burst: burst(2000) }).waitSecAtPeak).toBe(20);
   });
 

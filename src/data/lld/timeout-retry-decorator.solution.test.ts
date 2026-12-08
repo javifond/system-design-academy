@@ -72,6 +72,12 @@ describe('withRetry', () => {
     await expect(retrying(gateway.client).retry(get)).resolves.toEqual(response(200));
   });
 
+  test('retries 408 Request Timeout, which Lesson 6 lists with 429 as the client errors worth retrying', async () => {
+    const { client, requests } = scripted([408, 200]);
+    await expect(retrying(client).retry(get)).resolves.toEqual(response(200));
+    expect(requests).toHaveLength(2);
+  });
+
   test('backs off exponentially with full jitter, capped at maxDelayMs', async () => {
     const { client } = scripted([503, 503, 503, 503, 200]);
     const { retry, delays } = retrying(client, 5);
@@ -152,6 +158,51 @@ describe('withRetry', () => {
     const { retry, delays } = retrying(client);
     await expect(retry({ ...get, signal: controller.signal })).rejects.toBe(aborted);
     expect(delays).toEqual([]);
+  });
+
+  test('an abort during the backoff wait rejects at once and makes no further call', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const aborted = new DOMException('Navigated away', 'AbortError');
+    const { client, requests } = scripted([503, 200]);
+    const call = withRetry(client, {
+      maxAttempts: 3,
+      baseDelayMs: 1000,
+      maxDelayMs: 1000,
+      random: () => 1,
+    })({ ...get, signal: controller.signal });
+    let outcome: unknown = 'pending';
+    call.then(
+      () => (outcome = 'resolved'),
+      (error: unknown) => (outcome = error),
+    );
+    await vi.advanceTimersByTimeAsync(10); // the first attempt got a 503; the 1,000 ms wait has begun
+    expect(requests).toHaveLength(1);
+
+    controller.abort(aborted);
+    await vi.advanceTimersByTimeAsync(0); // no time passes: the wait must not run to its end
+    expect(outcome).toBe(aborted);
+    expect(vi.getTimerCount()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(requests).toHaveLength(1);
+  });
+
+  test('with an injected sleep that ignores the signal, an abort still stops the next attempt', async () => {
+    const controller = new AbortController();
+    const aborted = new DOMException('Navigated away', 'AbortError');
+    const { client, requests } = scripted([503, 200]);
+    const call = withRetry(client, {
+      maxAttempts: 3,
+      baseDelayMs: 100,
+      maxDelayMs: 100,
+      sleep: () => {
+        controller.abort(aborted); // the caller gives up while we wait
+        return Promise.resolve();
+      },
+    })({ ...get, signal: controller.signal });
+    await expect(call).rejects.toBe(aborted);
+    expect(requests).toHaveLength(1);
   });
 });
 

@@ -8,7 +8,8 @@
 // - Keys spread evenly across partitions (a simplification), and partitions are shared out as evenly
 //   as possible, so each active consumer holds ⌊p/a⌋ or ⌈p/a⌉ of them.
 // - Lag changes each second by what was produced minus what was consumed, and never goes below 0.
-// - Wait at the peak is lag ÷ consumption rate: Little's law (L = λW) rearranged, an estimate.
+// - Wait at the peak is lag ÷ consumption rate: drain arithmetic for a message arriving then,
+//   exact while the rate holds. Not Little's law, which uses the arrival rate, on average.
 
 export interface Burst {
   fromSec: number;

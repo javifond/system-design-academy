@@ -38,7 +38,7 @@ export default {
     modelAnswer: `**What is going on.**
 
 1. **Stickiness pins existing users to the old servers.** Every shopper who arrived before the scale-out carries a cookie for one of the original six, so only new shoppers reach the eight new servers. Amazon’s documentation warns of exactly this uneven load after a large scale-up.
-2. **The autoscaler sees an average, not the hot servers.** Fourteen servers averaging around 50% look fine, so it adds nothing more, while six of them are saturated.
+2. **The autoscaler sees an average, not the hot servers.** Before the removals, six servers at 95% and eight at 15% averaged about 50%; now the twelve left (four at 95%, eight at 15%) average about 42%. Either way the average sits under the 60% target, so it adds nothing more while the original servers are saturated.
 3. **The health check makes it worse.** On a saturated server the database query in the health check misses its 2-second timeout, so the balancer removes the server. Its users lose their sessions, return as newcomers, and the load concentrates on fewer old servers: the next ones to fail the check.
 
 **What to do first.**

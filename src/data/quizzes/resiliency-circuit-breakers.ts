@@ -37,21 +37,21 @@ export default {
       'A notification service calls an email provider through a circuit breaker configured with the library’s defaults: failure threshold 50%, count-based window of 100 calls, minimum 100 calls, 60 s open, 10 trial calls. It sends about 30 emails a minute. Yesterday the provider was down for 20 minutes: the breaker never opened, every request thread was stuck waiting on the provider, and the service’s other endpoints (text messages and push notifications) also failed. What happened, and what do you change?',
     modelAnswer: `**What happened.**
 
-1. **The breaker could not open in time.** With a minimum of 100 calls and about 30 calls a minute, it needs over three minutes of failures before it computes a rate at all. And if the calls hang rather than fail, they are not recorded until they finish, so the breaker learns even more slowly.
-2. **No timeout** (or a very long one) meant each email call held a thread for as long as the provider kept the connection open.
+1. **The calls hung, so the breaker never counted them.** With no timeout (or a very long one), calls to the dead provider waited instead of failing, and a breaker records a call only when it finishes, so the failures were never recorded and it never opened. The minimum of 100 calls was not the cause: it only delays the first judgement, after start-up and after each close. With a full window and calls that fail promptly, the defaults open after 50 failures among the last 100 calls, about 100 seconds into the outage at 30 calls a minute. Slow, but not never.
+2. **The same missing timeout held the threads:** each email call held a thread for as long as the provider kept the connection open.
 3. **No bulkhead.** Email, text messages and push shared one thread pool, so stuck email calls used every thread and the healthy channels failed too.
 
 **What to change.**
 
 1. **Set a timeout** on provider calls from its latency percentiles (for example around its p99.9), so hung calls become failures quickly.
-2. **Size the breaker for the traffic:** a smaller window and minimum (for example 10 and 5), or a time-based window, so it can open within a minute at 30 calls a minute; count slow calls too.
+2. **Make the breaker react sooner:** a smaller count-based window, for example 10 calls with a minimum of 5, opens after 5 failures, about 10 seconds at 30 calls a minute, instead of 50 failures and about 100 seconds. Count slow calls too, so a provider that answers slowly but inside the timeout also trips it. If you choose a time-based window, keep its minimum below the calls that arrive within it, or it never opens.
 3. **Bulkhead per provider:** a separate, bounded pool or concurrency limit for email, text messages and push.
 4. **Queue emails instead of sending inline,** with retries using backoff and jitter, so an outage delays emails instead of failing requests.`,
     rubric: [
       {
         id: 'minimum',
         criterion:
-          'Explains that a minimum of 100 calls at 30 calls a minute delays any decision by minutes',
+          'Explains that hung calls are never recorded, and that the minimum of 100 calls only delays the first judgement: with a full window the defaults open after 50 failures, about 100 seconds in at 30 calls a minute',
         points: 1,
       },
       {
@@ -69,7 +69,7 @@ export default {
       {
         id: 'tuning',
         criterion:
-          'Tunes the breaker to the traffic (smaller window or time-based, slow calls counted) and moves sending off the request path',
+          'Tunes the breaker (a smaller count-based window to react sooner, slow calls counted, no time-based minimum above the traffic) and moves sending off the request path',
         points: 1,
       },
     ],
@@ -83,7 +83,7 @@ export default {
 
 **Breaker.** A circuit breaker on core banking calls in the accounts service, sized for its traffic, counting timeouts and slow calls as failures, so a 30-second stall opens it within seconds and calls fail fast instead of piling up. Half-open probes with a few calls; the open wait roughly matches the typical failover time.
 
-**Bulkheads.** Separate concurrency limits for balance reads and transfers, so a flood of reads cannot starve transfers, and the limits together stay under 2,000 requests a second. Shed excess reads early with a clear error.
+**Bulkheads.** Separate concurrency limits for balance reads and transfers, so a flood of reads cannot starve transfers. A concurrency limit caps calls in flight, not calls a second, so size it from rate × latency (Little’s law): if core banking normally answers in about 50 ms, 2,000 a second is about 100 calls in flight, so the two limits together stay near 100 (say 80 for reads, 20 for transfers), split across the accounts service’s instances. Latency moves, so the same slots carry more calls a second when core banking is fast; add a rate limiter at 2,000 a second to hold the contract. Shed excess reads early with a clear error.
 
 **What users see.** Balances: the last known balance with its timestamp, labelled as possibly out of date, served from a short-lived cache (a degraded answer that does less work). Transfers: an honest “we couldn’t complete this, nothing was taken” or “pending” with the transfer stored and processed when core banking returns, never a silent retry.
 
@@ -103,7 +103,7 @@ export default {
       {
         id: 'breaker-bulkhead',
         criterion:
-          'Places a breaker on core banking calls and separate bulkheads for reads and transfers within the 2,000 a second limit',
+          'Places a breaker on core banking calls and separate bulkheads for reads and transfers, sized from rate × latency and backed by a rate limiter to stay within 2,000 a second',
         points: 1,
       },
       {

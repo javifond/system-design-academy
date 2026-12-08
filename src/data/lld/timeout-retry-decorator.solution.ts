@@ -68,7 +68,8 @@ const IDEMPOTENT_METHODS: ReadonlySet<HttpRequest['method']> = new Set([
   'PUT',
   'DELETE',
 ]);
-const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
+// 408 and 429 are the client errors worth retrying (Lesson 6); 502, 503 and 504 are transient.
+const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
 
 function isRepeatable(request: HttpRequest): boolean {
   const hasKey = Object.keys(request.headers ?? {}).some(
@@ -77,18 +78,27 @@ function isRepeatable(request: HttpRequest): boolean {
   return IDEMPOTENT_METHODS.has(request.method) || hasKey;
 }
 
-const wait = (ms: number): Promise<void> =>
+/** Waits `ms`, or less: it wakes as soon as the caller aborts, so the retry loop can stop at once. */
+const wait = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
-    setTimeout(resolve, ms);
+    const done = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
   });
 
-/** Retries thrown errors and 429/502/503/504 with capped exponential backoff and full jitter. */
+/** Retries thrown errors and 408/429/502/503/504 with capped exponential backoff and full jitter. */
 export function withRetry(client: HttpClient, options: RetryOptions): HttpClient {
-  const sleep = options.sleep ?? wait;
   const random = options.random ?? Math.random;
   return async (request) => {
+    const sleep = options.sleep ?? ((ms: number) => wait(ms, request.signal));
     const repeatable = isRepeatable(request);
     for (let attempt = 1; ; attempt += 1) {
+      // The caller may have given up during the last wait: reject with its reason, call nothing.
+      request.signal?.throwIfAborted();
       const last = !repeatable || attempt >= options.maxAttempts;
       try {
         const response = await client(request);
