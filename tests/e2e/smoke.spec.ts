@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
 import { WRITTEN_SLUGS } from './written';
+import { MOCKS } from '../../src/data/mocks';
 
 const L1 = '/lessons/client-server-request-lifecycle';
 const ROUTES = ['/', L1, '/glossary', '/cheatsheet', '/flashcards', '/plan', '/mock', '/nope'];
@@ -74,7 +75,8 @@ test('the cheatsheet collects each written lesson', async ({ page }) => {
 
 test('the mock interview page lists a system design and a code design prompt', async ({ page }) => {
   await page.goto('/mock');
-  await expect(page.locator('[data-mock]')).toHaveCount(2);
+  // Derived from the data, so each week's new mocks need no edit here.
+  await expect(page.locator('[data-mock]')).toHaveCount(MOCKS.length);
   await expect(page.locator('main')).toContainText('System design interview');
   await expect(page.locator('main')).toContainText('Code design interview');
 });

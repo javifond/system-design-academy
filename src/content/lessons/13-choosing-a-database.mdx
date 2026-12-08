@@ -1,0 +1,315 @@
+---
+summary: How B-tree and LSM-tree engines write and read, what amplification, compaction and durability cost, and a checklist for choosing a data store.
+milestone: 'Choose a data store for a new feature and defend it: access patterns, consistency needs, scale, the engine’s write and read costs, and what your team can run.'
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'B-tree engines update pages in place: reads visit a few pages, random writes cost whole-page writes and splits. LSM-tree engines log the write, buffer it in memory, flush sorted files and merge them later: cheap writes, reads may check several files.'
+    - 'Write amplification is bytes written to storage per byte written to the database; read amplification, disk reads per query; space amplification, disk size per data size. Compaction strategy trades the three against each other.'
+    - 'Durability comes from the log: the write-ahead log is forced to disk before commit returns. InnoDB protects against half-written pages with a doublewrite buffer, PostgreSQL with full page images in the log.'
+    - 'Choose from access patterns, consistency needs and scale, then weigh what your team can operate. Each extra data store brings its own backups, monitoring, upgrades and failure modes.'
+  sayAloud: 'I start from the access patterns and the guarantees the business needs, then the numbers. If one relational database can do the job, I keep it; I add a store only for a workload it clearly can’t serve, like a very high write rate, and I count the cost of running one more system.'
+numbers:
+  - label: InnoDB default page size
+    value: '16 KB'
+    illustrative: false
+    sourceId: mysql-physical
+  - label: PostgreSQL B-tree default fillfactor
+    value: '90 (any value from 10 to 100)'
+    illustrative: false
+    sourceId: pg-create-index
+  - label: RocksDB Bloom filter, default 10 bits per key
+    value: 'About 1% false positives'
+    illustrative: false
+    sourceId: rocksdb-tuning
+  - label: Cassandra tombstone grace period, default
+    value: '864,000 s (ten days)'
+    illustrative: false
+    sourceId: cassandra-compaction
+  - label: PostgreSQL must vacuum every table at least once every
+    value: 'Two billion transactions'
+    illustrative: false
+    sourceId: pg-vacuum
+  - label: MyRocks vs compressed InnoDB on Facebook’s user database
+    value: '50 percent less storage'
+    illustrative: false
+    sourceId: myrocks-2016
+sources:
+  - id: lsm-1996
+    title: 'The Log-Structured Merge-Tree (O’Neil, Cheng, Gawlick and O’Neil, 1996), authors’ copy'
+    url: https://www.cs.umb.edu/~poneil/lsmtree.pdf
+    publisher: Acta Informatica 33
+    kind: paper
+  - id: rocksdb-overview
+    title: 'RocksDB Overview'
+    url: https://github.com/facebook/rocksdb/wiki/RocksDB-Overview
+    publisher: RocksDB project wiki (Meta)
+    kind: official-docs
+  - id: rocksdb-tuning
+    title: 'RocksDB Tuning Guide'
+    url: https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide
+    publisher: RocksDB project wiki (Meta)
+    kind: official-docs
+  - id: pg-wal-intro
+    title: 'PostgreSQL 19 documentation, 28.3 Write-Ahead Logging'
+    url: https://www.postgresql.org/docs/current/wal-intro.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-reliability
+    title: 'PostgreSQL 19 documentation, 28.1 Reliability'
+    url: https://www.postgresql.org/docs/current/wal-reliability.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-btree
+    title: 'PostgreSQL 19 documentation, B-Tree Indexes'
+    url: https://www.postgresql.org/docs/current/btree.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-create-index
+    title: 'PostgreSQL 19 documentation, CREATE INDEX: fillfactor'
+    url: https://www.postgresql.org/docs/current/sql-createindex.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-vacuum
+    title: 'PostgreSQL 19 documentation, Routine Vacuuming: preventing transaction ID wraparound failures'
+    url: https://www.postgresql.org/docs/current/routine-vacuuming.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-partitioning
+    title: 'PostgreSQL 19 documentation, Table Partitioning'
+    url: https://www.postgresql.org/docs/current/ddl-partitioning.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mysql-physical
+    title: 'MySQL 8.4 Reference Manual, 17.6.2.2 The Physical Structure of an InnoDB Index'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-physical-structure.html
+    publisher: Oracle
+    kind: official-docs
+  - id: mysql-doublewrite
+    title: 'MySQL 8.4 Reference Manual, 17.6.4 Doublewrite Buffer'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-doublewrite-buffer.html
+    publisher: Oracle
+    kind: official-docs
+  - id: cassandra-storage
+    title: 'Apache Cassandra 5.0 documentation: Storage engine'
+    url: https://cassandra.apache.org/doc/latest/cassandra/architecture/storage-engine.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: cassandra-compaction
+    title: 'Apache Cassandra 5.0 documentation: Compaction overview and tombstones'
+    url: https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/overview.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: myrocks-2016
+    title: 'MyRocks: A space- and write-optimized MySQL database (August 2016)'
+    url: https://engineering.fb.com/2016/08/31/core-data/myrocks-a-space-and-write-optimized-mysql-database/
+    publisher: Engineering at Meta
+    kind: eng-blog
+  - id: discord-2023
+    title: 'How Discord Stores Trillions of Messages (March 2023)'
+    url: https://discord.com/blog/how-discord-stores-trillions-of-messages
+    publisher: Discord
+    kind: eng-blog
+  - id: uber-2016
+    title: 'Why Uber Engineering Switched from Postgres to MySQL (July 2016)'
+    url: https://www.uber.com/blog/postgres-to-mysql-migration/
+    publisher: Uber Engineering
+    kind: eng-blog
+  - id: figma-2024
+    title: 'How Figma’s Databases Team Lived to Tell the Scale (March 2024)'
+    url: https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/
+    publisher: Figma
+    kind: eng-blog
+  - id: mandrill-2019
+    title: 'What We Learned from the Recent Mandrill Outage (March 2019)'
+    url: https://mailchimp.com/what-we-learned-from-the-recent-mandrill-outage/
+    publisher: Mailchimp
+    kind: eng-blog
+related:
+  - relational-model-indexes
+  - acid-isolation-levels
+  - document-wide-column-key-value
+  - replication-sync-async
+---
+
+## Real-life simile
+
+Think of two offices that file paperwork in different ways.
+
+| In the office                                                                                 | In the storage engine                         | What it teaches you                                                               |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| Office A keeps one cabinet with every page in its place; each new page is filed at once       | B-tree, updating pages in place               | Finding a page is quick; every new page means a walk to the right drawer          |
+| A drawer gets too full and has to be split into two                                          | A page split                                  | Inserts in random places make splits, half-empty drawers and wasted space         |
+| Office B drops new pages in an in-tray and notes each one in a daybook                        | LSM-tree: memtable and log                    | Taking in work is fast and sequential                                             |
+| When the tray is full, its pages are sorted into a sealed, labelled box                       | Flushing to an immutable sorted file          | Boxes are written once and never edited                                           |
+| Finding a page: check the tray, then the newest box, then older ones                          | The LSM read path                             | A lookup may open several boxes                                                   |
+| A card on each box that says “definitely not in here”                                         | Bloom filter                                  | Most boxes can be skipped without opening them                                    |
+| Now and then, merge several boxes into one, dropping replaced pages                           | Compaction                                    | Keeps lookups fast, but every page gets rewritten more than once                  |
+| You cannot pull a page out of a sealed box, so you add a slip saying “page 42 is void”        | Tombstone                                     | A delete is a new write, and the space comes back only at the next merge          |
+| Writing each change in the daybook, in ink, before saying “done”                              | Write-ahead log and `fsync`                   | A crash loses nothing you confirmed                                               |
+
+Neither office is better. Office A answers questions faster; office B takes in paperwork faster. Pick the office for the work, and remember that someone has to run it.
+
+## Deep dive
+
+### Two engine families
+
+**B-tree engines** (PostgreSQL, InnoDB) keep data in pages that are updated in place. PostgreSQL’s B-tree indexes “are multi-level tree structures, where each level of the tree can be used as a doubly-linked list of pages” <Cite id="pg-btree" />; InnoDB’s indexes, “with the exception of spatial indexes”, are “B-tree data structures”, with 16 KB pages by default <Cite id="mysql-physical" />.
+
+- **Write path.** First the change goes to the write-ahead log (<Term id="wal">WAL</Term>): “changes to data files (where tables and indexes reside) must be written only after those changes have been logged”. The data pages are written later, because “in the event of a crash we will be able to recover the database using the log” <Cite id="pg-wal-intro" />. When an insert lands on a full page, “a page split operation makes room … by moving a portion of the items to a new page” <Cite id="pg-btree" />. PostgreSQL fills leaf pages to 90% “during initial index builds, and also when extending the index at the right” (“B-trees use a default fillfactor of 90”); pages that later become completely full are split, “leading to fragmentation of the on-disk index structure” <Cite id="pg-create-index" />.
+- **Read path.** Walk from the root to a leaf, a few pages, then follow the leaves for a range.
+
+**LSM-tree engines** (RocksDB, Cassandra, ScyllaDB) never update data files in place. The 1996 paper that introduced the <Term id="lsm">LSM</Term>-tree was motivated by write cost: a B-tree “will effectively double the I/O cost of the transaction to maintain an index such as this in real time”. Its answer is “a disk-based data structure designed to provide low-cost indexing for a file experiencing a high rate of record inserts (and deletes) over an extended period”, which “defers and batches index changes” <Cite id="lsm-1996" />.
+
+- **Write path.** In RocksDB, “new writes are inserted into the memtable and are optionally written to the logfile”, a “sequentially-written file on storage”. “When the memtable fills up, it is flushed to a sstfile on storage”, and “the data in an sstfile is sorted to facilitate easy lookup of keys” <Cite id="rocksdb-overview" />. Cassandra is the same shape: a commit log, a memtable that “stores writes in sorted order until reaching a configurable limit”, and SSTables that “are immutable, and never written to again after the memtable is flushed” <Cite id="cassandra-storage" />.
+- **Read path.** Check the memtable, then the sorted files, newest first. Bloom filters skip most files: they “will filter out reads for most files that do not contain the key”, and the “default bits_per_key is 10, which yields ~1% false positive rate” <Cite id="rocksdb-tuning" />. They do not help range scans, which must look in every file that might hold part of the range <Cite id="rocksdb-tuning" />.
+- **Background work.** “Compaction removes key-value bindings that have been deleted or overwritten, and re-organizes data for query efficiency” <Cite id="rocksdb-overview" />.
+
+<Compare title="B-tree vs LSM-tree engines">
+
+|                           | B-tree (PostgreSQL, InnoDB)                                       | LSM-tree (RocksDB, Cassandra, ScyllaDB)                                        |
+| ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| A write                   | Log it, then change the page in place later                       | Log it, add it to the memtable; files are written whole, later                 |
+| Disk pattern for writes   | Random page writes, page splits                                   | Sequential: log appends, file flushes, compaction                              |
+| A point read              | Root to leaf: a few pages                                         | Memtable, then files newest first; Bloom filters skip most                     |
+| A range read              | Walk the leaves in order                                          | Merge the range from several files                                             |
+| Update or delete          | Change the row where it is                                        | Write a new version or a tombstone; space returns at compaction                |
+| Background work           | Vacuum (PostgreSQL), page cleanup                                 | Compaction, which competes with foreground work for disk                       |
+| Space on disk             | Free space inside pages; fragmentation                            | Old versions until compaction; compresses well                                 |
+| Strong for                | Read-heavy work, ranges, transactions with many indexes           | High write rates, append-mostly data, time series                              |
+
+</Compare>
+
+### Amplification: the three costs
+
+RocksDB’s tuning guide defines the three numbers every storage engine trades <Cite id="rocksdb-tuning" />:
+
+- “**Write amplification** is the ratio of bytes written to storage versus bytes written to the database.”
+- “**Read amplification** is the number of disk reads per query.”
+- “**Space amplification** is the ratio of the size of database files on disk to data size.”
+
+<Illustrative block>
+
+Illustrative: change one 100-byte row in a B-tree engine and, eventually, a whole 16 KB page is written back to disk, plus the log record. That is over 100 times more bytes than the change, before any index pages. In an LSM engine the same 100 bytes are written to the log, then into a file at flush, then again each time compaction merges that file into a larger one.
+
+</Illustrative>
+
+Facebook’s MyRocks team gives a real example. On its user database tier, InnoDB had “inefficiencies on space and write amplification when used with flash storage”. RocksDB “compresses better than InnoDB” in part because “it does not use fixed page sizes”, and after deploying MyRocks in one region, Facebook “were able to use 50 percent less storage for the same amount of data compared with compressed InnoDB”. In a benchmark, MyRocks was “two times smaller than InnoDB compressed” and “wrote orders of magnitude less” <Cite id="myrocks-2016" />. Those are Facebook’s numbers for Facebook’s workload; measure yours.
+
+**Compaction strategy chooses the trade.** In RocksDB, “write amplification of a level style compaction may be high in some cases”; universal compaction lowers it, but “may increase read amplification and always increases space amplification” <Cite id="rocksdb-tuning" />. Cassandra 5.0’s documentation describes its options in the same terms <Cite id="cassandra-compaction" />:
+
+- **Size-tiered** is the default, “because it is useful as a fallback when other strategies don’t fit the workload”.
+- **Leveled** “is optimized for read heavy workloads, or workloads with lots of updates and deletes”.
+- **Time-window** “is designed for TTL’ed, mostly immutable time-series data”: whole files expire together and are dropped.
+- **Unified** “is a good choice for most workloads and is recommended for new workloads”.
+
+### Deletes are writes: tombstones
+
+An LSM engine cannot remove a row from an immutable file, so “Cassandra treats a deletion as an insertion, and inserts a time-stamped deletion marker called a tombstone”. Tombstones are kept for a grace period, `gc_grace_seconds`, whose “default value is 864000 seconds (ten days)”, so that replicas which missed the delete still learn about it; and “tombstones will not be removed until a compaction event even if gc_grace_seconds has elapsed” <Cite id="cassandra-compaction" />.
+
+Until then, reads must step over them. That is the Discord channel in Lesson 12 with one visible message and millions of tombstones; in 2023, Discord’s migration tool still hit “gigantic ranges of tombstones that were never compacted away in Cassandra” <Cite id="discord-2023" />. Delete-heavy data, such as queues or sessions, is a poor fit for an LSM store unless whole files expire together.
+
+### Durability: the log, `fsync` and torn pages
+
+The log is what makes a commit durable in both families. “The WAL file is written sequentially, and so the cost of syncing the WAL is much less than the cost of flushing the data pages” <Cite id="pg-wal-intro" />. RocksDB’s logfile and Cassandra’s commit log play the same role: on restart the engine replays them <Cite id="rocksdb-overview" /> <Cite id="cassandra-storage" />.
+
+**“Written” is not “on disk”.** Between the database and the platter sit the operating system’s buffer cache and possibly a cache in the disk controller. “All operating systems give applications a way to force writes from the buffer cache to disk, and PostgreSQL uses those features” <Cite id="pg-reliability" />: that is `fsync` and its relatives. A commit is durable only once its log record has been forced to disk. The controller is the second trap: PostgreSQL’s advice is to “avoid disk controllers that have non-battery-backed write caches” <Cite id="pg-reliability" />. Redis’s `appendfsync` setting from Lesson 12 is the same choice made visible.
+
+**Torn pages.** A power cut can leave a page half written. The two B-tree engines solve this differently:
+
+- PostgreSQL “periodically writes full page images to permanent WAL storage before modifying the actual page on disk”, so crash recovery can restore a half-written page from the log <Cite id="pg-reliability" />.
+- InnoDB uses a **doublewrite buffer**: “a storage area where InnoDB writes pages flushed from the buffer pool before writing the pages to their proper positions in the InnoDB data files”, so that after a crash mid-write it “can find a good copy of the page from the doublewrite buffer during crash recovery” <Cite id="mysql-doublewrite" />.
+
+Both cost extra writes, part of the B-tree side’s write amplification, and both exist because a page is the unit of update.
+
+### Housekeeping you cannot skip
+
+Every engine has background work that must keep up with the foreground. LSM engines compact. PostgreSQL vacuums: its <Term id="mvcc">MVCC</Term> leaves old row versions behind, and transaction ids are 32-bit counters that wrap around. The docs are blunt: without vacuuming, old transactions “appear to be in the future”, which means “catastrophic data loss”, so “it is necessary to vacuum every table in every database at least once every two billion transactions”. Ignore the warnings, and the system “will refuse to assign new” transaction ids “once there are fewer than three million transactions left until wraparound” <Cite id="pg-vacuum" />: a database that stops accepting writes. The production scenario shows one.
+
+Choose designs that give the housekeeping less to do. PostgreSQL’s partitioning docs note that dropping a whole partition “is far faster than a bulk operation” and avoids “the `VACUUM` overhead caused by a bulk `DELETE`” <Cite id="pg-partitioning" />, the same idea as time-window compaction.
+
+### A checklist for choosing
+
+1. **Access patterns** (Lessons 10 and 12). By key? By range within a key? Ad hoc questions and joins? Full-text search or analytics, which usually belong in a separate system?
+2. **Consistency and transactions** (Lesson 11). Which invariants span rows? Is money or stock involved? Where must the answer be current, and where can it be seconds old?
+3. **Numbers.** Data size and growth, reads and writes per second at peak, item sizes, retention. Can one machine with replicas carry it for the next few years?
+4. **Engine fit.** Write-heavy and append-mostly favours an LSM engine; read-heavy with many secondary indexes and transactions favours a B-tree engine.
+5. **Availability and geography.** One region or several? What happens during a failover? Week 4 covers replication and partitions.
+6. **What your team can run.** Figma kept scaling PostgreSQL rather than move to a distributed database partly because “we’ve developed a lot of expertise on how to reliably and performantly run” it, and because the alternatives “would have required a complex data migration”; it “favored known low-risk solutions over potentially easier options with much higher uncertainty” <Cite id="figma-2024" />.
+7. **The cost of one more store.** Each new database brings its own backups, monitoring, upgrades, security patches, failure modes and on-call knowledge, and every piece of data held in two stores can drift between them. <Verify note="No neutral first-party measurement of this cost was found; the strongest public statement is vendor advocacy.">The burden grows faster than the number of stores</Verify>; budget for it before you add one.
+8. **The way out.** Migrations take months to years. Prefer choices that keep an exit open: standard interfaces, data you can export, an access layer in front of the store.
+
+<Compare title="Which store for which job">
+
+| Workload                                                         | Start with                                                | Why                                                                 | Watch out for                                                       |
+| ---------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Core business data with invariants: orders, payments, accounts   | A relational database (PostgreSQL, MySQL)                 | Transactions, constraints, any question you think of later          | One machine’s write ceiling; vacuum or purge keeping up             |
+| Very high write rates, time-ordered per key: events, messages    | An LSM wide-column store (Cassandra, ScyllaDB)            | Cheap sequential writes, partitions spread across nodes             | Tombstones, compaction backlog, questions the keys can’t answer      |
+| Lookups by key at large scale: carts, sessions, profiles         | A key-value or document service (DynamoDB)                | Predictable latency per key, little to operate                      | Hot keys, item size limits, index lag                                |
+| Records read whole, shape varies: content, catalogues            | A document store (MongoDB)                                | One read per record, flexible schema                                | Unbounded documents, multi-document transactions                     |
+| Caches, counters, rate limits, leaderboards                      | Redis                                                     | In-memory data structures, very fast                                | What `appendfsync` lets you lose                                     |
+| Write-heavy relational data on flash, where space is the cost    | An LSM engine under a relational front end (MyRocks)      | Less storage and far fewer bytes written                            | A less common engine to operate                                     |
+
+</Compare>
+
+### Migrations: why teams change engines
+
+- **Discord, Cassandra to ScyllaDB (2023).** Same data model, different engine, because of garbage-collection pauses, compaction backlogs and hot partitions. Historical message reads went from a p99 “between 40-125ms on Cassandra” to “15ms p99” on ScyllaDB; the team still adds that “ScyllaDB is most definitely not void of issues” and that “hot partitions can still be a thing” <Cite id="discord-2023" />.
+- **Uber, PostgreSQL to MySQL (2016).** Uber cited PostgreSQL’s write amplification: its indexes point at the row’s physical location, so “when a tuple location changes, all indexes must be updated”, along with replication and upgrade issues. The post also says “Postgres served us well in the early days of Uber”, and that its analysis is “primarily based on our experience with the somewhat old Postgres 9.2 release series” <Cite id="uber-2016" />. Read it with the pushback: Markus Winand’s [On Uber’s Choice of Databases](https://use-the-index-luke.com/blog/2016-07-29/on-ubers-choice-of-databases) (a third-party response, further reading) argues the comparison mainly concerns update-heavy workloads and leaves out PostgreSQL features such as heap-only tuple updates (Lesson 10).
+
+The lesson from both: an engine choice is about a workload at a point in time. Workloads change; leave yourself a way out.
+
+### Failure modes
+
+- **Compaction falling behind,** so reads slow and disk fills, until the cluster is “prone to falling behind on compactions” for good <Cite id="discord-2023" />.
+- **Tombstone build-up** from delete-heavy data, slowing reads until compaction runs <Cite id="cassandra-compaction" />.
+- **Random keys in a B-tree,** causing page splits and fragmentation (Lesson 10) <Cite id="pg-create-index" />.
+- **Durability switched off for speed:** `fsync` disabled, or a disk write cache without a battery, losing commits in a power cut <Cite id="pg-reliability" />.
+- **Vacuum falling behind** until PostgreSQL stops accepting writes to protect itself <Cite id="pg-vacuum" />. See the production scenario.
+- **A distributed store for scale you don’t have,** and a team learning to operate it during an outage <Cite id="figma-2024" />.
+
+### When not to use it
+
+- **Don’t pick an LSM store for read-heavy, range-heavy work with few writes.** Its advantage is cheap writes; you would pay read amplification for nothing.
+- **Don’t pick a B-tree engine for a firehose of append-only events** that you mostly expire by age; every insert pays page writes and index maintenance.
+- **Don’t switch engines on someone else’s benchmark.** MyRocks’ and Discord’s gains were measured on their own workloads.
+- **Don’t add a data store to avoid adding an index,** or to avoid learning the one you have.
+- **Don’t turn off `fsync` in production** to make a benchmark look better.
+
+## Production scenario
+
+<Hypothetical />
+
+A retailer wants to record product-analytics events: page views, searches and clicks from web and mobile. Support staff need one customer’s recent timeline; product managers need daily counts per feature. Events are kept for 90 days. The team runs one PostgreSQL cluster for orders and has never operated anything else.
+
+<Illustrative block>
+
+Illustrative sizing: 5,000 events a second on average, 20,000 at peak, 500 bytes each. That is about 2.5 MB a second, 216 GB a day and about 19 TB for 90 days before replication and compression. Writes outnumber reads by thousands to one, and nothing is ever updated.
+
+</Illustrative>
+
+**Walk the checklist.** Access patterns: by customer and time, and aggregates by feature and day. Consistency: none across events; losing a handful in a crash is acceptable, but not a day’s worth. Numbers: write-heavy, append-only, expired by age. Engine fit: points to an LSM store. Team: knows PostgreSQL only.
+
+**Not in the orders database.** Twenty thousand inserts a second of low-value data would compete with orders for disk, log volume and vacuum, and a bad day for analytics would become a bad day for checkout.
+
+**Two defensible answers.**
+
+1. **A second PostgreSQL cluster, partitioned by day.** The team already knows how to run it. Expiring data is a `DROP TABLE` on the oldest partition, which avoids the vacuum overhead of a bulk `DELETE` <Cite id="pg-partitioning" />. Keep indexes minimal: one on customer and time. Daily counts are computed incrementally into a small summary table rather than scanned from raw events. Revisit if writes outgrow one machine.
+2. **An LSM wide-column store,** with partition key customer plus day and time-window compaction, so a day’s files expire together <Cite id="cassandra-compaction" />. Cheaper writes and room to grow, but a new system to learn, back up and be on call for. Choose it if the growth plan says the first option will not last a year, and prefer a managed service if the team has no experience running one.
+
+Either way, the events never share a database with the orders, and the decision is written down with the numbers that would make you revisit it.
+
+### A real case: Mandrill, February 2019
+
+<Simplified from="Mailchimp’s postmortem of the Mandrill outage" />
+
+Mandrill, Mailchimp’s transactional email service, stored data in several PostgreSQL databases sharded by key. The hashing “favored shard4, causing it to be hotter than the others”. In November 2018 the team saw transaction ids “climbing to approximately half their total limit during peak load” and “added a ticket to the backlog to set up additional monitoring”. The autovacuum process on the hot shard “likely fell behind due to the higher load, though it may have failed outright”, and on 4 February 2019 the shard hit the limit “and the database went into safety shutdown mode” <Cite id="mandrill-2019" />.
+
+The fix took most of two days. A full vacuum was estimated at up to 40 days, “far too long for our customers to have reduced ability to send emails”. The team found that the service could run without two of its tables, truncated them, and the vacuum then finished in about an hour; queues were back to normal early on 6 February, with new alerting for wraparound in place <Cite id="mandrill-2019" />.
+
+What to take from it:
+
+1. **Housekeeping is part of the design.** PostgreSQL documents exactly this limit and the shutdown that protects against it <Cite id="pg-vacuum" />.
+2. **A hot shard breaks first,** in housekeeping as well as in latency (Lesson 12’s hot partitions).
+3. **Monitor the slow-moving limits:** transaction-id age, disk growth, compaction backlog. A ticket in the backlog is not an alert.
+4. **Know which data you can drop in an emergency;** it shortened this outage from weeks to hours.

@@ -1,0 +1,296 @@
+---
+summary: What each ACID letter promises, the five classic anomalies, what isolation levels really do in PostgreSQL, MySQL and Oracle, and how to stop lost updates.
+milestone: 'Name the anomaly a race can cause, choose the isolation level, lock or conditional write that prevents it, and say what the application does when the database refuses.'
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Atomicity is about failure: all of a transaction or none of it. Isolation is about concurrency: what transactions running at once see of each other. Most race bugs live in code that is perfectly atomic.'
+    - 'Five anomalies: dirty read, non-repeatable read, phantom, lost update, write skew. A level’s name says which must not happen; engines may prevent more, and each does it its own way.'
+    - 'PostgreSQL defaults to read committed; its repeatable read is snapshot isolation; its serializable adds conflict checks and rolls one transaction back. InnoDB defaults to repeatable read. Oracle defaults to read committed.'
+    - 'Fix a lost update with an atomic `UPDATE … SET n = n + 1`, a lock (`SELECT … FOR UPDATE`) or a version check. At repeatable read or serializable, retry the whole transaction on `40001`, and make the retry safe.'
+  sayAloud: 'Before I choose a level I name the race: what is read, what is written, and which rule spans them. One row: an atomic or conditional update. A rule across rows: serializable with retries, or explicit locks. Either way the client must be able to retry safely.'
+numbers:
+  - label: PostgreSQL default isolation level
+    value: 'Read committed'
+    illustrative: false
+    sourceId: pg-isolation
+  - label: InnoDB default isolation level
+    value: 'Repeatable read'
+    illustrative: false
+    sourceId: mysql-isolation
+  - label: Oracle Database default isolation level
+    value: 'Read committed'
+    illustrative: false
+    sourceId: oracle-concurrency
+  - label: Distinct isolation levels PostgreSQL implements
+    value: '3 of the standard 4 (read uncommitted behaves as read committed)'
+    illustrative: false
+    sourceId: pg-isolation
+  - label: PostgreSQL error code for every serialization failure
+    value: '40001'
+    illustrative: false
+    sourceId: pg-isolation
+sources:
+  - id: haerder-reuter-1983
+    title: 'Principles of Transaction-Oriented Database Recovery (Theo Härder and Andreas Reuter, 1983)'
+    url: https://doi.org/10.1145/289.291
+    publisher: Computing Surveys 15(4), Association for Computing Machinery
+    kind: paper
+  - id: berenson-1995
+    title: 'A Critique of ANSI SQL Isolation Levels (Berenson, Bernstein, Gray, Melton, O’Neil and O’Neil, 1995)'
+    url: https://arxiv.org/abs/cs/0701157
+    publisher: Association for Computing Machinery conference proceedings, 1995 (also Microsoft Research report 95-51)
+    kind: paper
+  - id: pg-isolation
+    title: 'PostgreSQL 19 documentation, 13.2 Transaction Isolation'
+    url: https://www.postgresql.org/docs/current/transaction-iso.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-applevel
+    title: 'PostgreSQL 19 documentation, 13.4 Data Consistency Checks at the Application Level'
+    url: https://www.postgresql.org/docs/current/applevel-consistency.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-locking
+    title: 'PostgreSQL 19 documentation, 13.3 Explicit Locking: Deadlocks'
+    url: https://www.postgresql.org/docs/current/explicit-locking.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-release-18-7
+    title: 'PostgreSQL 18.7 release notes (12 November 2026)'
+    url: https://www.postgresql.org/docs/release/18.7/
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: ports-grittner-2012
+    title: 'Serializable Snapshot Isolation in PostgreSQL (Dan Ports and Kevin Grittner, 2012)'
+    url: https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf
+    publisher: Proceedings of the Very Large Data Bases Endowment 5(12)
+    kind: paper
+  - id: mysql-isolation
+    title: 'MySQL 8.4 Reference Manual, 17.7.2.1 Transaction Isolation Levels'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html
+    publisher: Oracle
+    kind: official-docs
+  - id: mysql-consistent-read
+    title: 'MySQL 8.4 Reference Manual, 17.7.2.3 Consistent Nonlocking Reads'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html
+    publisher: Oracle
+    kind: official-docs
+  - id: mysql-locking-reads
+    title: 'MySQL 8.4 Reference Manual, 17.7.2.4 Locking Reads'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html
+    publisher: Oracle
+    kind: official-docs
+  - id: oracle-concurrency
+    title: 'Oracle AI Database 23 Concepts, Data Concurrency and Consistency'
+    url: https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/data-concurrency-and-consistency.html
+    publisher: Oracle
+    kind: official-docs
+  - id: dynamodb-optimistic
+    title: 'DynamoDB and optimistic locking with version number'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBMapper.OptimisticLocking.html
+    publisher: Amazon Web Services
+    kind: official-docs
+widgets:
+  - isolation-simulator
+related:
+  - relational-model-indexes
+  - client-server-request-lifecycle
+  - rest-design-status-codes
+  - cap-pacelc
+---
+
+import IsolationSimulator from '../../widgets/isolation-simulator/IsolationSimulator';
+
+## Real-life simile
+
+Picture a clinic’s front desk, where two receptionists share one paper diary of appointments and supplies.
+
+| At the front desk                                                                    | In the database                     | What it teaches you                                                                  |
+| ------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------ |
+| A booking is written in full or torn out; never half an entry                        | Atomicity                           | A failure halfway leaves nothing behind                                              |
+| House rules: no room booked twice, every booking names a doctor                      | Consistency                         | Each change must leave the diary within the rules                                    |
+| Each receptionist works from a photocopy of the diary made when she started          | Snapshot isolation                  | Neither waits for the other, but neither sees the other’s new pencil marks           |
+| Copying a pencilled booking the other is about to rub out                            | Dirty read                          | Acting on something that was never confirmed                                         |
+| Looking at the same page twice and finding it changed in between                     | Non-repeatable read                 | Two reads in one task disagree                                                       |
+| Counting free slots twice and finding a new one appeared                             | Phantom                             | The set of matching entries changed                                                  |
+| Both read “10 vaccines left”, both write “9” after using one each                    | Lost update                         | One change silently overwrites the other                                             |
+| Each checks that another doctor is on call, then signs herself off                   | Write skew                          | Two safe-looking changes break a rule together                                       |
+| Taking the diary and making the other wait until you are done                        | Locking                             | Safe, but people queue, and two people can each wait for the other                   |
+| A manager who compares both photocopies afterwards and says “one of you, do it again” | Serializable with retries           | Nobody waits, but someone may have to start over                                     |
+| A carbon copy filed offsite before a booking counts                                  | Durability                          | Once confirmed, a fire does not undo it                                              |
+
+The point to take away: “one task at a time” is easy to promise and expensive to deliver. Every isolation level is a choice of which of these surprises you accept, and who pays to avoid the rest: by waiting, or by starting over.
+
+## Deep dive
+
+### What each letter promises
+
+Theo Härder and Andreas Reuter named the four properties of a transaction, and the acronym <Term id="acid">ACID</Term>, in 1983 <Cite id="haerder-reuter-1983" />:
+
+- **Atomicity:** all of the transaction happens, or none of it, and you know which.
+- **Consistency:** a committed transaction leaves the data in a legal state, by the rules of the application and its constraints. This is not the “consistency” of CAP in Lesson 18, which is about replicas agreeing.
+- **Isolation:** transactions running at the same time do not see each other’s work in progress.
+- **Durability:** once committed, the result survives a crash. Databases usually get this from a write-ahead log, Lesson 13.
+
+**The common confusion is atomicity vs isolation.** Atomicity is about failure: if the server dies halfway through a transfer, neither account changes. Isolation is about concurrency: what happens when two transfers run at once. A transaction can be perfectly atomic and still lose an update, because nothing in atomicity stops two transactions from reading the same old value. That is the topic of the rest of this lesson.
+
+### Five anomalies
+
+PostgreSQL’s documentation defines the first three precisely <Cite id="pg-isolation" />:
+
+- **Dirty read:** “A transaction reads data written by a concurrent uncommitted transaction.”
+- **Non-repeatable read:** “A transaction re-reads data it has previously read and finds that data has been modified by another transaction (that committed since the initial read).”
+- **Phantom read:** “A transaction re-executes a query returning a set of rows that satisfy a search condition and finds that the set of rows satisfying the condition has changed due to another recently-committed transaction.”
+
+Two more matter at least as much in practice. Berenson and colleagues named them in 1995, in their critique of the standard’s definitions <Cite id="berenson-1995" />:
+
+- **Lost update:** two transactions read the same value, each writes a new value based on what it read, and the second write wipes out the first.
+- **Write skew:** two transactions read overlapping data, then write to different rows; each change is fine on its own, but together they break a rule that spans the rows.
+
+PostgreSQL groups everything beyond the first three under a **serialization anomaly**: “The result of successfully committing a group of transactions is inconsistent with all possible orderings of running those transactions one at a time” <Cite id="pg-isolation" />.
+
+### Standard names, different engines
+
+The <Term id="sql">SQL</Term> standard defines four levels, read uncommitted, read committed, repeatable read and serializable, by which anomalies each must not allow. That leaves room: “the standard specifies which anomalies must not occur at certain isolation levels; higher guarantees are acceptable” <Cite id="pg-isolation" />. Engines use that room differently, so the same name can mean different behaviour.
+
+**Two ways to build isolation.** The textbook way is locking: readers take shared locks, writers take exclusive locks, and a conflicting request waits. Berenson et al. define each level by how long those locks are held <Cite id="berenson-1995" />. The other way is multiversion concurrency control (<Term id="mvcc">MVCC</Term>): a write creates a new row version, and each reader sees a snapshot of committed versions. In snapshot isolation a transaction reads from a snapshot taken when it starts and “never sees either uncommitted data or changes committed by concurrent transactions during the transaction’s execution” <Cite id="pg-isolation" />. PostgreSQL, InnoDB (“InnoDB uses multi-versioning to present to a query a snapshot of the database at a point in time” <Cite id="mysql-consistent-read" />) and Oracle (which “uses undo data to provide readers with a consistent view” <Cite id="oracle-concurrency" />) are all multiversion engines that also take locks for writes.
+
+**PostgreSQL.** “Read Committed is the default isolation level in PostgreSQL.” You can ask for all four standard levels, but “internally only three distinct isolation levels are implemented, i.e., PostgreSQL’s Read Uncommitted mode behaves like Read Committed” <Cite id="pg-isolation" />.
+
+- At **read committed**, each statement sees a snapshot taken when that statement starts. An `UPDATE` that finds a row already changed by a concurrent transaction “will wait for the first updating transaction to commit or roll back”; if it commits, the second “will attempt to apply its operation to the updated version of the row”, re-checking its `WHERE` clause first <Cite id="pg-isolation" />. That rule is what makes `SET n = n + 1` and conditional updates safe at this level.
+- **Repeatable read** “is implemented using a technique known in academic database literature and in some other database products as Snapshot Isolation”. Its snapshot is taken at the first statement of the transaction. If it tries to update a row that another transaction changed and committed after that snapshot, it fails with `could not serialize access due to concurrent update`, and the application “should abort the current transaction and retry the whole transaction from the beginning” <Cite id="pg-isolation" />.
+- **Serializable** uses Serializable Snapshot Isolation (<Term id="ssi">SSI</Term>), which “builds on Snapshot Isolation by adding checks for serialization anomalies”. It “works exactly the same as Repeatable Read except that it also monitors for conditions which could make execution of a concurrent set of serializable transactions behave in a manner inconsistent with all possible serial (one at a time) executions”, and rolls one transaction back <Cite id="pg-isolation" />. Ports and Grittner, who built it, describe the check: SSI looks for “a ‘dangerous structure’ of two adjacent rw-antidependency edges”, roughly, one transaction read what a second then changed, which read what a third then changed, and it “may have false positives” <Cite id="ports-grittner-2012" />. Serializable adds no blocking beyond repeatable read <Cite id="pg-isolation" />; you pay in retries instead.
+
+<Compare title="PostgreSQL isolation levels vs the five anomalies">
+
+| Level                                 | Dirty read                   | Non-repeatable read | Phantom          | Lost update (read, then write the value)                   | Write skew                     |
+| ------------------------------------- | ---------------------------- | ------------------- | ---------------- | ---------------------------------------------------------- | ------------------------------ |
+| Read uncommitted (runs as read committed) | Not possible             | Possible            | Possible         | Possible (derived)                                         | Possible (derived)             |
+| Read committed (default)              | Not possible                 | Possible            | Possible         | Possible (derived)                                         | Possible (derived)             |
+| Repeatable read (snapshot isolation)  | Not possible                 | Not possible        | Not possible     | Prevented: the second writer fails with `40001`            | Possible (derived)             |
+| Serializable (SSI)                    | Not possible                 | Not possible        | Not possible     | Prevented: one transaction fails with `40001` (derived)    | Prevented: one fails with `40001` |
+
+</Compare>
+
+The first three columns are PostgreSQL’s own table <Cite id="pg-isolation" />. “Derived” cells follow from the documented rules but are not stated on that page: the docs never use the words lost update or write skew. Their own write-skew example uses sums rather than doctors, and says that at repeatable read “both would be allowed to commit” while serializable rolls one back <Cite id="pg-isolation" />.
+
+**MySQL’s InnoDB.** “The default isolation level for `InnoDB` is `REPEATABLE READ`”, but it mixes two behaviours. Plain reads are consistent reads: “Consistent reads within the same transaction read the snapshot established by the first read” <Cite id="mysql-isolation" />. Writes and locking reads work on the latest committed rows and lock index ranges, “using gap locks or next-key locks to block insertions by other sessions into the gaps covered by the range” <Cite id="mysql-isolation" />. The docs warn that the two can disagree: an `UPDATE` or `DELETE` from another repeatable read transaction “could affect those just-committed rows, even though the session could not query them” <Cite id="mysql-consistent-read" />. So where PostgreSQL’s repeatable read would roll the second writer back, InnoDB’s lets it write to the latest row, and a read-then-write in application code can still lose an update. The docs say so in their own words: when you query data and then write related data, “the regular `SELECT` statement does not give enough protection. Other transactions can update or delete the same rows you just queried.” Use a locking read <Cite id="mysql-locking-reads" />.
+
+**Oracle.** Oracle offers “the read committed (default) and serializable isolation levels”. A serializable transaction sees only changes committed when it began, and if it “tries to update or delete data changed by a different transaction that committed after the serializable transaction began” it gets `ORA-08177: Cannot serialize access for this transaction` <Cite id="oracle-concurrency" />. In 2012 Ports and Grittner wrote that PostgreSQL users requesting serializable mode had “actually received snapshot isolation”, and that Oracle still worked that way <Cite id="ports-grittner-2012" />. If that still holds, Oracle’s serializable allows write skew, like PostgreSQL’s repeatable read <Verify note="Oracle's current concepts guide does not mention write skew or snapshot isolation; inferred from Ports and Grittner (2012)">and would let the on-call doctors below both sign off</Verify>.
+
+<Compare title="Same level names, three engines">
+
+|                                | PostgreSQL 19                                                  | MySQL 8.4 (InnoDB)                                                   | Oracle Database 23                                          |
+| ------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Default                        | Read committed                                                 | Repeatable read                                                      | Read committed                                              |
+| Read uncommitted               | Behaves as read committed                                      | Offered                                                              | Not offered; dirty reads are never permitted                |
+| Repeatable read means          | Snapshot isolation; second writer of a row fails               | Snapshot for plain reads; writes see and lock the latest rows        | Not offered                                                 |
+| Serializable means             | Snapshot isolation plus conflict checks; one transaction fails | Repeatable read, with plain reads turned into shared-lock reads      | Snapshot as of transaction start; `ORA-08177` on a conflict |
+| What the application must do   | Retry on `40001` at repeatable read and serializable           | Use locking reads; handle deadlocks                                  | Handle `ORA-08177`                                          |
+
+</Compare>
+
+InnoDB’s serializable converts plain `SELECT` statements “to `SELECT ... FOR SHARE` if `autocommit` is disabled” <Cite id="mysql-isolation" />, and Oracle states that it “never permits a dirty read” <Cite id="oracle-concurrency" />.
+
+### Try it
+
+Pick an engine, a level and an anomaly, and step through the two transactions. Each outcome says whether the source states it or whether it is derived from the rules.
+
+<IsolationSimulator client:visible />
+
+Things to notice. Start on the default, PostgreSQL-style read committed with **Lost update**: the second update waits politely, then writes 11 over 11. Switch the level to **Repeatable read** and the same script ends with the second transaction rolled back with `40001`: correct, but only if your code retries. Try **Write skew** at repeatable read, then at serializable: snapshot isolation alone lets both doctors leave. Then switch to the lock-based engine: the same anomalies are prevented by waiting, and at repeatable read and above, two transactions that hold read locks on rows the other wants to write end in a deadlock.
+
+### Fixing lost updates
+
+The lost update is the race you are most likely to ship, because the default levels of PostgreSQL, MySQL and Oracle all allow some form of it: Oracle’s concepts guide shows one at read committed, MySQL’s docs warn that a plain read gives no protection, and PostgreSQL’s rules imply it <Cite id="oracle-concurrency" /> <Cite id="mysql-locking-reads" /> <Cite id="pg-isolation" />. Four fixes, from cheapest:
+
+1. **Let the database do the arithmetic.** `UPDATE posts SET likes = likes + 1 WHERE id = 7` reads and writes in one statement. At read committed, PostgreSQL makes the second updater wait and then apply its change to the updated row <Cite id="pg-isolation" />. Add a condition for limits: `UPDATE products SET stock = stock - 1 WHERE id = 42 AND stock > 0`.
+2. **Lock what you read (pessimistic).** `SELECT … FOR UPDATE` locks the rows it returns until the transaction ends. PostgreSQL: “`SELECT FOR UPDATE` and `SELECT FOR SHARE` lock just the returned rows against concurrent updates” <Cite id="pg-applevel" />. MySQL: it “reads the latest available data, setting exclusive locks on each row it reads” <Cite id="mysql-locking-reads" />. Oracle: the one exception to “a reader never blocks a writer” <Cite id="oracle-concurrency" />.
+3. **Check a version when you write (optimistic).** Keep a `version` column, and write with `UPDATE … SET …, version = version + 1 WHERE id = $1 AND version = $2`. If no row was updated, someone else got there first: re-read and try again. The clearest official description is DynamoDB’s: “You can update the item, but only if the version number on the server side has not changed. If there is a version mismatch, it means that someone else has modified the item before you did” <Cite id="dynamodb-optimistic" />. The SQL form works because the `WHERE` clause is re-checked against the latest row <Cite id="pg-isolation" />.
+4. **Raise the isolation level** to PostgreSQL’s repeatable read or serializable, and retry the transaction when it fails with `40001` <Cite id="pg-isolation" />.
+
+<Compare title="Pessimistic vs optimistic concurrency">
+
+|                       | Pessimistic: lock first                                      | Optimistic: check at write time                                           |
+| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| How                   | `SELECT … FOR UPDATE`, then write                            | A version column or a conditional write; retry on mismatch                |
+| Under low contention  | Pays for locks it rarely needed                              | Almost free                                                               |
+| Under high contention | Transactions queue on the lock; throughput drops to one at a time per row | Many attempts fail and retry; wasted work                        |
+| Failure mode          | Deadlocks; locks held across slow code                       | Retry storms on hot rows                                                  |
+| Holds across a user’s think time | Never: a lock left open blocks everyone           | Yes: an edit form can carry the version for minutes, like `If-Match` in Lesson 6 |
+| Good for              | Short transactions on contended rows: stock, balances        | Rarely conflicting edits: profiles, documents, settings                   |
+
+</Compare>
+
+### Write skew needs more than row locks
+
+Ports and Grittner’s doctors show why <Cite id="ports-grittner-2012" />. A hospital requires at least one doctor on call. Alice and Bob are on call, and both ask to go off. Each transaction counts the doctors on call, sees two, and takes one off. “Both transactions read from a snapshot taken when they start, showing both doctors on call. Seeing that, they both proceed to remove Alice and Bob, respectively, from call status. The write locks taken on update don’t solve this problem, because the two transactions modify different rows and thus do not conflict.”
+
+The rule spans rows, so row-level fixes for lost updates miss it. Your options:
+
+- **Serializable, with retries.** PostgreSQL’s SSI detects this pattern and rolls one back <Cite id="pg-isolation" />. The retry sees one doctor and refuses.
+- **Lock the rows you read.** `SELECT … FROM doctors WHERE on_call FOR UPDATE` makes the second transaction wait for the first. PostgreSQL’s docs warn that at repeatable read, business rules “are not likely to work correctly without careful use of explicit locks to block conflicting transactions” <Cite id="pg-isolation" />.
+- **Turn the rule into a constraint or a single row.** A unique constraint, a check constraint, or one row that every transaction must update (an on-call roster per shift) makes the conflict a write–write conflict that every level catches.
+
+### Retrying safely
+
+At repeatable read and serializable, failures are part of normal operation: “applications using this level must be prepared to retry transactions due to serialization failures”, and every such failure returns error code `40001` <Cite id="pg-isolation" />. Deadlocks are normal too: PostgreSQL “automatically detects deadlock situations and resolves them by aborting one of the transactions involved, allowing the other(s) to complete” <Cite id="pg-locking" />.
+
+- **Retry the whole transaction, reads included,** not just the statement that failed. The retry must see the new data to make a different decision <Cite id="pg-isolation" />.
+- **Retry in one generic place,** such as a database helper that wraps a transaction function, because you cannot predict which transactions will conflict <Cite id="pg-isolation" />. PostgreSQL’s SSI chooses which one to abort so that an immediate retry “does not fail in the same way” <Cite id="ports-grittner-2012" />.
+- **Keep side effects out of the transaction, or make them idempotent.** If the transaction sends an email or charges a card and then fails with `40001`, the retry does it again. Do external calls after commit, or give them an idempotency key (Lessons 1 and 6).
+- **Cap the retries,** with backoff and jitter, as for any retry (Lesson 1).
+- **Keep transactions short:** “Don’t put more into a single transaction than needed for integrity purposes” <Cite id="pg-isolation" />.
+
+### Failure modes
+
+- **Read-modify-write in application code at the default level:** counters, balances and stock lose updates silently <Cite id="pg-isolation" /> <Cite id="oracle-concurrency" />.
+- **Check-then-act across rows:** on-call rotas, overlapping bookings and spending limits suffer write skew at snapshot isolation <Cite id="ports-grittner-2012" />.
+- **Raising the level without retry code:** `40001` errors reach users as server errors.
+- **Retrying a transaction that has side effects,** so the retry sends a second email or a second charge.
+- **Assuming a level name means the same everywhere,** for example porting read-then-write code from InnoDB’s repeatable read, which does not abort the second writer, to PostgreSQL’s, which does <Cite id="mysql-consistent-read" /> <Cite id="pg-isolation" />.
+- **Silent corruption found months later.** Ports and Grittner note that snapshot isolation anomalies “typically manifest themselves as silent data corruption (e.g. lost updates)” <Cite id="ports-grittner-2012" />.
+- **Trusting the implementation blindly.** PostgreSQL 18.7 fixed a bug in which `INSERT … ON CONFLICT` failed to take a predicate lock, “allowing concurrent updates that should have failed with a serialization error” <Cite id="pg-release-18-7" />. Serializable is as good as its implementation; keep constraints as a backstop.
+
+### When not to use it
+
+- **Don’t move the whole application to serializable to fix one counter.** An atomic `UPDATE` costs nothing extra; serializable adds monitoring overhead and retries everywhere.
+- **Don’t hold `SELECT … FOR UPDATE` across a user’s think time.** A lock held while someone edits a form blocks everyone else. Use a version check, as `If-Match` does for HTTP in Lesson 6.
+- **Don’t use read uncommitted for speed.** In PostgreSQL it changes nothing <Cite id="pg-isolation" />; in a lock-based engine it shows data that may be rolled back.
+- **Don’t rely on isolation for what a constraint can enforce.** Unique, foreign key and check constraints work at every level, in every engine, for every code path.
+- **Don’t call slow external services inside a transaction.** Locks and snapshots stay open for the whole call, and a retry repeats it.
+
+## Production scenario
+
+<Hypothetical />
+
+A sportswear shop releases 500 pairs of a limited trainer at 10:00. Checkout runs on PostgreSQL at the default read committed level:
+
+```sql
+BEGIN;
+SELECT stock FROM products WHERE id = 42;          -- the app sees, say, 37
+-- the app checks stock > 0 and computes 37 - 1 = 36
+UPDATE products SET stock = 36 WHERE id = 42;
+INSERT INTO orders (product_id, customer_id) VALUES (42, $1);
+COMMIT;
+```
+
+By 10:02 the product shows 0 in stock and the shop has taken 731 orders. Nothing errored, and stock never went negative.
+
+**What went wrong.** A lost update, hundreds of times over. Many checkouts read the same stock value, each computed one less, and each wrote that number. Each `UPDATE` waited for the previous one and then overwrote it with a value based on a stale read <Cite id="pg-isolation" />. Every transaction was atomic; none was isolated from the others in the way the code assumed.
+
+<Illustrative block>
+
+Illustrative: 20,000 shoppers press Buy in the first minute. If 1 in 30 checkouts reads a stock value another checkout is about to change, a few hundred orders go through on stock that was already sold. The exact number depends on timing, which is why the bug never showed up in testing.
+
+</Illustrative>
+
+**The fix.**
+
+1. **Decrement in the database, conditionally:** `UPDATE products SET stock = stock - 1 WHERE id = 42 AND stock > 0 RETURNING stock;`. If no row comes back, the item is sold out. At read committed the second updater waits, then re-checks `stock > 0` against the updated row <Cite id="pg-isolation" />. Insert the order in the same transaction, so both happen or neither does.
+2. **Add a backstop:** `CHECK (stock >= 0)`, so any future code path that gets this wrong fails loudly instead of overselling.
+3. **Make checkout safe to retry:** an idempotency key per checkout attempt (Lessons 1 and 6), so a client that times out and retries does not buy two pairs.
+4. **Take payment outside the transaction:** reserve stock, commit, charge the card, and release the reservation if payment fails or a timer expires.
+5. **Plan for the hot row.** Every checkout now waits its turn on one row’s lock, which is correct but serial. For a much bigger launch, admit shoppers through a queue, or split the stock across several rows and decrement any one that still has stock.
+6. **Clean up:** compare orders with stock, contact the 231 customers who cannot get a pair, and refund them before they find out from the delivery.

@@ -1,0 +1,351 @@
+---
+summary: Tables, keys and joins; what an index buys and what it costs on every write; heap tables vs clustered indexes; reading a query plan.
+milestone: Explain from its plan why a query is slow, choose an index for it, and say what that index costs on every write.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'A B-tree index serves equality and range lookups and returns rows in order. A multicolumn index works best when the query constrains its leading columns; PostgreSQL 18 added skip scan, but design for the leftmost columns first.'
+    - 'Every index is kept in step on every write and takes space. In PostgreSQL an index on a changed column also rules out cheap heap-only tuple updates. Drop indexes nobody uses.'
+    - 'PostgreSQL keeps rows in a heap and every index points into it. InnoDB keeps rows inside the primary key’s clustered index, and secondary indexes store the primary key, so keep it short and roughly ordered.'
+    - '`EXPLAIN` shows the plan; `EXPLAIN ANALYZE` runs the statement. The planner trusts table statistics: stale ones give bad plans. Large `OFFSET`s and N+1 queries are slow by design, not by bad luck.'
+  sayAloud: 'I design indexes from the queries, not the tables: equality columns first, then the range or sort column, and the few extra columns that make it covering. Then I check the plan with real statistics, and I remember that every index is paid for on every write.'
+numbers:
+  - label: InnoDB default page size
+    value: '16 KB'
+    illustrative: false
+    sourceId: mysql-physical
+  - label: Skip scan for multicolumn B-tree indexes (PostgreSQL 18 and later)
+    value: 'Since PostgreSQL 18'
+    illustrative: false
+    sourceId: pg-release-18
+  - label: Ten books and their authors, loaded naively vs eager-loaded (Rails guide)
+    value: '11 queries vs 2'
+    illustrative: false
+    sourceId: rails-n-plus-one
+  - label: Random vs time-ordered keys in a B-tree, insert performance
+    value: 'Can differ by an order of magnitude or more'
+    illustrative: false
+    sourceId: rfc9562
+  - label: GitLab.com degradation after a reindex left an index without statistics
+    value: '69 minutes'
+    illustrative: false
+    sourceId: gitlab-2020-10-24
+sources:
+  - id: codd-1970
+    title: 'A Relational Model of Data for Large Shared Data Banks (E. F. Codd, 1970), abstract'
+    url: https://research.ibm.com/publications/a-relational-model-of-data-for-large-shared-data-banks
+    publisher: IBM Research; published in Communications of the Association for Computing Machinery
+    kind: paper
+  - id: pg-index-types
+    title: 'PostgreSQL 19 documentation, 11.2 Index Types'
+    url: https://www.postgresql.org/docs/current/indexes-types.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-multicolumn
+    title: 'PostgreSQL 19 documentation, 11.3 Multicolumn Indexes'
+    url: https://www.postgresql.org/docs/current/indexes-multicolumn.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-release-18
+    title: 'PostgreSQL 18 release notes: skip scans of B-tree indexes'
+    url: https://www.postgresql.org/docs/18/release-18.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-index-only
+    title: 'PostgreSQL 19 documentation, 11.9 Index-Only Scans and Covering Indexes'
+    url: https://www.postgresql.org/docs/current/indexes-index-only-scans.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-indexes-intro
+    title: 'PostgreSQL 19 documentation, 11.1 Indexes: Introduction'
+    url: https://www.postgresql.org/docs/current/indexes-intro.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-hot
+    title: 'PostgreSQL 19 documentation, Heap-Only Tuples'
+    url: https://www.postgresql.org/docs/current/storage-hot.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-create-index
+    title: 'PostgreSQL 19 documentation, CREATE INDEX: Building Indexes Concurrently'
+    url: https://www.postgresql.org/docs/current/sql-createindex.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-explain
+    title: 'PostgreSQL 19 documentation, EXPLAIN'
+    url: https://www.postgresql.org/docs/current/sql-explain.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-analyze
+    title: 'PostgreSQL 19 documentation, ANALYZE'
+    url: https://www.postgresql.org/docs/current/sql-analyze.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-limit
+    title: 'PostgreSQL 19 documentation, 7.6 LIMIT and OFFSET'
+    url: https://www.postgresql.org/docs/current/queries-limit.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mysql-index-types
+    title: 'MySQL 8.4 Reference Manual, 17.6.2.1 Clustered and Secondary Indexes'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html
+    publisher: Oracle
+    kind: official-docs
+  - id: mysql-physical
+    title: 'MySQL 8.4 Reference Manual, 17.6.2.2 The Physical Structure of an InnoDB Index'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-physical-structure.html
+    publisher: Oracle
+    kind: official-docs
+  - id: rfc9562
+    title: 'RFC 9562: Universally Unique IDentifiers (UUIDs), section 2.1 and 6.10'
+    url: https://www.rfc-editor.org/rfc/rfc9562
+    publisher: IETF
+    kind: rfc
+  - id: cosmos-modeling
+    title: 'Data modeling in Azure Cosmos DB'
+    url: https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/modeling-data
+    publisher: Microsoft Learn
+    kind: official-docs
+  - id: rails-n-plus-one
+    title: 'Active Record Query Interface, 16.1 N + 1 Queries Problem'
+    url: https://guides.rubyonrails.org/active_record_querying.html#n-1-queries-problem
+    publisher: Ruby on Rails Guides
+    kind: official-docs
+  - id: gitlab-2020-10-24
+    title: '2020-10-24: Increased backend errors, GitLab.com down (production incident issue 2885)'
+    url: https://gitlab.com/gitlab-com/gl-infra/production/-/issues/2885
+    publisher: GitLab infrastructure team
+    kind: eng-blog
+related:
+  - rest-design-status-codes
+  - graphql-vs-grpc
+  - acid-isolation-levels
+  - choosing-a-database
+---
+
+## Real-life simile
+
+Think of a library.
+
+| At the library                                                       | In the database                             | What it teaches you                                                                                       |
+| -------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Books shelved in the order they arrived                              | A table’s rows, stored in a heap            | Without help, finding one book means walking every shelf: a sequential scan                               |
+| A card catalogue sorted by author                                    | A B-tree index                              | Go straight to the right drawer, then read cards in order; “authors from M to P” works too                |
+| A catalogue sorted by author, then title                             | A multicolumn index                         | Perfect for an author, or an author and title; little help for a title alone                              |
+| A catalogue card that also lists the page count                      | A covering index                            | Some questions are answered at the catalogue, without fetching the book                                   |
+| Every new book needs a card in every catalogue                       | The write cost of indexes                   | Each catalogue you add slows down every delivery of new books                                             |
+| A library that shelves books by catalogue number                     | A clustered index (InnoDB)                  | Looking up by number goes straight to the shelf; other catalogues give you the number, not the shelf      |
+| A visitor who asks for each author’s books in a separate trip        | N+1 queries                                 | One request for all of them is far cheaper than many small ones                                           |
+| The librarian plans a route from what they believe is on the shelves | The query planner, statistics and `EXPLAIN` | The route is only as good as the librarian’s picture of the shelves; an out-of-date picture, a bad route  |
+
+Two things to carry forward. A catalogue is a copy, sorted differently, that must be kept up to date. And the librarian, not the visitor, decides how to find the books.
+
+## Deep dive
+
+### Relations, keys and joins
+
+In 1970 Edgar Codd proposed modelling data as relations, the tables you know, for one main reason: “Future users of large data banks must be protected from having to know how the data is organized in the machine” <Cite id="codd-1970" />. That separation is still the point of a relational database. You describe the result you want in <Term id="sql">SQL</Term>; the query planner decides how to get it. Add an index and the same query can go from reading every row to reading a handful of pages, without anyone changing the query.
+
+The vocabulary, in one schema:
+
+```sql
+CREATE TABLE customers (
+  id         bigint PRIMARY KEY,
+  name       text NOT NULL,
+  email      text NOT NULL UNIQUE
+);
+
+CREATE TABLE orders (
+  id          bigint PRIMARY KEY,
+  customer_id bigint NOT NULL REFERENCES customers (id),
+  status      text NOT NULL,
+  total_cents bigint NOT NULL,
+  created_at  timestamptz NOT NULL
+);
+```
+
+- A **primary key** identifies one row and can never repeat.
+- A **foreign key** (`REFERENCES`) says that every order’s `customer_id` must exist in `customers`. The database enforces it, so no code path can create an orphaned order.
+- A **unique constraint** (`email ... UNIQUE`) makes a duplicate impossible, however many servers write at once. It is your strongest tool against races, and you will meet it again in Lesson 11.
+- A **join** combines rows that match: each order with its customer’s name.
+
+### Normalised vs denormalised
+
+**Normalising** stores each fact once: the customer’s name lives in `customers`, and orders refer to it by `id`. **Denormalising** copies a fact to where it is read: the customer’s name on every order row, or a precomputed summary table.
+
+Microsoft’s modelling guide for Cosmos DB puts the trade-off in two lines: “Typically denormalized data models provide better read performance”, and “Typically normalizing provides better write performance” <Cite id="cosmos-modeling" />. The guide is written for a document database (Lesson 12), but the trade-off is the same in a relational one. The cost of a copy is keeping every copy in step: “If the author’s name changes or they update their photo, you’d need to update every book they published” <Cite id="cosmos-modeling" />.
+
+<Compare title="Normalised vs denormalised">
+
+|                         | Normalised                                                 | Denormalised                                                          |
+| ----------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| Where a fact lives      | Once                                                       | In every place that reads it                                          |
+| Reads                   | Need joins; fast when the join columns are indexed         | One lookup, fewer round trips                                         |
+| Writes                  | Change one row                                             | Change every copy, or accept that some copies are stale for a while   |
+| Correctness risk        | Low: constraints and foreign keys protect it               | Copies drift apart if one update path forgets a copy                  |
+| Good for                | Data that changes, and anything money or stock depends on  | Read-heavy views of data that rarely changes, such as an author’s name |
+| Typical relational form | Separate tables with foreign keys                          | A summary table or a copied column, refreshed by the writer or a job  |
+
+</Compare>
+
+My default: start normalised, because the database then guarantees consistency for you. Denormalise one read path at a time, when a measured query shows the join is the cost, and decide who keeps the copy up to date.
+
+### What a B-tree index buys you
+
+An index is a second, sorted copy of some columns, with a pointer back to each row. PostgreSQL offers several kinds, but “by default, the `CREATE INDEX` command creates B-tree indexes, which fit the most common situations” <Cite id="pg-index-types" />. A B-tree is a balanced tree of pages: the root points to inner pages, which point to leaf pages holding the sorted keys. A lookup walks from the root to one leaf, reading a few pages instead of the whole table. Because the leaves are in order, the same index answers ranges and sorted reads: “B-trees can handle equality and range queries on data that can be sorted into some ordering” <Cite id="pg-index-types" />.
+
+```sql
+CREATE INDEX orders_customer_created ON orders (customer_id, created_at);
+
+-- Served well: equality on the first column, then a range or sort on the second.
+SELECT id, status, total_cents
+FROM orders
+WHERE customer_id = 42
+ORDER BY created_at DESC
+LIMIT 20;
+```
+
+**Column order in a multicolumn index matters.** PostgreSQL’s documentation says such an index “can be used with query conditions that involve any subset of the index’s columns, but the index is most efficient when there are constraints on the leading (leftmost) columns” <Cite id="pg-multicolumn" />. The index above is ideal for “this customer’s recent orders” and of little use for “all orders since Monday”, because the dates are sorted only within each customer.
+
+**Skip scan softens that rule in PostgreSQL 18 and later.** PostgreSQL 18 added skip scans of B-tree indexes, so a multicolumn index can help when early columns have no condition but later ones do <Cite id="pg-release-18" />. In effect, the scan repeats the search once for each distinct value of the leading column. The PostgreSQL 19 documentation says the planner generally takes that approach only “when there are so few distinct x values that the planner expects the scan to skip over most of the index” <Cite id="pg-multicolumn" />. So on PostgreSQL 18 or later, an index on `(status, created_at)` with five statuses may serve a date-only query; an index on `(customer_id, created_at)` with a million customers cannot. Design for the leftmost columns, and treat skip scan as a bonus.
+
+A practical order for the columns: equality conditions first, then the one range or sort column. Put the most selective equality column first only when queries use it on its own too.
+
+### Covering indexes and index-only scans
+
+In PostgreSQL, “all indexes in PostgreSQL are secondary indexes”, stored apart from the table’s data, which PostgreSQL calls its heap. An ordinary index scan therefore reads the index and then fetches each row from the heap, and those rows “might be anywhere in the heap” <Cite id="pg-index-only" />.
+
+An **index-only scan** skips the heap when the query uses only columns the index holds. You can add columns to an index just to carry them, without making them part of the sort:
+
+```sql
+CREATE INDEX orders_customer_created_cover
+  ON orders (customer_id, created_at) INCLUDE (status, total_cents);
+```
+
+There is a catch. The index does not know whether a row is visible to your transaction (Lesson 11), so PostgreSQL checks a per-page bit in the table’s **visibility map**; if the bit is not set, it must visit the heap anyway. An index-only scan “will be a win only if a significant fraction of the table’s heap pages have their all-visible map bits set” <Cite id="pg-index-only" />. Tables whose rows change constantly get less from it. And the extra columns are not free: they “duplicate data from the index’s table and bloat the size of the index, thus potentially slowing searches” <Cite id="pg-index-only" />.
+
+### Every index is paid for on every write
+
+“After an index is created, the system has to keep it synchronized with the table. This adds overhead to data manipulation operations. Indexes can also prevent the creation of heap-only tuples. Therefore indexes that are seldom or never used in queries should be removed” <Cite id="pg-indexes-intro" />.
+
+A **<Term id="hot">HOT</Term>** (heap-only tuple) update is PostgreSQL’s cheap path for an `UPDATE`. It applies when the update “does not modify any columns referenced by the table’s indexes” and there is “sufficient free space on the page containing the old row”; then “new index entries are not needed to represent updated rows” <Cite id="pg-hot" />. Index a column that changes on every update, such as `updated_at` or a counter, and every update of that table now writes to every index. Lowering a table’s `fillfactor` leaves room on each page and makes HOT updates more likely <Cite id="pg-hot" />.
+
+So an index is a trade: faster reads for the queries it serves, slower writes and more storage for everything else. Count the writes before you add one.
+
+### Heap tables vs clustered indexes
+
+PostgreSQL and MySQL’s InnoDB store rows in different shapes, and the difference changes how you choose a primary key.
+
+In **InnoDB**, “each InnoDB table has a special index called the clustered index that stores row data. Typically, the clustered index is synonymous with the primary key” <Cite id="mysql-index-types" />. Every other index is secondary, and “each record in a secondary index contains the primary key columns for the row”; InnoDB then “uses this primary key value to search for the row in the clustered index” <Cite id="mysql-index-types" />. InnoDB indexes are B-trees whose “default size of an index page is 16KB” <Cite id="mysql-physical" />.
+
+Two consequences follow. First, “if the primary key is long, the secondary indexes use more space, so it is advantageous to have a short primary key” <Cite id="mysql-index-types" />. Second, the primary key decides where new rows land. Random keys such as <Term id="uuid">UUID</Term> version 4 “have poor database-index locality”: successive values are not close in the index, so inserts happen “at random locations”, and the effect on B-trees “can be dramatic” <Cite id="rfc9562" />. Time-ordered UUIDs (version 7) avoid this, and the RFC says the difference “can be one order of magnitude or more” <Cite id="rfc9562" />.
+
+<Compare title="Heap table (PostgreSQL) vs clustered index (InnoDB)">
+
+|                                  | Heap table: PostgreSQL                                              | Clustered index: InnoDB                                                   |
+| -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Where rows live                  | In the heap, in no particular order                                 | In the leaves of the primary key’s B-tree                                 |
+| What a secondary index points to | The row’s location in the heap                                      | The row’s primary key, followed by a second lookup                        |
+| Lookup by primary key            | Index, then heap                                                    | One B-tree walk straight to the row                                       |
+| Lookup by another index          | Index, then heap                                                    | Secondary index, then the clustered index                                 |
+| Primary key choice               | Matters less for layout                                             | Short and roughly increasing keys keep every index small and inserts local |
+| Covering reads                   | `INCLUDE` columns, if the visibility map allows an index-only scan  | Any secondary index already carries the primary key columns               |
+
+</Compare>
+
+### Reading a plan: `EXPLAIN` and `EXPLAIN ANALYZE`
+
+`EXPLAIN` shows the plan the planner chose: how each table will be read, “by plain sequential scan, index scan, etc.”, and which join methods it will use. Adding `ANALYZE` “causes the statement to be actually executed, not only planned”, and adds the real time and row count for each step, “useful for seeing whether the planner’s estimates are close to reality” <Cite id="pg-explain" />.
+
+That second sentence is the one that bites in production: “Keep in mind that the statement is actually executed when the `ANALYZE` option is used” <Cite id="pg-explain" />. `EXPLAIN ANALYZE` on a `DELETE` deletes. Wrap it:
+
+```sql
+BEGIN;
+EXPLAIN ANALYZE DELETE FROM orders WHERE created_at < now() - interval '7 years';
+ROLLBACK;
+```
+
+When you read a plan, look for three things: a sequential scan over a big table where you expected an index; a large gap between estimated and actual rows; and a step that runs many times (`loops`) inside a nested loop.
+
+A large gap between estimates and reality usually means stale statistics. The planner chooses plans from statistics that the `ANALYZE` command (not to be confused with `EXPLAIN ANALYZE`) collects; “the query planner uses these statistics to help determine the most efficient execution plans for queries” <Cite id="pg-analyze" />. In a default setup, autovacuum keeps them fresh as data changes, and the docs advise running `ANALYZE` yourself “just after making major changes in the contents of a table” when it is off <Cite id="pg-analyze" />.
+
+### Two slow patterns that no index fixes
+
+**Large `OFFSET`s.** “The rows skipped by an `OFFSET` clause still have to be computed inside the server; therefore a large `OFFSET` might be inefficient” <Cite id="pg-limit" />. Page 500 of a list reads 500 pages’ worth of rows and throws most away. Lesson 6 covered the fix for APIs, cursor pagination; in the database it is a keyset query that starts after the last row seen:
+
+```sql
+SELECT id, status, total_cents, created_at
+FROM orders
+WHERE customer_id = 42
+  AND (created_at, id) < ('2026-11-30 10:00:00+00', 98765)
+ORDER BY created_at DESC, id DESC
+LIMIT 20;
+```
+
+With an index on `(customer_id, created_at, id)`, every page costs the same however deep it is.
+
+**N+1 queries.** An <Term id="orm">ORM</Term> makes it easy to load a list and then touch an association for each item. The Rails guide describes the result: a query that loads a list “can sometimes trigger N extra queries; one for each record”. Its example loads 10 books and prints each author: 1 + 10 = 11 queries. Declaring the association up front with `includes` turns that into 2 <Cite id="rails-n-plus-one" />. Each query may take a millisecond; the round trips add up. It is the same shape as GraphQL resolvers fetching one object at a time, which Lesson 7 fixed with DataLoader.
+
+### Changing indexes on a live table
+
+A plain `CREATE INDEX` “locks out writes (but not reads) on the table until it’s done” <Cite id="pg-create-index" />. On a large, busy table that is an outage. `CREATE INDEX CONCURRENTLY` avoids the lock, at a price: PostgreSQL “must perform two scans of the table, and in addition it must wait for all existing transactions that could potentially modify or use the index to terminate”, so it “takes significantly longer to complete” <Cite id="pg-create-index" />.
+
+It can also fail halfway, for example on a uniqueness violation, and “leave behind an ‘invalid’ index. This index will be ignored for querying purposes because it might be incomplete; however it will still consume update overhead.” The recovery is to drop it and try again, or to use `REINDEX INDEX CONCURRENTLY` <Cite id="pg-create-index" />. After every concurrent build, check that the index is valid.
+
+### Failure modes
+
+- **The missing index you didn’t need yet.** A sequential scan is fine on 10,000 rows and a disaster on 10 million. The query didn’t change; the table grew.
+- **The right columns in the wrong order.** An index on `(created_at, customer_id)` does little for “this customer’s recent orders” <Cite id="pg-multicolumn" />.
+- **Too many indexes.** Every write updates every index, and an index on a frequently changed column ends heap-only tuple updates for the table <Cite id="pg-indexes-intro" /> <Cite id="pg-hot" />.
+- **Stale or missing statistics.** The planner picks a sequential scan because it believes the table is small or the value is common <Cite id="pg-analyze" />. The production scenario below is a real case.
+- **`EXPLAIN ANALYZE` on a write**, run in production without a transaction <Cite id="pg-explain" />.
+- **Invalid indexes** left by failed concurrent builds: no benefit, full write cost <Cite id="pg-create-index" />.
+- **Deep `OFFSET` pagination and N+1 queries**, which get slower as data grows <Cite id="pg-limit" /> <Cite id="rails-n-plus-one" />.
+- **Random primary keys in InnoDB**, which scatter inserts and bloat every secondary index <Cite id="rfc9562" /> <Cite id="mysql-index-types" />.
+
+### When not to use it
+
+- **Don’t index for a query that reads most of the table.** Walking an index and then fetching most rows costs more than reading the table straight through; the planner will, rightly, ignore your index.
+- **Don’t index a write-heavy table for rare reads.** An append-only event log that is queried once a day may be better with no secondary indexes, or with data moved elsewhere for analysis (Lesson 13).
+- **Don’t add a covering `INCLUDE` for a table whose rows change constantly.** The visibility map is rarely all-visible there, so you pay for a bigger index and still visit the heap <Cite id="pg-index-only" />.
+- **Don’t denormalise before you measure.** A join on indexed keys is cheap; a copy you forget to update is a bug that lasts.
+- **Don’t force the relational model onto data you only ever fetch by one key at enormous scale,** or whose shape varies per record. Lesson 12 covers stores designed for that.
+
+## Production scenario
+
+<Hypothetical />
+
+An online shop’s “My orders” page has crept from 200 ms to 4 seconds for loyal customers, and the database’s processor is busy all day. The page runs:
+
+```sql
+SELECT * FROM orders
+WHERE customer_id = $1
+ORDER BY created_at DESC
+LIMIT 20 OFFSET $2;
+```
+
+and then, through the ORM, one query per order to load its line items.
+
+**Diagnose before you index.** Run `EXPLAIN ANALYZE` on the `SELECT` (it is a read, so running it is safe) with a real customer’s values. The plan shows a sequential scan over all of `orders`, filtering on `customer_id`, then a sort. Estimated and actual rows roughly agree, so the statistics are fine; the index simply does not exist. The application logs show 21 queries per page view: the N+1.
+
+<Illustrative block>
+
+Illustrative: 30 million orders, 2,000 for this customer. The sequential scan reads all 30 million rows to keep 2,000, sorts them and returns 20. With an index on `(customer_id, created_at)`, the database walks to this customer’s newest order and reads 20 entries. The 21 queries at 2 ms each add 40 ms of round trips on top.
+
+</Illustrative>
+
+**The fix, in order:**
+
+1. **Add the index without an outage:** `CREATE INDEX CONCURRENTLY orders_customer_created ON orders (customer_id, created_at DESC, id) INCLUDE (status, total_cents);`, then confirm it is valid before relying on it <Cite id="pg-create-index" />. The `INCLUDE` columns let the list itself be an index-only scan where pages are all-visible <Cite id="pg-index-only" />.
+2. **Replace `OFFSET` with a keyset cursor** on `(created_at, id)`, so page 50 costs the same as page 1 <Cite id="pg-limit" />.
+3. **Load line items in one query** for all 20 orders, with the ORM’s eager loading <Cite id="rails-n-plus-one" />.
+4. **Select only the columns the page shows,** instead of `SELECT *`.
+5. **Watch the write side.** `orders` now has one more index to maintain on every insert and status change; check insert latency and confirm that status updates still qualify as heap-only tuple updates <Cite id="pg-hot" />.
+
+### A real case: GitLab.com, 24 October 2020
+
+<Simplified from="GitLab’s public incident issue" />
+
+Indexes can also fail you without anyone touching a query. GitLab had enabled “an automatic DB re-indexing cronjob” the same weekend. It rebuilt a functional (expression) index on the `routes` table, and an expression index has no statistics of its own until `ANALYZE` runs. The database team confirmed that “the query plan for the slow query stopped using the index because of missing statistics”, which slowed every query that relied on that index. GitLab’s user-satisfaction score fell to about half for most services for 69 minutes, until `ANALYZE` was run on the index and the planner went back to it <Cite id="gitlab-2020-10-24" />.
+
+The lessons generalise. Any job that rebuilds indexes or reloads data must refresh statistics afterwards <Cite id="pg-analyze" />. When a query that was fast yesterday is slow today, compare its plan with the last good one before you add anything: the index may be there and simply not chosen. And automated maintenance deserves the same announcement and monitoring as a deploy.
