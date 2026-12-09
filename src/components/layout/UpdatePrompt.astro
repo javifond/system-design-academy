@@ -1,6 +1,8 @@
 ---
 // "A new version is ready" toast for the offline worker, which is registered here in production
-// builds only. The status line stays in the page, empty, so filling it is announced politely.
+// builds only (on localhost or 127.0.0.1 only with the opt-in, see offline-client.ts); elsewhere
+// this script removes a stale worker. The same toast asks for a reload when another tab took the
+// update. The status line stays in the page, empty, so filling it is announced politely.
 ---
 
 <div class="update-prompt" data-update-prompt data-open="false">
@@ -12,11 +14,16 @@
 </div>
 
 <script>
-  import { registerOffline } from './offline-client';
+  import {
+    LOCAL_OPT_IN_KEY,
+    offlineWanted,
+    registerOffline,
+    removeOffline,
+  } from './offline-client';
+  import { LATER_KEY, laterChoice, laterHolds } from './update-later';
 
-  const MESSAGE = 'A new version of the course is ready.';
-  /** "Later" holds for the rest of this visit (this tab's session), not just this page. */
-  const LATER_KEY = 'sda:update-later';
+  const UPDATE_MESSAGE = 'A new version of the course is ready.';
+  const ELSEWHERE_MESSAGE = 'The course was updated in another tab. Reload to continue.';
 
   const root = document.querySelector<HTMLElement>('[data-update-prompt]');
   const message = root?.querySelector<HTMLElement>('[data-update-message]');
@@ -25,30 +32,54 @@
   const laterButton = root?.querySelector<HTMLButtonElement>('[data-update-later]');
   let applyUpdate: (() => void) | null = null;
   let returnFocusTo: HTMLElement | null = null;
+  /** "update": a new version waits, and "Later" is remembered for it. "elsewhere": reload needed. */
+  let mode: 'update' | 'elsewhere' | null = null;
+  let waitingVersion: string | undefined;
 
-  function laterChosen(): boolean {
+  function read(storage: () => Storage, key: string): string | null {
     try {
-      return sessionStorage.getItem(LATER_KEY) === '1';
+      return storage().getItem(key);
     } catch {
-      return false;
+      return null;
     }
   }
 
-  function show(apply: () => void): void {
-    if (!root || !message || !actions || laterChosen()) return;
+  function open(text: string, applyLabel: string, apply: () => void): void {
+    if (!root || !message || !actions || !applyButton) return;
     applyUpdate = apply;
+    applyButton.textContent = applyLabel;
     root.dataset['open'] = 'true';
     actions.hidden = false;
-    message.textContent = MESSAGE;
+    message.textContent = text;
+  }
+
+  /** A new version is ready: shown unless "Later" was chosen for that version in the last 12 hours. */
+  function showUpdate(apply: () => void, version: () => Promise<string | undefined>): void {
+    void version().then((waiting) => {
+      if (mode === 'elsewhere') return; // the reload already asked for covers it
+      if (laterHolds(read(() => sessionStorage, LATER_KEY), waiting, Date.now())) return;
+      mode = 'update';
+      waitingVersion = waiting;
+      open(UPDATE_MESSAGE, 'Reload to update', apply);
+    });
+  }
+
+  /** Another tab took the update: this page's links point at files that are no longer saved. */
+  function showUpdatedElsewhere(reload: () => void): void {
+    mode = 'elsewhere';
+    open(ELSEWHERE_MESSAGE, 'Reload', reload);
   }
 
   function later(): void {
     if (!root || !message || !actions) return;
-    try {
-      sessionStorage.setItem(LATER_KEY, '1');
-    } catch {
-      /* storage blocked: the prompt shows again on the next page */
+    if (mode === 'update') {
+      try {
+        sessionStorage.setItem(LATER_KEY, laterChoice(waitingVersion, Date.now()));
+      } catch {
+        /* storage blocked: the prompt shows again on the next page */
+      }
     }
+    mode = null;
     const hadFocus = root.contains(document.activeElement);
     root.dataset['open'] = 'false';
     actions.hidden = true;
@@ -75,13 +106,27 @@
     applyUpdate?.();
   });
 
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    registerOffline(navigator.serviceWorker, {
-      base: import.meta.env.BASE_URL,
-      onUpdateReady: show,
-    }).catch(() => {
-      /* no worker (blocked, private browsing): the site keeps working online */
+  if ('serviceWorker' in navigator) {
+    const wanted = offlineWanted({
+      production: import.meta.env.PROD,
+      hostname: location.hostname,
+      optIn: read(() => localStorage, LOCAL_OPT_IN_KEY),
     });
+    if (wanted) {
+      registerOffline(navigator.serviceWorker, {
+        base: import.meta.env.BASE_URL,
+        onUpdateReady: showUpdate,
+        onUpdatedElsewhere: showUpdatedElsewhere,
+      }).catch(() => {
+        /* no worker (blocked, private browsing): the site keeps working online */
+      });
+    } else {
+      // `pnpm dev`, or a production build on this machine without the opt-in: a worker left by
+      // `pnpm preview` would answer this origin from its saved pages, so remove it.
+      removeOffline(navigator.serviceWorker, 'caches' in window ? caches : undefined).catch(() => {
+        /* nothing to remove, or storage blocked */
+      });
+    }
   }
 </script>
 

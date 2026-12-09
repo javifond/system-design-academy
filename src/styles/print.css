@@ -1,6 +1,6 @@
 /* Print layout for the cheatsheet: the sheet only, black on white whatever the theme. */
+/* Margins only: the paper size is the printer's (A4, US Letter or other). */
 @page {
-  size: A4;
   margin: 14mm 14mm 16mm;
 }
 

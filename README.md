@@ -19,11 +19,28 @@ pnpm verify     # lint (ESLint + Prettier) → typecheck → unit tests → buil
 worker, which precaches every built file). `pnpm size` checks the JavaScript each page loads
 against budgets; `pnpm preview` serves `dist/`.
 
+### The offline worker on localhost
+
+The worker registers on a real host only. On `localhost` and `127.0.0.1` a production build
+(`pnpm preview`) removes it instead, and so does `pnpm dev`, so a saved build never answers for
+another server on the same port. To try offline locally, run this in the browser console on the
+preview, then reload (the offline e2e does the same):
+
+```js
+localStorage.setItem('sda:offline-localhost', 'on');
+```
+
+`localStorage.removeItem('sda:offline-localhost')` turns it off again; the next page removes the
+worker. A worker registered before these checks, or by another project on the same port, can
+still serve old pages to `pnpm dev`. Clear it in Chrome DevTools: **Application → Service workers →
+Unregister**, then **Application → Storage → Clear site data**, and reload.
+
 ## Deploy
 
-The site is plain static files, hosted on Vercel. `vercel.json` sets the build and the cache
-headers: `sw.js` and `manifest.webmanifest` are revalidated on every request, hashed files under
-`/_astro/` are cached for a year, and HTML keeps Vercel's default (revalidated).
+The site is plain static files, hosted on Vercel at the domain root. `vercel.json` sets the build
+and the cache headers: `/sw.js` and `/manifest.webmanifest` are revalidated on every request,
+hashed files under `/_astro/` are cached for a year, and HTML keeps Vercel's default
+(revalidated).
 
 To connect the repository:
 
@@ -38,5 +55,10 @@ Before every deploy, run `pnpm verify` and make sure it passes. Each push to the
 then deploys; open pages show “A new version of the course is ready” and update when the learner
 chooses **Reload to update**.
 
-To serve from a sub-path instead of a domain root, set `base` in `astro.config.ts`: links, the
-worker and its precache list all follow it.
+Only a root deploy is configured. Setting `base` alone in `astro.config.ts` does not serve the
+site from a sub-path on Vercel: links, the worker's scope and its precache list follow `base`, but
+the build still writes the files at the top of `dist/`, which Vercel serves at the root, and the
+header sources in `vercel.json` match root paths only. A sub-path such as `/sda` would also need
+(untested) the files served under it, for example `outDir: './dist/sda'` in `astro.config.ts`
+with the output directory still `dist`, and every header source moved under it (`/sda/sw.js`,
+`/sda/manifest.webmanifest`, `/sda/_astro/(.*)`), with `src/lib/vercel-config.test.ts` to match.

@@ -8,13 +8,26 @@ import { precacheList } from '../../src/lib/offline-manifest';
 import { submittedState } from './helpers';
 import { serveCopyOfDist, type StaticSite } from './static-site';
 
+/** A production build keeps no worker on 127.0.0.1 or localhost unless this flag is set. */
+const LOCAL_OPT_IN = 'sda:offline-localhost';
+
 // Each test serves its own copy of dist/ (see static-site.ts): service workers and caches are
-// per origin, and the update tests change files as a new deploy would.
-const test = base.extend<{ site: StaticSite }>({
+// per origin, and the update tests change files as a new deploy would. Every page opts in to the
+// worker on 127.0.0.1 before its scripts run, unless a test turns `localOptIn` off.
+const test = base.extend<{ site: StaticSite; localOptIn: boolean }>({
+  localOptIn: [true, { option: true }],
   site: async ({}, use) => {
     const site = await serveCopyOfDist();
     await use(site);
     await site.dispose();
+  },
+  page: async ({ page, localOptIn }, use) => {
+    if (localOptIn) {
+      await page.addInitScript((key) => {
+        localStorage.setItem(key, 'on');
+      }, LOCAL_OPT_IN);
+    }
+    await use(page);
   },
 });
 
@@ -202,6 +215,86 @@ test('Later hides the prompt for the rest of the visit and leaves focus in the p
     .toBe(true);
   await page.waitForTimeout(300);
   await expect(page.getByRole('button', { name: 'Reload to update' })).toBeHidden();
+});
+
+test('Later holds for that version only: a newer deploy prompts again', async ({ page, site }) => {
+  await page.goto(`${site.url}/`);
+  await waitUntilSaved(page);
+  await deploy(site, (dir) => {
+    writeFileSync(join(dir, '_astro/added.js'), 'export {};\n');
+  });
+  await page.goto(`${site.url}/glossary`);
+  await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(prompt(page)).toBeHidden();
+
+  await deploy(site, (dir) => {
+    writeFileSync(join(dir, '_astro/added-again.js'), 'export {};\n');
+  });
+  await page.goto(`${site.url}/cheatsheet`);
+  await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
+});
+
+test('an update accepted in another tab asks this one to reload, even after Later', async ({
+  page,
+  context,
+  site,
+}) => {
+  await page.goto(`${site.url}/`);
+  await waitUntilSaved(page);
+  await deploy(site, (dir) => {
+    writeFileSync(join(dir, '_astro/added.js'), 'export {};\n');
+  });
+  await page.goto(`${site.url}/glossary`);
+  await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Later' }).click();
+
+  const other = await context.newPage();
+  await other.goto(`${site.url}/cheatsheet`);
+  await expect(prompt(other)).toBeVisible({ timeout: 30_000 });
+  await other.getByRole('button', { name: 'Reload to update' }).click();
+
+  const elsewhere = page
+    .getByRole('status')
+    .filter({ hasText: 'The course was updated in another tab. Reload to continue.' });
+  await expect(elsewhere).toBeVisible();
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(elsewhere).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Glossary' })).toBeVisible();
+});
+
+test.describe('on 127.0.0.1 without the opt-in', () => {
+  test.use({ localOptIn: false });
+
+  test('a production page removes the worker and its caches, and registers none', async ({
+    page,
+    site,
+  }) => {
+    // A developer opted in once (as `pnpm preview` used to register the worker on localhost)...
+    await page.goto(`${site.url}/`);
+    await page.evaluate((key) => {
+      localStorage.setItem(key, 'on');
+    }, LOCAL_OPT_IN);
+    await page.reload();
+    await waitUntilSaved(page);
+
+    // ...then turned it off: the saved page itself cleans up, so `pnpm dev` is not served from it.
+    await page.evaluate((key) => {
+      localStorage.removeItem(key);
+    }, LOCAL_OPT_IN);
+    await page.reload();
+    const state = () =>
+      page.evaluate(async () => ({
+        registrations: (await navigator.serviceWorker.getRegistrations()).length,
+        caches: (await caches.keys()).filter((name) => name.startsWith('sda-')).length,
+      }));
+    await expect.poll(state).toEqual({ registrations: 0, caches: 0 });
+
+    await page.reload();
+    await page.waitForTimeout(500);
+    expect(await state()).toEqual({ registrations: 0, caches: 0 });
+    expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+  });
 });
 
 test('an install that fails half-way keeps nothing, and the next visit installs in full', async ({

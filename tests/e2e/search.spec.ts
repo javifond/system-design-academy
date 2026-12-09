@@ -13,7 +13,10 @@ test('Ctrl+K opens search, finds DNS, Enter opens the result', async ({ page }) 
   await expect(page).toHaveURL(/\/(glossary|lessons\/)/);
 });
 
-test('clicking a result opens it; results hold no nested links', async ({ page }) => {
+test('each result is itself a link: middle-click opens a tab, click opens it, nothing nested', async ({
+  page,
+  context,
+}) => {
   await page.goto('/');
   await page.waitForFunction(() => document.querySelector('[data-search-ready]') !== null);
   await page.keyboard.press('Control+K');
@@ -21,7 +24,21 @@ test('clicking a result opens it; results hold no nested links', async ({ page }
   await dialog.getByRole('combobox', { name: 'Search lessons and glossary' }).fill('DNS');
   const first = dialog.getByRole('option').first();
   await expect(first).toBeVisible();
-  await expect(dialog.getByRole('listbox').locator('a, button, [href]')).toHaveCount(0);
+  // The option is the link (so Shift-click and Copy link work natively), with no link inside it.
+  await expect(first).toHaveAttribute('href', /\/(glossary|lessons\/)/);
+  await expect(
+    dialog.getByRole('listbox').locator('[role="option"] :is(a, button, [href])'),
+  ).toHaveCount(0);
+  const target = new URL((await first.getAttribute('href')) ?? '', page.url()).href;
+
+  const opened = context.waitForEvent('page', { timeout: 5_000 });
+  await first.click({ button: 'middle' });
+  const tab = await opened;
+  await tab.waitForLoadState();
+  expect(tab.url()).toBe(target);
+  await tab.close();
+  await expect(page).toHaveURL(/\/$/); // middle-click leaves this page alone
+
   await first.click();
   await expect(page).toHaveURL(/\/(glossary|lessons\/)/);
 });

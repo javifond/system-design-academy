@@ -56,3 +56,32 @@ describe('vercel.json', () => {
     expect(config.cleanUrls).not.toBe(true);
   });
 });
+
+describe('README', () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  /** The text under a `## heading`, up to the next one. */
+  function section(heading: string): string {
+    const start = readme.indexOf(`## ${heading}\n`);
+    if (start < 0) throw new Error(`README has no "${heading}" section`);
+    const next = readme.indexOf('\n## ', start + 3);
+    return readme.slice(start, next < 0 ? undefined : next);
+  }
+
+  test('promises a root deploy only, and says what a sub-path on Vercel would need', () => {
+    const deploy = section('Deploy');
+    expect(deploy).toMatch(/domain root/);
+    // `base` alone does not move the files, and the header sources are root-only.
+    expect(deploy).toMatch(/`base` alone/);
+    for (const rule of config.headers ?? []) {
+      expect(deploy).toContain(`\`${rule.source.replace('(.*)', '')}`);
+    }
+  });
+
+  test('says how to clear a stale worker on localhost, and how to opt in there', () => {
+    const develop = section('Develop');
+    expect(develop).toMatch(/DevTools/);
+    expect(develop).toMatch(/Unregister/);
+    expect(develop).toMatch(/Clear site data/);
+    expect(develop).toContain("localStorage.setItem('sda:offline-localhost', 'on')");
+  });
+});

@@ -198,21 +198,19 @@ export default function SearchPalette() {
         </div>
         <div id={listId} role="listbox" aria-label="Results" className="search-results">
           {shown.map((result, i) => (
-            // An option holds no link (a link inside it is a nested control): the input's
-            // Enter and a click on the option both open the result.
-            // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events
-            <div
+            // Each option is the link itself (ARIA in HTML allows role="option" on <a href>), so
+            // nothing is nested and clicks, middle-clicks, Shift-clicks and "Copy link" are the
+            // browser's own. Focus stays in the input: its arrows move, its Enter opens.
+            <a
               key={result.id}
               id={result.id}
+              href={result.url}
               role="option"
               tabIndex={-1}
               aria-selected={i === active}
               className="search-result"
               onMouseEnter={() => {
                 setActive(i);
-              }}
-              onClick={(event) => {
-                openResult(result.url, event.metaKey || event.ctrlKey);
               }}
             >
               <span className="search-result-body">
@@ -226,7 +224,7 @@ export default function SearchPalette() {
                   dangerouslySetInnerHTML={{ __html: result.excerpt }}
                 />
               </span>
-            </div>
+            </a>
           ))}
         </div>
         <p className="search-status" role="status">

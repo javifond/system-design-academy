@@ -38,8 +38,19 @@ describe('precacheList', () => {
     expect(list).not.toContain('/lessons/dns/index.html');
   });
 
-  test('keeps a non-index HTML file at its own URL, so hosts that 404 /404 still serve it', () => {
-    expect(precacheList(DIST, '/')).toContain('/404.html');
+  test('leaves out the 404 page: the worker never serves it, and a host may answer it with a 404', () => {
+    for (const base of ['/', '/sda/']) {
+      const list = precacheList(DIST, base);
+      expect(list.some((url) => url.endsWith('404.html'))).toBe(false);
+      expect(list).toContain(`${base}offline`);
+    }
+  });
+
+  test('keeps another non-index HTML file at its own URL', () => {
+    expect(precacheList(['guides/print.html', 'lessons/404.html'], '/')).toEqual([
+      '/guides/print.html',
+      '/lessons/404.html',
+    ]);
   });
 
   test('lists assets, fonts, icons, the web manifest and every Pagefind file', () => {

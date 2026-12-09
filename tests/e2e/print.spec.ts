@@ -85,6 +85,17 @@ test.describe('printing the cheatsheet', () => {
     expect(overflow.table).toBeLessThanOrEqual(0);
   });
 
+  test('the printer’s paper size wins: the stylesheet sets margins, not a page size', async ({
+    page,
+  }) => {
+    await seed(page, DARK, '/cheatsheet');
+    // Honour any CSS @page size, as a print dialog does: a forced A4 would beat US Letter here.
+    const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true });
+    const boxes = pdf.toString('latin1').match(/\/MediaBox\s*\[[^\]]*\]/g) ?? [];
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of new Set(boxes)) expect(box).toMatch(/\[\s*0\s+0\s+612\s+792\s*\]/); // 8.5 × 11 in
+  });
+
   test(`an A4 PDF takes at most ${String(MAX_PAGES)} pages`, async ({ page }) => {
     await seed(page, DARK, '/cheatsheet');
     const pdf = await page.pdf({ format: 'A4' });
