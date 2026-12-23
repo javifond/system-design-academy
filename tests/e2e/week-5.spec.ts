@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
+import { skipUntilWritten } from './written';
 
-const L20 = '/lessons/caching-strategies-eviction';
-const L22 = '/lessons/resiliency-circuit-breakers';
+const CACHING = 'consistency-and-caching';
+const RESILIENCY = 'availability-and-resiliency';
 
-// Lessons 19–22 sit behind Lesson 18; skip the lock rather than submit every earlier quiz.
+// Both lessons sit behind earlier ones; skip the lock rather than submit every earlier quiz.
 const unlocked = (theme: 'system' | 'light' | 'dark' = 'system') =>
   submittedState([], { settings: { skipLock: true, theme } });
 
@@ -14,14 +15,16 @@ async function hydrated(page: Page, widget: Locator): Promise<void> {
 }
 
 async function evictionWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
-  await seed(page, unlocked(theme), L20);
+  skipUntilWritten(CACHING);
+  await seed(page, unlocked(theme), `/lessons/${CACHING}`);
   const widget = page.locator('figure.ce');
   await hydrated(page, widget);
   return widget;
 }
 
 async function breakerWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
-  await seed(page, unlocked(theme), L22);
+  skipUntilWritten(RESILIENCY);
+  await seed(page, unlocked(theme), `/lessons/${RESILIENCY}`);
   const widget = page.locator('figure.cb');
   await hydrated(page, widget);
   return widget;
@@ -162,19 +165,6 @@ test.describe('at 375 px with reduced motion', () => {
       await expect(stat(widget, 'transitions')).toContainText('half-open');
       await fits(page, widget);
     });
-  }
-});
-
-test('the cheatsheet lists the four Week 5 lessons', async ({ page }) => {
-  await page.goto('/cheatsheet');
-  const main = page.locator('main');
-  for (const title of [
-    'Vertical vs horizontal scaling, L4 vs L7 load balancers',
-    'Caching strategies and eviction',
-    'Availability patterns',
-    'Resiliency and circuit breakers',
-  ]) {
-    await expect(main.getByRole('link', { name: title, exact: true })).toBeVisible();
   }
 });
 

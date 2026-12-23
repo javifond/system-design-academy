@@ -1,4 +1,4 @@
-// Lesson 14 widget model: one write to a leader with two followers, a read, and an optional crash.
+// Lesson 5 widget model: one write to a leader with two followers, a read, and an optional crash.
 // A teaching model with illustrative numbers, not a simulation of any particular database.
 
 export type FollowerId = 'follower-1' | 'follower-2';

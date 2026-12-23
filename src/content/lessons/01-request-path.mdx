@@ -1,0 +1,581 @@
+---
+summary: From click to response, how a name becomes an address, what a connection costs, how HTTP versions and caches behave, and where it all breaks.
+milestone: Narrate a click from DNS to response, and say where it is slow, what may be cached, and how each hop breaks.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'A cold HTTPS request pays DNS, a TCP handshake (1 RTT) and a TLS 1.3 handshake (1 RTT) before the request (1 RTT) and server time. A reused connection skips the first three.'
+    - 'A TTL is a maximum, not a promise. Lower it at least one old TTL before a move, and keep the old endpoint alive until its traffic drains. “No such name” is cached too.'
+    - 'HTTP/2 multiplexes streams on one TCP connection, so one lost packet stalls them all. HTTP/3 runs over QUIC, where a loss stalls only the streams in that packet.'
+    - '`no-store`: never store. `no-cache`: store, but revalidate before every reuse. `private`: browsers may store it, a CDN may not. Fingerprinted files: `max-age=31536000, immutable`. A `304` saves the body, not the round trip.'
+    - 'HTTPS authenticates the server, hides the traffic and detects tampering. HSTS stops browsers trying plain HTTP. Certificates last at most 47 days from March 2029, so automate renewal.'
+    - 'Keep app servers stateless, never trust the client, and give every network call a timeout. Retries need backoff with jitter, a cap, one retrying layer and, for writes, an idempotency key.'
+  sayAloud: 'Most of a first request’s latency is round trips before my code runs, so I cut distance and reuse connections before I optimise the server. Every cache on the path, DNS included, holds an old answer until it expires, so I decide who may keep what, and for how long. And because the client can retry at any time, every write must be safe to receive twice.'
+numbers:
+  - label: Cold HTTPS request (DNS 50 + TCP 95 + TLS 1.3 95 + request/response 95 + server 50)
+    value: '≈385 ms at 95 ms RTT'
+    illustrative: true
+  - label: Same request on a reused connection
+    value: '≈145 ms'
+    illustrative: true
+  - label: TCP handshake
+    value: '1 RTT'
+    illustrative: false
+    sourceId: rfc9293
+  - label: TLS handshake before application data, TLS 1.3
+    value: '1 RTT'
+    illustrative: false
+    sourceId: rfc9846
+  - label: The same, TLS 1.2 full handshake
+    value: '2 RTT'
+    illustrative: false
+    sourceId: rfc5246
+  - label: Retry amplification, up to 3 attempts at each of 5 layers
+    value: '243× load on the bottom layer'
+    illustrative: false
+    sourceId: aws-retries
+  - label: Longest a public TLS certificate may be valid, issued from 15 March 2026 / 2027 / 2029
+    value: '200 / 100 / 47 days'
+    illustrative: false
+    sourceId: cabforum-br
+  - label: Chromium’s default HTTP/1.1 connections per host
+    value: '6 (a tunable default, not a standard)'
+    illustrative: false
+    sourceId: chromium-pool
+  - label: Heuristic freshness when a response sets no expiry
+    value: 'Typically at most 10% of the time since `Last-Modified`'
+    illustrative: false
+    sourceId: rfc9111
+  - label: HSTS preload list minimum `max-age`
+    value: '31,536,000 s (1 year)'
+    illustrative: false
+    sourceId: hstspreload
+  - label: DNS root server identifiers and the organisations that run them
+    value: '13 identifiers (A to M), 12 operators'
+    illustrative: false
+    sourceId: root-servers-faq
+  - label: Recommended resolver cap on any TTL
+    value: '604,800 s (7 days)'
+    illustrative: false
+    sourceId: rfc8767
+  - label: Serve-stale defaults suggested for resolvers
+    value: 'Stale answers sent with a 30 s TTL; kept for 1 to 3 days after expiry'
+    illustrative: false
+    sourceId: rfc8767
+  - label: Route 53 TTL advice for records with health checks
+    value: '60 s or less'
+    illustrative: false
+    sourceId: route53-failover-ttl
+  - label: Largest DNS message over UDP without extensions
+    value: '512 bytes; larger answers are truncated and retried over TCP'
+    illustrative: false
+    sourceId: rfc1035
+sources:
+  - id: rfc1034
+    title: 'RFC 1034: Domain Names, Concepts and Facilities'
+    url: https://www.rfc-editor.org/rfc/rfc1034
+    publisher: IETF
+    kind: rfc
+  - id: rfc1035
+    title: 'RFC 1035: Domain Names, Implementation and Specification'
+    url: https://www.rfc-editor.org/rfc/rfc1035
+    publisher: IETF
+    kind: rfc
+  - id: rfc2181
+    title: 'RFC 2181: Clarifications to the DNS Specification'
+    url: https://www.rfc-editor.org/rfc/rfc2181
+    publisher: IETF
+    kind: rfc
+  - id: rfc2308
+    title: 'RFC 2308: Negative Caching of DNS Queries'
+    url: https://www.rfc-editor.org/rfc/rfc2308
+    publisher: IETF
+    kind: rfc
+  - id: rfc4786
+    title: 'RFC 4786: Operation of Anycast Services'
+    url: https://www.rfc-editor.org/rfc/rfc4786
+    publisher: IETF
+    kind: rfc
+  - id: rfc5246
+    title: 'RFC 5246: The Transport Layer Security (TLS) Protocol Version 1.2 (obsoleted by RFC 9846)'
+    url: https://www.rfc-editor.org/rfc/rfc5246
+    publisher: IETF
+    kind: rfc
+  - id: rfc5861
+    title: 'RFC 5861: HTTP Cache-Control Extensions for Stale Content'
+    url: https://www.rfc-editor.org/rfc/rfc5861
+    publisher: IETF
+    kind: rfc
+  - id: rfc6066
+    title: 'RFC 6066: Transport Layer Security (TLS) Extensions: Extension Definitions'
+    url: https://www.rfc-editor.org/rfc/rfc6066
+    publisher: IETF
+    kind: rfc
+  - id: rfc6265
+    title: 'RFC 6265: HTTP State Management Mechanism'
+    url: https://www.rfc-editor.org/rfc/rfc6265
+    publisher: IETF
+    kind: rfc
+  - id: rfc6797
+    title: 'RFC 6797: HTTP Strict Transport Security'
+    url: https://www.rfc-editor.org/rfc/rfc6797
+    publisher: IETF
+    kind: rfc
+  - id: rfc7301
+    title: 'RFC 7301: Transport Layer Security (TLS) Application-Layer Protocol Negotiation Extension'
+    url: https://www.rfc-editor.org/rfc/rfc7301
+    publisher: IETF
+    kind: rfc
+  - id: rfc7838
+    title: 'RFC 7838: HTTP Alternative Services'
+    url: https://www.rfc-editor.org/rfc/rfc7838
+    publisher: IETF
+    kind: rfc
+  - id: rfc7858
+    title: 'RFC 7858: Specification for DNS over Transport Layer Security'
+    url: https://www.rfc-editor.org/rfc/rfc7858
+    publisher: IETF
+    kind: rfc
+  - id: rfc8246
+    title: 'RFC 8246: HTTP Immutable Responses'
+    url: https://www.rfc-editor.org/rfc/rfc8246
+    publisher: IETF
+    kind: rfc
+  - id: rfc8484
+    title: 'RFC 8484: DNS Queries over HTTPS'
+    url: https://www.rfc-editor.org/rfc/rfc8484
+    publisher: IETF
+    kind: rfc
+  - id: rfc8659
+    title: 'RFC 8659: DNS Certification Authority Authorization Resource Record'
+    url: https://www.rfc-editor.org/rfc/rfc8659
+    publisher: IETF
+    kind: rfc
+  - id: rfc8767
+    title: 'RFC 8767: Serving Stale Data to Improve DNS Resiliency'
+    url: https://www.rfc-editor.org/rfc/rfc8767
+    publisher: IETF
+    kind: rfc
+  - id: rfc9000
+    title: 'RFC 9000: QUIC, a UDP-Based Multiplexed and Secure Transport'
+    url: https://www.rfc-editor.org/rfc/rfc9000
+    publisher: IETF
+    kind: rfc
+  - id: rfc9001
+    title: 'RFC 9001: Using TLS to Secure QUIC'
+    url: https://www.rfc-editor.org/rfc/rfc9001
+    publisher: IETF
+    kind: rfc
+  - id: rfc9110
+    title: 'RFC 9110: HTTP Semantics'
+    url: https://www.rfc-editor.org/rfc/rfc9110
+    publisher: IETF
+    kind: rfc
+  - id: rfc9111
+    title: 'RFC 9111: HTTP Caching'
+    url: https://www.rfc-editor.org/rfc/rfc9111
+    publisher: IETF
+    kind: rfc
+  - id: rfc9113
+    title: 'RFC 9113: HTTP/2'
+    url: https://www.rfc-editor.org/rfc/rfc9113
+    publisher: IETF
+    kind: rfc
+  - id: rfc9114
+    title: 'RFC 9114: HTTP/3'
+    url: https://www.rfc-editor.org/rfc/rfc9114
+    publisher: IETF
+    kind: rfc
+  - id: rfc9293
+    title: 'RFC 9293: Transmission Control Protocol (TCP)'
+    url: https://www.rfc-editor.org/rfc/rfc9293
+    publisher: IETF
+    kind: rfc
+  - id: rfc9460
+    title: 'RFC 9460: Service Binding and Parameter Specification via the DNS (SVCB and HTTPS Resource Records)'
+    url: https://www.rfc-editor.org/rfc/rfc9460
+    publisher: IETF
+    kind: rfc
+  - id: rfc9499
+    title: 'RFC 9499: DNS Terminology'
+    url: https://www.rfc-editor.org/rfc/rfc9499
+    publisher: IETF
+    kind: rfc
+  - id: rfc9846
+    title: 'RFC 9846: The Transport Layer Security (TLS) Protocol Version 1.3'
+    url: https://www.rfc-editor.org/rfc/rfc9846
+    publisher: IETF
+    kind: rfc
+  - id: aws-retries
+    title: 'Timeouts, retries, and backoff with jitter'
+    url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+    publisher: Amazon Builders’ Library (Marc Brooker)
+    kind: eng-blog
+  - id: cabforum-br
+    title: 'Baseline Requirements for the Issuance and Management of Publicly-Trusted TLS Server Certificates, version 2.3.2, section 6.3.2'
+    url: https://cabforum.org/working-groups/server/baseline-requirements/requirements/
+    publisher: CA/Browser Forum
+    kind: spec
+  - id: chromium-pool
+    title: 'client_socket_pool_manager.cc (default connections per host)'
+    url: https://chromium.googlesource.com/chromium/src/+/refs/heads/main/net/socket/client_socket_pool_manager.cc
+    publisher: Chromium source code
+    kind: official-docs
+  - id: hstspreload
+    title: 'HSTS Preload List Submission'
+    url: https://hstspreload.org/
+    publisher: Chromium project
+    kind: official-docs
+  - id: root-servers-faq
+    title: 'Frequently Asked Questions'
+    url: https://root-servers.org/faq/
+    publisher: Root Server Technical Operations Association
+    kind: official-docs
+  - id: route53-failover-ttl
+    title: 'Values specific for failover records'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: chromium-hostcache
+    title: 'net/dns/host_cache.h'
+    url: https://chromium.googlesource.com/chromium/src/+/main/net/dns/host_cache.h
+    publisher: Chromium source code
+    kind: official-docs
+  - id: java-inetaddress
+    title: 'InetAddress, Address Caching (Java SE 21)'
+    url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/net/InetAddress.html
+    publisher: Oracle
+    kind: official-docs
+  - id: route53-alias
+    title: 'Choosing between alias and non-alias records'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: cloudflare-flattening
+    title: 'CNAME flattening'
+    url: https://developers.cloudflare.com/dns/cname-flattening/
+    publisher: Cloudflare Docs
+    kind: official-docs
+  - id: route53-routing
+    title: 'Choosing a routing policy'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: route53-simple
+    title: 'Simple routing'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-simple.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: chrome-push
+    title: 'Remove HTTP/2 Server Push from Chrome'
+    url: https://developer.chrome.com/blog/removing-push
+    publisher: Chrome for Developers
+    kind: official-docs
+  - id: meta-2021
+    title: 'More details about the October 4 outage'
+    url: https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/
+    publisher: Engineering at Meta
+    kind: eng-blog
+  - id: cloudflare-1111-2025
+    title: 'Cloudflare 1.1.1.1 Incident on July 14, 2025'
+    url: https://blog.cloudflare.com/cloudflare-1-1-1-1-incident-on-july-14-2025/
+    publisher: Cloudflare Blog
+    kind: eng-blog
+  - id: dyn-2016
+    title: 'Dyn Analysis Summary Of Friday October 21 Attack (Internet Archive copy)'
+    url: https://web.archive.org/web/20161231191203/http://dyn.com/blog/dyn-analysis-summary-of-friday-october-21-attack/
+    publisher: Dyn
+    kind: eng-blog
+  - id: slack-dnssec
+    title: 'The Case of the Recursive Resolvers (Slack’s DNSSEC rollout)'
+    url: https://slack.engineering/what-happened-during-slacks-dnssec-rollout/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: steam-2015
+    title: 'Update on Christmas Issues'
+    url: https://store.steampowered.com/news/19852
+    publisher: Valve, Steam News
+    kind: eng-blog
+  - id: letsencrypt-dst
+    title: 'DST Root CA X3 Expiration (September 2021)'
+    url: https://letsencrypt.org/docs/dst-root-ca-x3-expiration-september-2021/
+    publisher: Let’s Encrypt
+    kind: official-docs
+  - id: idempotency-draft
+    title: 'The Idempotency-Key HTTP Header Field (Internet-Draft, version 09)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+    publisher: IETF HTTPAPI working group
+    kind: spec
+  - id: stripe-idempotency
+    title: 'Idempotent requests'
+    url: https://docs.stripe.com/api/idempotent_requests
+    publisher: Stripe API reference
+    kind: official-docs
+widgets:
+  - request-lifecycle
+related:
+  - capacity-and-scaling
+  - apis-and-realtime
+  - consistency-and-caching
+---
+
+import RequestLifecycle from '../../widgets/request-lifecycle/RequestLifecycle';
+
+## Real-life simile
+
+Think of a web request as a dinner out: most of the wait is travel and setup, not cooking.
+
+| At the restaurant                              | In the system                   | What it teaches you                                                                               |
+| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| The diner                                      | The client: a browser or app    | Starts every exchange, and can leave, or order twice                                              |
+| The address in your notebook                   | A cached DNS answer and its TTL | Quick, until the restaurant moves and your note is wrong                                          |
+| Walking in and being seated                    | TCP and TLS handshakes          | Setup before you can order. A regular who stays seated skips it: a reused connection              |
+| The order pad                                  | HTTP request and response       | A fixed format, so any waiter can serve any diner                                                 |
+| How dishes travel to the table                 | HTTP/1.1, HTTP/2, HTTP/3        | One dish per trip in order; one big tray, where a stumble delays everything; or a runner per dish |
+| The kitchen, with recipes in a shared book     | Stateless app servers           | Any cook can take any order                                                                       |
+| The counter of ready-made dishes near the door | Cache and CDN                   | Fast, but only for dishes that are the same for everyone                                          |
+
+Your code is the cooking, often the smallest part of the wait. And notes and ready-made dishes go out of date: every copy needs an expiry.
+
+## Deep dive
+
+### The walk, hop by hop
+
+A first visit to `https://shop.example/product/42`:
+
+1. **DNS** turns the name into an address.
+2. **TCP** opens a connection: one round trip <Cite id="rfc9293" />.
+3. **TLS** agrees keys and proves the server’s identity: one round trip in TLS 1.3 <Cite id="rfc9846" />, two in TLS 1.2 <Cite id="rfc5246" />.
+4. **The CDN edge** answers if it holds a reusable response, and forwards the request otherwise.
+5. **The <Term id="load-balancer">load balancer</Term>** picks a healthy app server.
+6. **The app server** authenticates, validates, and reads a cache such as <Term id="redis">Redis</Term> or the database.
+7. **The response** returns the same way, and the connection usually stays open for the next request.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant R as DNS resolver
+  participant E as CDN edge
+  participant L as Load balancer
+  participant A as App server
+  participant D as Database
+  B->>R: Where is shop.example?
+  R-->>B: 203.0.113.10, cache for TTL seconds
+  B->>E: TCP handshake, 1 round trip
+  B->>E: TLS 1.3 handshake, 1 round trip
+  B->>E: GET /product/42
+  E->>L: Cache miss, forward
+  L->>A: Route to a healthy instance
+  A->>D: Read price and stock
+  D-->>A: Rows
+  A-->>E: 200 OK with JSON
+  E-->>B: Response, cached only if allowed
+```
+
+### DNS: who answers, and for how long
+
+Three roles take part in a lookup <Cite id="rfc9499" />. The **stub resolver** in your operating system or runtime hands the question on. The **<Term id="recursive-resolver">recursive resolver</Term>**, run by your network or a public service, does the work and caches what it learns. The **authoritative servers**, usually your DNS provider’s, hold the real records.
+
+With nothing cached, the recursive resolver walks down the tree: a root server refers it to the `.com` servers, those refer it to the servers for `example.com`, and only those give the address <Cite id="rfc1034" />. Referrals are cached too, so the full walk is rare.
+
+**A TTL is “a maximum time to live, not a mandatory time to live”** <Cite id="rfc2181" />. Resolvers are advised to cap it at 7 days <Cite id="rfc8767" />, and other caches on the path follow their own rules. Chromium keeps entries for at least a minute <Cite id="chromium-hostcache" />. Java 21 and earlier cache successful lookups forever when a security manager is installed <Cite id="java-inetaddress" />. A connection pool ignores DNS until it opens a new connection.
+
+So a planned move has an order: lower the TTL, wait at least one _old_ TTL, change the record, and keep the old endpoint running until its traffic drains.
+
+<Compare title="Short TTL vs long TTL">
+
+|                                | Short (60 to 300 s)                       | Long (hours to a day)                 |
+| ------------------------------ | ----------------------------------------- | ------------------------------------- |
+| A change reaches most clients  | Within minutes                            | Within hours                          |
+| Lookups and cost               | More queries, more latency, a higher bill | Almost every lookup from cache        |
+| If your DNS provider goes down | Names vanish from caches quickly          | Cached names keep working             |
+| Use for                        | Failover records, planned moves           | Records that rarely change, like `MX` |
+
+</Compare>
+
+Two behaviours surprise people:
+
+- **Negative caching.** `NXDOMAIN` (“no such name”) is cached for the lesser of the zone’s `SOA` record’s own TTL and its `MINIMUM` field <Cite id="rfc2308" />. Look a name up just before you create it, and it stays missing for that long.
+- **Serve-stale.** When the authoritative servers are unreachable, a resolver may keep serving expired answers, for a suggested 1 to 3 days <Cite id="rfc8767" />.
+
+DNS uses port 53 over UDP and TCP. A plain UDP answer holds 512 bytes; a longer one is retried over TCP <Cite id="rfc1035" />, so a firewall that allows only UDP breaks large answers. DNS over TLS <Cite id="rfc7858" /> and DNS over HTTPS <Cite id="rfc8484" /> hide queries between you and the resolver.
+
+### DNS records and the apex rule
+
+`A` and `AAAA` hold IPv4 and IPv6 addresses. `CNAME` makes a name an alias of another. `NS` and `SOA` describe the zone itself. `MX` is mail, `TXT` is free text such as domain verification, and `CAA` says which <Term id="ca">certificate authorities</Term> may issue for you <Cite id="rfc8659" />. `HTTPS` records tell a client how to connect, for example over HTTP/3, before its first request <Cite id="rfc9460" />.
+
+**A `CNAME` must be alone at its name** <Cite id="rfc2181" />. The zone apex (`example.com` itself) always has `NS` and `SOA`, so it cannot have a `CNAME`.
+
+At the apex, use fixed addresses or a provider feature: Route 53 alias records <Cite id="route53-alias" /> or Cloudflare’s CNAME flattening <Cite id="cloudflare-flattening" />. These follow the target’s addresses and save clients a lookup, but they are vendor features: they do not move with you. The `HTTPS` record’s alias mode is the standard answer <Cite id="rfc9460" />, but only clients that read it follow it, so publish addresses too.
+
+### Steering traffic with DNS
+
+Managed DNS can answer by weight, latency, location, or primary-then-secondary on failover <Cite id="route53-routing" />. With health checks, Amazon advises a TTL of 60 seconds or less <Cite id="route53-failover-ttl" />. Several plain `A` records are not a load balancer: nothing health-checks them, so a dead address keeps being handed out <Cite id="route53-simple" />.
+
+**<Term id="anycast">Anycast</Term>** announces one address from many sites, and internet routing picks one <Cite id="rfc4786" />. Users reach a close site, but availability now depends on route announcements.
+
+<Compare title="DNS-based routing vs a load balancer">
+
+|                           | DNS-based routing                     | Load balancer                               |
+| ------------------------- | ------------------------------------- | ------------------------------------------- |
+| Decides                   | Once per lookup, then cached          | Per connection or per request               |
+| Reacts to a failed server | After health checks and caches expire | Within seconds                              |
+| Sees server load          | No                                    | Yes                                         |
+| Spans regions             | Yes                                   | Only with a global or anycast load balancer |
+
+</Compare>
+
+Most systems use both: DNS picks the region, a load balancer picks the server.
+
+### Setting up a connection: TCP, TLS, QUIC
+
+<Illustrative block>
+
+With a 95 ms round trip, a 50 ms DNS lookup and 50 ms of server work, a first request over TLS 1.3 costs 50 (DNS) + 95 (TCP) + 95 (TLS) + 95 (request and response) + 50 (server) = **385 ms**. On an open connection it costs 95 + 50 = **145 ms**.
+
+</Illustrative>
+
+Your code was 50 ms of 385. So fix distance and setup first: serve from closer, and keep connections open in browsers and in server-side pools.
+
+<RequestLifecycle client:visible />
+
+QUIC, the transport under HTTP/3, combines the transport and TLS handshakes, so a new connection is ready sooner <Cite id="rfc9000" />. On resumption it can send data in the first flight (0-RTT), but that data “can be replayed by an attacker” <Cite id="rfc9001" />. Only send requests that are safe to repeat that way.
+
+### HTTP/1.1, HTTP/2, HTTP/3
+
+All three share one meaning: methods, status codes, headers. HTTP is stateless, so each request stands alone <Cite id="rfc9110" />, and anything that carries across, such as a login, travels explicitly, usually in a cookie marked `Secure` and `HttpOnly` <Cite id="rfc6265" />. The versions change only how bytes travel.
+
+<Compare title="HTTP/1.1 vs HTTP/2 vs HTTP/3">
+
+|                              | HTTP/1.1                         | HTTP/2                                           | HTTP/3                              |
+| ---------------------------- | -------------------------------- | ------------------------------------------------ | ----------------------------------- |
+| Transport                    | TCP (+ TLS)                      | TCP (+ TLS)                                      | QUIC over UDP, TLS built in         |
+| Requests on one connection   | One response at a time, in order | Many, as interleaved streams                     | Many, as independent streams        |
+| Head-of-line blocking        | In HTTP and in TCP               | In TCP only: one lost packet stalls every stream | Only for streams in the lost packet |
+| New connection               | TCP, then TLS                    | TCP, then TLS                                    | One combined handshake              |
+| Survives a change of network | No                               | No                                               | Yes, by connection identifier       |
+| Struggles with               | Many small requests              | Lossy networks                                   | Networks that block UDP             |
+
+</Compare>
+
+Browsers work around HTTP/1.1 by opening several connections; Chromium defaults to 6 per host <Cite id="chromium-pool" />. HTTP/2 also compresses headers <Cite id="rfc9113" />. Skip its server push: Chrome disabled it in favour of `103 Early Hints` <Cite id="chrome-push" />.
+
+A browser learns that a site speaks HTTP/3 from an `Alt-Svc` header <Cite id="rfc7838" /> or an `HTTPS` record. When UDP is blocked it should fall back to TCP <Cite id="rfc9114" />, so HTTP/3 is always an addition.
+
+### HTTPS in practice
+
+HTTPS is HTTP over TLS. It gives you an authenticated server, confidential data, and detection of any tampering <Cite id="rfc9846" />. <Term id="sni">SNI</Term> lets one address serve many sites, each with its own certificate <Cite id="rfc6066" />. <Term id="alpn">ALPN</Term> picks HTTP/2 inside the handshake, with no extra round trip <Cite id="rfc7301" />.
+
+<Compare title="Redirect to HTTPS vs HSTS">
+
+|                            | Redirect                        | HSTS                                                           |
+| -------------------------- | ------------------------------- | -------------------------------------------------------------- |
+| First ever visit           | Goes out in plain HTTP          | The same, unless the site is preloaded                         |
+| Later `http://` links      | Plain HTTP first, every time    | Rewritten to HTTPS before anything is sent                     |
+| An attacker on the network | Can intercept the plain request | Has nothing plain to intercept                                 |
+| Risk                       | Low                             | A subdomain without HTTPS is unreachable for `max-age` seconds |
+
+</Compare>
+
+Use both <Cite id="rfc6797" />, and raise `max-age` in steps. Preloading is now “not recommended” for most sites, and removal takes months <Cite id="hstspreload" />.
+
+**Automate certificates.** Their maximum life falls to 100 days from 15 March 2027 and 47 days from 15 March 2029 <Cite id="cabforum-br" />. Alert on expiry, and monitor the whole chain, not only your own certificate.
+
+**Know where TLS ends.** It is usually the CDN or load balancer, which opens a new connection to your servers. Encrypt that hop too.
+
+### Caching: fast without leaking
+
+Browsers keep a private cache for one user. CDNs are shared caches for everyone. Response headers decide who may store what <Cite id="rfc9111" />.
+
+<Compare title="no-store vs no-cache vs private vs max-age">
+
+|                                  | `no-store`               | `no-cache`                    | `private`                   | `public, max-age=N`      |
+| -------------------------------- | ------------------------ | ----------------------------- | --------------------------- | ------------------------ |
+| Browser may store it             | No                       | Yes                           | Yes                         | Yes                      |
+| CDN may store it                 | No                       | Yes                           | No                          | Yes                      |
+| Reused without asking the server | Never                    | Never: revalidated every time | While fresh, in the browser | For N seconds, by anyone |
+| Typical use                      | One-time, sensitive data | May change at any moment      | Personalised responses      | The same for everyone    |
+
+</Compare>
+
+- **Freshness saves the round trip; validation does not.** A stale copy is checked with `If-None-Match` and its `ETag`. A `304 Not Modified` saves the body, but still costs a round trip <Cite id="rfc9110" />.
+- **Always set headers.** With none, caches may guess, typically up to 10% of the time since `Last-Modified` <Cite id="rfc9111" />.
+- **Fingerprint static files** (`app.3f9a1c.js`) and serve them with `max-age=31536000, immutable` <Cite id="rfc8246" />. A new version is a new name.
+- **`s-maxage`** sets a separate lifetime for shared caches. **`stale-while-revalidate`** serves a stale copy while a fresh one is fetched <Cite id="rfc5861" />.
+- **Mind the cache key.** It is the method and URL, plus any header in `Vary` <Cite id="rfc9110" />. `Vary: Cookie` gives one entry per user, and the hit rate collapses.
+
+### Stateless servers, untrusted clients
+
+<Compare title="Stateless vs stateful app servers">
+
+|                 | Stateless                                   | Stateful                                                     |
+| --------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| Session lives   | In a shared store such as Redis             | In one server’s memory                                       |
+| Load balancing  | Any instance serves any request             | Sticky sessions                                              |
+| Losing a server | Users barely notice                         | Its users lose their sessions                                |
+| Cost            | An extra hop, and a new critical dependency | Hard to scale in, drain and deploy                           |
+| Choose it when  | You run more than one instance              | State is expensive to move: a game server or a WebSocket hub |
+
+</Compare>
+
+**Never trust the client.** Anyone can replay or edit a request, so the server decides identity, permissions, validity and price.
+
+**Expect duplicates.** Clients time out, retry and disappear. `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT` and `DELETE` are idempotent; `POST` is not, and a client should not retry it automatically unless it knows that is safe <Cite id="rfc9110" />.
+
+### Failure modes
+
+- **Healthy servers nobody can find.** On 4 October 2021 Meta’s DNS servers withdrew their <Term id="bgp">BGP</Term> routes after a backbone failure. They were “unreachable even though they were still operational”, and the internal tools needed for the repair broke too <Cite id="meta-2021" />. On 14 July 2025 a configuration error withdrew Cloudflare’s 1.1.1.1 resolver for 62 minutes <Cite id="cloudflare-1111-2025" />.
+- **Your DNS provider is the target.** In 2016 a <Term id="ddos">DDoS</Term> attack hit Dyn, and retries from resolvers pushed traffic to 10 to 20 times normal <Cite id="dyn-2016" />.
+- **A cached record you cannot recall.** In 2021 Slack rolled back a <Term id="dnssec">DNSSEC</Term> change, but resolvers held one record for 24 hours and failed every lookup until it expired or was flushed <Cite id="slack-dnssec" />.
+- **A shared cache leaks a private page.** On Christmas Day 2015 a caching rule at Steam’s CDN partner may have shown pages of about 34,000 users to other people <Cite id="steam-2015" />. A CDN rule must never override `private`.
+- **A deploy breaks cached pages.** Old pages still ask for old fingerprinted files. Keep them as long as such a page may be cached.
+- **A certificate, or its root, expires.** In September 2021 an old root behind Let’s Encrypt expired, and older clients failed even though sites had valid certificates <Cite id="letsencrypt-dst" />.
+- **<Term id="connection-pool">Connection pool</Term> exhaustion.** Slow queries hold connections, new requests queue for one, and a slow dependency becomes a full outage.
+- **<Term id="retry-storm">Retry storms</Term>.** Three attempts at each of five layers is 3⁵ = 243 times the load on the last one. Use backoff with jitter, a cap, and one retrying layer <Cite id="aws-retries" />. Base timeouts on measured latency: with none, a call can hold its thread forever; too short, and healthy calls fail and retry.
+
+Read the status code first. **502**: the server behind the gateway sent an invalid response. **504**: it did not answer in time. **503**: overloaded or in maintenance <Cite id="rfc9110" />.
+
+### When not to use it
+
+- **Request and response**, when the server must speak first (Lesson 3), or when the work outlasts anyone’s patience or fans out to many services (Lesson 8).
+- **DNS as your only fast failover.** Its speed is set by caches you do not control. Put a load balancer or anycast in front.
+- **Very short TTLs everywhere.** They cost lookups, and many clients hold answers longer anyway.
+- **DNS on the only path to your recovery tools.** Keep a way in that works without it.
+- **Shared caching for personalised pages.** Split them: a public shell, plus `private` data.
+- **`no-store` as a security control.** The standard says it is not a reliable way to ensure privacy <Cite id="rfc9111" />.
+
+## Production scenario
+
+<Simplified />
+
+A payments company moves `api.example.com` to a new cloud region. The `A` record has a TTL of 86,400 seconds, a day. At 09:00 the team changes the record. At 10:00 the new region is taking traffic, so they switch the old servers off.
+
+By 10:15 some merchants time out on every call. By noon, a few customers have been charged twice.
+
+```mermaid
+sequenceDiagram
+  participant M as Merchant
+  participant Old as Old region
+  participant New as New region
+  Note over M: DNS cached at 08.30, valid for a day
+  M->>Old: 09.59 POST /payments
+  Old->>Old: Card charged
+  Note over Old: Switched off at 10.00
+  Old--xM: Response lost
+  M->>Old: Retry, times out
+  Note over M: Restart clears the DNS cache
+  M->>New: Retry of the same payment
+  New-->>M: Charged again
+```
+
+**What happened.** Resolvers may keep the old address for a day, and some Java merchants keep it until they restart. Checking the authoritative server proves nothing about what they see. Payments in flight at 10:00 were charged, but their responses were lost, and to a client “timed out” means “I don’t know”. The retry reached a region that knew nothing of the first charge.
+
+**The fix, in order:**
+
+1. **Bring the old address back**, forwarding to the new region. Nothing else reaches clients that hold the old answer.
+2. **Make the retry safe.** The merchant sends an <Term id="idempotency-key">`Idempotency-Key`</Term> per payment and reuses it on every retry <Cite id="idempotency-draft" />. The service stores the key with the outcome, in the same transaction as the payment record and under a unique constraint, and replays the outcome when the key returns, as Stripe does <Cite id="stripe-idempotency" />. During a move, both regions must read the same key store, or each will charge once.
+3. **Retry politely:** backoff with jitter, a small cap, the same key each time <Cite id="aws-retries" />.
+4. **Reconcile.** Keys protect future requests. Match past charges to orders and refund the duplicates.
+5. **Next time, plan the move.** Lower the TTL a full day ahead. Change the record, check it from public resolvers in several regions, and switch the old servers off when their traffic reaches zero, not when the TTL says it should. Drain requests in flight first.
+
+**The trade-off to say aloud:** overlapping two regions costs money and needs one source of truth for payments. Switching off early moves that cost to your customers.

@@ -41,7 +41,7 @@ function display(name: keyof BreakerConfig, value: number, config: BreakerConfig
   return `${String(value)} ${unit}`;
 }
 
-/** Lesson 22 widget: a count-based circuit breaker replayed over a minute of calls. */
+/** Lesson 7 widget: a count-based circuit breaker replayed over a minute of calls. */
 export default function CircuitBreaker() {
   const id = useId();
   const [preset, setPreset] = useState<Preset>(DEFAULT_PRESET);

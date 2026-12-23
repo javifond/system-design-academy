@@ -8,7 +8,7 @@ interface Props {
 const { slug } = Astro.props;
 ---
 
-<ol class="tracker" aria-label="Where this lesson sits in the six weeks">
+<ol class="tracker" aria-label="Where this lesson sits in the course">
   {
     WEEKS.map((week) => {
       const current = week.lessons.some((lesson) => lesson.slug === slug);

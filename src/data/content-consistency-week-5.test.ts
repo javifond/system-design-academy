@@ -12,12 +12,12 @@ import {
   PRESETS as BREAKER_PRESETS,
   simulate as simulateBreaker,
 } from '../widgets/circuit-breaker/model';
-import cachingCards from './flashcards/caching-strategies-eviction';
-import resiliencyCards from './flashcards/resiliency-circuit-breakers';
-import resiliencyQuiz from './quizzes/resiliency-circuit-breakers';
+import cachingCards from './flashcards/topics/caching-strategies-eviction';
+import resiliencyCards from './flashcards/topics/resiliency-circuit-breakers';
+import resiliencyQuiz from '../../archive/lessons-26/quizzes/resiliency-circuit-breakers';
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 const card = (cards: { id: string; front: string; back: string }[], id: string): string => {
   const found = cards.find((c) => c.id === id);
   return found ? `${found.front}\n${found.back}` : '';

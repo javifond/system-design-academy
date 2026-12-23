@@ -6,7 +6,7 @@ const lessons = defineCollection({
   loader: glob({
     base: './src/content/lessons',
     pattern: '*.mdx',
-    // "01-client-server-request-lifecycle.mdx" → "client-server-request-lifecycle"
+    // "01-request-path.mdx" → "request-path"
     generateId: ({ entry }) => entry.replace(/\.mdx$/, '').replace(/^\d+-/, ''),
   }),
   schema: LessonFrontmatterSchema,

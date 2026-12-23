@@ -26,7 +26,7 @@ export const LessonFrontmatterSchema = z.object({
   milestone: z.string().min(1),
   minutes: z.number().int().positive(),
   cheatsheet: z.object({
-    bullets: z.array(z.string().min(1)).min(3).max(4),
+    bullets: z.array(z.string().min(1)).min(3).max(6),
     sayAloud: z.string().min(1),
   }),
   numbers: z.array(CheatsheetNumberSchema).default([]),
@@ -100,9 +100,9 @@ export const FlashcardSchema = z.object({
 });
 
 export const PlanTaskSchema = z.object({
-  id: z.string().regex(/^w[1-6]-[a-z0-9-]+$/),
-  week: z.number().int().min(1).max(6),
-  /** Day of the week, 1–7; lessons take the first days. */
+  id: z.string().regex(/^m[1-3]-[a-z0-9-]+$/),
+  week: z.number().int().min(1).max(3),
+  /** Day of the week, 1–7; lessons take days 1, 3 and 5. */
   day: z.number().int().min(1).max(7),
   /** Markdown, rendered at build. */
   title: z.string().min(1),
@@ -126,7 +126,7 @@ export const MockSchema = z.object({
   prompt: z.string().min(1),
   /** Markdown note on the scale figures, e.g. that they are hypothetical. */
   scale: z.string().min(1).optional(),
-  bestAfterWeek: z.number().int().min(1).max(6),
+  bestAfterWeek: z.number().int().min(1).max(3),
   phases: z
     .array(MockPhaseSchema)
     .min(1)
@@ -142,7 +142,7 @@ export const MockSchema = z.object({
   followUps: z.array(z.string().min(1)).min(3),
 });
 
-/** The seven structural patterns an L25 code exercise can practise. */
+/** The seven structural patterns a Lesson 9 code exercise can practise. */
 export const LldPatternSchema = z.enum([
   'adapter',
   'bridge',

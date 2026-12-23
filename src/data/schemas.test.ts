@@ -85,9 +85,9 @@ describe('LessonFrontmatterSchema', () => {
     expect(parsed.related).toEqual([]);
   });
 
-  test('rejects five cheat-sheet bullets', () => {
+  test('rejects seven cheat-sheet bullets', () => {
     const fm = structuredClone(validFrontmatter);
-    fm.cheatsheet.bullets = ['1', '2', '3', '4', '5'];
+    fm.cheatsheet.bullets = ['1', '2', '3', '4', '5', '6', '7'];
     expect(LessonFrontmatterSchema.safeParse(fm).success).toBe(false);
   });
 

@@ -2,22 +2,22 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { DOCUMENTED_DEFAULTS, simulate } from '../widgets/circuit-breaker/model';
 import { COPY as QUEUE_COPY } from '../widgets/queue-backlog/copy';
-import availabilityCards from './flashcards/availability-patterns';
-import queueCards from './flashcards/event-driven-queues';
-import resiliencyCards from './flashcards/resiliency-circuit-breakers';
+import availabilityCards from './flashcards/topics/availability-patterns';
+import queueCards from './flashcards/topics/event-driven-queues';
+import resiliencyCards from './flashcards/topics/resiliency-circuit-breakers';
 import { GLOSSARY } from './glossary';
 import { LLD_EXERCISES } from './lld-exercises';
 import { MOCKS_WEEK_6 } from './mocks-week-6';
-import l21Quiz from './quizzes/availability-patterns';
-import l26Quiz from './quizzes/case-studies';
-import l24Quiz from './quizzes/event-driven-queues';
-import l22Quiz from './quizzes/resiliency-circuit-breakers';
-import l19Quiz from './quizzes/scaling-load-balancers';
+import l21Quiz from '../../archive/lessons-26/quizzes/availability-patterns';
+import l26Quiz from '../../archive/lessons-26/quizzes/case-studies';
+import l24Quiz from '../../archive/lessons-26/quizzes/event-driven-queues';
+import l22Quiz from '../../archive/lessons-26/quizzes/resiliency-circuit-breakers';
+import l19Quiz from '../../archive/lessons-26/quizzes/scaling-load-balancers';
 
 // Findings from the wave-2 review (Weeks 5 and 6): each pins a fact a lesson once taught wrongly.
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 
 const L19 = lesson('19-scaling-load-balancers.mdx');
 const L20 = lesson('20-caching-strategies-eviction.mdx');
@@ -225,9 +225,12 @@ describe('wave-2 review fixes', () => {
   test('17. glossary: H3’s reason is attributed as L26 does, and SMS links to a lesson that mentions it', () => {
     const h3 = GLOSSARY.find((entry) => entry.id === 'h3')?.definition ?? '';
     expect(h3).not.toMatch(/Uber chose hexagons partly because/);
-    expect(h3).toMatch(/Lesson 26/);
+    expect(h3).toMatch(/Lesson 9/); // the condensed lesson that replaces L26
     const sms = GLOSSARY.find((entry) => entry.id === 'sms');
-    const lessons: Record<string, string> = { 'event-driven-queues': L24, 'case-studies': L26 };
+    const lessons: Record<string, string> = {
+      'services-and-events': L24,
+      'lld-and-case-studies': L26,
+    };
     expect(lessons[sms?.lesson ?? '']).toMatch(/\bSMS\b/);
   });
 

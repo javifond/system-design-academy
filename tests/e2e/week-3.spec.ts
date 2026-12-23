@@ -1,44 +1,35 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
-import { WRITTEN_SLUGS } from './written';
+import { WRITTEN_SLUGS, skipUntilWritten } from './written';
 
-const L11 = '/lessons/acid-isolation-levels';
-// Everything before Lesson 11 submitted, so it is unlocked.
-const beforeL11 = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf('acid-isolation-levels'));
+const SLUG = 'storage-and-transactions';
+const L4 = `/lessons/${SLUG}`;
+// Everything before Lesson 4 submitted, so it is unlocked.
+const beforeL4 = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf(SLUG));
 
 async function openSimulator(page: Page, theme: 'light' | 'dark' = 'light') {
-  await seed(page, submittedState(beforeL11, { settings: { skipLock: false, theme } }), L11);
+  skipUntilWritten(SLUG);
+  await seed(page, submittedState(beforeL4, { settings: { skipLock: false, theme } }), L4);
   const widget = page.locator('figure.iso');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
   return widget;
 }
 
-const WEEK_3_TITLES = [
-  'Relational model and indexes',
-  'ACID and isolation levels',
-  'Document, wide-column, key-value stores',
-  'Choosing a database (B-tree vs LSM-tree)',
-];
-
-test('the cheatsheet lists the four Week 3 lessons and their numbers', async ({ page }) => {
+test('the cheatsheet lists the storage lesson’s numbers', async ({ page }) => {
+  skipUntilWritten(SLUG);
   await page.goto('/cheatsheet');
-  for (const title of WEEK_3_TITLES) {
-    await expect(
-      page.locator('main').getByRole('link', { name: title, exact: true }),
-    ).toBeVisible();
-  }
   const numbers = page.getByRole('table', { name: 'Numbers to remember' });
   await expect(numbers).toContainText('16 KB');
   await expect(numbers).toContainText('400 KB');
   await expect(numbers).toContainText('16 mebibytes');
 });
 
-test('the mock interview page lists the Week 3 seat reservations prompt', async ({ page }) => {
+test('the mock interview page lists the seat reservations prompt', async ({ page }) => {
   await page.goto('/mock');
   const mock = page.locator('[data-mock="seat-booking"]');
   await expect(mock).toContainText('Seat reservations for a concert on-sale');
-  await expect(mock).toContainText(/week 3/i);
+  await expect(mock).toContainText(/week 2/i);
 });
 
 test.describe('isolation simulator', () => {

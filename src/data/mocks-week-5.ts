@@ -10,7 +10,7 @@ export const MOCKS_WEEK_5: Mock[] = [
       'Design a public URL shortener. A signed-in user submits a long URL and gets back a short link such as `sho.rt/aZ3kQ9`; anyone who opens the short link is redirected to the long URL. Owners can see how many times each link was clicked, and can disable a link. Links never expire unless disabled.',
     scale:
       'Hypothetical scale for this exercise: 100 million new links a month, 10 billion redirects a month (100 reads per write), peaks of five times the average, and links kept for ten years. Target: redirects in under 50 ms at the 99th percentile for users on three continents, and redirects keep working when one region is lost.',
-    bestAfterWeek: 5,
+    bestAfterWeek: 3,
     phases: [
       {
         id: 'requirements',
@@ -65,13 +65,13 @@ export const MOCKS_WEEK_5: Mock[] = [
       {
         id: 'ids',
         criterion:
-          'Generated short codes without collisions: a counter handed out in ranges per server and encoded in base 62, or a hash or random code with a uniqueness check on insert; and partitioned the links table by short code (Lessons 15–16)',
+          'Generated short codes without collisions: a counter handed out in ranges per server and encoded in base 62, or a hash or random code with a uniqueness check on insert; and partitioned the links table by short code (Lesson 5)',
         points: 2,
       },
       {
         id: 'redirect-status',
         criterion:
-          'Chose the redirect status deliberately: `301` is heuristically cacheable (cacheable without explicit headers), so browsers and the CDN may skip the service on repeat clicks (less load, undercounted clicks, slow to disable), while `302` reaches the service each time unless explicit cache headers say otherwise (Lesson 6)',
+          'Chose the redirect status deliberately: `301` is heuristically cacheable (cacheable without explicit headers), so browsers and the CDN may skip the service on repeat clicks (less load, undercounted clicks, slow to disable), while `302` reaches the service each time unless explicit cache headers say otherwise (Lesson 3)',
         points: 2,
       },
       {
@@ -108,7 +108,7 @@ export const MOCKS_WEEK_5: Mock[] = [
       'Design, and partly implement, an in-memory LRU cache class in TypeScript for a Node.js service: `get(key)` and `set(key, value)`, a maximum number of entries, and an optional time to live per entry. When the cache is full, setting a new key evicts the least recently used entry.',
     scale:
       'Hypothetical scale for this exercise: up to 100,000 entries in one process, tens of thousands of operations a second, so every operation must take constant time.',
-    bestAfterWeek: 5,
+    bestAfterWeek: 2,
     phases: [
       {
         id: 'clarify',

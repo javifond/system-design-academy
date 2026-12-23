@@ -8,9 +8,10 @@ const rubricText = (id: string): string =>
     .join('\n') ?? '';
 
 describe('Week 5 mocks', () => {
-  test('both prompts are for after Week 5 and last 45 minutes', () => {
+  test('the shortener is for after Week 3, the cache for after Week 2, and both last 45 minutes', () => {
+    expect(mock('url-shortener')?.bestAfterWeek).toBe(3);
+    expect(mock('lru-cache')?.bestAfterWeek).toBe(2);
     for (const id of ['url-shortener', 'lru-cache']) {
-      expect(mock(id)?.bestAfterWeek).toBe(5);
       expect(mock(id)?.phases.reduce((sum, phase) => sum + phase.minutes, 0)).toBe(45);
     }
   });

@@ -9,8 +9,8 @@ import {
 } from './content-integrity';
 import { TEST_QUIZ } from './test-quiz';
 
-const L1 = 'client-server-request-lifecycle';
-const L2 = 'http-https';
+const L1 = 'request-path';
+const L2 = 'capacity-and-scaling';
 
 const frontmatter: LessonFrontmatter = {
   summary: 's',
@@ -37,7 +37,7 @@ const dnsEntry: GlossaryEntry = {
   expansion: 'Domain Name System',
   short: 'Names to addresses.',
   definition: 'd',
-  lesson: 'dns',
+  lesson: L1,
   aliases: [],
   seeAlso: [],
 };
@@ -140,7 +140,7 @@ describe('checkIntegrity', () => {
   test('quiz must declare its own lesson', () => {
     const input = valid();
     input.quizzes[L1] = { ...TEST_QUIZ, lesson: L2 } satisfies Quiz;
-    expectOneError(input, /declares lesson "http-https"/);
+    expectOneError(input, /declares lesson "capacity-and-scaling"/);
   });
 
   test('each lesson needs flashcards', () => {
@@ -248,7 +248,9 @@ describe('checkCurriculumAcronyms', () => {
 
   test('reports the title and the unknown acronym', () => {
     expect(checkCurriculumAcronyms([])).toContainEqual(
-      expect.stringMatching(/Lesson 3 title "DNS": unknown acronym "DNS"/),
+      expect.stringMatching(
+        /Lesson 1 title "The request path: DNS, TLS, HTTP": unknown acronym "DNS"/,
+      ),
     );
   });
 });

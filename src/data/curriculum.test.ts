@@ -2,41 +2,41 @@ import { describe, expect, test } from 'vitest';
 import { LESSONS, WEEKS, lessonBySlug, lessonPosition } from './curriculum';
 
 describe('curriculum', () => {
-  test('has 26 lessons', () => {
-    expect(LESSONS).toHaveLength(26);
+  test('has nine lessons, the hard cap for the condensed course', () => {
+    expect(LESSONS).toHaveLength(9);
   });
 
-  test('weeks hold 5,4,4,5,4,4 lessons', () => {
-    expect(WEEKS.map((w) => w.lessons.length)).toEqual([5, 4, 4, 5, 4, 4]);
+  test('three weeks hold three lessons each', () => {
+    expect(WEEKS.map((w) => w.lessons.length)).toEqual([3, 3, 3]);
   });
 
-  test('lesson numbers run 1..26 in order', () => {
-    expect(LESSONS.map((l) => l.number)).toEqual(Array.from({ length: 26 }, (_, i) => i + 1));
+  test('lesson numbers run 1..9 in order', () => {
+    expect(LESSONS.map((l) => l.number)).toEqual(Array.from({ length: 9 }, (_, i) => i + 1));
   });
 
   test('slugs are unique', () => {
-    expect(new Set(LESSONS.map((l) => l.slug)).size).toBe(26);
+    expect(new Set(LESSONS.map((l) => l.slug)).size).toBe(9);
   });
 
   test('lessonBySlug finds a lesson and returns undefined for unknown', () => {
-    expect(lessonBySlug('consistent-hashing')?.number).toBe(16);
+    expect(lessonBySlug('replication-and-sharding')?.number).toBe(5);
     expect(lessonBySlug('nope')).toBeUndefined();
   });
 
   test('lessonPosition reports week, index and overall position', () => {
-    expect(lessonPosition('dns')).toEqual({
+    expect(lessonPosition('apis-and-realtime')).toEqual({
       week: 1,
       index: 3,
-      weekTotal: 5,
+      weekTotal: 3,
       overall: 3,
-      overallTotal: 26,
+      overallTotal: 9,
     });
-    expect(lessonPosition('rest-design-status-codes')).toEqual({
+    expect(lessonPosition('storage-and-transactions')).toEqual({
       week: 2,
       index: 1,
-      weekTotal: 4,
-      overall: 6,
-      overallTotal: 26,
+      weekTotal: 3,
+      overall: 4,
+      overallTotal: 9,
     });
   });
 });

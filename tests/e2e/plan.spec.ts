@@ -15,7 +15,7 @@ test('without a start date the plan asks for one; picking a date dates every wee
   await expect(plan(page)).toContainText('Pick a start date');
   await page.getByLabel('Start date').fill('2026-12-07');
   await expect(week(page, 1)).toContainText('Mon 7 Dec – Sun 13 Dec');
-  await expect(week(page, 6)).toContainText('Mon 11 Jan – Sun 17 Jan');
+  await expect(week(page, 3)).toContainText('Mon 21 Dec – Sun 27 Dec');
   await expect(week(page, 1)).toHaveAttribute('data-current', 'true');
   await page.reload();
   await expect(week(page, 1)).toContainText('Mon 7 Dec – Sun 13 Dec');
@@ -30,11 +30,11 @@ test('a submitted lesson ticks itself; earlier undone lessons count as overdue',
     '/plan',
   );
   await expect(page.locator(`[data-plan-item="${L1}"]`)).toHaveAttribute('data-done', 'true');
-  await expect(page.locator('[data-plan-item="http-https"]')).toHaveAttribute(
+  await expect(page.locator('[data-plan-item="capacity-and-scaling"]')).toHaveAttribute(
     'data-overdue',
     'true',
   );
-  await expect(page.locator('[data-plan-summary]')).toContainText('2 overdue');
+  await expect(page.locator('[data-plan-summary]')).toContainText('1 overdue');
 });
 
 test('a practice task can be ticked and stays ticked after a reload', async ({ page }) => {

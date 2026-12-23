@@ -1,4 +1,4 @@
-// Availability arithmetic for the Lesson 5 calculator. Availabilities are fractions (0.999) inside the
+// Availability arithmetic for the Lesson 2 calculator. Availabilities are fractions (0.999) inside the
 // model and percentages (99.9) at the edges, where people type them.
 
 export type Period = 'year' | 'month' | 'week' | 'day';

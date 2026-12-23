@@ -1,4 +1,4 @@
-// Lesson 20 widget model: three eviction policies replayed over the same request trace.
+// Lesson 6 widget model: three eviction policies replayed over the same request trace.
 
 export type Policy = 'lru' | 'lfu' | 'fifo';
 export const POLICIES: readonly Policy[] = ['lru', 'lfu', 'fifo'];

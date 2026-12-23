@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import isolationCards from './flashcards/acid-isolation-levels';
-import l8Quiz from './quizzes/api-gateways-bff';
-import l11Quiz from './quizzes/acid-isolation-levels';
+import isolationCards from './flashcards/topics/acid-isolation-levels';
+import l8Quiz from '../../archive/lessons-26/quizzes/api-gateways-bff';
+import l11Quiz from '../../archive/lessons-26/quizzes/acid-isolation-levels';
 
 // Deferred findings from the four build waves, fixed in the polish phase: each pins a fact or a
 // spelling a lesson once had wrong.
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 
 const L8 = lesson('08-api-gateways-bff.mdx');
 const L10 = lesson('10-relational-model-indexes.mdx');

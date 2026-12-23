@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
+import { skipUntilWritten } from './written';
 
 // Deferred findings from the build waves (widgets), fixed in the polish phase.
 
 const unlocked = submittedState([], { settings: { skipLock: true, theme: 'light' } });
 
 async function openWidget(page: Page, slug: string, selector: string): Promise<Locator> {
+  skipUntilWritten(slug);
   await seed(page, unlocked, `/lessons/${slug}`);
   const widget = page.locator(selector);
   await widget.scrollIntoViewIfNeeded();
@@ -16,7 +18,7 @@ async function openWidget(page: Page, slug: string, selector: string): Promise<L
 test('request lifecycle: focus stays on a live button when Previous or Next disables itself', async ({
   page,
 }) => {
-  const widget = await openWidget(page, 'client-server-request-lifecycle', 'figure.lc');
+  const widget = await openWidget(page, 'request-path', 'figure.lc');
   const previous = widget.getByRole('button', { name: 'Previous step' });
   const next = widget.getByRole('button', { name: 'Next step' });
   await expect(previous).toBeDisabled();
@@ -35,7 +37,7 @@ test('request lifecycle: focus stays on a live button when Previous or Next disa
 test('isolation simulator: focus stays on a live button when Step, Back or Reset disables itself', async ({
   page,
 }) => {
-  const widget = await openWidget(page, 'acid-isolation-levels', 'figure.iso');
+  const widget = await openWidget(page, 'storage-and-transactions', 'figure.iso');
   const step = widget.getByRole('button', { name: 'Step', exact: true });
   const back = widget.getByRole('button', { name: 'Back' });
   const reset = widget.getByRole('button', { name: 'Reset' });
@@ -58,7 +60,7 @@ test('isolation simulator: focus stays on a live button when Step, Back or Reset
 });
 
 test('isolation simulator: the anomaly hint describes its radio group', async ({ page }) => {
-  const widget = await openWidget(page, 'acid-isolation-levels', 'figure.iso');
+  const widget = await openWidget(page, 'storage-and-transactions', 'figure.iso');
   const group = widget.getByRole('group', { name: 'Anomaly' });
   const hint = group.locator('p').last();
   const text = (await hint.textContent()) ?? '';
@@ -73,7 +75,7 @@ test.describe('transport timeline at 375 px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('lanes stretch to the width but marks keep their shape', async ({ page }) => {
-    const widget = await openWidget(page, 'long-polling-websockets-sse', 'figure.tt');
+    const widget = await openWidget(page, 'apis-and-realtime', 'figure.tt');
     const lane = widget.locator('.tt-lane svg').first();
     const laneBox = await lane.boundingBox();
     const circles = widget.locator('.tt-lane svg circle');

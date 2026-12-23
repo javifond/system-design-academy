@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { LESSONS, WEEKS } from '../../src/data/curriculum';
 
 test.use({ colorScheme: 'light' });
 
-test('desktop sidebar lists 26 lessons under 6 weeks', async ({ page }) => {
+test('desktop sidebar lists every lesson under its week', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   const sidebar = page.getByRole('complementary', { name: 'Curriculum' });
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.locator('[data-lesson-slug]')).toHaveCount(26);
-  await expect(sidebar.getByRole('heading', { level: 2 })).toHaveCount(6);
+  await expect(sidebar.locator('[data-lesson-slug]')).toHaveCount(LESSONS.length);
+  await expect(sidebar.getByRole('heading', { level: 2 })).toHaveCount(WEEKS.length);
 });
 
 test('theme toggle cycles and persists across reload', async ({ page }) => {
@@ -32,7 +33,7 @@ test('mobile menu opens the curriculum in a dialog and Escape closes it', async 
   await page.getByRole('button', { name: 'Menu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Navigation' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('[data-lesson-slug]')).toHaveCount(26);
+  await expect(dialog.locator('[data-lesson-slug]')).toHaveCount(LESSONS.length);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });

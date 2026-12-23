@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-export const L1 = 'client-server-request-lifecycle';
+export const L1 = 'request-path';
 
 /** A saved progress state with the given lessons' quizzes submitted. */
 export function submittedState(

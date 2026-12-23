@@ -4,9 +4,9 @@ import { MOCKS } from './mocks';
 const seat = MOCKS.find((mock) => mock.id === 'seat-booking');
 
 describe('Week 3 mock: seat reservations', () => {
-  test('is a system design prompt, best after Week 3', () => {
+  test('is a system design prompt, best after Week 2', () => {
     expect(seat?.kind).toBe('hld');
-    expect(seat?.bestAfterWeek).toBe(3);
+    expect(seat?.bestAfterWeek).toBe(2);
     expect(seat?.title).toBe('Seat reservations for a concert on-sale');
   });
 

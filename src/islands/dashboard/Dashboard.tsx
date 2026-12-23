@@ -36,7 +36,7 @@ function NextStop({ state, written }: { state: AppState; written: ReadonlySet<st
   if (!next) {
     return (
       <div className="next-stop">
-        <p className="font-semibold">You have finished all 26 lessons.</p>
+        <p className="font-semibold">You have finished all {LESSONS.length} lessons.</p>
         <p className="text-muted text-sm">Review with flashcards, or run a mock interview.</p>
       </div>
     );

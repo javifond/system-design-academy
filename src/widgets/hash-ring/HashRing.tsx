@@ -34,7 +34,7 @@ const KEY_POINTS = KEYS.map((key) => {
   return { key, ...point(h, 92 + (h & 31)) };
 });
 
-/** Lesson 16 widget: consistent hashing with and without virtual nodes, against hash mod N. */
+/** Lesson 5 widget: consistent hashing with and without virtual nodes, against hash mod N. */
 export default function HashRing() {
   const id = useId();
   const [state, setState] = useState<RingState>(initialRingState);

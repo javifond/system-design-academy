@@ -141,7 +141,7 @@ function Lane({ result, axisMs }: { result: TransportResult; axisMs: number }) {
   );
 }
 
-/** Lesson 9 widget: the same server updates delivered by short polling, long polling, SSE and WebSocket. */
+/** Lesson 3 widget: the same server updates delivered by short polling, long polling, SSE and WebSocket. */
 export default function TransportTimeline() {
   const [presetId, setPresetId] = useState<Preset['id']>('sparse');
   const [rttMs, setRttMs] = useState(LIMITS.rttMs.default);

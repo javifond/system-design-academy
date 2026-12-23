@@ -33,11 +33,9 @@ function summary(view: PlanView, lastDay: string | undefined, today: string): st
   if (!view.started) return 'Pick a start date to put a day on every lesson and task.';
   if (view.startsIn !== undefined) return `Starts in ${plural(view.startsIn, 'day')}. ${progress}.`;
   if (view.currentWeek !== undefined)
-    return `Week ${String(view.currentWeek)} of 6. ${progress}${overdue}.`;
+    return `Week ${String(view.currentWeek)} of ${String(view.weeks.length)}. ${progress}${overdue}.`;
   const ended =
-    lastDay !== undefined && lastDay < today
-      ? `The six weeks ended on ${formatDay(lastDay)}. `
-      : '';
+    lastDay !== undefined && lastDay < today ? `The plan ended on ${formatDay(lastDay)}. ` : '';
   return `${ended}${progress}${overdue}.`;
 }
 
