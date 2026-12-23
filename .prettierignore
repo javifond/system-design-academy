@@ -11,3 +11,5 @@ docs
 # prettier-plugin-astro moves inline content onto its own lines (<abbr>, <sup><a>, <kbd>, badges),
 # and Astro renders that whitespace as visible spaces. Astro files keep their hand formatting.
 *.astro
+# A verbatim copy of agent-harness-kit's core/: replaced on update, never edited or formatted.
+.agents/kit
