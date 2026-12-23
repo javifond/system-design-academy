@@ -50,6 +50,7 @@ describe('no topic of the original 26 lessons is orphaned', () => {
     expect(LESSONS.filter((l) => old.has(l.slug))).toEqual([]);
   });
 
+  // [inv:COURSE-topic-coverage]
   test.each(ORIGINAL_LESSONS.map((o) => [o.slug, o] as const))(
     '%s: every topic heading is mapped',
     (_, o) => {
@@ -58,6 +59,7 @@ describe('no topic of the original 26 lessons is orphaned', () => {
     },
   );
 
+  // [inv:COURSE-topic-coverage]
   test('every written lesson has the headings its topics map to, and no others', () => {
     expect(written.map((l) => l.slug)).toEqual(LESSONS.map((l) => l.slug));
     for (const lesson of written) {
@@ -97,6 +99,7 @@ describe('no topic of the original 26 lessons is orphaned', () => {
 });
 
 describe('old lesson URLs', () => {
+  // [inv:COURSE-old-urls]
   test('each redirects, with or without a trailing slash, to the lesson that replaces it', () => {
     const { redirects } = JSON.parse(read('vercel.json')) as {
       redirects: { source: string; destination: string; permanent: boolean }[];
