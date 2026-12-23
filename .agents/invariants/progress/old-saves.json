@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "status": "active",
+  "must": "Progress saved or exported by any released version still loads in full, from the same storage key.",
+  "why": "A renamed key or a stricter schema silently resets every returning learner.",
+  "applies": [
+    {
+      "paths": [
+        "src/lib/state-schema.ts",
+        "src/lib/export-import.ts",
+        "src/lib/progress.ts",
+        "src/components/layout/ThemeScript.astro"
+      ]
+    }
+  ]
+}

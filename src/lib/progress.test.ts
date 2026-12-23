@@ -106,6 +106,7 @@ describe('loading and syncing', () => {
     expect(progress.$state.get().settings.skipLock).toBe(true);
   });
 
+  // [inv:PROGRESS-corrupt-backup]
   test('backs up corrupt stored state and sets a notice', () => {
     backing.setItem(STATE_KEY, '{oops');
     progress.initProgress(createSafeStorage(() => backing));

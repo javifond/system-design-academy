@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "status": "active",
+  "must": "Every retired lesson URL redirects to the lesson that replaced it.",
+  "why": "Published links and bookmarks are a public contract.",
+  "applies": [
+    {
+      "paths": ["vercel.json", "src/data/coverage.ts", "src/data/curriculum.ts"]
+    }
+  ]
+}

@@ -5,6 +5,14 @@
 @import './widgets-week-5.css';
 @import './widgets-week-6.css';
 @plugin '@tailwindcss/typography';
+/* Not class names: words in agent instructions and tooling, and the [inv:…] tags in tests. */
+@source not '../**/*.test.ts';
+@source not '../../AGENTS.md';
+@source not '../../CLAUDE.md';
+@source not '../../.agents';
+@source not '../../.claude';
+@source not '../../.githooks';
+@source not '../../scripts/governance';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 

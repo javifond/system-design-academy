@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "status": "active",
+  "must": "Saved progress that cannot be read is copied to a backup key before anything replaces it.",
+  "why": "Progress exists only in the learner's browser, so overwriting it loses weeks of work for good.",
+  "applies": [
+    {
+      "paths": ["src/lib/progress.ts", "src/lib/state-schema.ts", "src/lib/storage.ts"]
+    }
+  ]
+}

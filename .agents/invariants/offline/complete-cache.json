@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "status": "active",
+  "must": "The offline worker deletes older caches only once its own cache is complete.",
+  "why": "A deploy or a dropped connection half-way through an update would leave an offline learner with no course.",
+  "applies": [
+    {
+      "paths": ["src/offline/sw.js", "src/integrations/offline.ts", "src/lib/offline-manifest.ts"]
+    }
+  ]
+}

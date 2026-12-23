@@ -1,0 +1,4 @@
+#!/bin/sh
+# core.hooksPath switches off .git/hooks. Still run a personal commit-msg hook kept there.
+own="$(git rev-parse --git-common-dir)/hooks/commit-msg"
+[ ! -x "$own" ] || exec "$own" "$@"

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Blocking: lint and type-check, side by side. Advisory: what the commit touches that is governed.
+pnpm lint &
+lint=$!
+pnpm typecheck &
+types=$!
+failed=0
+wait "$lint" || failed=1
+wait "$types" || failed=1
+if [ "$failed" -ne 0 ]; then
+  echo 'pre-commit: lint or type-check failed, so nothing was committed.' >&2
+  exit 1
+fi
+node scripts/governance/check.ts staged
+exit 0

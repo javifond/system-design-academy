@@ -233,6 +233,7 @@ describe('install', () => {
 });
 
 describe('activate', () => {
+  // [inv:OFFLINE-complete-cache]
   test('deletes the older sda- caches once its own is complete, then claims the pages', async () => {
     const storage = new FakeCacheStorage();
     const fetchFn = { current: online };
@@ -244,6 +245,7 @@ describe('activate', () => {
     expect(w2.claim).toHaveBeenCalledTimes(1);
   });
 
+  // [inv:OFFLINE-complete-cache]
   test('saves everything again before deleting older caches when its own was deleted', async () => {
     const storage = new FakeCacheStorage();
     const fetchFn = { current: online };
@@ -259,6 +261,7 @@ describe('activate', () => {
     expect(w3.claim).toHaveBeenCalledTimes(1);
   });
 
+  // [inv:OFFLINE-complete-cache]
   test('keeps the older cache, and serves from it, when saving again fails offline', async () => {
     const storage = new FakeCacheStorage();
     const fetchFn = { current: online };

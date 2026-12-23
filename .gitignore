@@ -47,3 +47,6 @@ Thumbs.db
 
 # Agent worktrees (parallel weeks)
 .claude/worktrees/
+
+# Working memory for agent tasks
+.scratch/

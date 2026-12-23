@@ -1,0 +1,24 @@
+#!/bin/sh
+# There is no CI, and a push to main deploys, so every push runs the full gate. That includes
+# branches: a pull request merged on GitHub never passes through this hook.
+pushing=0
+while read -r _ local_oid _ _; do
+  case "$local_oid" in
+    *[!0]*) pushing=1 ;; # All zeros is a branch deletion.
+  esac
+done
+[ "$pushing" -eq 1 ] || exit 0
+
+# Git points these at this repository; the gate's own tests create others.
+unset $(git rev-parse --local-env-vars)
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo 'pre-push: uncommitted changes are here too, so the gate tests more than you are pushing.' >&2
+fi
+if ! node scripts/governance/check.ts range --strict >/dev/null; then
+  echo 'pre-push: an invariant has no tagged test, or the check could not run. See:' >&2
+  echo '  node scripts/governance/check.ts range' >&2
+  exit 1
+fi
+# A port of its own: Playwright reuses whatever server answers, such as `pnpm dev` on 4321.
+PW_PORT="${PW_PORT:-4399}" pnpm verify </dev/null

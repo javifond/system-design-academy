@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "base": ["origin/main", "main"],
+  "tests": ["src/**/*.test.ts", "tests/**"],
+  "generated": ["pnpm-lock.yaml", "dist/**", ".astro/**"],
+  "docs": ["**/*.md", "docs/**"],
+  "surface": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".agents/**",
+    ".claude/**",
+    ".githooks/**",
+    "scripts/governance/**"
+  ],
+  "exempt": [],
+  "tiers": {
+    "skipMaxLines": 40,
+    "largeMinLines": 400,
+    "splitMinLines": 2000
+  },
+  "delta": {
+    "fullRunMinLines": 60
+  }
+}
