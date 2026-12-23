@@ -11,6 +11,7 @@ Needs Node 22.23.4 or later and pnpm.
 
 ```sh
 pnpm install
+git config core.hooksPath .githooks   # once per clone: turns on the hooks below
 pnpm dev        # http://localhost:4321 (no service worker in dev)
 pnpm verify     # lint (ESLint + Prettier) → typecheck → unit tests → build → size → e2e
 ```
@@ -18,6 +19,10 @@ pnpm verify     # lint (ESLint + Prettier) → typecheck → unit tests → buil
 `pnpm build` writes the site to `dist/`, then the Pagefind index, then `dist/sw.js` (the offline
 worker, which precaches every built file). `pnpm size` checks the JavaScript each page loads
 against budgets; `pnpm preview` serves `dist/`.
+
+The hooks in `.githooks/` stand in for CI. A commit runs lint and the type-check; a push runs
+`pnpm verify` and checks that every invariant in `.agents/invariants/` still has a test. Agents
+start from [`AGENTS.md`](AGENTS.md).
 
 ### The offline worker on localhost
 
