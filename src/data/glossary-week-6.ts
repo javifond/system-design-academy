@@ -75,7 +75,7 @@ export const GLOSSARY_WEEK_6: GlossaryDraft[] = [
     short:
       'Uber’s hexagonal hierarchical spatial index: the map divided into hexagonal cells at several resolutions.',
     definition:
-      'A spatial index, published by Uber, that divides the map into hexagons at a series of resolutions. A hexagon’s centre is the same distance from each of its six neighbours’ centres, where a square has two distances (edge and corner neighbours), which keeps “nearby” calculations simple. Uber’s own post gives this as a reason for choosing hexagons, but Lesson 9 marks that reading unverified: the post was read only through a summary.',
+      'A spatial index, published by Uber, that divides the map into hexagons at a series of resolutions. A hexagon’s centre is the same distance from each of its six neighbours’ centres, where a square has two distances (edge and corner neighbours), which keeps “nearby” calculations simple. Uber’s own post is reported to give this as a reason for choosing hexagons; we read that post only through a summary.',
     lesson: 'lld-and-case-studies',
   },
   {

@@ -53,7 +53,7 @@ describe('wave-1 review fixes', () => {
     expect(L15).toMatch(/Couchstore/);
   });
 
-  test('L16: rendezvous details stay marked unverified in the table and the flashcard', () => {
+  test('L16: rendezvous stays marked unverified in the archived table; the card states the RFC 2991 rule', () => {
     expect(L16).toMatch(/\| Rendezvous <Verify/);
     const row = L16.split('\n').find((line) => line.startsWith('| Servers can be'));
     const cells = (row ?? '')
@@ -62,6 +62,7 @@ describe('wave-1 review fixes', () => {
       .filter(Boolean);
     expect(cells.at(-1)).not.toMatch(/weighted/);
     const rendezvous = hashingCards.find((c) => c.id === 'l16-rendezvous');
-    expect(rendezvous?.back).not.toMatch(/pick the highest/);
+    expect(rendezvous?.back).toMatch(/pick the highest/);
+    expect(rendezvous?.back).not.toMatch(/⚠/);
   });
 });

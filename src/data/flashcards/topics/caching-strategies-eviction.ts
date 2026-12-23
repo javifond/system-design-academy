@@ -28,7 +28,7 @@ export default [
     id: 'l20-write-behind',
     lesson,
     front: 'Write-behind (write-back): the risk?',
-    back: 'The cache acknowledges the write and updates the database later, so for a while the write exists only in the cache and is lost if the node fails. The lesson marks this ⚠ verify: no fetched primary source defines it.',
+    back: 'The cache acknowledges the write and updates the database later, so for a while the write exists only in the cache, and is lost if the cache fails before the update.',
     kind: 'trade-off',
   },
   {

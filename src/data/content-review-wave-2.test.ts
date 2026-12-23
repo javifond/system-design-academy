@@ -225,7 +225,7 @@ describe('wave-2 review fixes', () => {
   test('17. glossary: H3’s reason is attributed as L26 does, and SMS links to a lesson that mentions it', () => {
     const h3 = GLOSSARY.find((entry) => entry.id === 'h3')?.definition ?? '';
     expect(h3).not.toMatch(/Uber chose hexagons partly because/);
-    expect(h3).toMatch(/Lesson 9/); // the condensed lesson that replaces L26
+    expect(h3).toMatch(/only through a summary/);
     const sms = GLOSSARY.find((entry) => entry.id === 'sms');
     const lessons: Record<string, string> = {
       'services-and-events': L24,

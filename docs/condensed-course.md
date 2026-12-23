@@ -56,3 +56,19 @@ Week milestones:
 - **Week 1:** estimate and sketch a read-heavy API. Mock: live match updates or rate limiter.
 - **Week 2:** design the data layer and defend its consistency. Mock: seat booking, key-value store or LRU cache.
 - **Week 3:** survive failure and finish the interview loop. Mock: URL shortener, notification service or event bus.
+
+## Left in the archive only
+
+Every topic, trade-off table and failure mode was checked against the new lessons, the flashcards and the glossary. These details are only in `archive/lessons-26/` now. None is a topic of its own.
+
+- **Lesson 1:** Let's Encrypt's 64- and 45-day dates; the largest TTL value; Node.js `dns.lookup()`; Slack's first DNSSEC attempt.
+- **Lesson 2:** Google's 1,800 ms to 74 ms hedging example; Nagle with delayed acknowledgements; Kafka's `batch.size`; Amazon's typical uses for each availability level; the short second window on burn-rate alerts; direct server return; Cloudflare's Unimog.
+- **Lesson 3:** Fielding's quoted constraint definitions; `410 Gone`; gRPC wire details; the Netflix gateway figures; the Kubernetes Gateway API; sidecar and per-node meshes; the raw SSE and WebSocket exchanges; RFC 9220; Discord's session stampede.
+- **Lesson 4:** Discord's early MongoDB history and its ScyllaDB latency figures; Winand's reply to Uber; InnoDB gap and next-key locks; RocksDB universal compaction; Cassandra's Paxos transactions; Mandrill's vacuum estimate.
+- **Lesson 5:** Vitess keyspaces and vindexes; the resharding command names; why Notion passed on Citus and Vitess; secondary figures from the GitHub and GitLab incidents.
+- **Lesson 6:** Kleppmann's delay-sensitivity proposal; some DynamoDB, S3 and Redis settings; the `S3-FIFO` benchmark figures; the internal mechanics of the Slack, Cloudflare and Facebook incidents.
+- **Lesson 7:** Resilience4j and Hystrix internals; Google's criticality level names; Route 53's failover type names; Cloudflare's detailed timeline.
+- **Lesson 8:** RabbitMQ quorum queues using Raft; Google's full list of ways that microservices backfire; secondary figures from Segment, Prime Video, PagerDuty and Shopify; Kafka's `records-lag-max`.
+- **Lesson 9:** V8's dictionary properties; Airbnb's `ACTION_REQUIRED`; Stripe ignoring keys on `GET` and `DELETE`; Cloudflare's four-year migration. Four claims that the originals marked as unverified were dropped.
+
+Lesson 4 also dropped two claims that the originals marked as unverified.

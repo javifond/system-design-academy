@@ -1,0 +1,489 @@
+---
+summary: 'Put change behind a boundary you own, first in code with seven structural patterns, then in three system designs taken from requirements to failure.'
+milestone: 'Run an LLD and an HLD interview end to end: pick the pattern a code problem calls for, and defend a design from its requirement to its worst failure.'
+minutes: 90
+cheatsheet:
+  bullets:
+    - 'Adapter changes the interface into the one you own. Facade puts one small front on a subsystem. Proxy keeps the interface and controls access. Decorator keeps it and adds behaviour; decorators stack, so write their order down.'
+    - 'Composite: a leaf and a group answer the same calls. Bridge: two dimensions that would multiply into subclasses, held apart. Flyweight: share what is the same, freeze it, pass the rest in.'
+    - 'A wrapper is safe only if it keeps every promise callers rely on (Liskov substitution). Types check the shape, not the promise, so run the same contract tests against every implementation.'
+    - 'Live locations: the latest position in memory with a short expiry, a map-cell index for “who is near”, push only to riders who are watching, and history in a log.'
+    - 'Payments: one key per payment attempt, reused on every retry, claimed in the payment’s own transaction. A timeout is “unknown”, not “failed”: ask, or retry with the same key. Know how long and where the provider honours it.'
+    - 'Region failover: capacity already running, traffic moved with data-plane controls, the old region fenced from outside, missing writes reconciled, and the loss of the whole region rehearsed.'
+  sayAloud: 'I start from the requirement that hurts most, whether that is freshness, exactly one charge or losing a region, and I put the part that will change behind an interface my team owns. Then I say what that boundary promises, what happens when a call through it times out, and how I would prove the promise still holds. Everything else in the design is a trade-off I can name.'
+numbers:
+  - label: Driver position updates (one every 4 s, 1 million drivers online)
+    value: '≈250,000 writes a second'
+    illustrative: true
+  - label: Position messages pushed to riders (200,000 watched trips, at most one a second each)
+    value: 'Up to 200,000 a second'
+    illustrative: true
+  - label: S2 cell levels
+    value: '0 to 30; a level 30 cell is about 1 cm across'
+    illustrative: false
+    sourceId: s2-cells
+  - label: Stripe idempotency key length
+    value: 'Up to 255 characters'
+    illustrative: false
+    sourceId: stripe-idempotency
+  - label: Stripe (API v1) may prune idempotency keys after
+    value: 'At least 24 hours'
+    illustrative: false
+    sourceId: stripe-idempotency
+  - label: Adyen idempotency key length
+    value: 'Up to 64 characters'
+    illustrative: false
+    sourceId: adyen-idempotency
+  - label: Adyen idempotency keys valid for
+    value: '7 to 14 days, not checked across its regional endpoints'
+    illustrative: false
+    sourceId: adyen-idempotency
+  - label: Charging ¥500 through Stripe, a zero-decimal currency
+    value: 'Send 500, not 50000'
+    illustrative: false
+    sourceId: stripe-currencies
+  - label: AWS Application Recovery Controller, regions that hold its routing-control endpoints
+    value: '5'
+    illustrative: false
+    sourceId: aws-routing-control
+  - label: Cloudflare control plane and analytics outage after one facility lost power
+    value: '2 to 4 November 2023'
+    illustrative: false
+    sourceId: cloudflare-2023
+  - label: Airbnb’s connector and plugin payments platform, per its February 2026 post
+    value: '20+ local payment methods in 14 months'
+    illustrative: false
+    sourceId: airbnb-pay-local
+  - label: TypeScript version that accepts standard decorators without a compiler flag
+    value: '5.0 (March 2023)'
+    illustrative: false
+    sourceId: ts-50
+  - label: Decorators proposal on the JavaScript committee’s list, December 2026
+    value: 'Stage 2.7, not finished'
+    illustrative: false
+    sourceId: tc39-proposals
+sources:
+  - id: gof-ecoop
+    title: 'Design Patterns: Abstraction and Reuse of Object-Oriented Design (1993)'
+    url: https://doi.org/10.1007/3-540-47910-4_21
+    publisher: Gamma, Helm, Johnson and Vlissides, European Conference on Object-Oriented Programming
+    kind: paper
+  - id: ts-50
+    title: 'Announcing TypeScript 5.0 (March 2023)'
+    url: https://devblogs.microsoft.com/typescript/announcing-typescript-5-0/
+    publisher: Microsoft TypeScript team
+    kind: eng-blog
+  - id: tc39-proposals
+    title: 'ECMAScript proposals list (Stage 2.7 table)'
+    url: https://github.com/tc39/proposals
+    publisher: Ecma International, Technical Committee 39
+    kind: official-docs
+  - id: express-middleware
+    title: 'Using middleware'
+    url: https://expressjs.com/en/guide/using-middleware.html
+    publisher: Express documentation
+    kind: official-docs
+  - id: mdn-proxy
+    title: 'Proxy (JavaScript reference)'
+    url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy
+    publisher: Mozilla
+    kind: official-docs
+  - id: vue-reactivity
+    title: 'Reactivity in Depth'
+    url: https://vuejs.org/guide/extras/reactivity-in-depth.html
+    publisher: Vue.js documentation
+    kind: official-docs
+  - id: vue-fundamentals
+    title: 'Reactivity Fundamentals: reactive proxy vs original'
+    url: https://vuejs.org/guide/essentials/reactivity-fundamentals.html
+    publisher: Vue.js documentation
+    kind: official-docs
+  - id: dom-standard
+    title: 'DOM Standard: node trees and pre-insert validity'
+    url: https://dom.spec.whatwg.org/#node-trees
+    publisher: Web Hypertext Application Technology Working Group (living standard)
+    kind: spec
+  - id: v8-fast-properties
+    title: 'Fast properties in V8 (August 2017)'
+    url: https://v8.dev/blog/fast-properties
+    publisher: V8 team, Google
+    kind: eng-blog
+  - id: liskov-wing-tr
+    title: 'Family Values: A Behavioral Notion of Subtyping (technical report, 1993)'
+    url: https://www.cs.cmu.edu/Groups/venari/subtype-tr.html
+    publisher: Barbara Liskov and Jeannette M. Wing, Carnegie Mellon University
+    kind: paper
+  - id: s2-cells
+    title: 'S2 Cells (S2 Geometry developer guide)'
+    url: https://s2geometry.io/devguide/s2cell_hierarchy
+    publisher: S2 Geometry project
+    kind: official-docs
+  - id: stripe-idempotency
+    title: 'Idempotent requests (Stripe API reference)'
+    url: https://docs.stripe.com/api/idempotent_requests
+    publisher: Stripe
+    kind: official-docs
+  - id: adyen-idempotency
+    title: 'API idempotency'
+    url: https://docs.adyen.com/development-resources/api-idempotency/
+    publisher: Adyen documentation
+    kind: official-docs
+  - id: aws-dynamodb-2025
+    title: 'Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (us-east-1) Region (October 2025)'
+    url: https://aws.amazon.com/message/101925/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: aws-global-services
+    title: 'AWS Fault Isolation Boundaries: global services'
+    url: https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-routing-control
+    title: 'Routing control in Application Recovery Controller'
+    url: https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: stripe-currencies
+    title: 'Supported currencies: zero-decimal currencies'
+    url: https://docs.stripe.com/currencies
+    publisher: Stripe documentation
+    kind: official-docs
+  - id: cloudflare-2023
+    title: 'Post mortem on the Cloudflare Control Plane and Analytics Outage (November 2023)'
+    url: https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/
+    publisher: Cloudflare (Matthew Prince)
+    kind: eng-blog
+  - id: airbnb-pay-local
+    title: 'Pay as a Local (February 2026)'
+    url: https://airbnb.tech/payments/pay-as-a-local/
+    publisher: Airbnb Tech Blog
+    kind: eng-blog
+related:
+  - request-path
+  - availability-and-resiliency
+  - services-and-events
+---
+
+import LldExercise from '../../components/content/LldExercise.astro';
+
+## Real-life simile
+
+Think of a city taxi firm on a busy Friday night. Look at the front desk and you see code; look at the whole firm and you see a system.
+
+| At the taxi firm                                                    | In your design   | What it teaches you                                                |
+| ------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------ |
+| The firm’s own order form; a clerk copies each hotel’s form onto it | **Adapter**      | Dispatchers learn one form, and it belongs to the firm             |
+| The front desk, which deals with drivers, bills and lost umbrellas  | **Facade**       | One simple front for a messy office                                |
+| The clerk who checks an account before passing the call on          | **Proxy**        | Same request, controlled access                                    |
+| A receipt printer wired to the meter                                | **Decorator**    | Still a meter, with something added                                |
+| A wedding booking made of ten bookings                              | **Composite**    | “How many seats?” works for one or for ten                         |
+| Any kind of booking, by phone or by app                             | **Bridge**       | Two things vary without multiplying                                |
+| One price list for every cab, with each trip’s own distance         | **Flyweight**    | Share what is the same, keep the differences apart                 |
+| The wall map of districts, with a pin for every cab                 | Live locations   | Only the newest pin matters, and you look in a few districts       |
+| The receipt book, where a number is never charged twice             | Idempotency keys | The number is chosen when the fare starts                          |
+| The back office across town                                         | A second region  | Useless if it needs the main office’s phones, or if both send cabs |
+
+One idea runs through all ten rows: **put what will change, or fail, behind a boundary you own, and know what that boundary promises.** The first half of this lesson does it with objects, the second with systems.
+
+## Deep dive
+
+### Adapter, facade, proxy, decorator
+
+Structural patterns are about how objects are put together <Cite id="gof-ecoop" />. These four all wrap something and forward calls, so in code they can look identical. Ask what the wrapper changes.
+
+<Compare title="Adapter vs facade vs proxy vs decorator">
+
+|                        | Adapter                           | Facade                               | Proxy                                        | Decorator                            |
+| ---------------------- | --------------------------------- | ------------------------------------ | -------------------------------------------- | ------------------------------------ |
+| Changes                | The shape of the interface        | Its size: many calls become a few    | Access: when, whether, from where            | Behaviour, before or after the call  |
+| Callers see            | The interface they expect (yours) | A new, smaller one                   | The same one                                 | The same one                         |
+| Behind it              | Usually one object                | A whole subsystem                    | One object                                   | One, possibly another decorator      |
+| Stacks                 | Rarely                            | No                                   | Sometimes                                    | Yes, that is the point               |
+| Typical case           | A second payment provider         | `uploadFile()` over multipart upload | Lazy module, permission check, cached client | Timing, auth, retries around `fetch` |
+| Sign of a wrong choice | Business rules in the translation | Every team adds a method             | Callers depend on its extras                 | Callers must know the stack’s order  |
+
+</Compare>
+
+If callers would be surprised to learn the wrapper exists, it is a proxy or a decorator. If they chose it because it is easier or fits their interface, it is a facade or an adapter.
+
+These are sketches, so types whose names say enough are left out:
+
+```ts
+// Adapter. We own Logger; the vendor owns VendorLog, and we cannot change it.
+interface Logger {
+  info(message: string, fields?: Record<string, unknown>): void;
+}
+class VendorLogAdapter implements Logger {
+  constructor(private readonly vendor: VendorLog) {}
+  info(message: string, fields: Record<string, unknown> = {}): void {
+    this.vendor.write('INFO', JSON.stringify({ message, ...fields }));
+  }
+}
+
+// Decorator. Same type in and out, so wrappers stack.
+type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+const withTiming =
+  (next: Fetcher, report: (url: string, ms: number) => void): Fetcher =>
+  async (url, init) => {
+    const started = performance.now();
+    try {
+      return await next(url, init);
+    } finally {
+      report(url, performance.now() - started);
+    }
+  };
+const api = withTiming(withAuth(fetch, getToken), sendMetric);
+
+// Proxy. The heavy module loads on the first query, not with the page.
+class LazySearch implements Search {
+  #real: Promise<Search> | undefined;
+  query(text: string): Promise<string[]> {
+    this.#real ??= import('./full-text-search').then(
+      (module) => new module.FullTextSearch(),
+      (error: unknown) => {
+        this.#real = undefined; // forget a failed load, so the next query tries again
+        throw error;
+      },
+    );
+    return this.#real.then((search) => search.query(text));
+  }
+}
+
+// Facade. One call in front of three; callers may still use the parts.
+async function uploadFile(file: File, onProgress: (ratio: number) => void): Promise<string> {
+  const { uploadId, partUrls } = await uploads.start(file.name, file.size);
+  const parts = await uploadParts(file, partUrls, onProgress);
+  return uploads.complete(uploadId, parts);
+}
+```
+
+With an adapter, the decision that matters is that **your code owns the target interface**. Copy the vendor’s interface and a new vendor still touches every caller. Translate names, units, statuses and errors, and nothing else.
+
+Replacing a vendor whose types have already spread has a safe order. Write the interface in your own terms, wrap the _current_ vendor, and move call sites one feature at a time behind a flag. Nothing changes for users, so the refactor is proven before the second vendor exists. Then add its adapter, and keep the rule that chooses between them outside both.
+
+Three words cause confusion:
+
+- **`@decorator` syntax** is one way to apply the pattern, not the pattern. TypeScript has accepted it without a flag since 5.0, in March 2023 <Cite id="ts-50" />; the proposal itself was at Stage 2.7 in December 2026, so not finished <Cite id="tc39-proposals" />.
+- **Middleware** is only loosely a decorator. An Express middleware may end the request instead of calling `next()` <Cite id="express-middleware" />, which makes it a chain of responsibility. A decorator always delegates.
+- **JavaScript’s `Proxy` object** is a mechanism that can redefine basic operations such as getting a property <Cite id="mdn-proxy" />. Vue 3 builds reactive objects on it <Cite id="vue-reactivity" />, so the wrapper is not `===` the original, and “Only the proxy is reactive” <Cite id="vue-fundamentals" />.
+
+### Bridge, composite, flyweight
+
+The other three shape larger structures.
+
+```ts
+// Bridge. Charts and renderers vary apart: 2 + 2 classes, not 2 × 2.
+abstract class Chart {
+  constructor(protected readonly renderer: Renderer) {}
+  abstract draw(values: readonly number[]): void;
+}
+class BarChart extends Chart {
+  draw(values: readonly number[]): void {
+    values.forEach((value, i) => this.renderer.rect(i * 12, 0, 10, value));
+  }
+}
+
+// Composite. NavLink returns 1; a section asks its children, whatever they are.
+class NavSection implements NavItem {
+  constructor(private readonly children: readonly NavItem[]) {}
+  linkCount(): number {
+    return this.children.reduce((sum, child) => sum + child.linkCount(), 0);
+  }
+}
+
+// Flyweight. 100,000 cells keep their own text and position, and share a dozen frozen styles.
+function cellStyle(font: string, size: number, colour: string): CellStyle {
+  const key = `${font}|${String(size)}|${colour}`;
+  const style = styles.get(key) ?? Object.freeze({ font, size, colour });
+  styles.set(key, style);
+  return style;
+}
+```
+
+- **Bridge** answers a hierarchy growing in two directions: `BarChartSvg`, `BarChartCanvas`, `LineChartSvg`. It looks like an adapter, but the timing differs. You design a bridge up front so both sides can vary; you add an adapter later so two existing sides fit.
+- **Composite** lets callers recurse without asking whether they hold a leaf or a group. The trade-off is where `addChild` lives. On the shared interface, callers stay simple but leaves must refuse it, as the DOM does when you insert into a text node <Cite id="dom-standard" />. On groups only, it is safer, but callers must check. Refuse a cycle when it is created, or every recursive call loops for ever.
+- **Flyweight** splits state into shared (intrinsic) and per use (extrinsic). V8 does something similar: objects with the same properties in the same order share a hidden class <Cite id="v8-fast-properties" />. The comparison is ours, not V8’s.
+
+### Composition and Liskov substitution
+
+Every pattern here holds an object rather than inheriting from one. A subclass depends on its parent’s internals, and one subclass per combination of caching, logging and retries multiplies quickly. Composition swaps behaviour at run time and tests each piece alone. Keep inheritance for a stable, true “is a”, like `Chart` above.
+
+A wrapper is safe only if callers cannot tell it from the original in any way they rely on. Liskov and Wing put it formally: “any property proved about supertype objects also holds for its subtype objects” <Cite id="liskov-wing-tr" />. As a working rule, in our words: a substitute may accept more or promise more, never demand more or promise less.
+
+TypeScript checks the shape, not the promise. A decorator that swallows errors, an adapter that rounds money and a proxy that returns stale data all compile. So write **contract tests**: one suite that every implementation must pass, the fake included.
+
+### Exercises
+
+In this site’s 45-minute LLD mocks you clarify (5 minutes), agree the public API and types (10), sketch the classes (10), write the core logic (10), test the edges (5) and discuss extensions (5). Try each exercise that way, then open the solution, score yourself with the rubric, and use **Copy for review** to get a second opinion. Nothing runs your code here.
+
+<LldExercise id="payment-adapter" />
+
+<LldExercise id="timeout-retry-decorator" />
+
+<LldExercise id="permission-composite" />
+
+### Case 1: live ride locations
+
+Now zoom out. The HLD mocks also take 45 minutes: requirements (5), estimates (5), API and data model (10), high-level design (10), one deep dive (10), wrap-up (5). The cases below compress that into what an interviewer listens for: the requirement that drives the design, the design, and what it costs. How they break comes after all three.
+
+**Requirement: freshness.** A rider sees their driver move within a couple of seconds, and dispatch asks “who is near this point?” all the time. Nobody needs every position to be durable at once.
+
+<Illustrative block>
+
+With 1 million drivers online, each reporting every 4 seconds, ingest is 1,000,000 ÷ 4 = **250,000 writes a second**. If 200,000 trips are being watched, pushing one update a second to each is up to 200,000 messages a second. These are assumptions for the exercise, not any company’s figures.
+
+</Illustrative>
+
+```mermaid
+flowchart LR
+  P[Driver phones] --> I[Ingest, partitioned by driver]
+  I --> M[Latest position, in memory, with expiry]
+  I --> C[Map-cell index of available drivers]
+  I --> K[Log of every update]
+  M --> R[Push to the rider watching]
+  C --> D[Dispatch, who is near]
+  K --> H[Trips, pricing, analytics]
+```
+
+1. **Ingest** over a long-lived connection, or in small batches without one (Lesson 3). Partition by driver ID so that updates stay in order, and drop any that is older than the last one seen.
+2. **Keep the latest position in memory,** with an expiry of a few update intervals. An expired driver is offline. A durable write per update would pay for durability that nobody needs.
+3. **Find nearby drivers by map cell.** S2, H3 and geohash all divide the map into cells; S2 has levels 0 to 30, down to about 1 cm <Cite id="s2-cells" />. Read the point’s cell and its neighbours, then check exact distances. Shard by cell (Lesson 5).
+4. **Push only to the rider who is watching,** at most about once a second. The app animates between points and smooths jumpy ones.
+
+<Compare title="Three stores for one stream of positions">
+
+|               | Latest position                       | Map-cell index                  | History                               |
+| ------------- | ------------------------------------- | ------------------------------- | ------------------------------------- |
+| Store         | In-memory key-value, one per driver   | In-memory sets, sharded by cell | A log such as Kafka, then a warehouse |
+| Written       | Every update, overwriting             | Only when a driver changes cell | Every update, appended                |
+| Read          | One key, for one rider                | A few cells, for dispatch       | Scans                                 |
+| If it is lost | Back within seconds, from new updates | Rebuilt from latest positions   | Must not be lost: replicate it        |
+| Main risk     | Expiry too long: ghost drivers        | Hot cells at airports           | Consumer lag (Lesson 8)               |
+
+</Compare>
+
+**The costs.** Halving the interval doubles battery, bandwidth and writes. Large cells return too many candidates; small ones make each query touch many cells. Split only the busy ones.
+
+### Case 2: payments that never charge twice
+
+**Requirement: one charge per payment,** although the app, the gateway and the service may all retry, and any process may crash. Lesson 1 introduced the <Term id="idempotency-key">idempotency key</Term>; this is the full design.
+
+1. **The client picks one key per payment attempt** and sends it on every retry. Stripe suggests a version 4 UUID <Cite id="stripe-idempotency" />. A new key per HTTP request turns every retry into a new charge.
+2. **Claim the key first,** with a unique constraint and a hash of the request, in the transaction that creates the payment record. Commit before you call the provider. A request then finds one of four things:
+   - new key: do the work;
+   - completed: return the stored response;
+   - in progress: say so, and let the client retry later;
+   - same key, different parameters: refuse.
+3. **Pass a key on to the provider,** derived from yours, so your own retries are safe there too.
+4. **Store the outcome, the payment’s state and the response in one transaction,** then answer.
+5. **Treat a timeout as unknown.** Retry with the same key or ask the provider; never use a new key until you know the first attempt failed. The same check finishes claims that a crash left open, and a daily job compares your records with the provider’s.
+
+Your key table covers only your database. A receipt email always has a window between sending and recording: record first and a crash loses it, send first and a crash repeats it. Only an email provider that de-duplicates on your key closes that window (Lesson 8). The charge itself relies on the provider’s keys, which have limits:
+
+<Compare title="Idempotency keys at Stripe and Adyen, as documented">
+
+|                                | Stripe (API v1)                           | Adyen                                                           |
+| ------------------------------ | ----------------------------------------- | --------------------------------------------------------------- |
+| Length                         | Up to 255 characters                      | Up to 64 characters                                             |
+| Kept for                       | May be removed once at least 24 hours old | 7 to 14 days                                                    |
+| Same key, different parameters | Refused                                   | Not stated on its page                                          |
+| Duplicate while the first runs | Not saved; you can retry                  | `409` or `422`, already processed or in progress                |
+| A retry returns                | The first status and body, even a `500`   | The first response                                              |
+| Scope                          | Not stated on its page                    | Your company account, but not checked across regional endpoints |
+
+</Compare>
+
+Sources: Stripe <Cite id="stripe-idempotency" />, Adyen <Cite id="adyen-idempotency" />. Stripe’s API v2 instead tries to finish failed work on a retry. Both answers are defensible, so write down yours, and how long your keys live.
+
+### Case 3: failing over to another region
+
+**Requirement: survive the loss of a region,** within a stated recovery time (<Term id="rto">RTO</Term>) and data loss (<Term id="rpo">RPO</Term>).
+
+<Compare title="Active-passive vs active-active across regions">
+
+|                | Active-passive                     | Active-active                                          |
+| -------------- | ---------------------------------- | ------------------------------------------------------ |
+| Writes         | One region; the standby replicates | A home region per record, or conflicts to resolve      |
+| Recovery       | Detect, decide, switch             | Move the failed region’s share                         |
+| Data lost      | What replication had not carried   | The same, for records homed in the failed region       |
+| Proof it works | Only rehearsals                    | Real traffic daily, plus rehearsals of losing a region |
+| Cost           | Idle standby                       | Full-load capacity in each survivor, and harder writes |
+
+</Compare>
+
+With asynchronous replication the RPO is above zero; the alternative is a cross-region round trip on every commit (Lesson 5).
+
+1. **Run the spare capacity already.** Provisioning may be impaired too: during AWS’s October 2025 event, launching new instances in us-east-1 failed for hours <Cite id="aws-dynamodb-2025" />. This is static stability (Lesson 7).
+2. **Move traffic with the data plane.** The control plane, which creates and changes resources, may sit in the region that failed. For most of AWS’s global services it is “hosted in a single AWS Region”, and AWS advises against relying on it for recovery <Cite id="aws-global-services" />. Its routing controls are on-off switches served from five regions <Cite id="aws-routing-control" />. Whatever the switch, some clients keep old DNS answers past their TTL (Lesson 1).
+3. **Fence, then promote.** You cannot ask an unreachable region to stop. Cut it off at the routing layer, revoke its write credentials, and have storage reject an outdated leadership term. Otherwise you get <Term id="split-brain">split brain</Term>.
+4. **Reconcile, and fail back on purpose.** Find the writes that never replicated, and merge or replay them. Failing back is a second migration, not an undo.
+5. **Rehearse losing everything in the region at once.**
+
+### Failure modes
+
+In code:
+
+- **Leaky adapters.** A vendor’s types or status strings reach callers, and so does its next change.
+- **Wrong units.** Dividing by 100 is wrong for the yen, which has no minor unit: you send Stripe 500 to charge ¥500 <Cite id="stripe-currencies" />.
+- **Lowest common denominator.** An interface that fits every vendor hides the feature you chose one for. Add a typed escape hatch.
+- **Wrong decorator order.** Retry outside a cache that stores errors replays the error. Auth outside retry can reuse an expired token. Build the stack in one place, with the order explained.
+- **Lost identity.** A wrapper is a new object, so `===`, `instanceof`, `Set` and `WeakMap` checks can fail.
+- **Mutated flyweights.** One change reaches every user, so freeze them.
+- **Wrappers nobody can debug.** Five layers make long stack traces. Name each one.
+
+In systems:
+
+- **Hidden dependencies.** In November 2023 one of Cloudflare’s three Oregon facilities lost power. Services in its high availability cluster depended on Kafka and ClickHouse, which ran only there, and losing that whole facility had never been tested. A handful of mostly newer products did not come up properly at the recovery sites either <Cite id="cloudflare-2023" />.
+- **Thundering herds.** At those recovery sites, API calls that had been failing overwhelmed the services, and Cloudflare added rate limits <Cite id="cloudflare-2023" />. Phones reconnecting after a network blip do the same. Clients need backoff with jitter.
+- **Failover that removes too much.** In October 2025 a race condition left DynamoDB’s endpoint in AWS’s us-east-1 region with an empty DNS record. Replicas in other regions still answered, though replication to and from us-east-1 lagged. To recover, engineers disabled automatic health check failovers on the load balancers <Cite id="aws-dynamodb-2025" />. Limit how much automation may remove at once.
+- **Keys that expire before the retries do.** A late retry with a pruned key is a new request, so it can be a double charge.
+- **Hot spots.** An airport, a popular merchant, the one region everyone fails over to.
+
+### When not to use it
+
+- **An adapter for a vendor you will never replace.** Keep its calls in one module, and add the interface when the second vendor is real.
+- **A class where a function would do.** In TypeScript a decorator is often a higher-order function, and a strategy is often a callback.
+- **A wrapper that hides what callers must know.** If a retry can write twice, that is part of the contract.
+- **A sharded cell index for a few hundred vehicles.** Use a database with a geospatial index, and poll every few seconds.
+- **Your own key table** when one provider call is the only side effect and its keys outlive your retries.
+- **A second region** when users tolerate hours of downtime in a rare regional outage. Several availability zones, plus backups in another region, may meet the target (Lesson 2).
+
+## Production scenario
+
+<Hypothetical />
+
+A marketplace’s checkout calls everything through its own `PaymentGateway` interface, with one adapter per payment provider. That paid off when it entered a new market: a new adapter, a small routing module that picks the provider, and no change to checkout.
+
+At 19:00 Region A goes dark. The team fences it and moves traffic to Region B within minutes. By 19:30, support has a dozen customers charged twice.
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant A as Region A
+  participant B as Region B
+  participant PA as Provider, endpoint A
+  participant PB as Provider, endpoint B
+  App->>A: Pay, key K
+  A->>PA: Charge, key K
+  PA-->>A: Charged
+  Note over A: Region lost before replying
+  App->>B: Retry, key K
+  Note over B: K had not replicated, so it looks new
+  B->>PB: Charge, key K
+  Note over PB: Keys are not shared between endpoints
+  PB-->>B: Charged again
+```
+
+**What happened.** The app did everything right: same key, polite retries. Two promises broke below it. The key table replicates asynchronously, so Region B had never seen K. And each region’s adapter called its nearest provider endpoint; this provider, like Adyen, does not check keys across endpoints. Both limits were documented. No test had lost a region with payments in flight.
+
+**The fix, in order:**
+
+1. **Contain it.** In Region B, stop charging for any order that was opened before the fence and has no recorded outcome. Tell the customer that it is still processing. New payments continue.
+2. **Resolve the unknowns.** Ask the provider, at endpoint A, what happened to each one. Record the answer; charge only those it confirms never happened.
+3. **Reconcile.** Match both endpoints’ reports to orders and refund the duplicates, each refund with its own key. Recover the orders Region A never replicated before failing back.
+4. **Make the attempt carry its origin.** When checkout opens a payment attempt, the server returns an ID that names its region, and the app sends that ID beside the key on every try. An unseen key from a Region A attempt is then “outcome unknown”, not “new”, and the adapter sends every try to that region’s endpoint.
+5. **Test the promise.** Add “the same key after a failover charges once” to the contract tests that every adapter runs, and rehearse losing a region under load.
+
+Steps 4 and 5 touched one interface, its adapters and the key store, not every screen that takes money. That is what owning the boundary buys. Airbnb tells a similar story at a larger scale: a “connector and plugin-based architecture” for payment providers, and 20+ local payment methods in 14 months <Cite id="airbnb-pay-local" />. Reading its plugins as adapters is our inference; the post never uses the word.
+
+**The trade-off to say aloud:** for the few payments whose outcome is unknown, we choose a customer who waits over a customer who pays twice. Everyone else keeps buying.

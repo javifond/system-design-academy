@@ -1,0 +1,510 @@
+---
+summary: What readers of a copy may see, what CAP and PACELC make you pay for agreement, and how caches go stale, stampede and evict.
+milestone: State the staleness each read can tolerate, name the mechanism that keeps it within that, and say what it costs in latency and availability.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Linearizable: a completed write is visible to every later read. Session guarantees (read-your-writes, monotonic reads) cover one user. Eventual: replicas converge once writes stop, with no promise about freshness or order.'
+    - 'R + W > N makes read and write sets overlap, at the latency of the slowest replica you wait for. It is not linearizability: sloppy quorums can miss each other and concurrent writes still conflict. Last writer wins drops one silently.'
+    - 'CAP: across a network, partitions are not optional, so the choice is consistency or availability while one lasts, per operation. PACELC adds the daily cost: else, latency or consistency.'
+    - 'Cache-aside is the default: fill on a miss, and on a write update the database, then delete the key. Deletes are idempotent; updates race. Put a TTL on everything, as the bound on every mistake.'
+    - 'Stampedes: coalesce misses (leases), jitter TTLs, refresh early, cache “not found” and errors briefly, warm new nodes. If the database cannot carry a cold cache, the cache is part of your availability.'
+    - 'LRU follows shifting popularity, but a scan flushes it. LFU resists scans but needs decay. FIFO does no work on a hit but usually misses more. Redis evicts nothing by default.'
+  sayAloud: 'I decide staleness per read, not per database. Uniqueness, seats and money go to one leader or a conditional write, and refuse during a partition. A user’s own edits get read-your-writes. Everything else may come from a replica or a cache, with a staleness I can state. Then I size the database for the hit rate I can lose, because otherwise a cold cache is an outage.'
+numbers:
+  - label: Dynamo’s common configuration of replicas, read quorum and write quorum
+    value: '3, 2, 2'
+    illustrative: false
+    sourceId: dynamo-2007
+  - label: DynamoDB eventually consistent read
+    value: 'Half the cost of a strongly consistent read'
+    illustrative: false
+    sourceId: dynamodb-read-consistency
+  - label: DynamoDB global tables with multi-Region strong consistency
+    value: 'Exactly 3 Regions: 3 replicas, or 2 replicas and a witness'
+    illustrative: false
+    sourceId: dynamodb-global-tables
+  - label: S3 strong read-after-write consistency
+    value: 'Since 1 December 2020, all Regions'
+    illustrative: false
+    sourceId: s3-2020
+  - label: Azure Cosmos DB consistency levels
+    value: '5: strong, bounded staleness, session, consistent prefix, eventual'
+    illustrative: false
+    sourceId: cosmos-levels
+  - label: Azure Cosmos DB write latency with strong consistency across regions
+    value: 'Twice the round trip between the two farthest regions, plus 10 ms (99th percentile)'
+    illustrative: false
+    sourceId: cosmos-levels
+  - label: Spanner availability, per Brewer (2017)
+    value: 'More than five 9s; the network contributed less than 10% of its outages'
+    illustrative: false
+    sourceId: brewer-2017
+  - label: GitHub, October 2018, degraded service accepted to keep data consistent
+    value: '24 h 11 min, after a 43 s partition'
+    illustrative: false
+    sourceId: github-2018
+  - label: Cloudflare, November 2020, partially failed switch
+    value: 'API and dashboard degraded for 6 h 33 min'
+    illustrative: false
+    sourceId: cloudflare-2020
+  - label: incident.io, messages whose worker read the replica before the row arrived (2026)
+    value: '0.1% to 0.5%'
+    illustrative: false
+    sourceId: incidentio-replica
+  - label: Facebook’s leases, peak database query rate for keys prone to thundering herds (2013)
+    value: '17,000 a second without, 1,300 a second with'
+    illustrative: false
+    sourceId: fb-memcache-2013
+  - label: Facebook’s lease token rate, default
+    value: 'One token per key every 10 seconds'
+    illustrative: false
+    sourceId: fb-memcache-2013
+  - label: Meta’s graph cache, writes consistent within five minutes (2022, by Meta’s measure)
+    value: '99.99999999%'
+    illustrative: false
+    sourceId: meta-cache-consistent
+  - label: Facebook, September 2010, down or unreachable in a cache feedback loop
+    value: 'About 2.5 hours'
+    illustrative: false
+    sourceId: facebook-2010
+  - label: Redis default `maxmemory-policy`
+    value: '`noeviction`: writes fail when memory is full'
+    illustrative: false
+    sourceId: redis-conf
+  - label: Redis default `maxmemory-samples`
+    value: '5 keys sampled per eviction'
+    illustrative: false
+    sourceId: redis-conf
+sources:
+  - id: herlihy-wing
+    title: 'Linearizability: A Correctness Condition for Concurrent Objects (1990)'
+    url: https://www.cs.columbia.edu/~wing/publications/HerlihyWing90.pdf
+    publisher: Herlihy and Wing
+    kind: paper
+  - id: linearizability-typo
+    title: 'Linearizability: A Typo (2021)'
+    url: https://arxiv.org/abs/2105.06737
+    publisher: Sela, Herlihy and Petrank
+    kind: paper
+  - id: terry-session
+    title: 'Session Guarantees for Weakly Consistent Replicated Data'
+    url: https://www.cs.cornell.edu/courses/cs734/2000fa/cached%20papers/SessionGuaranteesPDIS_1.html
+    publisher: Terry, Demers, Petersen, Spreitzer, Theimer and Welch (Xerox)
+    kind: paper
+  - id: vogels-2008
+    title: 'Eventually Consistent, Revisited (December 2008)'
+    url: https://www.allthingsdistributed.com/2008/12/eventually_consistent.html
+    publisher: Werner Vogels, Amazon
+    kind: eng-blog
+  - id: cosmos-levels
+    title: 'Consistency level choices (Azure Cosmos DB documentation, April 2026)'
+    url: https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels
+    publisher: Microsoft
+    kind: official-docs
+  - id: dynamodb-read-consistency
+    title: 'DynamoDB read consistency (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: dynamodb-global-tables
+    title: 'How DynamoDB global tables work: consistency modes (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-2020
+    title: 'Amazon S3 now delivers strong read-after-write consistency automatically for all applications (December 2020)'
+    url: https://aws.amazon.com/about-aws/whats-new/2020/12/amazon-s3-now-delivers-strong-read-after-write-consistency-automatically-for-all-applications/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-consistency
+    title: 'Amazon S3 data consistency model (S3 User Guide)'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: mongodb-causal
+    title: 'Causal Consistency and Read and Write Concerns (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/
+    publisher: MongoDB
+    kind: official-docs
+  - id: mongodb-linearizable
+    title: 'Read Concern "linearizable" (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/reference/read-concern-linearizable/
+    publisher: MongoDB
+    kind: official-docs
+  - id: dynamo-2007
+    title: 'Dynamo: Amazon’s Highly Available Key-value Store (2007)'
+    url: https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf
+    publisher: DeCandia et al., Amazon
+    kind: paper
+  - id: cassandra-dynamo
+    title: 'Dynamo architecture: tunable consistency (Cassandra documentation)'
+    url: https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: crdt-2011
+    title: 'Conflict-free Replicated Data Types (2011)'
+    url: https://www.cs.tufts.edu/~nr/cs257/archive/marc-shapiro/CRDTs_SSS-2011.pdf
+    publisher: Shapiro, Preguiça, Baquero and Zawirski
+    kind: paper
+  - id: gilbert-lynch
+    title: 'Brewer’s Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services'
+    url: https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf
+    publisher: Seth Gilbert and Nancy Lynch
+    kind: paper
+  - id: brewer-2012
+    title: 'CAP Twelve Years Later: How the “Rules” Have Changed (2012)'
+    url: https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/
+    publisher: Eric Brewer (republished by InfoQ)
+    kind: paper
+  - id: brewer-2017
+    title: 'Inside Cloud Spanner and the CAP Theorem (February 2017)'
+    url: https://cloud.google.com/blog/products/databases/inside-cloud-spanner-and-the-cap-theorem
+    publisher: Eric Brewer, Google Cloud
+    kind: eng-blog
+  - id: abadi-2012
+    title: 'Consistency Tradeoffs in Modern Distributed Database System Design: CAP is Only Part of the Story (February 2012)'
+    url: https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf
+    publisher: Daniel Abadi
+    kind: paper
+  - id: rfc5861
+    title: 'RFC 5861: HTTP Cache-Control Extensions for Stale Content'
+    url: https://www.rfc-editor.org/rfc/rfc5861
+    publisher: IETF (Informational)
+    kind: rfc
+  - id: azure-cache-aside
+    title: 'Cache-Aside pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: aws-elasticache-strategies
+    title: 'Caching strategies for Memcached: lazy loading, write-through, adding TTL'
+    url: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html
+    publisher: Amazon ElastiCache documentation
+    kind: official-docs
+  - id: fb-memcache-2013
+    title: 'Scaling Memcache at Facebook (2013)'
+    url: https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala
+    publisher: Nishtala et al., Facebook
+    kind: paper
+  - id: coherence-caching
+    title: 'Caching Data Sources (Read-Through, Write-Through, Refresh-Ahead and Write-Behind)'
+    url: https://docs.oracle.com/en/middleware/standalone/coherence/14.1.1.0/develop-applications/caching-data-sources.html
+    publisher: Oracle Coherence 14.1.1 documentation
+    kind: official-docs
+  - id: meta-cache-consistent
+    title: 'Cache made consistent (June 2022)'
+    url: https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/
+    publisher: Engineering at Meta
+    kind: eng-blog
+  - id: aws-elasticache-whitepaper
+    title: 'Performance at Scale with Amazon ElastiCache (whitepaper, March 2021): the thundering herd'
+    url: https://docs.aws.amazon.com/pdfs/whitepapers/latest/scale-performance-elasticache/scale-performance-elasticache.pdf
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: xfetch-2015
+    title: 'Optimal Probabilistic Cache Stampede Prevention (2015)'
+    url: https://www.vldb.org/pvldb/vol8/p886-vattani.pdf
+    publisher: Vattani, Chierichetti and Lowenstein
+    kind: paper
+  - id: aws-caching-challenges
+    title: 'Caching challenges and strategies (December 2019)'
+    url: https://aws.amazon.com/builders-library/caching-challenges-and-strategies/
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: caffeine-efficiency
+    title: 'Efficiency (eviction policies compared with Bélády’s optimal)'
+    url: https://github.com/ben-manes/caffeine/wiki/Efficiency
+    publisher: Caffeine project wiki
+    kind: official-docs
+  - id: redis-conf
+    title: 'redis.conf, 8.0 branch: memory management section'
+    url: https://raw.githubusercontent.com/redis/redis/8.0/redis.conf
+    publisher: Redis source repository
+    kind: official-docs
+  - id: redis-eviction
+    title: 'Key eviction'
+    url: https://redis.io/docs/latest/develop/reference/eviction/
+    publisher: Redis documentation
+    kind: official-docs
+  - id: memcached-modern-lru
+    title: 'Modern LRU (October 2018)'
+    url: https://memcached.org/blog/modern-lru/
+    publisher: memcached project blog
+    kind: eng-blog
+  - id: s3fifo-2023
+    title: 'FIFO Queues are All You Need for Cache Eviction (2023)'
+    url: https://jasony.me/publication/sosp23-s3fifo.pdf
+    publisher: Yang et al.
+    kind: paper
+  - id: sieve-2024
+    title: 'SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for Web Caches (2024)'
+    url: https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo
+    publisher: Zhang et al.
+    kind: paper
+  - id: incidentio-replica
+    title: 'Don’t add a read replica until you’ve read this (July 2026)'
+    url: https://incident.io/blog/dont-add-a-read-replica-until-youve-read-this
+    publisher: incident.io
+    kind: eng-blog
+  - id: github-2018
+    title: 'October 21 post-incident analysis (October 2018)'
+    url: https://github.blog/news-insights/company-news/oct21-post-incident-analysis/
+    publisher: GitHub
+    kind: eng-blog
+  - id: cloudflare-2020
+    title: 'A Byzantine failure in the real world (November 2020)'
+    url: https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: slack-2022
+    title: 'Slack’s Incident on 2-22-22 (April 2022)'
+    url: https://slack.engineering/slacks-incident-on-2-22-22/
+    publisher: Engineering at Slack (Laura Nolan)
+    kind: eng-blog
+  - id: facebook-2010
+    title: 'More Details on Today’s Outage (September 2010)'
+    url: https://engineering.fb.com/2010/09/23/uncategorized/more-details-on-today-s-outage/
+    publisher: Engineering at Meta (Robert Johnson)
+    kind: eng-blog
+  - id: kleppmann-2015
+    title: 'A Critique of the CAP Theorem (2015)'
+    url: https://arxiv.org/abs/1509.05393
+    publisher: Martin Kleppmann
+    kind: paper
+widgets:
+  - cache-eviction
+related:
+  - request-path
+  - replication-and-sharding
+  - availability-and-resiliency
+---
+
+import CacheEviction from '../../widgets/cache-eviction/CacheEviction';
+
+## Real-life simile
+
+Think of a sports club with a noticeboard in each of its three clubhouses. Volunteers carry copies of new notices between them, and members photograph the boards with their phones.
+
+| At the club                                                                          | In the system                            | What it teaches you                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------------- | ---------------------------------------- |
+| One board that everyone reads                                                        | Linearizability                          | Simple, but everyone queues at it        |
+| Volunteers carry copies round                                                        | Eventual consistency                     | Always open; boards disagree for a while |
+| You always see the notices you pinned yourself                                       | Session guarantees                       | One member’s view stays sensible         |
+| Pin on two of three boards, check two before acting                                  | Quorum                                   | Any two pairs share a board              |
+| A flood cuts the road: stop taking bookings, or take them and sort out clashes later | A partition: consistency or availability | You choose the reaction, not the flood   |
+| Phoning the other clubhouses before every booking                                    | PACELC’s “else”                          | Agreement costs time on dry days too     |
+| The photo on your phone                                                              | A cache                                  | Instant, and possibly out of date        |
+| A popular photo expires and everyone walks to the board at once                      | A stampede                               | One should go; the rest should wait      |
+
+A board and a photo are both copies. For each reader, ask how old a copy may be before someone gets hurt.
+
+## Deep dive
+
+### The consistency spectrum
+
+**Linearizability**, defined by Herlihy and Wing in 1990 <Cite id="herlihy-wing" />, is the strongest common promise: operations “appear to take effect instantaneously” while they run <Cite id="linearizability-typo" />. Once a write completes, every later read, from anyone, sees it or something newer.
+
+**Causal consistency** keeps effects after their causes: a reply never shows before its message. Unrelated writes may appear in different orders to different readers.
+
+**Session guarantees** cover one user’s session <Cite id="terry-session" />:
+
+- **<Term id="read-your-writes">Read your writes</Term>:** you see your own changes.
+- **Monotonic reads:** you never go back in time.
+- **Monotonic writes:** your writes apply in order.
+- **Writes follow reads:** your reply travels after what you replied to.
+
+**Eventual consistency** says only that, if updates stop, all reads “eventually” return the last value <Cite id="vogels-2008" />. It promises neither freshness nor order: a client may read a value older than one it has already seen <Cite id="cosmos-levels" />.
+
+<Compare title="Strong vs session or causal vs eventual consistency">
+
+|                | Linearizable (strong)                                        | Session or causal                                  | Eventual                             |
+| -------------- | ------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------ |
+| A user can see | Only the latest state                                        | Others’ changes late; never their own vanish       | Stale values, values going backwards |
+| Costs          | Coordination on every operation; refusals during a partition | A token or log position per session                | Almost nothing                       |
+| Mechanism      | Leader reads, consensus, conditional writes                  | Read a copy only once it has reached your position | Asynchronous replicas, caches        |
+| Use for        | Uniqueness, balances, locks, last seats                      | Own profile, settings, conversations               | Likes, view counts, feeds, search    |
+
+</Compare>
+
+**Read the fine print of your database:**
+
+- **DynamoDB** reads are eventually consistent by default. Strong reads cost twice as much, and global secondary indexes and streams never offer them <Cite id="dynamodb-read-consistency" />. Global tables replicate asynchronously by default. As the documentation stood in December 2026, their strong mode needs exactly three Regions (three replicas, or two plus a witness) and supports neither time-to-live deletion, local secondary indexes nor transactions <Cite id="dynamodb-global-tables" />.
+- **S3:** Since December 2020, a read or list that starts after a successful write sees it <Cite id="s3-2020" />. There are still no atomic updates across keys, and bucket configuration is eventually consistent <Cite id="s3-consistency" />.
+- **MongoDB** gives all four session guarantees, with durable data, only with `"majority"` reads and writes in a causal session <Cite id="mongodb-causal" />. `"linearizable"` reads run on the primary only; pair them with `maxTimeMS` in case no majority answers <Cite id="mongodb-linearizable" />.
+- **Azure Cosmos DB** names five levels. Between strong and session sits bounded staleness (at most K versions or T time behind); between session and eventual, consistent prefix, which never shows a transaction’s writes out of order <Cite id="cosmos-levels" />.
+
+### Quorums and their limits
+
+Leaderless stores keep each item on N replicas. A write waits for W of them, a read for R. If **R + W > N**, every read set shares a replica with every write set, so a read meets the latest acknowledged write. The price: latency is set by the slowest replica you wait for <Cite id="dynamo-2007" />. Cassandra lets you choose per request: `ONE`, `QUORUM`, `LOCAL_QUORUM` (a majority in the local datacentre) or `ALL` <Cite id="cassandra-dynamo" />.
+
+<Compare title="Quorum settings with N = 3, and what each buys">
+
+| W and R      | Reads overlap the latest write? | With one replica down | Cost                                                       |
+| ------------ | ------------------------------- | --------------------- | ---------------------------------------------------------- |
+| W = 1, R = 1 | No                              | Both work             | Fastest; stale reads, and a write may sit on one replica   |
+| W = 2, R = 2 | Yes                             | Both work             | Both wait for the second-fastest replica                   |
+| W = 3, R = 1 | Yes                             | Writes stop           | Fast reads, fragile writes                                 |
+| W = 1, R = 3 | Yes                             | Reads stop            | Fast writes, fragile reads; a write may sit on one replica |
+
+</Compare>
+
+**Overlap is not linearizability:**
+
+- **Sloppy quorums.** When replicas are down, Dynamo uses the first N _healthy_ nodes instead, and a stand-in keeps the write with a hint until the owner recovers (<Term id="hinted-handoff">hinted handoff</Term>) <Cite id="dynamo-2007" />. Our inference: read and write sets can then miss each other entirely.
+- **Concurrent writes** can each reach a quorum. Quorums do not order them.
+- **Repair is background work.** Replicas that missed a write catch up when a read notices (read repair), or by comparing Merkle trees <Cite id="dynamo-2007" />.
+
+For a uniqueness check or a lock, use a leader or consensus.
+
+### Concurrent writes
+
+When two replicas accept different writes to one item, something must decide.
+
+- **<Term id="last-writer-wins">Last writer wins</Term>** keeps the latest timestamp. It is simple, and the other write vanishes without an error. DynamoDB global tables do this by default <Cite id="dynamodb-global-tables" />, and so does S3 for simultaneous writes to one key <Cite id="s3-consistency" />.
+- **Application merge.** Dynamo tracks versions with vector clocks and returns the conflicting ones. Its cart merge never loses an add, but “deleted items can resurface” <Cite id="dynamo-2007" />.
+- **<Term id="crdt">CRDTs</Term>** are counters, registers and sets built so that replicas which received the same updates converge, without coordination <Cite id="crdt-2011" />. They suit collaborative and offline-first apps.
+
+First, shrink the problem. Send only the fields that changed, never a whole object from an old read. Make writes conditional on a version. In DynamoDB’s default global mode that condition is checked only against the local Region’s copy <Cite id="dynamodb-global-tables" />, so give each user or item one home region.
+
+### CAP
+
+Gilbert and Lynch proved this: when a network can lose messages, no system can guarantee both linearizable reads and writes _and_ a response from every node that has not failed <Cite id="gilbert-lynch" />.
+
+**Partitions are not optional**, so “2 of 3” misleads, as Brewer, who stated CAP in 2000, said himself in 2012 <Cite id="brewer-2012" />. The choice is what to do _while_ a partition lasts. The definitions are also narrow: a system whose majority side keeps serving while a minority refuses is not “available” in CAP terms, though users may barely notice.
+
+<Compare title="During a partition: consistency first vs availability first">
+
+|                   | Consistency (`CP`)                      | Availability (`AP`)                                        |
+| ----------------- | --------------------------------------- | ---------------------------------------------------------- |
+| The minority side | Refuses or times out                    | Accepts writes, serves possibly stale reads                |
+| After it heals    | Nothing to reconcile; clients retry     | Reconcile: last writer wins, merge, or ask the application |
+| Users see         | Errors on one side                      | Everything works; some changes later vanish or reappear    |
+| Fits              | Money, stock, uniqueness, configuration | Carts, likes, presence, anything you can merge             |
+
+</Compare>
+
+**Choose per operation, before the incident.** Brewer’s recipe: detect the partition, enter a partition mode that limits operations by the invariants at risk, then recover and compensate. His example is a cash machine that keeps paying out small sums, after which the bank charges anyone who overdrew <Cite id="brewer-2012" />.
+
+Consistency costs availability only when partitions happen. Google’s Spanner is technically `CP`, yet asked whether it is `CA`, Brewer answered “‘yes’ in effect”, reporting more than five 9s of availability <Cite id="brewer-2017" />.
+
+### PACELC
+
+Abadi’s 2012 extension: if there is a **P**artition, **A**vailability or **C**onsistency; **E**lse, **L**atency or **C**onsistency <Cite id="abadi-2012" />. Wherever data is replicated, you pay the second half all the time, not only in a crisis. Strong consistency across regions in Cosmos DB makes a write take twice the round trip between the two farthest regions, plus 10 ms, at the 99th percentile <Cite id="cosmos-levels" />.
+
+Labels follow. By their defaults in 2012, Abadi placed Dynamo, Cassandra and Riak in `PA/EL` (available, else fast) and VoltDB and Megastore in `PC/EC` (consistent always) <Cite id="abadi-2012" />. Settings change, so use the labels as vocabulary, not product facts.
+
+### Where caches sit, and how to read and write through them
+
+A cache is another replica, one that your code keeps up to date. Browsers and CDNs hold whole responses (Lesson 1); there, `stale-if-error` serves an old copy rather than an error <Cite id="rfc5861" />. Your application caches in its own memory (fastest, but one copy per process) or in a shared store such as <Term id="redis">Redis</Term> or Memcached (one network hop). The database caches pages too.
+
+<Compare title="Cache-aside vs read-through vs write-through vs write-behind">
+
+|            | Cache-aside                   | Read-through                    | Write-through                        | Write-behind                        |
+| ---------- | ----------------------------- | ------------------------------- | ------------------------------------ | ----------------------------------- |
+| Filled by  | The application, on a miss    | The cache, on a miss            | Every write                          | Every write                         |
+| Write path | Database, then delete the key | Paired with another pattern     | Database and cache together          | Cache now, database later           |
+| Staleness  | Until the delete or TTL       | The same                        | Fresh, barring racing writers        | The database is the stale one       |
+| Cost       | Slow first read               | A cache that knows the database | Two writes; caches data nobody reads | Unflushed writes die with the cache |
+| Use for    | The default, read-heavy data  | One shared data access layer    | Data read soon after writing         | Heavy writes that can lose a little |
+
+</Compare>
+
+**Start with cache-aside** <Cite id="azure-cache-aside" />, and add a TTL <Cite id="aws-elasticache-strategies" />. On a write, delete the key rather than update it, as Facebook does, “because deletes are idempotent” <Cite id="fb-memcache-2013" />. Two racing updates can leave the older value in the cache; two deletes cannot. With write-behind, the cache is the system of record until its queue is flushed <Cite id="coherence-caching" />.
+
+### Invalidation and stampedes
+
+**Stale sets.** Deleting is not enough. A reader misses and fetches the old row; a writer updates the row and deletes the key; then the slow reader stores its old value, which stays until the TTL ends. Facebook’s **leases** stop this: a miss returns a token, a later set must present it, and a delete cancels it <Cite id="fb-memcache-2013" />. Versioned values work too: older data must never overwrite newer. Keep the TTL anyway, because the newer entry may be evicted before the older one arrives <Cite id="meta-cache-consistent" />.
+
+**Stampedes.** A hot key expires or is deleted, and every server runs the same query at once. The defences:
+
+- **Coalesce misses:** one request per key goes to the database, the rest wait. Leases, issued by default once per key every 10 seconds, cut peak queries for Facebook’s most herd-prone keys from 17,000 to 1,300 a second <Cite id="fb-memcache-2013" />.
+- **Jitter TTLs,** so keys do not expire together <Cite id="aws-elasticache-whitepaper" />.
+- **Refresh early.** Each reader may recompute at random shortly before expiry, more likely as it nears <Cite id="xfetch-2015" />. Or refresh after a soft TTL, and keep serving the old value until a hard one if the database is down <Cite id="aws-caching-challenges" />.
+- **Cache “not found” and errors** for a short time <Cite id="aws-caching-challenges" />.
+- **Warm new nodes** before they serve <Cite id="aws-elasticache-whitepaper" />.
+
+**A cold cache** is a stampede on every key. If the database cannot carry the load without the cache, the cache is part of your availability. Plan flushes, restarts and resizes like migrations.
+
+### Eviction
+
+A full cache must drop something. The ideal, Bélády’s optimal policy, would drop the key needed furthest in the future. No real cache can, so it serves as the upper bound in simulations <Cite id="caffeine-efficiency" />.
+
+<Compare title="LRU vs LFU vs FIFO">
+
+|                     | LRU                  | LFU                         | FIFO                 |
+| ------------------- | -------------------- | --------------------------- | -------------------- |
+| Evicts              | Unused for longest   | Used least often            | Inserted first       |
+| Work on a hit       | Move to the front    | Count                       | None                 |
+| A one-off scan      | Flushes popular keys | Popular keys survive        | Flushes popular keys |
+| Shifting popularity | Follows at once      | Lags until counts decay     | Follows, crudely     |
+| Good for            | General use          | Stable favourites, crawlers | Very high throughput |
+
+</Compare>
+
+<CacheEviction client:visible />
+
+On **A scan**, LFU keeps the popular keys and wins. On **Popularity shifts**, it clings to old favourites, and LRU and FIFO win. On **Steady favourites**, the three land within a few points.
+
+**Redis evicts nothing by default:** under `maxmemory-policy noeviction`, writes fail when memory is full <Cite id="redis-conf" />. Its documentation suggests `allkeys-lru` as a good default. Its LRU samples a few keys rather than tracking all, and its LFU counters decay over time <Cite id="redis-eviction" />. Memcached, as described in 2018, splits its LRU into hot, warm and cold parts to resist scans <Cite id="memcached-modern-lru" />. Newer designs such as `S3-FIFO` <Cite id="s3fifo-2023" /> and `SIEVE` <Cite id="sieve-2024" /> build on FIFO queues; neither paper claims that plain FIFO beats LRU.
+
+### Failure modes
+
+- **A queue overtakes replication.** At incident.io, workers looked up rows on a replica that had not received them yet. Each message now carries the primary’s log position, and a worker whose replica is behind it retries later <Cite id="incidentio-replica" />.
+- **Failover makes the choice for you.** In 2018 GitHub’s tooling promoted databases across the country during a 43-second partition. Both sides had unique writes, and GitHub chose consistency: over 24 hours of degraded service <Cite id="github-2018" />.
+- **Partial partitions.** In 2020 a half-failed switch at Cloudflare let some etcd nodes reach peers that others could not. Repeated elections blocked writes <Cite id="cloudflare-2020" />. Whatever depends on a consistent core needs a degraded mode, such as the last known configuration.
+- **A cold cache that cannot refill.** In 2022 a rolling restart at Slack replaced cache nodes with empty ones at peak. Misses overloaded the database, and timeouts stopped the cache refilling until Slack throttled clients <Cite id="slack-2022" />.
+- **An error treated as a miss.** In 2010 Facebook’s clients deleted a cache key whenever a query failed, which caused more queries. The site had to be turned off to break the loop <Cite id="facebook-2010" />.
+- **A new cached format** that discards every old entry is a flush in disguise <Cite id="aws-caching-challenges" />.
+
+### When not to use it
+
+- **Strong consistency everywhere.** Counters and feeds pay for agreement that nobody needs.
+- **Eventual consistency for invariants:** uniqueness, balances, the last seat, a permission just revoked.
+- **Last writer wins** on data people edit together.
+- **A home-made quorum scheme**, when the database offers named levels to pick and test.
+- **CAP to choose a database.** It covers one failure, and says nothing of latency or normal running <Cite id="kleppmann-2015" />.
+- **A cache**, when the read must be current, keys are rarely reused, writes dominate, or the database copes without one.
+
+## Production scenario
+
+<Hypothetical />
+
+A ticket shop runs its database leader in Europe and a replica in North America, with a cache in each region. Pages are cached for ten minutes. A big sale opens at 10.00.
+
+- **09.58:** staff correct a price from 40 to 45. North American pages show 40 until 10.08.
+- **10.00:** the home page’s key expires. Database CPU hits 100%, and pages time out.
+- **10.04:** the link between regions drops for five minutes. Every North American page fails, even those that sell nothing.
+
+```mermaid
+sequenceDiagram
+  participant W as Price editor
+  participant L as Leader, Europe
+  participant R as Replica, America
+  participant C as Cache, America
+  participant U as App server, America
+  W->>L: Price is now 45
+  W->>C: Delete the key
+  U->>C: Read the event
+  C-->>U: Miss
+  U->>R: Read the row
+  R-->>U: 40, two seconds behind
+  U->>C: Store 40 for ten minutes
+  L->>R: Price 45 arrives
+```
+
+**What happened.** The delete overtook replication, so a two-second lag became ten minutes of wrong prices: a cache stretches the staleness beneath it. Then a hot key expired with nothing to coalesce its misses. And because nobody had chosen a partition mode, every page still called Europe for something, so every page failed.
+
+**The fix starts with a table, not a tool:**
+
+| Read or write     | May be stale by   | Mechanism                                            | During a partition                     |
+| ----------------- | ----------------- | ---------------------------------------------------- | -------------------------------------- |
+| Event page        | 60 seconds        | Cache-aside, jittered soft TTL, coalesced misses     | Serve the old copy, up to the hard TTL |
+| Price at checkout | Nothing           | Read the leader                                      | Refuse                                 |
+| Reserving a seat  | Nothing           | Conditional write on the leader                      | Refuse, and say so                     |
+| Your own order    | Nothing you wrote | Replica once past your log position, else the leader | “Payment received, details soon”       |
+| Cart              | Minutes           | Local region, merge                                  | Keep working                           |
+
+Then two repairs. A price change writes the new value to the cache with its version, instead of deleting the key, so a refill from a lagging replica cannot overwrite it. And popular keys are warmed before a sale, with the database load-tested against an empty cache.
+
+**The trade-off to say aloud:** a North American checkout crosses the Atlantic for every seat, and stops selling when the link drops. We accept that for seats and prices, because selling one seat twice costs more than an error message, and for nothing else on the site.

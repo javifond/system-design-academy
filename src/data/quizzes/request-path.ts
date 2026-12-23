@@ -35,7 +35,7 @@ export default {
   q2: {
     prompt:
       'At 14:00 you ship a CDN rule, “cache everything for 60 seconds”, to survive a sale. At 14:10 customers report seeing other people’s names and baskets. At 14:15 a colleague proposes adding `Vary: Cookie` and moving on. What went wrong, is the proposal enough, and what do you do, in what order?',
-    modelAnswer: `**What went wrong.** The basket and account pages depend on a session cookie, but a cache key is only the method and URL by default. The rule overrode the origin's \`Cache-Control: private\`, so the CDN stored the first visitor's \`/basket\` and served it to everyone who asked for that URL in the next 60 seconds. Nothing was hacked and nothing was down: a shared cache was told to keep a private response.
+    modelAnswer: `**What went wrong.** The basket and account pages depend on a session cookie, but a cache key is only the method and URL by default. The rule overrode the origin’s \`Cache-Control: private\`, so the CDN stored the first visitor’s \`/basket\` and served it to everyone who asked for that URL in the next 60 seconds. Nothing was hacked and nothing was down: a shared cache was told to keep a private response.
 
 **Is \`Vary: Cookie\` enough?** No. It puts the cookie in the cache key, so each visitor gets their own entry. The hit rate collapses, even for product pages that are the same for everyone, and the sale loses the protection it needed. Private data also still sits in a shared cache, one mistake away from the next leak, and copies already stored stay there until they expire or are purged.
 
@@ -46,7 +46,7 @@ export default {
 3. **Let the origin decide.** Public routes get \`max-age\` or \`s-maxage\` with \`stale-while-revalidate\`; private routes get \`private\`; sensitive ones get \`no-store\`. Configure the CDN to honour those headers.
 4. **Split the page.** Serve a public shell from the CDN and fetch the name and basket count from a \`private\` endpoint. This is what survives the sale.
 5. **Handle the incident.** Work out whose pages were shown to others, and tell them. Treat it as a data breach, not a display bug.
-6. **Test for it.** Automatically check that two signed-in test users never receive each other's responses through the CDN.`,
+6. **Test for it.** Automatically check that two signed-in test users never receive each other’s responses through the CDN.`,
     rubric: [
       {
         id: 'cause',
@@ -90,11 +90,11 @@ export default {
 3. Give both regions **one source of truth** for payments and keys. The simplest is that Region A becomes a proxy to Region B at cutover, so only one database takes writes. With two independent databases, a retry that lands in the other region charges again.
 4. Test Region B with synthetic payments and a small weighted share of DNS traffic.
 
-**The cutover.** Move the write path first, then change the record. Keep Region A's address answering and forwarding to Region B. Check from public resolvers in several places, not only the authoritative server.
+**The cutover.** Move the write path first, then change the record. Keep Region A’s address answering and forwarding to Region B. Check from public resolvers in several places, not only the authoritative server.
 
 **After.** Watch traffic on the old address. Contact partners whose traffic does not drain; long-running processes and some Java runtimes keep an address until restarted. Switch off when the traffic reaches zero, and drain requests in flight before stopping any server. Then raise the TTL again.
 
-**Rollback.** The short TTL lets most clients return within minutes, and Region A's address never stopped working. Rolling back the *data* is harder: once Region B accepts writes, Region A must have received them before it can take over, so keep replicating back to A until you are confident.
+**Rollback.** The short TTL lets most clients return within minutes, and Region A’s address never stopped working. Rolling back the *data* is harder: once Region B accepts writes, Region A must have received them before it can take over, so keep replicating back to A until you are confident.
 
 **The trade-off.** The overlap costs money, an extra hop for stragglers and days of running two regions, in exchange for not losing or duplicating payments. A quicker alternative is a stable anycast or load-balancer address in front of both regions, which removes DNS from the next move but adds a component that everything depends on.`,
     rubric: [

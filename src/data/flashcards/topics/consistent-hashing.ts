@@ -56,7 +56,7 @@ export default [
     id: 'l16-rendezvous',
     lesson,
     front: 'Rendezvous (highest random weight) hashing?',
-    back: 'An alternative to the ring (Thaler and Ravishankar, 1998): each object name maps to one server in the cluster, the same one every time, with no ring to maintain. How it scores servers is marked ⚠ verify in the lesson.',
+    back: 'An alternative to the ring (Thaler and Ravishankar, 1998): score every server with a hash of the key and the server, and pick the highest. The same key gets the same server every time, with no ring to maintain.',
     kind: 'concept',
   },
   {

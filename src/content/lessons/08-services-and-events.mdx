@@ -1,0 +1,450 @@
+---
+summary: What splitting a monolith buys and costs, and the queues, logs, outboxes and sagas that make work correct once one transaction has become many.
+milestone: Decide when to split a system and along which lines, then make the asynchronous work between its parts correct when messages repeat, wait or fail.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'A split buys independent deployment and pays in network calls, partial failure, lost transactions, versioned contracts and one more thing to run per service. Name what it buys before you split.'
+    - 'Start with a modular monolith: one deployable, boundaries checked in the build. Extract a module when it needs its own releases, scaling or hard boundary. Migrate with a strangler fig, and delete the old path.'
+    - 'A queue gives a message to one consumer and deletes it once acknowledged. A log keeps messages, so each group has its own position and can replay. Kafka orders only within a partition, and partitions cap a group’s useful consumers.'
+    - 'Assume at-least-once delivery. Make consumers idempotent: carry state, record the message ID with the effect, or write conditionally. For emails and charges, pass the receiver an idempotency key.'
+    - 'Never write to a database and a broker separately: use a transactional outbox. Across services, use a saga whose compensations are idempotent and whose irreversible steps come last.'
+    - 'Lag grows by produced minus consumed; a new message waits about lag ÷ consumption rate. Size for the peak, alert on lag, cap attempts, and send poison messages to a dead-letter queue.'
+  sayAloud: 'I start with a modular monolith and split only when I can name what independence buys. Each split trades a transaction for messages, so I publish through an outbox, make every consumer idempotent because delivery is at least once, and use a saga with the irreversible step last. I partition by the key whose order matters, size consumers for the peak, and alert on lag.'
+numbers:
+  - label: Uber critical microservices, July 2020
+    value: 'About 2,200, grouped into 70 domains'
+    illustrative: false
+    sourceId: uber-doma
+  - label: Segment services merged back into one, July 2018
+    value: 'Over 140'
+    illustrative: false
+    sourceId: segment-2018
+  - label: Prime Video monitoring service moved into one process, March 2023
+    value: 'Infrastructure cost down by over 90%'
+    illustrative: false
+    sourceId: prime-video-2023
+  - label: Shopify core monolith, September 2020
+    value: 'Over 2.8 million lines of Ruby in 37 components'
+    illustrative: false
+    sourceId: shopify-2020
+  - label: Consumers that read one Kafka partition within one consumer group
+    value: '1 (extra consumers sit idle; share groups excepted)'
+    illustrative: false
+    sourceId: kafka-design
+  - label: Kafka version in which share groups became production-ready
+    value: '4.2'
+    illustrative: false
+    sourceId: kafka-upgrade
+  - label: Amazon SQS default visibility timeout
+    value: '30 seconds'
+    illustrative: false
+    sourceId: sqs-visibility
+  - label: RabbitMQ quorum queue default delivery limit, since 4.0
+    value: '20 deliveries, then dead-lettered or dropped'
+    illustrative: false
+    sourceId: rabbitmq-quorum
+  - label: PagerDuty, August 2025, new Kafka producers per hour at peak
+    value: 'Nearly 4.2 million, 84× its usual rate'
+    illustrative: false
+    sourceId: pagerduty-2025
+  - label: Lag growth when 2,000 messages a second arrive and 1,000 are consumed
+    value: '1,000 messages every second'
+    illustrative: true
+  - label: Wait for a new message behind a lag of 20,000, drained at 1,000 a second
+    value: '≈20 s'
+    illustrative: true
+  - label: Consumers for a peak of 200 messages a second at 25 a second each
+    value: '8, so at least 8 partitions'
+    illustrative: true
+sources:
+  - id: fowler-microservices
+    title: 'Microservices: a definition of this new architectural term (March 2014)'
+    url: https://martinfowler.com/articles/microservices.html
+    publisher: James Lewis and Martin Fowler
+    kind: eng-blog
+  - id: conway-1968
+    title: 'How Do Committees Invent? (Datamation, April 1968)'
+    url: https://www.melconway.com/Home/Committees_Paper.html
+    publisher: Melvin E. Conway (reprint on the author’s site)
+    kind: paper
+  - id: azure-data
+    title: 'Data considerations for microservices (last updated November 2025)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/microservices/design/data-considerations
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: uber-doma
+    title: 'Introducing Domain-Oriented Microservice Architecture (July 2020)'
+    url: https://www.uber.com/blog/microservice-architecture/
+    publisher: Uber Engineering (Adam Gluck)
+    kind: eng-blog
+  - id: shopify-2019
+    title: 'Deconstructing the Monolith: Designing Software that Maximizes Developer Productivity (February 2019)'
+    url: https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity
+    publisher: Shopify Engineering (Kirsten Westeinde)
+    kind: eng-blog
+  - id: shopify-2020
+    title: 'Under Deconstruction: The State of Shopify’s Monolith (September 2020)'
+    url: https://shopify.engineering/shopify-monolith
+    publisher: Shopify Engineering (Philip Müller)
+    kind: eng-blog
+  - id: ghemawat-2023
+    title: 'Towards Modern Development of Cloud Applications (HotOS 2023)'
+    url: https://doi.org/10.1145/3593856.3595909
+    publisher: Ghemawat, Grandl, Petrovic, Whittaker, Patel, Posva and Vahdat, Google
+    kind: paper
+  - id: segment-2018
+    title: 'Goodbye Microservices: From 100s of problem children to 1 superstar (July 2018)'
+    url: https://www.twilio.com/en-us/blog/developers/best-practices/goodbye-microservices
+    publisher: Segment (Alexandra Noonan), now hosted by Twilio
+    kind: eng-blog
+  - id: prime-video-2023
+    title: 'Scaling up the Prime Video audio/video monitoring service and reducing costs by 90% (March 2023; archived copy)'
+    url: https://web.archive.org/web/2023/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90
+    publisher: Prime Video Tech (Marcin Kolny)
+    kind: eng-blog
+  - id: azure-strangler
+    title: 'Strangler Fig pattern (last updated June 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: kreps-log
+    title: 'The Log: What every software engineer should know about real-time data’s unifying abstraction (December 2013; archived copy)'
+    url: https://web.archive.org/web/20240105095933/https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying
+    publisher: Jay Kreps, LinkedIn Engineering
+    kind: eng-blog
+  - id: kafka-design
+    title: 'Apache Kafka 4.4 documentation: Design (consumer position, delivery semantics, share consumer, log compaction)'
+    url: https://kafka.apache.org/44/design/design/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-intro
+    title: 'Apache Kafka 4.4 documentation: Introduction'
+    url: https://kafka.apache.org/44/getting-started/introduction/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-upgrade
+    title: 'Apache Kafka 4.4 documentation: Upgrading'
+    url: https://kafka.apache.org/44/getting-started/upgrade/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-consumer-configs
+    title: 'Apache Kafka 4.4 documentation: Consumer configs'
+    url: https://kafka.apache.org/44/configuration/consumer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-consumer-javadoc
+    title: 'KafkaConsumer (Apache Kafka 4.4 Javadoc)'
+    url: https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: rabbitmq-concepts
+    title: 'Messaging concepts: exchanges, queues and bindings'
+    url: https://www.rabbitmq.com/tutorials/amqp-concepts
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: rabbitmq-confirms
+    title: 'Consumer acknowledgements and publisher confirms'
+    url: https://www.rabbitmq.com/docs/confirms
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: rabbitmq-classic
+    title: 'Classic queues'
+    url: https://www.rabbitmq.com/docs/classic-queues
+    publisher: RabbitMQ documentation
+    kind: official-docs
+  - id: sqs-visibility
+    title: 'Amazon SQS visibility timeout'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sqs-standard
+    title: 'Amazon SQS standard queues'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sqs-fifo
+    title: 'Amazon SQS FIFO queues, and FIFO delivery logic'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: debezium-outbox
+    title: 'Outbox Event Router (Debezium reference documentation, stable)'
+    url: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
+    publisher: Debezium
+    kind: official-docs
+  - id: azure-saga
+    title: 'Saga distributed transactions pattern (last updated November 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: azure-compensating
+    title: 'Compensating Transaction pattern (last updated April 2026)'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/compensating-transaction
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: little-1961
+    title: 'A Proof for the Queuing Formula: L = λW (Operations Research, 1961)'
+    url: https://ideas.repec.org/a/inm/oropre/v9y1961i3p383-387.html
+    publisher: John D. C. Little
+    kind: paper
+  - id: sqs-dlq
+    title: 'Using dead-letter queues in Amazon SQS'
+    url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: kafka-topic-configs
+    title: 'Apache Kafka 4.4 documentation: Topic configs'
+    url: https://kafka.apache.org/44/configuration/topic-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: cloudflare-consumers
+    title: 'Intelligent, automatic restarts for unhealthy Kafka consumers (January 2023)'
+    url: https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: pagerduty-2025
+    title: 'August 28 Kafka Outages: What Happened and How We’re Improving (September 2025)'
+    url: https://www.pagerduty.com/eng/august-28-kafka-outages-what-happened-and-how-were-improving/
+    publisher: PagerDuty
+    kind: eng-blog
+  - id: rabbitmq-quorum
+    title: 'Quorum queues'
+    url: https://www.rabbitmq.com/docs/quorum-queues
+    publisher: RabbitMQ documentation
+    kind: official-docs
+widgets:
+  - queue-backlog
+related:
+  - apis-and-realtime
+  - availability-and-resiliency
+  - lld-and-case-studies
+---
+
+import QueueBacklog from '../../widgets/queue-backlog/QueueBacklog';
+
+## Real-life simile
+
+Think of one restaurant kitchen that grows into a food court.
+
+| In the food court                                        | In the system                | What it teaches you                                                |
+| -------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------ |
+| One kitchen split into stations, each with its own rules | A modular monolith           | Ownership without walking between kitchens                         |
+| Separate stalls, each with its own staff and fridge      | Services that own their data | A stall changes its menu alone, but no order is all-or-nothing now |
+| A runner carrying a tray between stalls                  | A network call               | Slower than passing a plate, and runners trip                      |
+| Tickets pinned on a rail                                 | A queue                      | The till keeps selling while a stall is slow                       |
+| A ticket cooked twice after an interruption              | At-least-once delivery       | Check the order number before you cook                             |
+| One stall is out of stock, so you refund the other       | A saga with a compensation   | You undo in business terms; you cannot un-cook                     |
+
+Stalls let people work without waiting for each other; they do not cook faster. Nor does a rail: if orders outpace cooking for long enough, it fills.
+
+## Deep dive
+
+### What a split buys and costs
+
+Lewis and Fowler’s 2014 description, offered while noting there is no precise definition, has three parts: small services, each “running in its own process”, “built around business capabilities” and “independently deployable by fully automated deployment machinery” <Cite id="fowler-microservices" />. **Independent deployment is what you buy.** “Monolith” only says that a system ships as one unit, not that its code is bad.
+
+So this is mostly a tool for organisations, which, as Conway wrote in 1968, “are constrained to produce designs which are copies of the communication structures of these organizations” <Cite id="conway-1968" />. Draw service boundaries where you want team boundaries, around business capabilities. Split by technical layer and every feature crosses every team.
+
+You pay with things a function call gave you for free:
+
+- **Speed and reliability.** Each call is now a round trip that can be slow or fail halfway, and one slow dependency can hold up everything above it (Lesson 7).
+- **Transactions.** Order and stock are no longer one commit. Services accept eventual consistency (Lesson 6), and repair problems with compensating operations <Cite id="fowler-microservices" />.
+- **Shared data.** “Two services shouldn’t share a data store.” One physical database server is fine; the same schema or tables are not <Cite id="azure-data" />.
+- **Easy change.** A signature changes in one commit. A contract must stay backwards compatible while old and new versions run side by side.
+- **One thing to run.** Every service needs a pipeline, alerts and an owner on call. At Uber, engineers “had to work through around 50 services across 12 different teams” for one investigation <Cite id="uber-doma" />.
+
+Events, outboxes and sagas are how you pay for the lost transaction. **Split only when the payment buys something you can name:** a team’s own release schedule, different scaling, or a hard boundary such as an audit.
+
+### The modular monolith and moving back
+
+A modular monolith is one deployable with “strictly enforced boundaries between different domains” <Cite id="shopify-2019" />. Machines do the enforcing: Shopify’s Packwerk rejects pull requests that break the dependency graph, though in September 2020 it restricted only about a third of 37 components <Cite id="shopify-2020" />.
+
+**Logical boundaries** (who owns which code) and **physical boundaries** (what runs where) are separate decisions, and microservices conflate them <Cite id="ghemawat-2023" />. Take the first everywhere, and the second where it pays.
+
+<Compare title="Monolith vs modular monolith vs microservices">
+
+|                          | Monolith                       | Modular monolith                       | Microservices                               |
+| ------------------------ | ------------------------------ | -------------------------------------- | ------------------------------------------- |
+| Boundaries               | Convention, if any             | Checked in the build                   | The network and data ownership              |
+| Calls between parts      | Functions                      | Functions, through public entry points | Network: latency, timeouts, partial failure |
+| Transaction across parts | Yes                            | Yes, if they share a database          | No: compensations                           |
+| Releases                 | One, shared                    | One, shared                            | Per service, if contracts stay compatible   |
+| Scaling                  | Everything together            | Everything together                    | Each part alone                             |
+| Fits                     | Small teams, an unclear domain | Growing teams that need ownership      | Many teams, clear domains, good automation  |
+
+</Compare>
+
+Teams also move back, or regroup:
+
+- **Segment, 2018.** One slow destination delayed all others on a shared queue, so each got its own service and queue. Shared libraries drifted apart, and overhead grew with each service. The team merged over 140 services into one, accepted weaker fault isolation, and built a system, Centrifuge, to replace the separate queues <Cite id="segment-2018" />. The need for isolation was real; services were an expensive way to get it.
+- **Prime Video, 2023.** One monitoring service, not Prime Video’s architecture, hit a scaling limit at about 5% of expected load. Moving its serverless parts into one process cut its infrastructure cost by over 90% <Cite id="prime-video-2023" />.
+- **Uber, 2020.** It grouped about 2,200 critical services into 70 domains, each with one entry point, in layers that limit who may depend on whom <Cite id="uber-doma" />.
+
+### Migrating with a strangler fig
+
+Do not rewrite and switch in one go. Put a facade in front, and move one capability at a time; users keep the same interface <Cite id="azure-strangler" />.
+
+1. Route everything through the facade, often your API gateway (Lesson 3), to the old system.
+2. Pick one capability with a clear boundary and its own data, and build it as a service.
+3. Move the data: the new service becomes the only writer. The old system reads through its API or a copy of its events.
+4. Switch traffic behind a flag you can turn back.
+5. **Delete the old path.** A migration that never deletes has doubled the system.
+
+Keep the facade from becoming a bottleneck or a single point of failure. Where new code must call old, add an adapter, called an anti-corruption layer <Cite id="azure-strangler" />.
+
+### Queues and logs
+
+A broker between services lets the producer succeed while the consumer is down, holds a burst until there is capacity, and feeds one event to many consumers. It costs you the immediate answer: you must now design for delay, duplicates, reordering and messages that never succeed.
+
+**A command** asks one handler to act, and can be refused: `ReserveStock`. **An event** states a fact, for any number of consumers the publisher does not know: `OrderPlaced`. If an event really instructs the next service, make it a command.
+
+**A queue** gives each message to one consumer and deletes it once acknowledged. **A log** is “an append-only, totally-ordered sequence of records” <Cite id="kreps-log" />, kept for a retention period, or in Kafka’s compacted topics as at least the latest value per key <Cite id="kafka-design" />. Each group of readers tracks its own position, so a new consumer can start from the beginning.
+
+### Kafka, RabbitMQ, SQS
+
+**Kafka** splits a topic into partitions. Events with the same key go to the same partition and are read in the order they were written <Cite id="kafka-intro" />. There is no order across partitions, so key by whatever must stay in order, such as an account.
+
+Within a <Term id="consumer-group">consumer group</Term>, each partition is read by exactly one consumer <Cite id="kafka-design" />. So **the partition count caps a group’s parallelism**, and extra consumers sit idle. Share groups, production-ready in Kafka 4.2 <Cite id="kafka-upgrade" />, are the exception: consumers can share a partition, but its order is lost.
+
+A consumer records progress by committing an offset, the next message to read. Automatic commits are on by default <Cite id="kafka-consumer-configs" />. If you poll again before finishing the last batch, the committed offset can get ahead of your work, “which results in missing records” <Cite id="kafka-consumer-javadoc" />. Commit after processing.
+
+**RabbitMQ** producers publish to an exchange, which routes by exact key (direct), by pattern (topic) or to every bound queue (fanout) <Cite id="rabbitmq-concepts" />. Acknowledge manually, after processing: automatic acknowledgement “should be considered unsafe” <Cite id="rabbitmq-confirms" />. Classic queues are not replicated since 4.0 <Cite id="rabbitmq-classic" />, so use quorum queues for data you must keep.
+
+**<Term id="sqs">SQS</Term>** hides a received message for a visibility timeout, 30 seconds by default. If not deleted in time, it reappears for another consumer <Cite id="sqs-visibility" />. Standard queues may also deliver twice or out of order <Cite id="sqs-standard" />.
+
+<Compare title="Kafka vs RabbitMQ vs SQS">
+
+|                   | Kafka                                        | RabbitMQ                                               | Amazon SQS                                                       |
+| ----------------- | -------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| Model             | Partitioned log                              | Broker that routes to queues                           | Managed queue                                                    |
+| Order             | Per partition                                | Per queue, with one consumer                           | None (standard); per message group (<Term id="fifo">FIFO</Term>) |
+| Adding consumers  | Up to the partition count                    | Competing consumers, limited by prefetch               | Competing consumers                                              |
+| Replay            | Yes, reset the offset                        | Only with its streams                                  | No                                                               |
+| Poison messages   | Your code: a dead-letter topic               | Quorum queues: 20 deliveries, then dead-letter or drop | `maxReceiveCount`, then a dead-letter queue                      |
+| Reach for it when | High volume, many readers, replay, key order | Task queues with routing rules                         | Simple tasks, no broker to run                                   |
+
+</Compare>
+
+### Delivery guarantees and idempotent consumers
+
+What you get depends on when the consumer records its progress <Cite id="kafka-design" />.
+
+<Compare title="At most once vs at least once vs exactly once">
+
+|                   | At most once           | At least once         | Exactly once                                           |
+| ----------------- | ---------------------- | --------------------- | ------------------------------------------------------ |
+| Progress recorded | Before processing      | After processing      | Atomically with the result                             |
+| After a crash     | The message is lost    | It is processed again | Neither, inside the system that provides it            |
+| Use it for        | Telemetry you can drop | Almost everything     | Kafka to Kafka, with transactions and `read_committed` |
+
+</Compare>
+
+**Exactly once stops at the edge of the broker.** Kafka offers it for reading, processing and writing Kafka topics; other destinations need to cooperate <Cite id="kafka-design" />. Its idempotent producer removes only the client’s own retries within one session; a send your code repeats, or a restarted producer’s, is a new record. SQS FIFO queues drop repeated sends within an interval <Cite id="sqs-fifo" />, not repeated effects.
+
+So assume at-least-once delivery, and make every consumer idempotent:
+
+1. **Carry state, not changes.** “Set status to shipped” can run twice; “add 10” cannot.
+2. **Record the message ID** under a unique constraint, in the same transaction as the effect.
+3. **Write conditionally,** only if the message’s version is newer. This also handles reordering.
+
+An email, an SMS or a card charge cannot join your transaction, so there is a window between doing it and recording it. Record first, and a crash loses the effect. Act first, and a crash repeats it. Only the receiver can close it: pass an <Term id="idempotency-key">idempotency key</Term> made from the message ID.
+
+### Outbox and sagas
+
+**The classic bug is the dual write.** A service saves an order, crashes before publishing `OrderPlaced`, and nobody hears of it. Publish first, and you may announce an order that was never saved.
+
+A **<Term id="transactional-outbox">transactional outbox</Term>** writes the order and an outbox row in one local transaction. A relay, such as Debezium reading the database’s log, publishes the rows and retries until it succeeds <Cite id="debezium-outbox" />. The relay may publish twice, so consumers still de-duplicate.
+
+A **saga** covers work that spans services: a sequence of local transactions, each starting the next by a message. If one fails, compensating transactions reverse the earlier ones <Cite id="azure-saga" />. Release the stock, refund the charge. Three rules:
+
+- **Compensations can fail too,** so make every step and every compensation idempotent, record progress, and retry <Cite id="azure-compensating" />.
+- **Put steps you cannot undo last,** after every check that might refuse <Cite id="azure-compensating" />. After that point of no return, steps may only go forward, by retrying <Cite id="azure-saga" />.
+- **There is no isolation.** Others see intermediate states, so expect lost updates and dirty reads <Cite id="azure-saga" />. Show “pending”, not “confirmed”.
+
+**Choreography** lets services react to each other’s events. It suits short flows, but gets hard to follow as steps are added. In **orchestration**, one component sends commands, keeps the saga’s state and runs compensations. The flow is in one place, but that component can fail too <Cite id="azure-saga" />. Either way, each step saves and announces, so each step needs an outbox.
+
+### Lag and back-pressure
+
+**<Term id="consumer-lag">Lag</Term>** is how far a consumer is behind the newest message. Each second it grows by what is produced minus what is consumed.
+
+<Illustrative block>
+
+A burst of 2,000 messages a second against 1,000 a second of consumption adds 1,000 every second. After 20 seconds, lag is 20,000, and a new message waits for everything ahead of it: lag ÷ consumption rate = 20,000 ÷ 1,000 = **20 seconds**.
+
+</Illustrative>
+
+<Term id="littles-law">Little’s Law</Term> (Lesson 2) is different: it uses the arrival rate, and
+holds on average in a steady state, not during a burst <Cite id="little-1961" />.
+
+Try **Burst**, then **More consumers than partitions**.
+
+<QueueBacklog client:visible />
+
+Only spare capacity drains a backlog. If consumers sit idle, add partitions or make each one faster.
+
+**Back-pressure** tells producers to slow down before something breaks: a bounded queue that refuses, RabbitMQ’s prefetch limit on unacknowledged work <Cite id="rabbitmq-confirms" />, or a `429` or `503` with `Retry-After` from the API in front. An unbounded queue with no alert only postpones the outage.
+
+### Failure modes
+
+- **The distributed monolith.** Services released together, sharing tables or calling each other for every request: all the costs, no independence. Fix the contracts or merge them.
+- **Chatty services.** Two services in constant conversation: merge them, or redraw the boundary <Cite id="azure-data" />.
+- **Poison messages.** One that always fails blocks its partition. Cap attempts, move it to a dead-letter queue, and alert on that queue. Where strict order must hold, skipping a message breaks it <Cite id="sqs-dlq" />.
+- **Hot partitions.** One busy key lands on one consumer, whatever the group’s size.
+- **Lost order.** Adding partitions changes which partition a key maps to.
+- **Falling off retention.** A consumer down for longer than the retention period loses what expired <Cite id="kafka-topic-configs" />.
+- **Consumers stuck after a rebalance.** Cloudflare found some waiting forever on partitions they no longer owned, and added automatic restarts <Cite id="cloudflare-consumers" />.
+- **The broker is a shared dependency.** On 28 August 2025 a PagerDuty bug created a Kafka producer for every API request, nearly 4.2 million an hour at peak. Broker memory climbed, and the failure cascaded across the cluster. The outbox kept messages safe until Kafka returned; some customers may have received duplicate webhooks <Cite id="pagerduty-2025" />. Reuse one producer per process, and watch the broker’s health, not only lag.
+
+### When not to use it
+
+- **Services, with one or two teams.** They have no coordination problem to solve.
+- **Services, while the domain still moves.** A wrong boundary is far harder to move once it is a network.
+- **Services, without automated deploys, monitoring and tracing,** or across data that must stay strongly consistent, like a ledger and its balances.
+- **One undivided monolith,** when many teams queue behind one release, one bad change can take everything down, or one part must scale alone. Add modules first.
+- **A queue, when the caller needs the answer to continue,** such as a price or a password check.
+- **A broker, when a table will do.** At low volume, a jobs table read with `SELECT … FOR UPDATE SKIP LOCKED` is simpler, and shares your transaction.
+- **A broker, for one global order.** That is one partition and one consumer.
+
+## Production scenario
+
+<Hypothetical />
+
+A shop splits checkout into Orders, Inventory and Payments, each with its own database. Orders saves the order, then publishes `OrderPlaced` to a Kafka topic with 4 partitions. Inventory and Payments each react to it.
+
+On sale day, 200 orders arrive a second for ten minutes. Inventory runs 4 consumers at 25 orders a second each. Support reports customers charged for sold-out items, confirmed orders that never reach the warehouse, and refunds paid twice.
+
+**What happened:**
+
+- **Charged, then sold out.** Lag grew by 200 − 100 = 100 a second, to 60,000 after ten minutes. A new order waited 60,000 ÷ 100 = 600 seconds for its stock check, while Payments charged at once. Doubling Inventory’s consumers to 8 changed nothing: 4 sat idle.
+- **Missing orders.** Orders was redeployed during the sale. Instances stopped between saving and publishing, so nobody else heard of those orders.
+- **Double refunds.** The refund consumer restarted before committing its offset, and handled the same message again.
+
+**The fix, in order:**
+
+1. **Reconcile.** Compare orders, reservations and charges, and repair each mismatch.
+2. **Close the dual write** with an outbox in every service that saves and announces.
+3. **Make effects safe to repeat.** Send the payment provider a key made from the order ID and the step, for charges and refunds.
+4. **Reserve before you charge.** Use an orchestrated saga, and show “pending” until it ends.
+5. **Size for the peak:** 200 ÷ 25 = 8 consumers, so at least 8 partitions, with headroom. Add them while the topic is quiet, and alert on lag.
+6. **Question the split.** Orders and Inventory change together in nearly every release and need one transaction, so merge them. Payments stays separate: it has an audit boundary, and the external provider was never inside your transaction.
+
+```mermaid
+sequenceDiagram
+  participant O as Orders and Inventory
+  participant K as Broker
+  participant P as Payments
+  O->>O: One transaction, order pending + stock + outbox row
+  O->>K: Relay publishes ChargeOrder
+  K->>P: ChargeOrder, perhaps twice
+  P->>P: Charge with a key, save result + outbox row
+  P->>K: Charged or Refused
+  K->>O: Result
+  alt Charged
+    O->>O: Confirm the order, queue the email
+  else Refused
+    O->>O: Release the stock, cancel the order
+  end
+```
+
+**The trade-off to say aloud:** merging Orders and Inventory gives up separate releases and gets their transaction back. At the Payments boundary we accept a “pending” state and compensations, because that split buys something.

@@ -1,0 +1,485 @@
+---
+summary: Copy data to survive and to serve more reads; split it to take more writes. What each choice costs, and what breaks when a machine goes.
+milestone: Grow data past one machine, and say what a failover can lose, how requests find their shard, and what moves when you add capacity.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Replication scales reads and survives a dead machine; it never scales writes and is not a backup. Partition one server first. Shard only when one primary cannot carry the writes or the data.'
+    - 'Async answers after the local commit, so a failover can lose confirmed writes. MySQL semi-sync waits until one replica has received the change, but falls back to async after a timeout. Sync loses nothing if you promote the standby with the most log, but commits stall when no standby answers.'
+    - 'Followers serve stale reads. Read-your-writes: go to the leader for a while after a write, or wait until the follower has replayed past the write’s log position. Monotonic reads: pin each session to one replica.'
+    - 'Failover needs a careful trigger, the most up-to-date standby, and fencing so the old leader cannot keep writing. Alert on lag and on log kept for slow replicas: a dead replica’s slot can fill the leader’s disk.'
+    - 'A good shard key has many values, evenly used, is in the hot queries, is shared by related tables, and is not monotonic under range sharding. Range keeps scans local, hash spreads load, a directory lets you move one tenant.'
+    - '`hash mod N` moves about N/(N + 1) of the keys when a server joins; a ring moves about 1/N. Virtual nodes even out the arcs. Databases get the same effect from many logical shards moved whole. A hot key needs its own fix.'
+  sayAloud: 'I choose the acknowledgement by what a lost write costs: async where losing the last second is acceptable, a standby in another zone for orders and money. I shard only when one primary cannot carry the writes, I take the key from the hottest queries, usually the tenant, and I start with many logical shards so growth is a move and not a re-split. Then I name my plan for the biggest tenant before it arrives.'
+numbers:
+  - label: MySQL semi-sync waits this long for a replica before falling back to async
+    value: '10 s by default'
+    illustrative: false
+    sourceId: mysql-source-options
+  - label: Amazon Aurora storage copies per data item
+    value: '6 across 3 AZs; a write needs 4, a read 3'
+    illustrative: false
+    sourceId: aurora-2017
+  - label: Log a PostgreSQL replication slot may retain
+    value: 'Unlimited, unless max_slot_wal_keep_size is set'
+    illustrative: false
+    sourceId: pg-replication-config
+  - label: GitHub, October 2018, network partition that triggered a cross-country failover
+    value: '43 seconds, then 24 h 11 min of degraded service'
+    illustrative: false
+    sourceId: github-2018
+  - label: PostgreSQL rule of thumb for when partitioning pays off
+    value: 'The table would be bigger than the server’s memory'
+    illustrative: false
+    sourceId: pg-partitioning
+  - label: DynamoDB, maximum throughput of one partition
+    value: '3,000 read units and 1,000 write units per second'
+    illustrative: false
+    sourceId: dynamodb-partition-key
+  - label: MongoDB, default size of a chunk (range) before it is split
+    value: '128 MB'
+    illustrative: false
+    sourceId: mongodb-partitioning
+  - label: Couchbase, fixed number of vBuckets per bucket
+    value: '1,024 with the Couchstore engine; Magma buckets can use 128'
+    illustrative: false
+    sourceId: couchbase-vbuckets
+  - label: Notion, 2021
+    value: '480 logical shards on 32 physical databases, 15 each'
+    illustrative: false
+    sourceId: notion-2021
+  - label: Keys moved going from N to N + 1 servers with hash mod N (derived)
+    value: 'About N/(N + 1): 90% from 9 to 10 servers'
+    illustrative: true
+  - label: Keys moved going from N to N + 1 servers on a hash ring
+    value: 'About 1/N, as Envoy’s documentation puts it'
+    illustrative: false
+    sourceId: envoy-lb
+  - label: Cassandra num_tokens default
+    value: '16 since 4.0 (was 256)'
+    illustrative: false
+    sourceId: cassandra-news-40
+  - label: Dynamo’s common configuration of replicas, read quorum and write quorum
+    value: '3, 2, 2'
+    illustrative: false
+    sourceId: dynamo-2007
+  - label: Vimeo’s cache bandwidth after bounded-load consistent hashing
+    value: 'Down by a factor of almost 8, per Google’s blog'
+    illustrative: false
+    sourceId: google-bounded-blog
+sources:
+  - id: pg-logical
+    title: 'Logical Replication (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/logical-replication.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-warm-standby
+    title: 'Log-Shipping Standby Servers (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/warm-standby.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mysql-semisync
+    title: 'Semisynchronous Replication (MySQL 8.4 Reference Manual)'
+    url: https://dev.mysql.com/doc/refman/8.4/en/replication-semisync.html
+    publisher: Oracle
+    kind: official-docs
+  - id: mysql-source-options
+    title: 'Replication Source Options and Variables (MySQL 8.4 Reference Manual)'
+    url: https://dev.mysql.com/doc/refman/8.4/en/replication-options-source.html
+    publisher: Oracle
+    kind: official-docs
+  - id: pg-replication-config
+    title: 'Replication settings: synchronous_standby_names, max_slot_wal_keep_size (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/runtime-config-replication.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: kafka-producer-configs
+    title: 'Apache Kafka 4.4 documentation: Producer configs (acks)'
+    url: https://kafka.apache.org/44/configuration/producer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: kafka-topic-configs
+    title: 'Apache Kafka 4.4 documentation: Topic configs'
+    url: https://kafka.apache.org/44/configuration/topic-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: aurora-2017
+    title: 'Amazon Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases (2017)'
+    url: https://www.amazon.science/publications/amazon-aurora-design-considerations-for-high-throughput-cloud-native-relational-databases
+    publisher: Verbitski et al., Amazon Web Services
+    kind: paper
+  - id: terry-session
+    title: 'Session Guarantees for Weakly Consistent Replicated Data'
+    url: https://www.cs.cornell.edu/courses/cs734/2000fa/cached%20papers/SessionGuaranteesPDIS_1.html
+    publisher: Terry, Demers, Petersen, Spreitzer, Theimer and Welch (Xerox)
+    kind: paper
+  - id: github-freno
+    title: 'Mitigating replication lag and reducing read load with freno (October 2017)'
+    url: https://github.blog/engineering/infrastructure/mitigating-replication-lag-and-reducing-read-load-with-freno/
+    publisher: GitHub Engineering
+    kind: eng-blog
+  - id: pg-failover
+    title: 'Failover (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/warm-standby-failover.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: kafka-design
+    title: 'Apache Kafka 4.4 documentation: Design, Replication'
+    url: https://kafka.apache.org/44/design/design/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: pg-partitioning
+    title: 'Table Partitioning (PostgreSQL 19 documentation)'
+    url: https://www.postgresql.org/docs/current/ddl-partitioning.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: citus-modeling
+    title: 'Choosing Distribution Column (Citus documentation)'
+    url: https://docs.citusdata.com/en/stable/sharding/data_modeling.html
+    publisher: Citus Data (Microsoft)
+    kind: official-docs
+  - id: mongodb-hashed
+    title: 'Hashed Sharding (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/hashed-sharding/
+    publisher: MongoDB
+    kind: official-docs
+  - id: dynamodb-partition-key
+    title: 'Best practices for designing and using partition keys effectively (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: dynamodb-adaptive
+    title: 'Burst and adaptive capacity (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: dynamodb-write-sharding
+    title: 'Using write sharding to distribute workloads evenly (DynamoDB Developer Guide)'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: vitess-keyspace
+    title: 'Keyspace (Vitess documentation)'
+    url: https://vitess.io/docs/concepts/keyspace/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: vitess-transactions
+    title: 'Distributed Transactions (Vitess documentation)'
+    url: https://vitess.io/docs/reference/features/distributed-transaction/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: elasticsearch-shards
+    title: 'Clusters, nodes, and shards (Elasticsearch documentation)'
+    url: https://www.elastic.co/docs/deploy-manage/distributed-architecture/clusters-nodes-shards
+    publisher: Elastic
+    kind: official-docs
+  - id: couchbase-vbuckets
+    title: 'vBuckets (Couchbase Server documentation)'
+    url: https://docs.couchbase.com/server/current/learn/buckets-memory-and-storage/vbuckets.html
+    publisher: Couchbase
+    kind: official-docs
+  - id: mongodb-partitioning
+    title: 'Data Partitioning with Chunks (MongoDB manual)'
+    url: https://www.mongodb.com/docs/manual/core/sharding-data-partitioning/
+    publisher: MongoDB
+    kind: official-docs
+  - id: vitess-reshard
+    title: 'Reshard (Vitess documentation)'
+    url: https://vitess.io/docs/reference/vreplication/reshard/
+    publisher: The Vitess Authors
+    kind: official-docs
+  - id: notion-2021
+    title: 'Herding elephants: lessons learned from sharding Postgres at Notion (October 2021)'
+    url: https://www.notion.com/blog/sharding-postgres-at-notion
+    publisher: Notion (Garrett Fidalgo)
+    kind: eng-blog
+  - id: karger-1997
+    title: 'Consistent Hashing and Random Trees: Distributed Caching Protocols for Relieving Hot Spots on the World Wide Web (1997)'
+    url: https://people.csail.mit.edu/karger/Papers/web.pdf
+    publisher: Karger, Lehman, Leighton, Panigrahy, Levine and Lewin
+    kind: paper
+  - id: dynamo-2007
+    title: 'Dynamo: Amazon’s Highly Available Key-value Store (2007)'
+    url: https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf
+    publisher: DeCandia et al., Amazon
+    kind: paper
+  - id: envoy-lb
+    title: 'Supported load balancers: ring hash and Maglev (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers
+    publisher: Envoy Project
+    kind: official-docs
+  - id: cassandra-dynamo-arch
+    title: 'Dynamo architecture: virtual nodes and token allocation (Cassandra documentation)'
+    url: https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: cassandra-news-40
+    title: 'Cassandra 4.0 release notes (NEWS.txt)'
+    url: https://raw.githubusercontent.com/apache/cassandra/cassandra-4.0/NEWS.txt
+    publisher: Apache Cassandra
+    kind: official-docs
+  - id: jump-hash
+    title: 'A Fast, Minimal Memory, Consistent Hash Algorithm (2014)'
+    url: https://arxiv.org/abs/1406.2294
+    publisher: Lamping and Veach, Google
+    kind: paper
+  - id: rendezvous-1998
+    title: 'Using Name-Based Mappings to Increase Hit Rates (1998)'
+    url: https://www.cs.ucr.edu/~ravi/Papers/Jrnl/HRW98.pdf
+    publisher: Thaler and Ravishankar
+    kind: paper
+  - id: rfc2991
+    title: 'RFC 2991: Multipath Issues in Unicast and Multicast Next-Hop Selection (Highest Random Weight)'
+    url: https://www.rfc-editor.org/rfc/rfc2991
+    publisher: IETF
+    kind: rfc
+  - id: maglev-2016
+    title: 'Maglev: A Fast and Reliable Software Network Load Balancer (2016)'
+    url: https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/eisenbud
+    publisher: Eisenbud et al., Google
+    kind: paper
+  - id: google-bounded-blog
+    title: 'Consistent Hashing with Bounded Loads (April 2017)'
+    url: https://research.google/blog/consistent-hashing-with-bounded-loads/
+    publisher: Google Research (Mirrokni and Zadimoghaddam)
+    kind: eng-blog
+  - id: haproxy-vimeo
+    title: 'HAProxy load balancing at Vimeo (HAProxyConf 2019 talk)'
+    url: https://www.haproxy.com/user-spotlight-series/haproxy-load-balancing-at-vimeo
+    publisher: Andrew Rodland, Vimeo, on haproxy.com
+    kind: eng-blog
+  - id: github-2018
+    title: 'October 21 post-incident analysis (October 2018)'
+    url: https://github.blog/news-insights/company-news/oct21-post-incident-analysis/
+    publisher: GitHub
+    kind: eng-blog
+  - id: gitlab-2017
+    title: 'Postmortem of database outage of January 31 (February 2017)'
+    url: https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/
+    publisher: GitLab
+    kind: eng-blog
+widgets:
+  - replication-lag
+  - hash-ring
+related:
+  - storage-and-transactions
+  - consistency-and-caching
+  - availability-and-resiliency
+---
+
+import HashRing from '../../widgets/hash-ring/HashRing';
+import ReplicationLag from '../../widgets/replication-lag/ReplicationLag';
+
+## Real-life simile
+
+Think of a city library whose catalogue is changed in one place, the main building.
+
+| The library                                                                  | In the system               | What it teaches you                                                         |
+| ---------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- |
+| Branches hold copies; a van brings each day’s changes, in order              | Followers, replication log  | A copy can be correct and still out of date                                 |
+| “Done” is said only after one branch phones back “got it”                    | Synchronous acknowledgement | Safer, slower, and stuck if nobody phones                                   |
+| The main building burns down, with changes still in the van                  | Failover, lost writes       | “Done” may have meant “done in one building”                                |
+| It reopens and carries on making changes, unaware it was replaced            | Split brain, fencing        | Lock the old leader out before trusting the new one                         |
+| The collection outgrows any building, so authors are divided between several | Sharding by a shard key     | The rule decides which questions are quick and which mean visiting them all |
+| One building has the bestseller, and the queue                               | A hot key                   | An even split of books is not an even split of readers                      |
+| A new building opens, and only its fair share of books moves                 | Consistent hashing          | A good rule moves only what it must                                         |
+
+Copying and splitting solve different problems, and each breaks differently when a building closes.
+
+## Deep dive
+
+### Why copy, why split
+
+Copy a database for **read scale**, for **availability** (a follower can take over in seconds, not the hours a restore takes), and for **locality** (users read from a copy nearby). Split it when one machine cannot take the writes or hold the data.
+
+<Compare title="Partitioning vs sharding vs replication">
+
+|              | Partitioning (one server)             | Sharding                                  | Replication                             |
+| ------------ | ------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| What it does | Splits a table into smaller tables    | Puts different rows on different machines | Keeps the same rows on several machines |
+| Scales       | Maintenance and queries on big tables | Writes, storage and reads                 | Reads and availability, never writes    |
+| Cost         | Little: the database routes for you   | Routing, cross-shard work, resharding     | Lag and failover                        |
+
+</Compare>
+
+Large systems combine them: every shard is replicated. Names vary: DynamoDB and Kafka call their shards “partitions”.
+
+**Leader and followers.** One leader (or primary) orders every write in a log. Followers (replicas, standbys) replay it in the same order, a little later: the <Term id="replication-lag">replication lag</Term>. It is usually milliseconds, but nothing bounds it. The log comes in two kinds <Cite id="pg-logical" />:
+
+- **Physical** ships the storage engine’s own log (the <Term id="wal">WAL</Term> in PostgreSQL). It gives an exact copy of the whole server on the same major version: use it for standbys and read replicas.
+- **Logical** ships changed rows, identified by a key. It can copy some tables, cross major versions, and feed search or analytics, but schema changes and tables without a key need care.
+
+### Sync, async and quorum commit
+
+When the leader says “committed” is a promise you choose.
+
+<Compare title="Async vs semi-sync vs sync acknowledgement">
+
+|                                   | Async                    | Semi-sync (MySQL)                       | Sync (PostgreSQL)                                              |
+| --------------------------------- | ------------------------ | --------------------------------------- | -------------------------------------------------------------- |
+| Client hears “done” when          | The leader has committed | One replica has received and flushed it | A standby has flushed it (`on`) or applied it (`remote_apply`) |
+| Extra commit latency              | None                     | A round trip to the nearest replica     | A round trip and a flush, or the replay                        |
+| Confirmed write lost on failover? | Possible                 | Only after it has fallen back to async  | No, if you promote the standby with the most log               |
+| Read on that replica right after  | May be stale             | May be stale: received is not applied   | May be stale with `on`, fresh with `remote_apply`              |
+| When the replica stops answering  | Nothing changes          | Waits, then silently becomes async      | Commits wait until it returns or you reconfigure               |
+
+</Compare>
+
+- **Async is the default** in PostgreSQL <Cite id="pg-warm-standby" /> and MySQL <Cite id="mysql-semisync" />.
+- **Semi-sync lapses when you need it.** After 10 seconds by default <Cite id="mysql-source-options" />, “the source reverts to asynchronous replication” <Cite id="mysql-semisync" />.
+- **A lone synchronous standby is a new way to go down.** Commits “may never be completed if any one of the synchronous standbys should crash” <Cite id="pg-warm-standby" />. `ANY 1 (s1, s2)` waits for whichever answers first <Cite id="pg-replication-config" />. The write may then be on only one of them, so failover must promote the standby with the furthest log position.
+
+Other systems offer the same dial. With `acks=all`, Kafka waits for every in-sync replica <Cite id="kafka-producer-configs" />, and refuses writes when fewer than `min.insync.replicas` remain <Cite id="kafka-topic-configs" />. Aurora’s storage keeps six copies across three <Term id="az">AZs</Term> and needs four for a write, so it can lose a whole AZ and still accept writes <Cite id="aurora-2017" />.
+
+### Replication lag and what users see
+
+- **“I saved it, and it changed back.”** The page reloaded from a follower that did not have the write yet: <Term id="read-your-writes">read-your-writes</Term> is broken.
+- **“A comment appears, disappears, appears again.”** Two refreshes hit followers with different lag: monotonic reads, never going back in time, is broken <Cite id="terry-session" />.
+
+The fixes, cheapest first:
+
+1. **Send a user’s reads to the leader** for a short window after they write.
+2. **Wait for the position.** Remember the log position of the write, and use a follower only once it has replayed past it.
+3. **Pin each session to one follower**, so successive reads never go backwards.
+4. **Keep lag small.** GitHub built a service that throttles application writes by replica lag <Cite id="github-freno" />.
+
+In the widget, start with **Lagging follower** and switch on read-your-writes. Then choose **Failover** and flip between async and sync.
+
+<ReplicationLag client:visible />
+
+With async, follower 1’s lag is the window in which a crash loses a confirmed write. With sync, the client gets an error instead of a false “done”. Read-your-writes helps only the writer.
+
+### Failover
+
+Something must notice the dead leader, promote a follower and redirect clients. PostgreSQL leaves detection to a separate tool <Cite id="pg-failover" />. Three things go wrong:
+
+- **Lost writes.** The new leader never received the last ones. The old source may hold transactions nobody else has, so MySQL says it “should not be reused as the replication source, and should be discarded” <Cite id="mysql-semisync" />.
+- **<Term id="split-brain">Split brain</Term>.** The old leader was only unreachable, and returns still accepting writes. **Fence** it: cut it off from the network or storage, or make everything downstream reject writes from an old leadership term.
+- **The wrong trigger.** Too eager, and a network blip becomes a move across a continent. Too cautious, and a dead leader means minutes of refused writes.
+
+If Kafka loses every in-sync replica, it can wait for one to return, or promote one that is behind and lose data. Since 0.11.0.0 it waits by default <Cite id="kafka-design" />.
+
+### Shard keys and partitioning schemes
+
+**Partition on one server first.** PostgreSQL splits a table by range, list or hash. Queries that filter on the key skip parts that cannot match, and dropping an old part “is far faster than a bulk operation”, without the `VACUUM` work. It pays off when the table would outgrow the server’s memory <Cite id="pg-partitioning" />.
+
+When you do shard, the **<Term id="shard-key">shard key</Term>** decides almost everything. A good one has:
+
+- **many distinct values**, or it cannot be split finely <Cite id="citus-modeling" />;
+- **even use**: one giant tenant is one giant shard;
+- **a place in the hot queries**, so each goes to one shard;
+- **the same column in related tables**, so joins and transactions for one tenant stay on one machine <Cite id="citus-modeling" />;
+- **no steady growth**, if you shard by range: with timestamps, one shard takes most inserts <Cite id="mongodb-hashed" />.
+
+For a business product, that is usually the tenant.
+
+<Compare title="Range vs hash vs directory sharding">
+
+|                          | Range                                     | Hash                        | Directory (lookup)                                                  |
+| ------------------------ | ----------------------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| Range queries on the key | One or few shards                         | Every shard                 | Depends on placement                                                |
+| Spread of load           | Uneven if keys cluster or arrive in order | Even, apart from hot keys   | Whatever you decide                                                 |
+| Moving data              | Split a range in two                      | Move hash ranges or buckets | Copy, then update the entry                                         |
+| Extra cost               | None                                      | None                        | A lookup per request, in a service that must never be down or wrong |
+| Good for                 | Time-bounded reads, sorted scans          | Independent keys            | Tenants of very different sizes                                     |
+
+</Compare>
+
+**A hot key survives any scheme.** One DynamoDB partition serves at most 3,000 read units and 1,000 write units per second <Cite id="dynamodb-partition-key" />. Adaptive capacity can move busy items apart <Cite id="dynamodb-adaptive" />, but one key is never faster than one partition. **Write sharding** adds a suffix, for example 1 to 200, so one key becomes 200, and reading it whole means 200 queries and a merge <Cite id="dynamodb-write-sharding" />. For hot reads, cache (Lesson 6).
+
+### Routing, cross-shard queries and resharding
+
+**Routing** lives in one of three places: a library in the application (fast, but every service needs the same map), a proxy such as Vitess, which makes many MySQL databases look like one <Cite id="vitess-keyspace" />, or a directory service.
+
+**A query without the shard key asks every shard** and waits for the slowest: <Term id="scatter-gather">scatter-gather</Term>. **A write to two shards may half-commit.** Vitess’s default mode offers “best-effort commits”. Its two-phase commit is atomic, but adds latency and “does not provide isolation in the traditional ACID sense” <Cite id="vitess-transactions" />. So give rows that must change together, such as an order and its lines, the same shard key.
+
+**Resharding** moves data while the system runs. Three strategies:
+
+- **Many fixed partitions, moved whole.** Create far more logical shards than machines. Growth then moves a shard, and no row changes shard. Elasticsearch <Cite id="elasticsearch-shards" /> and Couchbase <Cite id="couchbase-vbuckets" /> work this way.
+- **Split ranges as they grow.** MongoDB splits chunks at 128 MB by default, but a “jumbo chunk” holding a single key value cannot be split <Cite id="mongodb-partitioning" />.
+- **Copy, verify, switch.** Copy to new shards, move traffic, remove the old shards last <Cite id="vitess-reshard" />.
+
+Notion combined the first and third in 2021. It sharded PostgreSQL by workspace, because users typically query one workspace at a time, into “480 logical shards evenly distributed across 32 physical databases”; 480 divides evenly in many ways. It wrote to old and new, backfilled for about three days, compared reads from both, and switched in five minutes of planned downtime <Cite id="notion-2021" />.
+
+### Consistent hashing
+
+The simplest rule is `hash(key) mod N`. A key stays put only if both moduli agree, so going from N to N + 1 servers moves about N/(N + 1) of the keys: 90% from 9 to 10 (derived here, not quoted). In a cache, every moved key is a miss. <Illustrative>With a 95% hit rate, that multiplies database load by about 18; on the ring below, by about 3.</Illustrative>
+
+**<Term id="consistent-hashing">Consistent hashing</Term>** moves only what it must: when a server joins, a key may move to the new server, never between old ones <Cite id="karger-1997" />. Hash servers and keys onto a circle; a key belongs to the first server clockwise <Cite id="dynamo-2007" />. A change affects about 1/N of requests <Cite id="envoy-lb" />. Dynamo also stores each key on the next distinct servers clockwise, as replicas <Cite id="dynamo-2007" />.
+
+With one point per server, arcs are uneven, and a leaving server drops its whole arc on one neighbour. **<Term id="virtual-node">Virtual nodes</Term>** give each server many points, so its load disperses over all the others, and bigger machines can take more points <Cite id="dynamo-2007" />. More is not free: each token adds neighbours, so more combinations of failures make some range unavailable <Cite id="cassandra-dynamo-arch" />. Cassandra’s default changed from 256 to 16 in 4.0 <Cite id="cassandra-news-40" />.
+
+Add and remove nodes with 1 point each, then with 16.
+
+<HashRing client:visible />
+
+<Compare title="Hash mod N vs ring vs jump hash vs rendezvous vs Maglev">
+
+|                       | Hash mod N              | Ring with virtual nodes              | Jump hash               | Rendezvous                    | Maglev                      |
+| --------------------- | ----------------------- | ------------------------------------ | ----------------------- | ----------------------------- | --------------------------- |
+| Moved by a new server | About N/(N + 1)         | About 1/N, a little from each        | About 1/N               | About 1/N, a little from each | A little more than the ring |
+| Balance               | Even                    | Close to even                        | Even                    | Even                          | Its first priority          |
+| Cost                  | One hash                | Sorted points, binary search         | A few steps, no memory  | One hash per server           | A fixed table, one read     |
+| Change servers        | Every change hurts      | Anywhere, weighted                   | Only at the end         | Anywhere                      | Anywhere                    |
+| Use for               | Pools that never change | Dynamo-style stores, caches, proxies | Numbered storage shards | Choosing among a few servers  | Packet load balancing       |
+
+</Compare>
+
+Jump hash needs sequentially numbered buckets <Cite id="jump-hash" />. Rendezvous hashing <Cite id="rendezvous-1998" /> scores every server with a hash of the key and the server, and picks the highest <Cite id="rfc2991" />. Maglev accepts a few more disruptions for evenness <Cite id="maglev-2016" />.
+
+All of them balance keys, not traffic. **Bounded loads** caps each server at (1 + ε) times the average, and a key whose server is full walks on to the next with room <Cite id="google-bounded-blog" />. HAProxy’s `hash-balance-factor` does this; a Vimeo engineer added it to fix “hot spotting” <Cite id="haproxy-vimeo" />.
+
+### Failure modes
+
+- **An automatic failover strands writes on both sides.** In October 2018 GitHub lost a link for 43 seconds, and its tool promoted primaries across the country. Each coast then “contained writes that were not present in the other data center”. GitHub chose integrity over speed: degraded service for 24 hours 11 minutes, with read replicas hours behind. It then stopped promotion across regions <Cite id="github-2018" />.
+- **A replica falls off the log.** In January 2017 GitLab’s primary deleted log its lagging secondary still needed. During the rebuild, an engineer wiped the primary by mistake. The newest usable copy was a snapshot taken roughly six hours earlier <Cite id="gitlab-2017" />.
+- **A slot fills the leader’s disk.** A replication slot keeps the log for a dead replica, without limit by default <Cite id="pg-replication-config" />. Set a limit, and alert on it.
+- **Uniqueness across shards.** A unique email needs its own table, sharded by email and kept in step.
+- **Resharding goes wrong:** writes missed during the copy, a switch without verification, a clean-up run too early.
+- **Clients disagree about the server list.** One key then goes to two servers, and caches serve stale values. Change membership in one versioned step.
+
+### When not to use it
+
+- **Replicas, to scale writes, or as backups.** Every follower replays every write, a mistaken `DELETE` included. Keep backups you have restored.
+- **Follower reads where staleness is a bug:** a balance after a transfer, stock at checkout, a permission just revoked.
+- **A synchronous standby in another region**, for latency-sensitive writes. Put it in another AZ, and keep the far copy async.
+- **Several leaders, or none, just to avoid failover.** Multi-leader suits offline-first apps and writes in several regions; leaderless stores write to a quorum. Both accept concurrent writes that conflict, and you must resolve them (Lesson 6).
+- **Sharding while one server fits,** before you know the access patterns, or when core operations cross any key you could choose. The wrong key is the most expensive mistake to undo.
+- **Hashing, when you need range scans** on the key, or when a directory is affordable and places tenants exactly.
+
+## Production scenario
+
+<Hypothetical />
+
+A document app keeps its data on 8 PostgreSQL primaries, placed by `hash(workspace) mod 8`. Each has one asynchronous standby and automatic failover. On Monday its largest customer starts a huge import, and shard 3 reaches 95% CPU. Its standby falls 20 seconds behind.
+
+At 14:05 the primary of shard 3 stops answering health checks, and the tool promotes the standby. At 14:06 the old primary recovers. Some app servers still hold connections to it, and keep writing.
+
+```mermaid
+sequenceDiagram
+  participant A as App servers
+  participant Old as Shard 3 primary
+  participant New as Shard 3 standby
+  A->>Old: Save edits
+  Old-->>A: Done, committed locally
+  Note over Old,New: Standby is 20 s behind
+  Note over New: 14.05 promoted, last 20 s missing
+  A->>New: New edits
+  Note over Old: 14.06 back, not fenced
+  A->>Old: Edits on old connections
+```
+
+Users report lost edits. Someone proposes a ninth shard, today.
+
+**What happened.** The hash spread workspaces, not work. The overload caused the lag, the lag became lost writes at failover, and without fencing both machines took edits. A ninth shard would not help: the big workspace is one key, so it stays whole, and `mod 9` would move about 8 in 9 workspaces.
+
+**The fix, in order:**
+
+1. **Fence the old primary, and keep its disk.** It holds the only copy of the missing edits. Compare both sides, merge, and tell users what could not be merged.
+2. **Remove the cause.** Throttle the import by replica lag.
+3. **Change the promise.** Two standbys in other AZs with `ANY 1`, and promote the one with the most log.
+4. **Fix reads.** After a save, that user reads from the leader until a follower has passed the write’s log position.
+5. **Separate placement from machine count.** Hash workspaces into 480 logical shards, once, and map logical shards to machines in a small directory. Growth moves whole shards by copy, verify, switch. The big customer gets a directory entry of its own, and its own machine.
+6. **Check the cache tier for the same `mod N`,** and move it to a ring before it next grows.
+
+**The trade-off to say aloud:** every save now waits for a second zone, and the directory is one more thing that must never be wrong. In exchange, a dead machine costs seconds of errors, not confirmed work, and growth is a planned move.

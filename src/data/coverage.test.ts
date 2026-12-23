@@ -16,7 +16,7 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 const archived = (number: number, slug: string): string =>
   read(`archive/lessons-26/lessons/${pad(number)}-${slug}.mdx`);
 
-/** The condensed lessons that exist so far: they land one at a time. */
+/** The condensed lessons that have a file; the heading test below requires all nine. */
 const written = LESSONS.flatMap((lesson) => {
   const path = `src/content/lessons/${pad(lesson.number)}-${lesson.slug}.mdx`;
   return existsSync(new URL(path, root)) ? [{ ...lesson, mdx: read(path) }] : [];
@@ -59,7 +59,7 @@ describe('no topic of the original 26 lessons is orphaned', () => {
   );
 
   test('every written lesson has the headings its topics map to, and no others', () => {
-    expect(written.length).toBeGreaterThan(0);
+    expect(written.map((l) => l.slug)).toEqual(LESSONS.map((l) => l.slug));
     for (const lesson of written) {
       const planned = new Set(
         ORIGINAL_LESSONS.filter((o) => o.lesson === lesson.slug).flatMap((o) =>

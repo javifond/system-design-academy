@@ -1,0 +1,655 @@
+---
+summary: Model data from its access patterns, index it, read a plan, stop races with the right isolation level, and choose a storage engine you can run.
+milestone: Choose a store, its keys and its indexes from the access patterns, choose an isolation level from the invariants, and say what each choice costs.
+minutes: 65
+cheatsheet:
+  bullets:
+    - 'Index for the query: equality columns first, then the one range or sort column, then a tiebreaker. Every index is paid for on every write. Page with a keyset cursor, not a large `OFFSET`, and load related rows in one query, not N+1.'
+    - '`EXPLAIN` shows the plan; `EXPLAIN ANALYZE` runs the statement, writes included. A wide gap between estimated and actual rows usually means stale statistics. PostgreSQL indexes point into a heap; InnoDB rows live in the primary key’s B-tree, so keep that key short and roughly increasing.'
+    - 'Read committed allows lost updates. Snapshot isolation (PostgreSQL’s repeatable read) stops them but allows write skew. PostgreSQL’s serializable stops both by rolling one transaction back: retry it whole on `40001`.'
+    - 'One row: an atomic conditional `UPDATE`, `FOR UPDATE`, or a version check. A rule across rows: serializable with retries, locks on the rows you read, or a constraint. Keep emails and payments outside the transaction.'
+    - 'Key-value: by key. Document: one record, read whole. Wide-column: a partition key, then a sort key. List the questions first, bound every partition, spread hot keys, and expect global secondary indexes to lag.'
+    - 'B-tree: cheap reads, page writes, vacuum. LSM-tree: cheap writes, reads that may check several files, compaction and tombstones. In both, a commit is durable once its log record is forced to disk.'
+  sayAloud: 'I list the access patterns and the invariants first. The patterns choose the model, the keys and the indexes; the invariants choose the isolation level, lock or constraint. I start with one relational database, and add another store only for a workload it clearly can’t serve, counting the cost of running it.'
+numbers:
+  - label: Default isolation level, PostgreSQL
+    value: 'Read committed'
+    illustrative: false
+    sourceId: pg-isolation
+  - label: Default isolation level, MySQL InnoDB
+    value: 'Repeatable read'
+    illustrative: false
+    sourceId: mysql-isolation
+  - label: Default isolation level, Oracle Database
+    value: 'Read committed'
+    illustrative: false
+    sourceId: oracle-concurrency
+  - label: Distinct isolation levels PostgreSQL implements
+    value: '3 of the standard 4 (read uncommitted behaves as read committed)'
+    illustrative: false
+    sourceId: pg-isolation
+  - label: PostgreSQL error code for every serialization failure
+    value: '40001'
+    illustrative: false
+    sourceId: pg-isolation
+  - label: InnoDB default page size
+    value: '16 KB'
+    illustrative: false
+    sourceId: mysql-physical
+  - label: PostgreSQL B-tree default fillfactor
+    value: '90 (any value from 10 to 100)'
+    illustrative: false
+    sourceId: pg-create-index
+  - label: Random vs time-ordered keys in a B-tree, insert performance
+    value: 'Can differ by an order of magnitude or more'
+    illustrative: false
+    sourceId: rfc9562
+  - label: Ten books and their authors, loaded naively vs eager-loaded (Rails guide)
+    value: '11 queries vs 2'
+    illustrative: false
+    sourceId: rails-n-plus-one
+  - label: GitLab.com degradation after a reindex left an index without statistics
+    value: '69 minutes'
+    illustrative: false
+    sourceId: gitlab-2020-10-24
+  - label: DynamoDB maximum item size, attribute names included
+    value: '400 KB'
+    illustrative: false
+    sourceId: ddb-limits
+  - label: DynamoDB throughput per partition
+    value: '3,000 read units and 1,000 write units a second'
+    illustrative: false
+    sourceId: ddb-partition-keys
+  - label: MongoDB maximum document size
+    value: '16 mebibytes'
+    illustrative: false
+    sourceId: mongo-limits
+  - label: Cassandra partition size, rule of thumb
+    value: 'Under 100,000 values and 100 MB'
+    illustrative: false
+    sourceId: cassandra-modeling
+  - label: Cassandra tombstone grace period, default
+    value: '864,000 s (ten days)'
+    illustrative: false
+    sourceId: cassandra-compaction
+  - label: Redis with `appendfsync everysec` (the default) can lose
+    value: 'About 1 second of writes'
+    illustrative: false
+    sourceId: redis-persistence
+  - label: RocksDB Bloom filter, default 10 bits per key
+    value: 'About 1% false positives'
+    illustrative: false
+    sourceId: rocksdb-tuning
+  - label: PostgreSQL must vacuum every table at least once every
+    value: 'Two billion transactions'
+    illustrative: false
+    sourceId: pg-vacuum
+  - label: MyRocks vs compressed InnoDB on Facebook’s user database
+    value: '50 percent less storage'
+    illustrative: false
+    sourceId: myrocks-2016
+  - label: Discord message cluster, Cassandra in 2022 vs ScyllaDB after migration
+    value: '177 nodes vs 72'
+    illustrative: false
+    sourceId: discord-2023
+sources:
+  - id: codd-1970
+    title: 'A Relational Model of Data for Large Shared Data Banks (E. F. Codd, 1970), abstract'
+    url: https://research.ibm.com/publications/a-relational-model-of-data-for-large-shared-data-banks
+    publisher: IBM Research; published in Communications of the Association for Computing Machinery
+    kind: paper
+  - id: cosmos-modeling
+    title: 'Data modeling in Azure Cosmos DB'
+    url: https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/modeling-data
+    publisher: Microsoft Learn
+    kind: official-docs
+  - id: pg-index-types
+    title: 'PostgreSQL 19 documentation, 11.2 Index Types'
+    url: https://www.postgresql.org/docs/current/indexes-types.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-multicolumn
+    title: 'PostgreSQL 19 documentation, 11.3 Multicolumn Indexes'
+    url: https://www.postgresql.org/docs/current/indexes-multicolumn.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-release-18
+    title: 'PostgreSQL 18 release notes: skip scans of B-tree indexes'
+    url: https://www.postgresql.org/docs/18/release-18.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-index-only
+    title: 'PostgreSQL 19 documentation, 11.9 Index-Only Scans and Covering Indexes'
+    url: https://www.postgresql.org/docs/current/indexes-index-only-scans.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-indexes-intro
+    title: 'PostgreSQL 19 documentation, 11.1 Indexes: Introduction'
+    url: https://www.postgresql.org/docs/current/indexes-intro.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-hot
+    title: 'PostgreSQL 19 documentation, Heap-Only Tuples'
+    url: https://www.postgresql.org/docs/current/storage-hot.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: rfc9562
+    title: 'RFC 9562: Universally Unique IDentifiers (UUIDs), sections 2.1 and 6.11'
+    url: https://www.rfc-editor.org/rfc/rfc9562
+    publisher: IETF
+    kind: rfc
+  - id: pg-explain
+    title: 'PostgreSQL 19 documentation, EXPLAIN'
+    url: https://www.postgresql.org/docs/current/sql-explain.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-analyze
+    title: 'PostgreSQL 19 documentation, ANALYZE'
+    url: https://www.postgresql.org/docs/current/sql-analyze.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-limit
+    title: 'PostgreSQL 19 documentation, 7.6 LIMIT and OFFSET'
+    url: https://www.postgresql.org/docs/current/queries-limit.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: rails-n-plus-one
+    title: 'Active Record Query Interface, 16.1 N + 1 Queries Problem'
+    url: https://guides.rubyonrails.org/active_record_querying.html#n-1-queries-problem
+    publisher: Ruby on Rails Guides
+    kind: official-docs
+  - id: pg-create-index
+    title: 'PostgreSQL 19 documentation, CREATE INDEX: Building Indexes Concurrently'
+    url: https://www.postgresql.org/docs/current/sql-createindex.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: haerder-reuter-1983
+    title: 'Principles of Transaction-Oriented Database Recovery (Theo Härder and Andreas Reuter, 1983)'
+    url: https://doi.org/10.1145/289.291
+    publisher: Computing Surveys 15(4), Association for Computing Machinery
+    kind: paper
+  - id: pg-isolation
+    title: 'PostgreSQL 19 documentation, 13.2 Transaction Isolation'
+    url: https://www.postgresql.org/docs/current/transaction-iso.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: berenson-1995
+    title: 'A Critique of ANSI SQL Isolation Levels (Berenson, Bernstein, Gray, Melton, O’Neil and O’Neil, 1995)'
+    url: https://arxiv.org/abs/cs/0701157
+    publisher: Association for Computing Machinery conference proceedings, 1995 (also Microsoft Research report 95-51)
+    kind: paper
+  - id: mysql-isolation
+    title: 'MySQL 8.4 Reference Manual, 17.7.2.1 Transaction Isolation Levels'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html
+    publisher: Oracle
+    kind: official-docs
+  - id: oracle-concurrency
+    title: 'Oracle AI Database 23 Concepts, Data Concurrency and Consistency'
+    url: https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/data-concurrency-and-consistency.html
+    publisher: Oracle
+    kind: official-docs
+  - id: ports-grittner-2012
+    title: 'Serializable Snapshot Isolation in PostgreSQL (Dan Ports and Kevin Grittner, 2012)'
+    url: https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf
+    publisher: Proceedings of the Very Large Data Bases Endowment 5(12)
+    kind: paper
+  - id: mysql-locking-reads
+    title: 'MySQL 8.4 Reference Manual, 17.7.2.4 Locking Reads'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html
+    publisher: Oracle
+    kind: official-docs
+  - id: pg-locking
+    title: 'PostgreSQL 19 documentation, 13.3 Explicit Locking: Deadlocks'
+    url: https://www.postgresql.org/docs/current/explicit-locking.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: dynamo-2007
+    title: 'Dynamo: Amazon’s Highly Available Key-value Store (DeCandia et al., 2007)'
+    url: https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html
+    publisher: Symposium on Operating Systems Principles 2007, copy on Werner Vogels’ site
+    kind: paper
+  - id: bigtable-2006
+    title: 'Bigtable: A Distributed Storage System for Structured Data (Chang et al., 2006)'
+    url: https://www.usenix.org/legacy/event/osdi06/tech/chang/chang_html/index.html
+    publisher: USENIX, Operating Systems Design and Implementation 2006
+    kind: paper
+  - id: ddb-transactions
+    title: 'Amazon DynamoDB Transactions: how it works'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: redis-persistence
+    title: 'Redis persistence'
+    url: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+    publisher: Redis
+    kind: official-docs
+  - id: ddb-nosql-design
+    title: 'NoSQL design for DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-general-nosql-design.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cassandra-rdbms
+    title: 'Apache Cassandra documentation: Data modeling, relational vs Cassandra'
+    url: https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/data-modeling_rdbms.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: ddb-limits
+    title: 'Constraints in Amazon DynamoDB: item size'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: mongo-limits
+    title: 'MongoDB manual: Limits and thresholds, document size'
+    url: https://www.mongodb.com/docs/manual/reference/limits/
+    publisher: MongoDB
+    kind: official-docs
+  - id: cassandra-modeling
+    title: 'Apache Cassandra documentation: Introduction to data modeling'
+    url: https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/intro.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: discord-2017
+    title: 'How Discord Stores Billions of Messages (January 2017)'
+    url: https://discord.com/blog/how-discord-stores-billions-of-messages
+    publisher: Discord
+    kind: eng-blog
+  - id: ddb-partition-keys
+    title: 'Best practices for designing and using partition keys effectively in DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ddb-sharding
+    title: 'Using write sharding to distribute workloads evenly in DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: discord-2023
+    title: 'How Discord Stores Trillions of Messages (March 2023)'
+    url: https://discord.com/blog/how-discord-stores-trillions-of-messages
+    publisher: Discord
+    kind: eng-blog
+  - id: ddb-gsi
+    title: 'Using global secondary indexes in DynamoDB'
+    url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: mongo-embedding
+    title: 'MongoDB manual: Embedded data versus references'
+    url: https://www.mongodb.com/docs/manual/data-modeling/concepts/embedding-vs-references/
+    publisher: MongoDB
+    kind: official-docs
+  - id: lsm-1996
+    title: 'The Log-Structured Merge-Tree (O’Neil, Cheng, Gawlick and O’Neil, 1996), authors’ copy'
+    url: https://www.cs.umb.edu/~poneil/lsmtree.pdf
+    publisher: Acta Informatica 33
+    kind: paper
+  - id: rocksdb-tuning
+    title: 'RocksDB Tuning Guide'
+    url: https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide
+    publisher: RocksDB project wiki (Meta)
+    kind: official-docs
+  - id: cassandra-compaction
+    title: 'Apache Cassandra 5.0 documentation: Compaction overview and tombstones'
+    url: https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/overview.html
+    publisher: The Apache Software Foundation
+    kind: official-docs
+  - id: pg-reliability
+    title: 'PostgreSQL 19 documentation, 28.1 Reliability'
+    url: https://www.postgresql.org/docs/current/wal-reliability.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mysql-doublewrite
+    title: 'MySQL 8.4 Reference Manual, 17.6.4 Doublewrite Buffer'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-doublewrite-buffer.html
+    publisher: Oracle
+    kind: official-docs
+  - id: pg-vacuum
+    title: 'PostgreSQL 19 documentation, Routine Vacuuming: preventing transaction ID wraparound failures'
+    url: https://www.postgresql.org/docs/current/routine-vacuuming.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-partitioning
+    title: 'PostgreSQL 19 documentation, Table Partitioning'
+    url: https://www.postgresql.org/docs/current/ddl-partitioning.html
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: figma-2024
+    title: 'How Figma’s Databases Team Lived to Tell the Scale (March 2024)'
+    url: https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/
+    publisher: Figma
+    kind: eng-blog
+  - id: uber-2016
+    title: 'Why Uber Engineering Switched from Postgres to MySQL (July 2016)'
+    url: https://www.uber.com/blog/postgres-to-mysql-migration/
+    publisher: Uber Engineering
+    kind: eng-blog
+  - id: gitlab-2020-10-24
+    title: '2020-10-24: Increased backend errors, GitLab.com down (production incident issue 2885)'
+    url: https://gitlab.com/gitlab-com/gl-infra/production/-/issues/2885
+    publisher: GitLab infrastructure team
+    kind: eng-blog
+  - id: pg-release-18-7
+    title: 'PostgreSQL 18.7 release notes (12 November 2026)'
+    url: https://www.postgresql.org/docs/release/18.7/
+    publisher: The PostgreSQL Global Development Group
+    kind: official-docs
+  - id: mandrill-2019
+    title: 'What We Learned from the Recent Mandrill Outage (March 2019)'
+    url: https://mailchimp.com/what-we-learned-from-the-recent-mandrill-outage/
+    publisher: Mailchimp
+    kind: eng-blog
+  - id: mysql-physical
+    title: 'MySQL 8.4 Reference Manual, 17.6.2.2 The Physical Structure of an InnoDB Index'
+    url: https://dev.mysql.com/doc/refman/8.4/en/innodb-physical-structure.html
+    publisher: Oracle
+    kind: official-docs
+  - id: myrocks-2016
+    title: 'MyRocks: A space- and write-optimized MySQL database (August 2016)'
+    url: https://engineering.fb.com/2016/08/31/core-data/myrocks-a-space-and-write-optimized-mysql-database/
+    publisher: Engineering at Meta
+    kind: eng-blog
+widgets:
+  - isolation-simulator
+related:
+  - replication-and-sharding
+  - consistency-and-caching
+  - apis-and-realtime
+---
+
+import IsolationSimulator from '../../widgets/isolation-simulator/IsolationSimulator';
+
+## Real-life simile
+
+Picture a hospital’s records office. How it files paper depends on what people ask for; how its clerks share a page depends on which rules must never break.
+
+| In the records office                                           | In the database   | What it teaches you                                                          |
+| --------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------- |
+| A card catalogue sorted by surname                              | B-tree index      | Straight to the drawer, but every new record needs a card in every catalogue |
+| One folder per patient, with everything in it                   | Document store    | One grab gets it all; copied facts drift apart                               |
+| A coat-check ticket                                             | Key-value store   | Instant by ticket, useless for “every red coat”                              |
+| One book per day, sorted by time                                | Wide-column store | Find the book, then read in order                                            |
+| Filing each page in its place at once                           | B-tree engine     | Quick to find, a walk for every page                                         |
+| An in-tray, emptied into sealed, sorted boxes                   | LSM-tree engine   | Quick to accept, several boxes to search                                     |
+| Two clerks read “10 vaccines left”, each uses one, both write 9 | Lost update       | One change vanishes                                                          |
+| Two doctors each see the other on call, and both sign off       | Write skew        | Two safe changes break one rule                                              |
+
+So ask two questions of any data: **how will it be read and written**, and **what must always be true?** The first chooses the model, the index and the engine. The second chooses the isolation level.
+
+## Deep dive
+
+### The relational model
+
+Codd’s 1970 promise was that users “must be protected from having to know how the data is organized in the machine” <Cite id="codd-1970" />. You describe the result in <Term id="sql">SQL</Term>, and the planner decides how to get it. Add an index and the same query gets faster, unchanged.
+
+Constraints are the other half. Primary keys, foreign keys, unique and check constraints hold for every code path, however many servers write at once.
+
+**Normalised** data stores each fact once: writes are simple, reads need joins. **Denormalised** data copies facts to where they are read: reads are faster, but every copy must be updated <Cite id="cosmos-modeling" />. Start normalised. Denormalise one measured read path at a time, and decide who keeps the copy in step.
+
+### Indexes: what they buy and cost
+
+An index is a sorted copy of some columns with a pointer to each row. A B-tree walks from root to leaf in a few pages, and serves equality, ranges and sorted reads <Cite id="pg-index-types" />.
+
+```sql
+CREATE INDEX orders_customer_created
+  ON orders (customer_id, created_at, id) INCLUDE (status, total_cents);
+```
+
+**Column order decides what it serves.** Put equality columns first, then the one range or sort column, then a tiebreaker for paging. A multicolumn index works best when the query constrains its leading columns <Cite id="pg-multicolumn" />. This one is ideal for “this customer’s latest orders”, and of little use for “all orders since Monday”. PostgreSQL 18 added skip scan, which can work around a missing leading condition <Cite id="pg-release-18" />, but generally only when that column has few distinct values <Cite id="pg-multicolumn" />.
+
+**A covering index** (`INCLUDE`) can answer without visiting the table, but in PostgreSQL only for pages whose rows are all marked visible. On a table that changes constantly, you often pay for a bigger index and visit the table anyway <Cite id="pg-index-only" />.
+
+**Every index is paid for on every write**, so remove unused ones <Cite id="pg-indexes-intro" />. PostgreSQL has a cheap update path, the heap-only tuple (<Term id="hot">HOT</Term>), which writes no index entries. It needs free space on the row’s page and no change to an indexed column <Cite id="pg-hot" />. Index `updated_at`, and every update that sets it loses that path.
+
+<Compare title="Heap table (PostgreSQL) vs clustered index (InnoDB)">
+
+|                           | PostgreSQL              | InnoDB                                         |
+| ------------------------- | ----------------------- | ---------------------------------------------- |
+| Rows live                 | In a heap, in no order  | In the primary key’s B-tree                    |
+| Secondary index points to | The row’s location      | The primary key, then a second lookup          |
+| Primary key               | Matters less for layout | Keep it short: every secondary index stores it |
+
+</Compare>
+
+InnoDB’s layout is why random keys hurt: version 4 <Term id="uuid">UUIDs</Term> insert all over the tree. Time-ordered ones (version 7) can do better by “one order of magnitude or more” <Cite id="rfc9562" />.
+
+### Reading plans and fixing slow queries
+
+`EXPLAIN` shows the chosen plan. `EXPLAIN ANALYZE` also runs the statement and adds real times and row counts, so on a `DELETE` it deletes <Cite id="pg-explain" />. Wrap writes in `BEGIN` and `ROLLBACK`. Look for three things:
+
+- **A sequential scan of a big table** where you expected an index: it is missing, in the wrong order, or not chosen.
+- **Estimated rows far from actual rows:** stale statistics. Run `ANALYZE`, especially after a bulk load <Cite id="pg-analyze" />.
+- **A step with many loops** inside a nested loop.
+
+Two patterns stay slow whatever you index. **Large `OFFSET`s** compute every skipped row <Cite id="pg-limit" />; use the cursor pagination of Lesson 3, a keyset query in SQL. **N+1 queries** load a list, then query once per item: 11 queries for ten books, or 2 with eager loading <Cite id="rails-n-plus-one" />. DataLoader fixes the same shape for GraphQL (Lesson 3).
+
+```sql
+SELECT id, status, total_cents FROM orders
+WHERE customer_id = 42
+  AND (created_at, id) < ('2026-11-30 10:00:00+00', 98765)
+ORDER BY created_at DESC, id DESC LIMIT 20;
+```
+
+**On a live table**, plain `CREATE INDEX` blocks writes until it finishes. `CREATE INDEX CONCURRENTLY` does not, but it takes longer, and a failed build leaves an invalid index that costs writes and serves no reads. Check, then drop or rebuild it <Cite id="pg-create-index" />.
+
+### ACID and the anomalies
+
+A transaction makes four promises, <Term id="acid">ACID</Term> <Cite id="haerder-reuter-1983" />. **Atomicity:** all of the transaction or none. **Consistency:** the data stays within its rules (not the consistency of CAP in Lesson 6, which means linearizability). **Isolation:** concurrent transactions do not see each other’s unfinished work. **Durability:** what is committed survives a crash.
+
+Atomicity is about failure; isolation is about concurrency. Two perfectly atomic transactions can still overwrite each other. The anomalies <Cite id="pg-isolation" /> <Cite id="berenson-1995" />:
+
+- **Dirty read:** you see uncommitted data.
+- **Non-repeatable read:** a row changes between two reads.
+- **Phantom:** the set of matching rows changes.
+- **Lost update:** two transactions read a value, and each writes a new one based on it. The second erases the first.
+- **Write skew:** two transactions read overlapping data and write _different_ rows. Each is fine alone; together they break a rule.
+
+### Isolation levels by engine
+
+Locking engines make conflicting requests wait. PostgreSQL, InnoDB and Oracle use <Term id="mvcc">MVCC</Term>: a write makes a new row version, plain readers see a snapshot, and writers still take locks. The standard says only which anomalies each level must prevent <Cite id="pg-isolation" />, so the same name hides different behaviour.
+
+<Compare title="Same level names, three engines">
+
+|                 | PostgreSQL 19                                        | MySQL 8.4 (InnoDB)                                      | Oracle Database 23                  |
+| --------------- | ---------------------------------------------------- | ------------------------------------------------------- | ----------------------------------- |
+| Default         | Read committed                                       | Repeatable read                                         | Read committed                      |
+| Repeatable read | Snapshot isolation; the second writer of a row fails | Snapshot for plain reads; writes act on the latest rows | Not offered                         |
+| Serializable    | Snapshot plus conflict checks; one transaction fails | Plain reads take shared locks, if `autocommit` is off   | Snapshot; `ORA-08177` on a conflict |
+| Your code must  | Retry on `40001`                                     | Use locking reads; handle deadlocks                     | Handle `ORA-08177`                  |
+
+</Compare>
+
+Sources: <Cite id="pg-isolation" /> <Cite id="mysql-isolation" /> <Cite id="oracle-concurrency" />.
+
+- **Read committed** takes a fresh snapshot per statement. In PostgreSQL it stops only dirty reads. An `UPDATE` waits for a concurrent one, then re-checks its `WHERE` against the new row <Cite id="pg-isolation" />.
+- **Snapshot isolation**, PostgreSQL’s repeatable read, keeps one snapshot per transaction. It stops everything on the list except write skew.
+- **Serializable** in PostgreSQL (<Term id="ssi">SSI</Term>) also watches for dangerous read-write patterns and rolls one transaction back. You pay in retries, some of them false positives <Cite id="ports-grittner-2012" />, not in extra blocking. The exception is a `READ ONLY DEFERRABLE` transaction, which waits for a safe snapshot <Cite id="pg-isolation" />.
+
+InnoDB’s trap: a plain read followed by a write “does not give enough protection” <Cite id="mysql-locking-reads" />, even at repeatable read. And in 2012 PostgreSQL’s implementers noted that Oracle’s serializable was really snapshot isolation <Cite id="ports-grittner-2012" />. Look up what your engine does, not what the level is called.
+
+Run **Lost update** at read committed, then at repeatable read. Then run **Write skew** at repeatable read and at serializable.
+
+<IsolationSimulator client:visible />
+
+### Preventing lost updates and write skew
+
+**A race on one row** has four fixes, cheapest first:
+
+1. **An atomic, conditional write:** `UPDATE products SET stock = stock - 1 WHERE id = 42 AND stock > 0`.
+2. **Lock what you read:** `SELECT … FOR UPDATE`.
+3. **Check a version:** `UPDATE … SET version = version + 1 WHERE id = $1 AND version = $2`. No row changed means someone got there first.
+4. **Raise the level** to repeatable read or above, and retry.
+
+<Compare title="Pessimistic vs optimistic concurrency">
+
+|                            | Pessimistic: lock first                | Optimistic: check when writing     |
+| -------------------------- | -------------------------------------- | ---------------------------------- |
+| Under contention           | Queues, one at a time per row          | Many attempts fail and retry       |
+| Fails as                   | Deadlocks; locks held across slow code | Retry storms on hot rows           |
+| Across a user’s think time | Never                                  | Yes, like `If-Match` in Lesson 3   |
+| Good for                   | Short work on contended rows: stock    | Rare conflicts: profiles, settings |
+
+</Compare>
+
+**Write skew** gets past locks on the rows you write, because the two transactions write different rows. The on-call doctors of the simile are the classic case <Cite id="ports-grittner-2012" />. Options:
+
+- **Serializable, with retries.**
+- **Lock the rows you read** with `FOR UPDATE`.
+- **Move the rule into a constraint or one row.** Put the check in the write: `SET on_call = on_call - 1 WHERE shift_id = $1 AND on_call > 1`. The row must be updated before the check, not after. At repeatable read, merely locking a shared row is not enough: the waiter still reads its old snapshot <Cite id="pg-isolation" />.
+
+**Retry safely.** Repeat the whole transaction, reads included, in one generic helper, with a cap, backoff and jitter. Keep transactions short. Send emails and take payments after commit, or behind an idempotency key (Lesson 3). Deadlocks are normal too: PostgreSQL aborts one side <Cite id="pg-locking" />, so retry it.
+
+### Key-value, document and wide-column stores
+
+These stores give up some of SQL’s freedom in exchange for scale and availability.
+
+<Compare title="Relational vs document vs wide-column vs key-value">
+
+|               | Relational                          | Document                               | Wide-column                       | Key-value               |
+| ------------- | ----------------------------------- | -------------------------------------- | --------------------------------- | ----------------------- |
+| You read      | Any question, with joins            | One nested record, or by indexed field | One partition, sorted             | One value by key        |
+| Transactions  | Many rows and tables                | One document; more costs extra         | Compare-and-swap in one partition | Usually one key         |
+| Scales out by | Replicas; splitting is extra work   | Sharding on a key                      | Built in                          | Built in                |
+| Best when     | Questions change, integrity matters | Records are read whole, shape varies   | Huge writes, time-ordered per key | Sessions, carts, caches |
+| Examples      | PostgreSQL, MySQL                   | MongoDB                                | Cassandra, ScyllaDB, Bigtable     | Redis, DynamoDB         |
+
+</Compare>
+
+Amazon built Dynamo because many services “only need primary-key access”, and a cart must accept writes even during failures. The price was eventual consistency: when versions merge, “deleted items can resurface” <Cite id="dynamo-2007" />. Bigtable is a sorted map split by row range <Cite id="bigtable-2006" />. DynamoDB, a different system, sits between columns: wide-column keys, document-like items, and transactions of up to 100 writes <Cite id="ddb-transactions" />.
+
+**<Term id="redis">Redis</Term>** keeps data in memory, so decide what a crash may cost. Snapshots alone can lose minutes, the append-only file at its default about a second, and `appendfsync always` nothing acknowledged, but very slowly <Cite id="redis-persistence" />. That is fine for a cache, and a deliberate choice for the only copy.
+
+### Designing from access patterns
+
+In SQL you model the data and add indexes later. Here you start with the questions <Cite id="ddb-nosql-design" /> <Cite id="cassandra-rdbms" />:
+
+1. **List them.** “A channel’s latest 50 messages, then older ones.”
+2. **Choose keys that answer each from one partition.** The partition key decides where data lives; the sort (clustering) key orders it inside.
+3. **Duplicate** into another table for a question that needs another key.
+
+```sql
+-- Discord's messages in Cassandra: (channel_id, bucket) is the partition key.
+PRIMARY KEY ((channel_id, bucket), message_id)
+```
+
+**Bound every partition.** DynamoDB items stop at 400 KB <Cite id="ddb-limits" />, MongoDB documents at 16 mebibytes <Cite id="mongo-limits" />, and Cassandra partitions should stay under about 100 MB <Cite id="cassandra-modeling" />. Bucket whatever grows for ever: Discord’s bucket is about ten days <Cite id="discord-2017" />.
+
+**Spread hot keys.** A DynamoDB partition tops out at 3,000 read and 1,000 write units a second <Cite id="ddb-partition-keys" />, however large the table. Pick a key with many values and even traffic, add a random suffix and merge on read <Cite id="ddb-sharding" />, or cache and coalesce identical reads <Cite id="discord-2023" />.
+
+**Expect index lag.** DynamoDB’s global secondary indexes (<Term id="gsi">GSI</Term>) update asynchronously, so a new item may be missing <Cite id="ddb-gsi" />. Read it by primary key.
+
+**Embed or reference?** Embed what you read together and stays small, like an order’s lines. Reference what grows without bound, like a product’s reviews <Cite id="mongo-embedding" />.
+
+### B-tree vs LSM-tree
+
+```mermaid
+flowchart LR
+  W[Write] --> L[Append to the log]
+  L --> P[B-tree. Change the page in place, later]
+  L --> M[LSM-tree. Sorted table in memory]
+  M --> F[Flush to immutable sorted files]
+  F --> C[Compaction merges files]
+```
+
+A <Term id="lsm">LSM</Term>-tree “defers and batches index changes” <Cite id="lsm-1996" />.
+
+<Compare title="B-tree vs LSM-tree engines">
+
+|            | B-tree (PostgreSQL, InnoDB)               | LSM-tree (RocksDB, Cassandra)                            |
+| ---------- | ----------------------------------------- | -------------------------------------------------------- |
+| Writes     | Random pages, page splits                 | Sequential appends and flushes                           |
+| Point read | Root to leaf, a few pages                 | Memory, then files newest first; Bloom filters skip most |
+| Range read | Walk the leaves                           | Merge several files; Bloom filters do not help           |
+| Delete     | In place, or a version to vacuum          | Write a tombstone; space returns at compaction           |
+| Strong for | Reads, ranges, many indexes, transactions | High write rates, append-mostly data                     |
+
+</Compare>
+
+**Every engine trades three costs** <Cite id="rocksdb-tuning" />: write amplification (bytes stored per byte written), read amplification (disk reads per query) and space amplification (disk used per byte of data). Compaction strategy picks the trade. In Cassandra, leveled suits reads and updates, and time-window suits data that expires by age <Cite id="cassandra-compaction" />.
+
+**Deletes are writes.** Reads step over tombstones until compaction removes them, which Cassandra allows only after ten days by default <Cite id="cassandra-compaction" />. So a queue is a poor fit.
+
+**Durability is the log.** A commit is safe once its write-ahead log (<Term id="wal">WAL</Term>) record is forced to disk (`fsync`), with no volatile controller cache in between <Cite id="pg-reliability" />. Against half-written pages, PostgreSQL logs full page images <Cite id="pg-reliability" />, and InnoDB writes each page twice <Cite id="mysql-doublewrite" />.
+
+**Housekeeping must keep up.** LSM engines compact. PostgreSQL vacuums old row versions, at least once every two billion transactions per table, or it stops accepting writes to protect your data <Cite id="pg-vacuum" />. Dropping a whole time partition avoids the vacuum work of a bulk `DELETE` <Cite id="pg-partitioning" />.
+
+### Choosing and changing a database
+
+Go in order: access patterns; invariants; numbers (size, peak rates, growth, retention); engine fit; availability and regions (Lessons 5 and 7); what your team can run; the cost of one more store; the way out. Full-text search and analytics usually belong in a system of their own.
+
+<Compare title="Which store for which job">
+
+| Workload                                     | Start with                       | Watch out for                         |
+| -------------------------------------------- | -------------------------------- | ------------------------------------- |
+| Orders, payments, accounts                   | Relational                       | One machine’s write ceiling; vacuum   |
+| Events and messages at very high write rates | Wide-column on an LSM engine     | Tombstones, compaction, new questions |
+| Carts, sessions, profiles at scale           | Key-value or document service    | Hot keys, item limits, index lag      |
+| Content and catalogues of varying shape      | Document                         | Unbounded documents                   |
+| Caches, counters, rate limits                | Redis                            | What a crash loses                    |
+| Relational data, heavy writes, costly flash  | LSM engine under MySQL (MyRocks) | A less common engine to run           |
+
+</Compare>
+
+Each extra store brings its own backups, upgrades and on-call knowledge, and copies that can drift. Figma kept scaling PostgreSQL partly for the expertise it already had <Cite id="figma-2024" />.
+
+Teams do change engines, for a workload at a point in time. Discord moved from Cassandra to ScyllaDB over garbage-collection pauses and compaction backlogs, from 177 nodes to 72 <Cite id="discord-2023" />. Uber left PostgreSQL partly over write amplification, judging mainly by the old 9.2 series <Cite id="uber-2016" />. Keep an exit: exportable data, and an access layer in front.
+
+### Failure modes
+
+- **A query that worked last year.** The table grew, and a scan became a disaster. Index it, or fix the column order.
+- **The index is there but not chosen.** In October 2020 an automatic reindex left a GitLab.com index without statistics. Service degraded for 69 minutes, until `ANALYZE` ran <Cite id="gitlab-2020-10-24" />.
+- **Read, compute, write back** at the default level: counters, balances and stock drift silently.
+- **A stricter level without retry code.** `40001` reaches users as a server error. Moving from InnoDB’s repeatable read to PostgreSQL’s does this.
+- **Trusting serializable alone.** PostgreSQL 18.7 fixed a bug that let some conflicts through <Cite id="pg-release-18-7" />. Keep constraints as a backstop.
+- **Unbounded or hot partitions:** fine for months, then slow, then throttled.
+- **Tombstones.** One Discord channel with a single visible message made reads scan millions <Cite id="discord-2017" />.
+- **Compaction or vacuum falling behind.** In February 2019 the busiest shard at Mandrill ran out of transaction ids and shut down. The fix took most of two days <Cite id="mandrill-2019" />. Alert on transaction-id age, disk growth and compaction backlog.
+
+### When not to use it
+
+- **An index**, for a query that reads most of the table, or for rare reads of a write-heavy one.
+- **Serializable everywhere**, to fix one counter. Use an atomic `UPDATE`.
+- **Read uncommitted for speed.** In PostgreSQL it changes nothing <Cite id="pg-isolation" />.
+- **A lock across think time or a slow external call.** Everyone else waits.
+- **A non-relational store**, while the questions still change, or for ad hoc reports and rules across many records.
+- **An LSM engine** for read-heavy, range-heavy work, **or a B-tree engine** for a firehose of events that expire by age.
+- **A new engine on someone else’s benchmark.** And never turn off `fsync` in production to win one.
+
+## Production scenario
+
+<Hypothetical />
+
+A sportswear shop releases 500 pairs of a trainer at 10:00. By 10:02 it has sold 731. The “My orders” page takes 4 seconds, and the database’s processor is pinned. The click-tracking team, about to add 20,000 events a second at peak, says it is time to “move to NoSQL”.
+
+These are three problems with three answers, and checkout’s is this:
+
+```sql
+SELECT stock FROM products WHERE id = 42;       -- the app sees 37 and computes 36
+UPDATE products SET stock = 36 WHERE id = 42;   -- so did many other checkouts
+```
+
+**1. The overselling is an invariant problem.** At read committed, each `UPDATE` waited its turn, then wrote a number based on a stale read: a lost update, hundreds of times. Stock never went below zero, so nothing alerted.
+
+- Decrement in the database: `SET stock = stock - 1 WHERE id = 42 AND stock > 0`. No row changed means sold out. Insert the order in the same transaction.
+- Add `CHECK (stock >= 0)` as a backstop, and an idempotency key per checkout.
+- Reserve stock, commit, _then_ charge the card. Release the reservation if payment fails or a timer expires.
+- Every checkout now queues on one row: correct, but serial. For a bigger launch, admit shoppers through a queue, or split the stock over several rows.
+- Refund the 231 customers who cannot have a pair, before they find out for themselves.
+
+**2. The slow page is an access-pattern problem.** `EXPLAIN ANALYZE` shows a sequential scan of 30 million orders and a sort. The logs show 21 queries per view. Build the index from this lesson with `CONCURRENTLY` and confirm it is valid. Then page by keyset, load the line items in one query, and select only the columns the page shows.
+
+**3. The events are a workload problem.** They are append-only, expire after 90 days, and tolerate losing a few in a crash.
+
+<Illustrative block>
+
+At an average of 5,000 events a second and 500 bytes each, that is 2.5 MB a second, 216 GB a day, and about 19 TB in 90 days before replication and compression.
+
+</Illustrative>
+
+Keep them out of the orders database, or a bad day for analytics becomes a bad day for checkout. There are two defensible homes:
+
+- **A second PostgreSQL, partitioned by day.** The team can run it today, and expiry is dropping a partition.
+- **A wide-column store**, keyed by customer and day, with time-window compaction. Writes are cheaper and there is room to grow, but it is a new system to learn and be on call for.
+
+Start with the first, unless the growth plan says it will not last a year. Write down the number that would change your mind.
+
+**The trade-off to say aloud:** the orders stay relational, because their rules matter more than their write rate. I pay for that with a queue on one hot row. I would accept a second store only for data that has no rules to break.

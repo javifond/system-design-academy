@@ -332,11 +332,12 @@
   }
   .mermaid-diagram > code {
     display: block;
-    overflow-x: auto;
     padding: 0.75rem 1rem;
     border-radius: 0.5rem;
     background: var(--surface-2);
-    white-space: pre;
+    /* Wraps, so the source never scrolls: a scroll box would need keyboard focus. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: 0.8125rem;
   }
   .mermaid-scroll {
@@ -1610,6 +1611,13 @@
     background: var(--surface-2);
     font-size: 0.85em;
     font-weight: 500;
+  }
+
+  /* Long code such as withRetry(withTimeout(adapter)) may break anywhere, or it widens the page on a
+     phone. Not in tables, where it would squash the columns: those scroll in their own box. */
+  .prose-sda :where(code):not(:where(pre code, table code)),
+  #quiz code {
+    overflow-wrap: anywhere;
   }
 
   /* Code blocks: Shiki's dual themes (src/lib/code-themes.ts) switched with the site theme, on

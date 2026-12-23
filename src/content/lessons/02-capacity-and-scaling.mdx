@@ -1,0 +1,528 @@
+---
+summary: From requests per second to servers, from servers to an availability figure, and from both to the way you scale and balance the load.
+milestone: Size a system from its traffic, turn an availability target into a budget the design can meet, and choose how to scale and balance it.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Little’s Law: requests in flight = arrival rate × time in the system. It turns traffic into threads, pools and servers. When latency rises tenfold, so does the concurrency you need.'
+    - 'Queues grow long before 100% utilisation, so keep headroom and alert on p99, not the average. Fan-out makes the tail common: 100 calls, each slow 1 time in 100, leave 63% of requests slow.'
+    - 'SLI measures, SLO targets, SLA pays out. Error budget = 100% − SLO: 43.2 minutes over 30 days at 99.9%. Alert on how fast it burns, and agree beforehand what happens when it runs out.'
+    - 'Hard dependencies multiply: three at 99.99% give 99.97%. Independent copies multiply failures: two at 99.9% give 99.9999%, but only if they share no zone, deploy, configuration or dependency.'
+    - 'Scale up while it fits; scale out once servers are stateless. L4 forwards connections and sees only addresses and ports. L7 reads each request, so it can route on content and balance per request, at a higher cost.'
+    - 'Prefer least outstanding requests when costs vary. Drain before removing, keep health checks cheap and let them fail open. Autoscaling lags by minutes, so scale ahead of peaks you can see coming.'
+  sayAloud: 'I turn users into requests per second, and Little’s Law turns that into requests in flight and servers, with headroom for queues and for losing a zone. Then I multiply the hard dependencies to see whether the path can meet its SLO at all. Stateless servers behind a load balancer let me add capacity, but only if any server can take any request and the health checks cannot remove the whole fleet.'
+numbers:
+  - label: Little’s Law
+    value: 'Items in the system = arrival rate × time in the system (L = λW)'
+    illustrative: false
+    sourceId: little-2011
+  - label: Requests slow when a call fans out to 100 servers, each slow 1 time in 100
+    value: '63%'
+    illustrative: false
+    sourceId: tail-at-scale
+  - label: Extra load from hedged requests in Google’s experience
+    value: 'About 5%'
+    illustrative: false
+    sourceId: tail-at-scale
+  - label: Main memory reference / round trip within a data centre (2009 figures)
+    value: '100 ns / 0.5 ms'
+    illustrative: false
+    sourceId: dean-2009
+  - label: Disk seek / packet California to the Netherlands and back (2009 figures)
+    value: '10 ms / 150 ms'
+    illustrative: false
+    sourceId: dean-2009
+  - label: Most one TCP connection can carry (largest window without scaling is 64 KiB)
+    value: 'Window (bytes) × 8 ÷ RTT (s) bits per second'
+    illustrative: false
+    sourceId: rfc6349
+  - label: Kafka producer `linger.ms` default, from Kafka 4.0
+    value: '5 ms (was 0)'
+    illustrative: false
+    sourceId: kafka-producer
+  - label: Downtime a year at 99% / 99.9% / 99.95%
+    value: '3 d 16 h / 8 h 46 min / 4 h 23 min'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Downtime a year at 99.99% / 99.999%
+    value: '52 min 34 s / 5 min 15 s'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Downtime a month (365/12 days) at 99.9% / 99.95% / 99.99%
+    value: '43 min 48 s / 21 min 54 s / 4 min 23 s'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Error budget for a 99.9% SLO over 30 days
+    value: '43.2 minutes'
+    illustrative: false
+    sourceId: sre-workbook-slos
+  - label: Page when a 99.9% SLO spends this much of its 30-day budget
+    value: '2% in 1 hour (burn rate 14.4) or 5% in 6 hours (burn rate 6); ticket at 10% in 3 days'
+    illustrative: false
+    sourceId: sre-workbook-alerting
+  - label: Three hard dependencies at 99.99% / two independent copies at 99.9%
+    value: '99.97% / 99.9999%'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Availability from failure and repair times
+    value: 'MTBF ÷ (MTBF + MTTR); 150 days and 1 hour give 99.97%'
+    illustrative: false
+    sourceId: aws-availability
+  - label: Amazon’s compute SLA, multi-zone in one region / single instance (May 2022)
+    value: '99.99% / 99.5% monthly uptime'
+    illustrative: false
+    sourceId: aws-compute-sla
+  - label: Service credit under that SLA, region level
+    value: '10% of the monthly bill below 99.99%, 30% below 99.0%, 100% below 95.0%'
+    illustrative: false
+    sourceId: aws-compute-sla
+  - label: Largest AWS instance (U8inh), as AWS listed it in December 2026
+    value: '2,064 vCPUs and 48 TB of memory'
+    illustrative: false
+    sourceId: aws-u8i
+  - label: AWS load balancer deregistration delay, default
+    value: '300 s (range 0 to 3,600 s)'
+    illustrative: false
+    sourceId: aws-alb-target-groups
+  - label: Envoy panic threshold, default
+    value: 'Below 50% healthy hosts, ignore health status'
+    illustrative: false
+    sourceId: envoy-panic
+  - label: Envoy least request, default choices per pick
+    value: '2 random hosts; the one with fewer active requests wins'
+    illustrative: false
+    sourceId: envoy-lb
+  - label: Kubernetes Horizontal Pod Autoscaler, scale-down stabilisation / tolerance
+    value: '300 s by default, none for scaling up / no change within 0.1 of a ratio of 1.0'
+    illustrative: false
+    sourceId: k8s-hpa
+sources:
+  - id: aws-load-shedding
+    title: 'Using load shedding to avoid overload (David Yanacek)'
+    url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: rfc6349
+    title: 'RFC 6349: Framework for TCP Throughput Testing'
+    url: https://www.rfc-editor.org/rfc/rfc6349
+    publisher: IETF
+    kind: rfc
+  - id: rfc7323
+    title: 'RFC 7323: TCP Extensions for High Performance'
+    url: https://www.rfc-editor.org/rfc/rfc7323
+    publisher: IETF
+    kind: rfc
+  - id: kafka-producer
+    title: 'Producer Configs (Kafka 4.1): linger.ms and batch.size'
+    url: https://kafka.apache.org/41/configuration/producer-configs/
+    publisher: Apache Software Foundation
+    kind: official-docs
+  - id: rfc9293
+    title: 'RFC 9293: Transmission Control Protocol (TCP)'
+    url: https://www.rfc-editor.org/rfc/rfc9293
+    publisher: IETF
+    kind: rfc
+  - id: sre-slo
+    title: 'Service Level Objectives (Site Reliability Engineering, chapter 4)'
+    url: https://sre.google/sre-book/service-level-objectives/
+    publisher: Google
+    kind: official-docs
+  - id: tail-at-scale
+    title: 'The Tail at Scale (Jeffrey Dean and Luiz André Barroso, 2013)'
+    url: https://cacm.acm.org/research/the-tail-at-scale/
+    publisher: Communications of the ACM
+    kind: paper
+  - id: wrk2
+    title: 'wrk2 README: a note about latency measurement'
+    url: https://github.com/giltene/wrk2
+    publisher: Gil Tene
+    kind: official-docs
+  - id: sre-monitoring
+    title: 'Monitoring Distributed Systems (Site Reliability Engineering, chapter 6)'
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    publisher: Google
+    kind: official-docs
+  - id: little-2011
+    title: 'Little’s Law as Viewed on Its 50th Anniversary (John D. C. Little, 2011)'
+    url: https://doi.org/10.1287/opre.1110.0940
+    publisher: Operations Research, INFORMS
+    kind: paper
+  - id: adan-queueing
+    title: 'Queueing Systems, section 4.3 (mean time in the system of an M/M/1 queue)'
+    url: https://www.win.tue.nl/~iadan/queueing.pdf
+    publisher: Ivo Adan and Jacques Resing, Eindhoven University of Technology (2015)
+    kind: book
+  - id: dean-2009
+    title: 'Designs, Lessons and Advice from Building Large Distributed Systems (Jeff Dean, LADIS 2009 keynote), slide 24'
+    url: https://www.cs.cornell.edu/projects/ladis2009/talks/dean-keynote-ladis2009.pdf
+    publisher: Google, at LADIS 2009
+    kind: paper
+  - id: sre-risk
+    title: 'Embracing Risk (Site Reliability Engineering, chapter 3)'
+    url: https://sre.google/sre-book/embracing-risk/
+    publisher: Google
+    kind: official-docs
+  - id: aws-availability
+    title: 'Availability (AWS Well-Architected Framework, Reliability Pillar; marked for historical reference)'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sre-workbook-slos
+    title: 'Implementing SLOs (The Site Reliability Workbook)'
+    url: https://sre.google/workbook/implementing-slos/
+    publisher: Google
+    kind: official-docs
+  - id: sre-workbook-alerting
+    title: 'Alerting on SLOs (The Site Reliability Workbook)'
+    url: https://sre.google/workbook/alerting-on-slos/
+    publisher: Google
+    kind: official-docs
+  - id: aws-compute-sla
+    title: 'Amazon Compute Service Level Agreement (last updated 25 May 2022)'
+    url: https://aws.amazon.com/compute/sla/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-az
+    title: 'Availability Zones (AWS Fault Isolation Boundaries)'
+    url: https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-u8i
+    title: 'Amazon EC2 High Memory U8inh Instances'
+    url: https://aws.amazon.com/ec2/instance-types/u8i/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: twelve-factor
+    title: 'The Twelve-Factor App, VI. Processes'
+    url: https://12factor.net/processes
+    publisher: The Twelve-Factor App (Adam Wiggins, Heroku)
+    kind: official-docs
+  - id: aws-alb-tg-attributes
+    title: 'Edit target group attributes for your Application Load Balancer: routing algorithms, deregistration delay, sticky sessions'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+  - id: envoy-lb
+    title: 'Supported load balancers: weighted least request (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers
+    publisher: Envoy Project
+    kind: official-docs
+  - id: mitzenmacher-2001
+    title: 'The power of two choices in randomized load balancing (abstract)'
+    url: https://www.eecs.harvard.edu/~michaelm/abstracts/tpds2001.html
+    publisher: Michael Mitzenmacher, Harvard University
+    kind: paper
+  - id: envoy-outlier
+    title: 'Outlier detection (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-panic
+    title: 'Panic threshold (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/panic_threshold
+    publisher: Envoy Project
+    kind: official-docs
+  - id: maglev-2016
+    title: 'Maglev: A Fast and Reliable Software Network Load Balancer (2016)'
+    url: https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/eisenbud
+    publisher: Eisenbud et al., Google
+    kind: paper
+  - id: github-glb
+    title: 'GLB: GitHub’s open source load balancer (August 2018)'
+    url: https://github.blog/engineering/infrastructure/glb-director-open-source-load-balancer/
+    publisher: GitHub Blog (Theo Julienne)
+    kind: eng-blog
+  - id: k8s-hpa
+    title: 'Horizontal Pod Autoscaling: algorithm details'
+    url: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: aws-warmup
+    title: 'Set the default instance warmup for an Auto Scaling group'
+    url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: slack-2021
+    title: 'Slack’s Outage on January 4th 2021'
+    url: https://slack.engineering/slacks-outage-on-january-4th-2021/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: aws-2021-12
+    title: 'Summary of the AWS Service Event in the Northern Virginia (US-EAST-1) Region'
+    url: https://aws.amazon.com/message/12721/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: aws-dynamodb-2025
+    title: 'Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region'
+    url: https://aws.amazon.com/message/101925/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: aws-kinesis-2020
+    title: 'Summary of the Amazon Kinesis Event in the Northern Virginia (US-EAST-1) Region'
+    url: https://aws.amazon.com/message/11201/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: aws-2025-summary
+    title: 'Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region (October 2025)'
+    url: https://aws.amazon.com/message/101925/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: aws-alb-target-groups
+    title: 'Target groups for your Application Load Balancers: attributes'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
+    publisher: Amazon Web Services, Elastic Load Balancing documentation
+    kind: official-docs
+widgets:
+  - availability-calculator
+related:
+  - request-path
+  - apis-and-realtime
+  - availability-and-resiliency
+---
+
+import AvailabilityCalculator from '../../widgets/availability-calculator/AvailabilityCalculator';
+
+## Real-life simile
+
+Think of a supermarket at the Saturday rush. How many tills should open, and what can the manager promise about the queue?
+
+| At the supermarket                                                   | In the system               | What it teaches you                                     |
+| -------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------- |
+| One shopper’s time / shoppers served per hour                        | Latency / throughput        | More tills raise the second, not the speed of a cashier |
+| Tills 95% busy: one awkward payment, and the queue reaches the dairy | Utilisation near 100%       | Queues grow long before every till is “full”            |
+| A family leaves only when its slowest member has paid                | Fan-out and tail latency    | The slowest one sets the pace                           |
+| “95% of shoppers pay within five minutes”, or a voucher              | SLO, or SLA                 | A target below 100%, and a refund that is not your loss |
+| To leave you need a till, the card network and the exit doors        | Hard dependencies in series | Every link must work, so the chances multiply           |
+| Two tills on one power socket                                        | Correlated failure          | Two on paper, one in practice                           |
+| Your points are in one cashier’s drawer                              | Sticky sessions             | You wait for that cashier while others sit idle         |
+| A greeter who counts trolleys / one who reads your list              | L4 / L7 load balancer       | Fast and blind, or informed and slower                  |
+| Extra staff, phoned at noon, arrive at half past                     | Autoscaling                 | Help comes late, so call before the rush you know about |
+
+## Deep dive
+
+### Latency and throughput
+
+**Latency** is how long one request takes. **Throughput** is how many finish per second. Traffic is the demand, which can keep rising when throughput cannot. **Goodput** is the part of throughput answered without errors and fast enough to be useful <Cite id="aws-load-shedding" />: a server that answers clients who have already given up has high throughput and no goodput.
+
+**Bandwidth** is what a link could carry. A TCP connection carries at most its window ÷ round-trip time <Cite id="rfc6349" />. With a 64 KiB window, the largest without window scaling <Cite id="rfc7323" />, and 100 ms, that is 5.2 Mbit/s on any link. On long paths, latency limits throughput.
+
+**Batching** trades one for the other: wait briefly, then send more at once.
+
+<Compare title="Send immediately vs batch">
+
+|                      | Send each item                              | Batch (up to N ms, or until full) |
+| -------------------- | ------------------------------------------- | --------------------------------- |
+| Latency at low load  | Lowest                                      | Up to N ms more                   |
+| Latency at high load | Can rise: many small requests queue         | Often similar or lower            |
+| Throughput           | Lower: overhead on every item               | Higher: overhead is shared        |
+| Use for              | Keystrokes, game input, small request-reply | Logs, events, bulk writes         |
+
+</Compare>
+
+Kafka producers wait up to `linger.ms` to fill a batch <Cite id="kafka-producer" />. TCP has Nagle’s algorithm, which many applications disable <Cite id="rfc9293" />.
+
+### Percentiles and honest measurement
+
+An average can hide that “a long tail of requests” is “much, much slower” <Cite id="sre-slo" />. Use percentiles: p50 is the typical request; 1 request in 100 is slower than p99. Percentiles from different servers cannot be averaged, so merge histograms.
+
+**Fan-out makes the tail common.** If a request waits for 100 servers that are each slow 1 time in 100, 1 − 0.99¹⁰⁰ = 63% of requests are slow <Cite id="tail-at-scale" />. At 10 servers it is 10%, at 50 it is about 40%. So an index that grows from 10 shards to 50 gets slower for users while each shard’s average stays flat.
+
+Give each call a deadline, and show partial results when one is late. For requests that are safe to send twice, you can also cut the tail:
+
+- **Hedged requests:** if no answer comes within a short delay, ask a second replica and take the first reply. The extra load is about 5% <Cite id="tail-at-scale" />.
+- **Tied requests:** ask two at once, and whichever starts first cancels the other <Cite id="tail-at-scale" />.
+
+**Load-test at a fixed request rate.** A tool that waits for each answer before sending again stops sending when the server stalls, so the stall barely shows. This is **coordinated omission**. Measure from when each request should have been sent <Cite id="wrk2" />. In production, watch “latency, traffic, errors, and saturation” <Cite id="sre-monitoring" />, and time failed requests separately.
+
+### Little’s Law and queues
+
+**Requests in flight = arrival rate × time in the system** (L = λW) <Cite id="little-2011" />. It holds for long-run averages, as long as arrivals do not keep outrunning service.
+
+<Illustrative block>
+
+2,000 requests per second at 50 ms each means 2,000 × 0.05 = **100 in flight**, so 100 busy threads or connections. If a dependency slows and each takes 500 ms, you need **1,000**. A pool of 100 now serves only 100 ÷ 0.5 = 200 per second, and the rest queue.
+
+</Illustrative>
+
+So a slow dependency becomes an outage for its callers. A bigger pool is rarely the cure: it sends more load to something already struggling.
+
+**Many systems slow down before they reach 100% utilisation** <Cite id="sre-monitoring" />, because queues form. In the simplest model, one server with random arrivals and service times, the average time in the system is the service time ÷ (1 − utilisation) <Cite id="adan-queueing" />.
+
+<Illustrative block>
+
+With 10 ms of service time: 20 ms at 50% busy, 100 ms at 90%, 1,000 ms at 99%.
+
+</Illustrative>
+
+Real curves differ but bend the same way. So set a utilisation target with headroom for whatever saturates first, and alert on rising p99 over a short window: it gives “a very early signal” of saturation <Cite id="sre-monitoring" />.
+
+### Estimating capacity
+
+<Illustrative block>
+
+10 million daily users × 20 requests = 200 million a day. Divided by 86,400 seconds, that is about 2,300 per second. Assume a peak of three times the average: 7,000. At 50 ms each, 350 are in flight. If one server comfortably holds 50, you need **7**, plus spares. To survive the loss of one zone of three, the other two must hold all 7: four in each zone, **12** in total.
+
+</Illustrative>
+
+Round hard, and say which numbers are guesses: here the peak ratio and the 50.
+
+Then check orders of magnitude. In Jeff Dean’s 2009 list, a memory reference takes 100 ns, a round trip in a data centre 0.5 ms, a disk seek 10 ms, and California to the Netherlands and back 150 ms <Cite id="dean-2009" />. The gaps still explain why caches pay and chatty calls across an ocean hurt.
+
+### SLI, SLO, SLA and error budgets
+
+<Compare title="SLI vs SLO vs SLA">
+
+|                  | SLI                             | SLO                         | SLA                               |
+| ---------------- | ------------------------------- | --------------------------- | --------------------------------- |
+| What it is       | A measurement                   | A target for it             | A contract with consequences      |
+| Example          | Share of checkouts that succeed | 99.9% over 30 days          | Below 99.5% a month, a 10% credit |
+| When you miss it | Nothing                         | The team changes priorities | You pay                           |
+| Set it           | Where users feel it             | At what users need          | Looser than the SLO               |
+
+</Compare>
+
+Measure availability as uptime ÷ total time, or as the share of valid requests that succeed <Cite id="sre-risk" />. Count requests for user-facing services, since that handles partial outages. Time suits parts that are clearly up or down.
+
+**Each nine cuts downtime by ten:** 99.9% allows 8 h 46 min a year, 99.99% about 53 minutes, 99.999% about 5. At 99.99%, a bad deploy that takes 10 minutes to undo spends over two months of budget. At 99.999%, recovery must be automatic: no person reacts in time. More nines typically cost more <Cite id="aws-availability" />, so buy only what users need.
+
+**The error budget is 100% minus the SLO** <Cite id="sre-workbook-slos" />. At 99.9% over 30 days it is 43.2 minutes. While some is left, release; when it runs out, slow down. Without that policy agreed beforehand, the number changes nothing.
+
+**Alert on burn rate**, how fast the budget goes relative to the SLO. For 99.9%, the SRE Workbook pages when 2% goes in an hour (burn rate 14.4) or 5% in six hours, and opens a ticket at 10% in three days <Cite id="sre-workbook-alerting" />.
+
+**A vendor’s SLA is a refund policy, not a forecast.** Amazon’s compute SLA (May 2022) credits 10% of that service’s bill below 99.99% in a month, and calls it your “sole and exclusive” remedy <Cite id="aws-compute-sla" />. It ignores your lost sales.
+
+### Composing availability
+
+<Compare title="Hard dependencies in series vs redundant copies">
+
+|                 | Hard dependencies in series        | Independent copies                          |
+| --------------- | ---------------------------------- | ------------------------------------------- |
+| Succeeds when   | Every one works                    | Any one works                               |
+| Formula         | A₁ × A₂ × …                        | 1 − (1 − A₁) × (1 − A₂) × …                 |
+| Two at 99.9%    | 99.8%                              | 99.9999%                                    |
+| Adding one more | Always lowers it                   | Raises it, while failures stay independent  |
+| Improve by      | Removing them, or making them soft | Separating zones, deploys and configuration |
+
+</Compare>
+
+You can never beat your least available hard dependency <Cite id="aws-availability" />. A **soft** dependency only delays or degrades the work when it fails, because a queue, a cache or a fallback stands in.
+
+<Illustrative block>
+
+A checkout needs a load balancer (99.99%), an app server (99.9%), a database (99.95%) and a payment provider (99.9%): multiplied, **99.74%**. Double the app server and the database: 99.89%, and the payment provider is the limit. Charge from a queue instead: **99.99%**.
+
+</Illustrative>
+
+Load that path below and add the copies yourself.
+
+<AvailabilityCalculator client:visible />
+
+**Independence is the catch.** Copies that share a region, a deploy, a configuration or a certificate fail together, so the result is a best case. <Term id="az">Availability Zones</Term> have separate power and networking, far enough apart to “prevent correlated failures” and close enough for synchronous replication <Cite id="aws-az" />. They survive a lost building, not a fault in a regional service they share.
+
+Availability is also MTBF ÷ (MTBF + MTTR) <Cite id="aws-availability" />. Halving repair time helps as much as halving the failures, and is usually easier.
+
+### Scaling up and scaling out
+
+<Compare title="Vertical vs horizontal scaling">
+
+|                   | Up: a bigger machine                           | Out: more machines                                |
+| ----------------- | ---------------------------------------------- | ------------------------------------------------- |
+| Code changes      | None                                           | Servers must be stateless                         |
+| Ceiling           | The largest machine sold                       | Usually a shared dependency, such as the database |
+| A failure         | Takes everything                               | Takes a fraction                                  |
+| Changing capacity | Usually a restart                              | While serving                                     |
+| New problems      | None                                           | Balancing, health checks, deploys, shared state   |
+| Typical use       | Databases and stateful systems, while they fit | Web and API servers, workers, caches              |
+
+</Compare>
+
+The ceiling is high: up to 2,064 vCPUs and 48 TB of memory on Amazon in December 2026 <Cite id="aws-u8i" />. So availability often forces you out before capacity does: one machine is a <Term id="spof">single point of failure</Term>.
+
+Scaling out needs processes that are “stateless and share-nothing” <Cite id="twelve-factor" />, with sessions, uploads and shared caches in backing stores. App servers can do it early. Databases need replication and sharding (Lesson 5), which are much harder.
+
+### Load balancers: L4 and L7
+
+<Compare title="L4 vs L7 load balancing">
+
+|                  | L4 (transport)                              | L7 (application)                                 |
+| ---------------- | ------------------------------------------- | ------------------------------------------------ |
+| Sees             | Addresses, ports, protocol                  | Method, path, headers, cookies, body             |
+| Balances         | Connections, each to one backend for life   | Requests, each to any backend                    |
+| TLS              | Usually passed through                      | Terminated: it holds the certificates            |
+| Client’s address | Often kept; depends on product and settings | Lost, then passed on in `X-Forwarded-For`        |
+| Cost per request | Low                                         | Higher: decryption, parsing, a second connection |
+| Choose for       | Any protocol, very high packet rates        | Routing on content, retries, per-request metrics |
+
+</Compare>
+
+Trust `X-Forwarded-For` only from your own balancer: clients can send it too. And beware long-lived connections, such as gRPC, behind L4: they stay on the old servers while new ones idle.
+
+**Choosing a server.** Round robin suits similar requests on similar servers. When costs vary, send to the server with the fewest outstanding requests <Cite id="aws-alb-tg-attributes" />. Many balancers doing that can all rush to one idle server, so Envoy defaults to the **power of two choices**: pick two at random and use the less busy one <Cite id="envoy-lb" />. Two choices are exponentially better than one; three add little <Cite id="mitzenmacher-2001" />. Hashing a key keeps a local cache warm (Lesson 5).
+
+**Health checks.** Active checks probe each server; passive ones watch real traffic and eject outliers <Cite id="envoy-outlier" />. Either can remove too much, so let them **fail open**: below 50% healthy hosts, Envoy by default ignores health status <Cite id="envoy-panic" />.
+
+**Draining.** Before removing a server, stop sending it new requests and let the current ones finish. Amazon waits up to 300 seconds by default <Cite id="aws-alb-tg-attributes" />. Set it above your slowest normal request.
+
+**Sticky sessions** pin a client to one server. After a scale-out, existing users stay on the old servers, and losing a server loses its sessions. Affinity is fine for WebSockets or a warm cache, never for the only copy of a session.
+
+**Run several balancers, across zones**, or the balancer is your single point of failure. At very large scale, routers spread packets over many L4 balancers with <Term id="ecmp">ECMP</Term>, and the hard part is keeping connections alive when servers change: Google’s Maglev uses consistent hashing and connection tracking <Cite id="maglev-2016" />, and GitHub’s director a primary and a secondary server per connection <Cite id="github-glb" />.
+
+### Autoscaling
+
+Kubernetes asks for ceil(current replicas × current value ÷ target), and does nothing while that ratio is within 0.1 of 1 <Cite id="k8s-hpa" />. Four pods at 90% CPU with a 60% target become 6.
+
+- **It lags.** Servers need minutes to boot and warm up. Configure that warm-up: Amazon sets none by default <Cite id="aws-warmup" />.
+- **Scale up fast and down slowly.** Before scaling down, Kubernetes looks back over 300 seconds <Cite id="k8s-hpa" />.
+- **Pick a metric that follows the load.** Threads waiting on a slow dependency use no CPU, so an autoscaler can remove servers in the middle of an incident.
+
+### Failure modes
+
+- **A slow network fools the autoscaler.** In January 2021 packet loss made Slack’s backend calls slow and saturated its web tier. Waiting threads skewed the scaling signals, and the same network slowed the service that adds servers <Cite id="slack-2021" />.
+- **Retries feed the congestion.** In December 2021 a scaling activity at AWS set off a surge of connections. Delays caused retries, which caused more delay <Cite id="aws-2021-12" />.
+- **A shared dependency joins “independent” services.** In October 2025 a fault in DynamoDB’s DNS automation took down its endpoint in one region for about three hours, with services that rely on it <Cite id="aws-dynamodb-2025" />. In November 2020 a Kinesis failure reached Cognito, and through it the tool that updates Amazon’s status page <Cite id="aws-kinesis-2020" />.
+- **Health checks remove healthy servers.** Later in that October 2025 event, load balancer checks flapped, overloaded their own subsystem and removed healthy capacity <Cite id="aws-2025-summary" />. Cap what checks may remove.
+- **Adding app servers when the database is the limit.** They only add connections to it.
+- **Availability worked out from the boxes, not the request.** One single-instance cache in the path caps everything.
+
+### When not to use it
+
+- **Scaling out** a stateful system that still fits on one machine.
+- **An L7 balancer** for traffic it cannot read.
+- **Autoscaling** for a spike you can see coming.
+- **Hedging** requests that change state, unless they carry an idempotency key.
+- **100% as a target**, or a vendor’s SLA as an input to your sums. Use measured history.
+- **Little’s Law** for a system that is falling behind.
+
+## Production scenario
+
+<Hypothetical />
+
+A ticketing site has promised a promoter 99.95% a month, which allows 21 min 54 s of downtime. A tour goes on sale at 10:00. Six servers keep sessions in memory behind sticky cookies. An autoscaler with the rule above targets 60% CPU.
+
+<Illustrative block>
+
+At 09:59 the site serves 2,000 requests per second at 80 ms: 160 in flight, about 27 per server. At 10:00 it gets 20,000 per second. Even at 80 ms that is **1,600 in flight**, and a server holds 40 comfortably, so it needs **40 servers**.
+
+</Illustrative>
+
+```mermaid
+flowchart TD
+  A[10x traffic at 10.00] --> B[6 old servers at 100% CPU]
+  B --> C[Autoscaler asks for 10 servers, not 40]
+  C --> D[4 new servers idle, as cookies pin users to the old 6]
+  B --> E[Health check calls the database and times out]
+  E --> F[2 old servers removed, their users logged out]
+  F --> B
+```
+
+**What happened.** CPU cannot read above 100%, so the autoscaler saw a ratio of 100 ÷ 60 and asked for 10 servers. They took four minutes to arrive, then sat at 30%, as existing users were pinned to the old six. The health check queries the database, so it timed out on overloaded servers, and two were removed. Four servers at 100% and four at 30% average 65%, within the autoscaler’s tolerance, so it stopped adding. Recovery took 25 minutes, and the month’s promise was gone.
+
+**The fix, in order:**
+
+1. **Stop removing capacity.** Make the health check cheap, with no database call, and fail open when many servers fail at once.
+2. **Move sessions to a shared store and turn stickiness off**, so every new server helps at once. Balance on least outstanding requests.
+3. **Size it, and scale ahead.** At 09:30, run 60 servers across three zones, so that losing a zone still leaves 40.
+4. **Protect what does not scale.** Sixty servers open ten times the database connections. A queue page admits buyers at the rate the database and payment provider can take.
+5. **Fix the promise.** The checkout path above computes to 99.74%, so 99.95% was never realistic. Add the copies, move the payment off the request path, set an internal SLO of 99.97%, and page on burn rate.
+
+**The trade-off to say aloud:** sixty servers sit almost idle until 10:00, and buyers wait on purpose. Both cost less than failing when it matters.
