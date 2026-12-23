@@ -1,7 +1,7 @@
 {
   "name": "System Design Academy",
   "short_name": "SD Academy",
-  "description": "A six-week system design study path for HLD and LLD interviews.",
+  "description": "A three-week system design study path for HLD and LLD interviews.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

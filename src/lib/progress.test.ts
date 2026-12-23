@@ -71,8 +71,8 @@ describe('mutations', () => {
 
   test('weekCompletion counts submitted lessons in a week', () => {
     progress.submitQuiz(L1, answers);
-    expect(progress.weekCompletion(progress.$state.get(), 1)).toEqual({ done: 1, total: 5 });
-    expect(progress.weekCompletion(progress.$state.get(), 2)).toEqual({ done: 0, total: 4 });
+    expect(progress.weekCompletion(progress.$state.get(), 1)).toEqual({ done: 1, total: 3 });
+    expect(progress.weekCompletion(progress.$state.get(), 2)).toEqual({ done: 0, total: 3 });
   });
 
   test('saveDraft and setSelfScore persist to storage', () => {

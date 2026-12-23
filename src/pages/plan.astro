@@ -45,7 +45,7 @@ const weeks: PlanWeekProps[] = await Promise.all(
             // Rows are links and checkbox labels: a focusable tooltip inside would tick the box.
             tooltips: false,
           }),
-          href: task ? href(task.path) : undefined,
+          href: task && (!lessonPath || isWritten(lessonPath.slug)) ? href(task.path) : undefined,
           linkLabel: lessonPath
             ? `Lesson ${String(lessonPath.number)}`
             : LINK_LABEL[task?.path ?? ''],
@@ -57,14 +57,14 @@ const weeks: PlanWeekProps[] = await Promise.all(
 ---
 
 <BaseLayout
-  title="Six-week plan"
-  description="A six-week checklist with a day for every lesson and practice task."
+  title="Three-week plan"
+  description="A three-week checklist with a day for every lesson and practice task."
 >
   <div class="mx-auto grid max-w-[48rem] gap-6">
     <header class="grid gap-2">
-      <h1 class="text-3xl font-semibold tracking-tight">Six-week plan</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">Three-week plan</h1>
       <p class="font-serif text-lg text-muted">
-        One lesson a day on weekdays, practice at the end of each week. Lessons tick themselves when
+        Three lessons a week with a day between each, and practice at the end. Lessons tick themselves when
         you submit their quiz; tick practice tasks yourself.
       </p>
     </header>

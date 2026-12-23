@@ -1,4 +1,4 @@
-// Lesson 11 widget model: scripted two-transaction traces for each engine × isolation level × anomaly.
+// Lesson 4 widget model: scripted two-transaction traces for each engine × isolation level × anomaly.
 // Table-driven, not a concurrency engine. Every cell comes from research-L11.md (claims 9 and 10).
 
 export type Engine = 'locking' | 'snapshot';

@@ -10,7 +10,7 @@ export const MOCKS_WEEK_4: Mock[] = [
       'Design a distributed key-value store for an online shop’s shopping carts and login sessions. Clients call `get(key)` and `put(key, value)`; values are small blobs the store does not interpret. Adding an item to a cart must succeed even while some servers or a network link are down: a lost “add to cart” is lost revenue. Reads should be fast, and the store must grow by adding machines without downtime.',
     scale:
       'Hypothetical scale for this exercise: 100 million keys, values up to 10 KB (about 2 KB on average), 200,000 reads and 50,000 writes a second at peak, across three availability zones in one region. Target: 99th-percentile latency under 10 ms for reads and 20 ms for writes, and no acknowledged write lost when one machine dies.',
-    bestAfterWeek: 4,
+    bestAfterWeek: 2,
     phases: [
       {
         id: 'requirements',

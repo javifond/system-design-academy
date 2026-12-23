@@ -68,7 +68,7 @@ const IDEMPOTENT_METHODS: ReadonlySet<HttpRequest['method']> = new Set([
   'PUT',
   'DELETE',
 ]);
-// 408 and 429 are the client errors worth retrying (Lesson 6); 502, 503 and 504 are transient.
+// 408 and 429 are the client errors worth retrying (Lesson 3); 502, 503 and 504 are transient.
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
 
 function isRepeatable(request: HttpRequest): boolean {

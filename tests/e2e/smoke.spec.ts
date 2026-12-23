@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
 import { WRITTEN_SLUGS } from './written';
+import { LESSONS, lessonBySlug } from '../../src/data/curriculum';
 import { MOCKS } from '../../src/data/mocks';
 
-const L1 = '/lessons/client-server-request-lifecycle';
+const L1 = '/lessons/request-path';
 const ROUTES = [
   '/',
   L1,
@@ -70,17 +71,13 @@ test('the cheatsheet collects each written lesson', async ({ page }) => {
   await expect(
     page.getByText('Most of a first request’s latency is round trips', { exact: false }),
   ).toBeVisible();
-  await expect(
-    page.locator('main').getByRole('link', { name: 'Client-server model and request lifecycle' }),
-  ).toBeVisible();
+  for (const slug of WRITTEN_SLUGS) {
+    const title = lessonBySlug(slug)?.title ?? '';
+    await expect(
+      page.locator('main').getByRole('link', { name: title, exact: true }),
+    ).toBeVisible();
+  }
   await expect(page.getByRole('table', { name: 'Numbers to remember' })).toContainText('243×');
-  // Week 2 lessons are collected too.
-  await expect(
-    page.locator('main').getByRole('link', { name: 'Long polling, WebSockets, SSE' }),
-  ).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Numbers to remember' })).toContainText(
-    'Recommended at least 100',
-  );
 });
 
 test('the mock interview page lists a system design and a code design prompt', async ({ page }) => {
@@ -135,7 +132,9 @@ test('corrupt storage: progress resets with a notice and a backup', async ({ con
   await expect(
     page.getByText('Your saved progress was unreadable', { exact: false }),
   ).toBeVisible();
-  await expect(page.locator('[data-overall-progress]')).toContainText('0/26');
+  await expect(page.locator('[data-overall-progress]')).toContainText(
+    `0/${String(LESSONS.length)}`,
+  );
   const backups = await page.evaluate(() =>
     Object.keys(localStorage).filter((key) => key.startsWith('sda:v1:corrupt:')),
   );

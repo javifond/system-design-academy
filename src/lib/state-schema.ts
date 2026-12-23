@@ -30,7 +30,7 @@ const LessonProgressSchema = z.object({
   ),
 });
 
-/** Saved work on one L25 code exercise. */
+/** Saved work on one Lesson 9 code exercise. */
 const LldProgressSchema = z.object({
   draft: z.optional(z.string()),
   selfScore: z.optional(z.array(z.string())),

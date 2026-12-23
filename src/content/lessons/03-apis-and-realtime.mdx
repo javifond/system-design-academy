@@ -1,0 +1,714 @@
+---
+summary: 'An API is a contract: how to choose its shape, make writes safe to retry, guard the edge, and push news to clients without a reconnect storm.'
+milestone: Pick REST, GraphQL, gRPC or a push transport for each boundary, and defend the contract, the edge in front of it, and how it fails.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Methods are retry contracts and status codes are instructions. `PUT` and `DELETE` can be resent; `POST` needs an idempotency key; `PATCH` needs `If-Match`. 4xx: fix the request, except `408` and `429`. 5xx: retry with backoff and jitter.'
+    - 'Evolve by adding. Break only in a new version, and keep the old one running. Opaque cursors for large or live lists, offsets for small admin tables.'
+    - 'REST for partners and cacheable reads. GraphQL for many clients with different needs: pay with batching, persisted queries and cost limits. gRPC between services: always set a deadline, and balance per call, not per connection.'
+    - 'A gateway does the shared work: TLS, authentication, rate limits, routing. No business logic. A BFF per user experience, owned by the client team, does the shaping and keeps browser tokens on the server.'
+    - 'Each layer waits less than its caller, and only one layer retries. Per-instance rate limits multiply by the number of instances; a shared counter fixes that, and should fail open.'
+    - 'Mostly server to client: SSE over HTTP/2. Truly two-way: WebSocket. Rare updates: polling. App closed: push notifications. Then heartbeats, a resume point, jittered reconnects and deploys that drain slowly.'
+  sayAloud: 'I choose per boundary: a versioned REST API for partners, one tailored round trip for my own apps, gRPC with deadlines between services. The edge is thin and does only shared work. Every write is safe to send twice, every inner layer gives up before its caller, and a pushed stream can drop at any moment and resume from where it stopped.'
+numbers:
+  - label: Forms of the Retry-After header
+    value: 'An HTTP date, or a number of seconds to wait'
+    illustrative: false
+    sourceId: rfc9110
+  - label: Status codes Google Cloud Storage treats as worth retrying
+    value: '408, 429 and 5xx'
+    illustrative: false
+    sourceId: gcs-retry
+  - label: How long Stripe keeps an idempotency key (API v1)
+    value: 'At least 24 hours'
+    illustrative: false
+    sourceId: stripe-idempotency
+  - label: Stripe list page size
+    value: '1 to 100 objects, default 10'
+    illustrative: false
+    sourceId: stripe-pagination
+  - label: GitHub support for the previous REST API version after a new one ships
+    value: 'At least 24 months'
+    illustrative: false
+    sourceId: github-versions
+  - label: GitHub GraphQL API limits
+    value: '5,000 points an hour per user; 1 to 100 items per connection; 500,000 nodes per call'
+    illustrative: false
+    sourceId: github-graphql-limits
+  - label: Shopify GraphQL Admin API, most expensive single query allowed
+    value: '1,000 points'
+    illustrative: false
+    sourceId: shopify-graphql-limits
+  - label: Default gRPC deadline
+    value: 'None: calls can wait forever unless you set one'
+    illustrative: false
+    sourceId: grpc-deadlines
+  - label: Jitter gRPC applies to retry backoff
+    value: 'Plus or minus 20%'
+    illustrative: false
+    sourceId: grpc-retry
+  - label: Amazon API Gateway default throttle per account and Region
+    value: '10,000 requests a second, with a bucket of 5,000 for bursts (2,500 and 1,250 in some newer Regions)'
+    illustrative: false
+    sourceId: aws-apigw-quotas
+  - label: Amazon API Gateway REST integration timeout
+    value: '50 ms to 29 s; Regional and private APIs can ask for more'
+    illustrative: false
+    sourceId: aws-apigw-rest-limits
+  - label: Envoy default route timeout
+    value: '15 s, including all retries'
+    illustrative: false
+    sourceId: envoy-route
+  - label: Requests Cloudflare’s sliding-window approximation got wrong, over 400 million
+    value: '0.003%'
+    illustrative: false
+    sourceId: cloudflare-rate-limiting
+  - label: Long-poll timeout that RFC 6202 calls safer
+    value: '30 s (experiments succeeded up to 120 s)'
+    illustrative: false
+    sourceId: rfc6202
+  - label: Keep-alive comment on an SSE stream
+    value: 'Every 15 seconds or so'
+    illustrative: false
+    sourceId: html-sse
+  - label: HTTP/2 concurrent streams per connection
+    value: 'Recommended at least 100'
+    illustrative: false
+    sourceId: rfc9113
+  - label: Amazon Application Load Balancer idle timeout
+    value: '60 s by default, configurable from 1 to 4,000 s'
+    illustrative: false
+    sourceId: aws-alb-attributes
+  - label: Google Cloud load balancer backend timeout
+    value: '30 s by default'
+    illustrative: false
+    sourceId: gcp-backend-timeout
+  - label: Google Cloud Run limit on a WebSocket
+    value: '5 minutes by default, up to 60'
+    illustrative: false
+    sourceId: cloud-run-websockets
+  - label: Amazon API Gateway WebSocket limits
+    value: '10 minutes idle, 2 hours per connection; neither can be raised'
+    illustrative: false
+    sourceId: aws-apigw-websocket
+  - label: Amazon load balancer wait before finishing deregistration
+    value: '300 s by default'
+    illustrative: false
+    sourceId: aws-alb-deregistration
+sources:
+  - id: fielding
+    title: 'Architectural Styles and the Design of Network-based Software Architectures, chapter 5: Representational State Transfer (Fielding, 2000)'
+    url: https://roy.gbiv.com/pubs/dissertation/rest_arch_style.htm
+    publisher: Roy T. Fielding (University of California, Irvine)
+    kind: paper
+  - id: aip-121
+    title: 'AIP-121: Resource-oriented design'
+    url: https://google.aip.dev/121
+    publisher: Google
+    kind: official-docs
+  - id: aip-136
+    title: 'AIP-136: Custom methods'
+    url: https://google.aip.dev/136
+    publisher: Google
+    kind: official-docs
+  - id: rfc9110
+    title: 'RFC 9110: HTTP Semantics (STD 97, June 2022)'
+    url: https://www.rfc-editor.org/rfc/rfc9110.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc5789
+    title: 'RFC 5789: PATCH Method for HTTP'
+    url: https://www.rfc-editor.org/rfc/rfc5789.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc7396
+    title: 'RFC 7396: JSON Merge Patch'
+    url: https://www.rfc-editor.org/rfc/rfc7396.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc6902
+    title: 'RFC 6902: JavaScript Object Notation (JSON) Patch'
+    url: https://www.rfc-editor.org/rfc/rfc6902.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc6585
+    title: 'RFC 6585: Additional HTTP Status Codes'
+    url: https://www.rfc-editor.org/rfc/rfc6585.html
+    publisher: IETF
+    kind: rfc
+  - id: azure-guidelines
+    title: 'Microsoft Azure REST API Guidelines: long-running operations'
+    url: https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md
+    publisher: Microsoft
+    kind: official-docs
+  - id: rfc9457
+    title: 'RFC 9457: Problem Details for HTTP APIs'
+    url: https://www.rfc-editor.org/rfc/rfc9457.html
+    publisher: IETF
+    kind: rfc
+  - id: stripe-idempotency
+    title: 'Idempotent requests (Stripe API reference)'
+    url: https://docs.stripe.com/api/idempotent_requests
+    publisher: Stripe
+    kind: official-docs
+  - id: draft-idempotency
+    title: 'The Idempotency-Key HTTP Header Field (Internet-Draft 09, November 2026, work in progress)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+    publisher: IETF
+    kind: spec
+  - id: slack-pagination
+    title: 'Evolving API Pagination at Slack (August 2017)'
+    url: https://slack.engineering/evolving-api-pagination-at-slack/
+    publisher: Slack
+    kind: eng-blog
+  - id: aip-158
+    title: 'AIP-158: Pagination'
+    url: https://google.aip.dev/158
+    publisher: Google
+    kind: official-docs
+  - id: rfc8288
+    title: 'RFC 8288: Web Linking'
+    url: https://www.rfc-editor.org/rfc/rfc8288.html
+    publisher: IETF
+    kind: rfc
+  - id: stripe-blog-versioning
+    title: 'APIs as infrastructure: future-proofing Stripe with versioning (August 2017)'
+    url: https://stripe.com/blog/api-versioning
+    publisher: Stripe
+    kind: eng-blog
+  - id: github-versions
+    title: 'API Versions (GitHub REST API)'
+    url: https://docs.github.com/en/rest/about-the-rest-api/api-versions
+    publisher: GitHub
+    kind: official-docs
+  - id: draft-ratelimit
+    title: 'RateLimit header fields for HTTP (Internet-Draft 12, November 2026, work in progress)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
+    publisher: IETF
+    kind: spec
+  - id: envoy-local-rl
+    title: 'Local rate limit filter (Envoy)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/local_rate_limit_filter
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-global-rl
+    title: 'Global rate limiting (Envoy architecture overview)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting
+    publisher: Envoy Project
+    kind: official-docs
+  - id: stripe-rate-limiters
+    title: 'Scaling your API with rate limiters (March 2017)'
+    url: https://stripe.com/blog/rate-limiters
+    publisher: Stripe
+    kind: eng-blog
+  - id: dataloader
+    title: 'DataLoader (README)'
+    url: https://github.com/graphql/dataloader
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: apollo-apq
+    title: 'Automatic Persisted Queries (Apollo Server docs)'
+    url: https://www.apollographql.com/docs/apollo-server/performance/apq
+    publisher: Apollo GraphQL
+    kind: official-docs
+  - id: graphql-security
+    title: 'Security (graphql.org)'
+    url: https://graphql.org/learn/security/
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: github-graphql-limits
+    title: 'Rate limits and query limits for the GraphQL API'
+    url: https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api
+    publisher: GitHub
+    kind: official-docs
+  - id: shopify-graphql-limits
+    title: 'GraphQL Admin API rate limits'
+    url: https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits
+    publisher: Shopify
+    kind: official-docs
+  - id: graphql-http
+    title: 'Serving over HTTP (graphql.org)'
+    url: https://graphql.org/learn/serving-over-http/
+    publisher: GraphQL Foundation
+    kind: official-docs
+  - id: grpc-deadlines
+    title: 'Deadlines (gRPC guides)'
+    url: https://grpc.io/docs/guides/deadlines/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-status
+    title: 'Status codes and their use in gRPC'
+    url: https://github.com/grpc/grpc/blob/master/doc/statuscodes.md
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: grpc-a6
+    title: 'A6: gRPC Retry Design (hedging)'
+    url: https://github.com/grpc/proposal/blob/master/A6-client-retries.md
+    publisher: gRPC Authors
+    kind: spec
+  - id: grpc-lb
+    title: 'Load Balancing in gRPC'
+    url: https://github.com/grpc/grpc/blob/master/doc/load-balancing.md
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: protobuf-updating
+    title: 'Language Guide (proto 3): Updating A Message Type'
+    url: https://protobuf.dev/programming-guides/proto3/#updating
+    publisher: Google
+    kind: official-docs
+  - id: azure-gateway-offloading
+    title: 'Gateway Offloading pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-offloading
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: rfc7519
+    title: 'RFC 7519: JSON Web Token'
+    url: https://www.rfc-editor.org/rfc/rfc7519
+    publisher: IETF
+    kind: rfc
+  - id: rfc7662
+    title: 'RFC 7662: OAuth 2.0 Token Introspection'
+    url: https://www.rfc-editor.org/rfc/rfc7662
+    publisher: IETF
+    kind: rfc
+  - id: istio-what-is
+    title: 'What is Istio?'
+    url: https://istio.io/latest/docs/overview/what-is-istio/
+    publisher: Istio
+    kind: official-docs
+  - id: envoy-what-is
+    title: 'What is Envoy'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/what_is_envoy
+    publisher: Envoy Project
+    kind: official-docs
+  - id: newman-bff
+    title: 'Pattern: Backends For Frontends (Sam Newman, 2015)'
+    url: https://samnewman.io/patterns/architectural/bff/
+    publisher: Sam Newman
+    kind: eng-blog
+  - id: apollo-federation
+    title: 'Introduction to Apollo Federation'
+    url: https://www.apollographql.com/docs/graphos/schema-design/federated-schemas/federation
+    publisher: Apollo GraphQL
+    kind: official-docs
+  - id: rfc10017
+    title: 'RFC 10017: OAuth 2.0 for Browser-Based Applications (best current practice, August 2026)'
+    url: https://www.rfc-editor.org/rfc/rfc10017
+    publisher: IETF
+    kind: rfc
+  - id: envoy-route
+    title: 'Route components: timeout and per_try_timeout (Envoy API reference)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/route/v3/route_components.proto
+    publisher: Envoy Project
+    kind: official-docs
+  - id: aws-apigw-rest-limits
+    title: 'Amazon API Gateway quotas for configuring and running a REST API'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rfc6202
+    title: 'RFC 6202: Known Issues and Best Practices for the Use of Long Polling and Streaming in Bidirectional HTTP'
+    url: https://www.rfc-editor.org/rfc/rfc6202
+    publisher: IETF
+    kind: rfc
+  - id: html-sse
+    title: 'HTML Living Standard, section 9.2: Server-sent events'
+    url: https://html.spec.whatwg.org/multipage/server-sent-events.html
+    publisher: WHATWG
+    kind: spec
+  - id: rfc9113
+    title: 'RFC 9113: HTTP/2, section 6.5.2'
+    url: https://www.rfc-editor.org/rfc/rfc9113#section-6.5.2
+    publisher: IETF
+    kind: rfc
+  - id: rfc6455
+    title: 'RFC 6455: The WebSocket Protocol'
+    url: https://www.rfc-editor.org/rfc/rfc6455
+    publisher: IETF
+    kind: rfc
+  - id: rfc8441
+    title: 'RFC 8441: Bootstrapping WebSockets with HTTP/2'
+    url: https://www.rfc-editor.org/rfc/rfc8441
+    publisher: IETF
+    kind: rfc
+  - id: webtransport
+    title: 'WebTransport (Candidate Recommendation Snapshot, 30 July 2026)'
+    url: https://www.w3.org/TR/webtransport/
+    publisher: World Wide Web Consortium
+    kind: spec
+  - id: discord-2017
+    title: 'How Discord Scaled Elixir to 5,000,000 Concurrent Users (July 2017)'
+    url: https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users
+    publisher: Discord
+    kind: eng-blog
+  - id: aws-alb-attributes
+    title: 'Edit attributes for your Application Load Balancer: connection idle timeout'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: slack-realtime
+    title: 'Real-time Messaging (April 2023)'
+    url: https://slack.engineering/real-time-messaging/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: aws-builders-jitter
+    title: 'Timeouts, retries, and backoff with jitter (Amazon Builders’ Library)'
+    url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: slack-2022
+    title: 'Slack’s Incident on 2-22-22 (April 2022)'
+    url: https://slack.engineering/slacks-incident-on-2-22-22/
+    publisher: Slack Engineering
+    kind: eng-blog
+  - id: apple-background
+    title: 'Preparing your UI to run in the background'
+    url: https://developer.apple.com/documentation/uikit/preparing-your-ui-to-run-in-the-background
+    publisher: Apple
+    kind: official-docs
+  - id: apple-push
+    title: 'Setting up a remote notification server'
+    url: https://developer.apple.com/documentation/usernotifications/setting-up-a-remote-notification-server
+    publisher: Apple
+    kind: official-docs
+  - id: google-cloud-2025
+    title: 'Multiple GCP products are experiencing Service issues (incident report, 12 June 2025)'
+    url: https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW
+    publisher: Google Cloud
+    kind: eng-blog
+  - id: cloudflare-2019
+    title: 'Details of the Cloudflare outage on July 2, 2019'
+    url: https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: cloudflare-2025
+    title: 'Cloudflare outage on November 18, 2025'
+    url: https://blog.cloudflare.com/18-november-2025-outage/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: dotnet-gateway
+    title: 'The API gateway pattern versus the direct client-to-microservice communication'
+    url: https://learn.microsoft.com/en-us/dotnet/architecture/microservices/architect-microservice-container-applications/direct-client-to-microservice-communication-versus-the-api-gateway-pattern
+    publisher: Microsoft Learn
+    kind: official-docs
+  - id: thegraph-2020
+    title: 'DeFi is Eating the World: Outage Post-Mortem (June 2020)'
+    url: https://thegraph.com/blog/outage-post-mortem
+    publisher: The Graph
+    kind: eng-blog
+  - id: hostedgraphite-2020
+    title: 'Deadlines lies and videotape: The tale of a gRPC bug (November 2020)'
+    url: https://blog.hostedgraphite.com/blog/deadlines-lies-and-videotape-the-tale-of-a-grpc-bug
+    publisher: Hosted Graphite
+    kind: eng-blog
+  - id: gcs-retry
+    title: 'Retry strategy (Cloud Storage)'
+    url: https://cloud.google.com/storage/docs/retry-strategy
+    publisher: Google Cloud
+    kind: official-docs
+  - id: stripe-pagination
+    title: 'Pagination (Stripe API reference)'
+    url: https://docs.stripe.com/api/pagination
+    publisher: Stripe
+    kind: official-docs
+  - id: grpc-retry
+    title: 'Retry (gRPC guides)'
+    url: https://grpc.io/docs/guides/retry/
+    publisher: gRPC Authors
+    kind: official-docs
+  - id: aws-apigw-quotas
+    title: 'Amazon API Gateway quotas'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudflare-rate-limiting
+    title: 'How we built rate limiting capable of scaling to millions of domains (June 2017)'
+    url: https://blog.cloudflare.com/counting-things-a-lot-of-different-things/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: gcp-backend-timeout
+    title: 'Backend services overview: backend service timeout'
+    url: https://docs.cloud.google.com/load-balancing/docs/backend-service
+    publisher: Google Cloud
+    kind: official-docs
+  - id: cloud-run-websockets
+    title: 'Using WebSockets (Cloud Run)'
+    url: https://docs.cloud.google.com/run/docs/triggering/websockets
+    publisher: Google Cloud
+    kind: official-docs
+  - id: aws-apigw-websocket
+    title: 'Quotas for configuring and running a WebSocket in API Gateway'
+    url: https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-alb-deregistration
+    title: 'Edit target group attributes: deregistration delay'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html
+    publisher: Amazon Web Services
+    kind: official-docs
+widgets:
+  - transport-timeline
+related:
+  - request-path
+  - capacity-and-scaling
+  - availability-and-resiliency
+  - services-and-events
+---
+
+import TransportTimeline from '../../widgets/transport-timeline/TransportTimeline';
+
+## Real-life simile
+
+Think of a big public library. Nobody walks into the stacks: you ask in an agreed way, at an agreed place.
+
+| At the library                                                   | In a system                           | What it teaches you                                                 |
+| ---------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| Standard slips: look at, add, replace, amend, withdraw           | HTTP methods on resources             | Some slips can be handed in twice without harm; “add a book” cannot |
+| Reply slips: “not here”, “you need a card”, “come back at three” | Status codes                          | The reply says what to do next                                      |
+| “This record changed since you looked”                           | `412 Precondition Failed`             | Refuse the second editor; do not lose the first one’s work          |
+| An assistant who takes your exact list and returns one bag       | GraphQL                               | One trip, your shape, and a need for limits on the list             |
+| Numbered forms between branches                                  | gRPC                                  | Compact and strict, if both sides keep the form book                |
+| The front desk checks cards and counts slips                     | API gateway                           | The same check for everyone, once                                   |
+| A children’s desk, run by people who know children               | BFF                                   | Tailored help for one kind of visitor                               |
+| Ringing hourly, staying on hold, a radio channel, an open line   | Polling, long polling, SSE, WebSocket | Who speaks first, and what happens when the line drops              |
+
+An API is a contract. This lesson chooses its shape, then where it is enforced, then who speaks first.
+
+## Deep dive
+
+### REST: resources, methods, status codes
+
+<Term id="rest">REST</Term> gives every resource its own URL and one uniform interface, and keeps
+requests stateless. So caches, proxies and gateways understand traffic they were never written for.
+Fielding named the price: a uniform interface “degrades efficiency”, because data travels in a
+standard form, not one shaped to the application’s needs <Cite id="fielding" />.
+
+Most real APIs skip the links-in-responses part (<Term id="hateoas">HATEOAS</Term>) and are simply **resource-oriented**: nouns, a few standard methods <Cite id="aip-121" />, and a custom method such as `POST /orders/123:cancel` where the operation is really a verb <Cite id="aip-136" />.
+
+**Methods are retry contracts.** A client may resend an idempotent request when the response is lost <Cite id="rfc9110" />.
+
+<Compare title="The three write methods: replace, change or process">
+
+|                | `PUT`                                     | `PATCH`                                                             | `POST`                       |
+| -------------- | ----------------------------------------- | ------------------------------------------------------------------- | ---------------------------- |
+| Sends          | The whole new state                       | Changes to apply                                                    | Input to process             |
+| Safe to resend | Yes                                       | Only if conditional, with `If-Match` <Cite id="rfc5789" />          | Only with an idempotency key |
+| Main risk      | Overwrites fields the client did not know | In JSON Merge Patch, `null` deletes the field <Cite id="rfc7396" /> | Duplicates                   |
+
+</Compare>
+
+JSON Patch, a list of operations, avoids the `null` problem but is harder to read <Cite id="rfc6902" />. And a `GET` must change nothing: crawlers and prefetchers will call it.
+
+**Status codes are instructions** <Cite id="rfc9110" /> <Cite id="rfc6585" />:
+
+| The client should                          | Codes                                                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Carry on                                   | `200`; `201` with a `Location`; `204`, no body                                                                  |
+| Poll the status monitor                    | `202`: accepted, not finished                                                                                   |
+| Fix the request, never resend it unchanged | `400` general or malformed; `422` well formed, breaks a rule                                                    |
+| Sign in, or stop                           | `401` we don’t know you; `403` we do, and no; `404` not found, or hidden on purpose                             |
+| Reload, reapply, resend                    | `409` clashes with current state; `412` your precondition failed                                                |
+| Wait, then retry                           | `429` and `503`, honouring `Retry-After`; `500`, `502` and `504` with backoff, if the request is safe to repeat |
+
+For work that takes minutes, return `202` with the URL of a status monitor, not an open connection <Cite id="azure-guidelines" />. Send errors as Problem Details (`application/problem+json`): `type` identifies the problem for programs, and `detail` is for people, not for parsing <Cite id="rfc9457" />. To redirect a `POST`, use `307` or `308`; after `301` or `302` a client may switch to `GET` <Cite id="rfc9110" />.
+
+### Safe writes: idempotency and lost updates
+
+**The same write twice.** Lesson 1 gave each payment an `Idempotency-Key`. Two design details remain. Decide what a retry returns: Stripe replays the first status and body, “including 500 errors”, and rejects a reused key with different parameters <Cite id="stripe-idempotency" />. And the header is still an IETF draft as of November 2026; it suggests `422` for a key reused with another body, a conflict error while the first request is running, and `400` when a required key is missing <Cite id="draft-idempotency" />.
+
+**Two writers at once.** Both load version 7 and both save; without a check, the second silently erases the first. Return an `ETag` and require `If-Match`: the stale writer gets `412`, reloads and reapplies <Cite id="rfc9110" />. Answer `428 Precondition Required` to clients that leave the condition out <Cite id="rfc6585" />.
+
+A key stops one client’s duplicates; a precondition stops two clients’ collisions. Most write APIs need both.
+
+### Pagination, versioning, rate limits
+
+These three keep a contract alive for years, with clients you do not control.
+
+<Compare title="Offset vs cursor pagination">
+
+|                              | Offset (`page=40`)                                      | Cursor (`after=token`)                   |
+| ---------------------------- | ------------------------------------------------------- | ---------------------------------------- |
+| Jump to a page, show a total | Easy                                                    | No; a separate count                     |
+| Deep pages                   | Slow: the database reads and discards every earlier row | Same cost, with an index on the sort key |
+| Rows added while paging      | Skips and duplicates                                    | Stable                                   |
+| Needs                        | Nothing                                                 | A unique, ordered key                    |
+| Fits                         | Small admin tables                                      | Feeds, syncs, exports                    |
+
+</Compare>
+
+Slack hit both problems in the middle rows <Cite id="slack-pagination" />. Keep cursors opaque, or clients decode them and your internals become part of the contract <Cite id="aip-158" />. A `Link` header with `rel="next"` saves clients from building URLs <Cite id="rfc8288" />.
+
+**Versioning.** Adding optional fields is safe. Renaming, removing or changing meaning is not, and waits for a new version while old ones keep working. Stripe pins each account to a dated version and transforms responses back to it <Cite id="stripe-blog-versioning" />; GitHub supports the previous version for at least 24 months <Cite id="github-versions" />.
+
+**Rate limits** protect what is behind the door and share it fairly. Answer `429` with `Retry-After`. Standard headers that announce the limit in advance are still a draft <Cite id="draft-ratelimit" />.
+
+<Compare title="Rate-limiting algorithms">
+
+|                                             | How it counts                              | Good at                               | Weak at                                   |
+| ------------------------------------------- | ------------------------------------------ | ------------------------------------- | ----------------------------------------- |
+| Fixed window                                | Requests per clock minute                  | One counter                           | A full quota on each side of the boundary |
+| Sliding window                              | Weights the previous window by its overlap | Smooth, two counters                  | An approximation                          |
+| <Term id="token-bucket">Token bucket</Term> | Tokens refill steadily up to a cap         | Allows bursts, caps the long-run rate | Two numbers to tune                       |
+| Concurrency limit                           | Requests in flight now                     | Slow, costly endpoints                | Says nothing about rate                   |
+
+</Compare>
+
+The token bucket is the common choice. **Where you count matters more.** Envoy’s local limit is per process by default <Cite id="envoy-local-rl" />, so 10 instances with a limit of 100 a second let through 1,000. A shared counter is accurate but adds a call and a dependency; use local buckets for bursts in front of it <Cite id="envoy-global-rl" />. If its store fails, fail open, as Stripe does. Stripe also sheds low-priority traffic first, so that creating charges outlives listing them <Cite id="stripe-rate-limiters" />.
+
+### GraphQL and gRPC
+
+Both buy back the efficiency REST gives up, for different callers.
+
+<Compare title="REST vs GraphQL vs gRPC">
+
+|                         | REST                        | GraphQL                           | gRPC                                              |
+| ----------------------- | --------------------------- | --------------------------------- | ------------------------------------------------- |
+| Who shapes the response | The server                  | The client, field by field        | The server, one typed message per method          |
+| Contract                | Resources; schema optional  | Typed schema                      | `.proto` files, generated code                    |
+| HTTP caching            | Natural: a URL per resource | Hard: one endpoint, mostly `POST` | None                                              |
+| Streaming               | Not built in                | Subscriptions; transport is yours | Both directions, over HTTP/2                      |
+| Browsers                | Yes                         | Yes                               | Through gRPC-Web and a proxy; no client streaming |
+| Best at                 | Public, cacheable APIs      | Many clients with different needs | Service to service                                |
+
+</Compare>
+
+**<Term id="graphql">GraphQL</Term> moves work to your server:**
+
+- **N+1 calls.** Fifty orders trigger fifty customer lookups. Batch them with DataLoader <Cite id="dataloader" />.
+- **Caching.** Persisted queries send a short hash over `GET`, which a CDN can cache <Cite id="apollo-apq" />.
+- **Cost.** Set depth limits, score queries before running them, and add timeouts. For your own apps, allow only known queries; public APIs cannot <Cite id="graphql-security" />, so GitHub and Shopify charge points <Cite id="github-graphql-limits" /> <Cite id="shopify-graphql-limits" />.
+- **Errors.** A response holding both `data` and `errors` returns a 2xx <Cite id="graphql-http" />. Monitor the `errors` array.
+
+**<Term id="grpc">gRPC</Term> needs three decisions:**
+
+- **Deadlines.** “By default, gRPC does not set a deadline” <Cite id="grpc-deadlines" />. Set one on every call and pass the remaining time downstream. `DEADLINE_EXCEEDED` does not prove that nothing happened: the work may have completed <Cite id="grpc-status" />.
+- **Retries.** Retry `UNAVAILABLE` with backoff, and only calls that are safe to repeat <Cite id="grpc-status" />. Hedging, a second copy sent after a delay, cuts the slow tail under the same condition <Cite id="grpc-a6" />.
+- **Load balancing.** Calls share long-lived connections. Behind an L4 balancer they stay on the old servers while new ones sit idle (our inference). Balance per call: an L7 proxy, or the client itself <Cite id="grpc-lb" />.
+
+**Evolve both by adding.** In Protocol Buffers the field number is the contract: never change or reuse one; reserve it when you remove the field <Cite id="protobuf-updating" />. In GraphQL, deprecate a field, watch its usage reach zero, then remove it.
+
+### Gateways and BFFs
+
+An <Term id="api-gateway">API gateway</Term> is one entrance for all clients. It routes, and it does shared work once: TLS, authentication, rate limits, logging. Two rules keep it healthy: no business logic in it, and backends that accept traffic only through it <Cite id="azure-gateway-offloading" />.
+
+It checks a token in one of two ways. Verifying a <Term id="jwt">JWT</Term>’s signature locally is fast, but a stolen token works until it expires <Cite id="rfc7519" />. Asking the authorisation server costs a call, but sees revocation at once <Cite id="rfc7662" />.
+
+Do not confuse three jobs. A load balancer spreads traffic over copies of one service. A gateway handles traffic entering the system. A **service mesh** handles traffic between services, with mutual TLS, retries and telemetry <Cite id="istio-what-is" />. One product, such as Envoy, may serve in all three roles <Cite id="envoy-what-is" />.
+
+Combining and shaping data for a screen belongs behind the gateway. The question is who owns it.
+
+<Compare title="Who combines data for the client?">
+
+|           | In the shared gateway       | BFF per experience                     | GraphQL federation                     |
+| --------- | --------------------------- | -------------------------------------- | -------------------------------------- |
+| Shaped by | The gateway team            | Each client team                       | Each client, by query                  |
+| Releases  | Everyone waits for one team | Client and BFF ship together           | Teams coordinate through one schema    |
+| Cost      | A bloated codebase          | A hop, more services, some duplication | A router, subgraphs, schema governance |
+| Fits      | Few clients, small team     | Clients with clearly different needs   | Many teams owning data, many clients   |
+
+</Compare>
+
+A <Term id="bff">BFF</Term> is “one backend per user experience”, owned by the team that builds that client <Cite id="newman-bff" />. It should degrade, not fail: drop the stock badge when stock is down. In federation, each team runs a subgraph and a router joins them <Cite id="apollo-federation" />.
+
+**A BFF also protects browser tokens.** It becomes the <Term id="oauth">OAuth</Term> client, keeps the tokens on the server, and gives the browser an `HttpOnly` session cookie. RFC 10017 ranks this the most secure pattern for browser apps. An injected script can still send requests while the page is open, but cannot take tokens away <Cite id="rfc10017" />.
+
+### Timeouts across layers
+
+- **Give each layer a little less time than the layer calling it.** Otherwise the gateway answers `504` while the work behind it continues, and the client tries again.
+- **Retry at one layer.** Lesson 1’s 243 comes from five layers each trying three times. Pick the layer that knows whether the request is safe to repeat.
+
+Check what your proxy counts: Envoy’s 15-second default route timeout includes all retries, so each try needs a much shorter limit <Cite id="envoy-route" />. Amazon API Gateway stops waiting for a REST backend after 29 seconds by default <Cite id="aws-apigw-rest-limits" />. Anything slower should be a `202`.
+
+### Pushing data: long polling, SSE, WebSockets
+
+Everything so far starts with the client. When the server has news, there are four ways to deliver it.
+
+<Compare title="Short polling vs long polling vs SSE vs WebSocket">
+
+|                     | Short polling                   | Long polling                                                  | SSE                          | WebSocket           |
+| ------------------- | ------------------------------- | ------------------------------------------------------------- | ---------------------------- | ------------------- |
+| How                 | Ask on a timer                  | Request held until there is news                              | One response that never ends | Upgraded connection |
+| Direction           | Client asks                     | Client asks                                                   | Server to client             | Both                |
+| Delay               | Up to one interval              | One trip; up to three when events bunch <Cite id="rfc6202" /> | One trip                     | One trip            |
+| Cost per message    | Full HTTP exchange, often empty | Full HTTP exchange                                            | A few bytes                  | A few bytes         |
+| Resume after a drop | Nothing to resume               | Ask again                                                     | Built in: `Last-Event-ID`    | Yours to build      |
+| Data                | Any                             | Any                                                           | Text                         | Text or binary      |
+
+</Compare>
+
+<TransportTimeline client:visible />
+
+Try **Burst** with a long round trip: long polling delivers bunched events late and together. Then turn on client messages: <Term id="sse">SSE</Term> pays a request for each, the <Term id="websocket">WebSocket</Term> does not.
+
+**Decide by direction, then frequency.** Mostly server to client: SSE. Two-way and chatty: WebSocket. Rare: polling. Long polling is the fallback where a network blocks the others. Details that bite:
+
+- **SSE** resumes only if you keep recent events somewhere every server can read. Any answer other than `200` stops the browser reconnecting for good <Cite id="html-sse" />, so one `503` during a deploy silences it. Use HTTP/2, where streams share one connection <Cite id="rfc9113" />; on HTTP/1.1 each one uses up one of the browser’s few.
+- **WebSocket** gives you ping, pong and close, but no reconnection, resume or acknowledgements. Check `Origin` in the handshake <Cite id="rfc6455" />, and authenticate it. It can also run over HTTP/2 <Cite id="rfc8441" />. WebTransport, which adds streams and datagrams over HTTP/3, is not yet a finished standard <Cite id="webtransport" />.
+- **Long polling** should time out at about 30 seconds <Cite id="rfc6202" />.
+
+### Running long-lived connections
+
+**Capacity.** Memory grows with open connections, not with requests. Discord reported up to 500,000 live sessions on one server <Cite id="discord-2017" />.
+
+**Idle timeouts.** Every hop cuts quiet connections: Amazon’s load balancer after 60 seconds by default <Cite id="aws-alb-attributes" />. Send heartbeats more often than the shortest timeout; for SSE, a comment line about every 15 seconds <Cite id="html-sse" />. HTTP/2 `PING` frames do not count as activity on Amazon’s load balancer <Cite id="aws-alb-attributes" />. Some platforms also cap a connection’s life, so reconnecting is normal operation, not an error.
+
+**Fan-out.** The server holding a user’s connection is rarely where the event happens. Connection servers subscribe through <Term id="pub-sub">pub/sub</Term> and pass messages on, as Slack’s gateway servers do <Cite id="slack-realtime" />. Keep no unique state on them, because a client may reconnect to a different one.
+
+```mermaid
+flowchart LR
+  W[Client POSTs to the API] --> PS[Pub/sub channel, recent events kept]
+  PS --> S1[Connection server 1]
+  PS --> S2[Connection server 2]
+  S1 -->|SSE or WebSocket| C1[Clients]
+  S2 -->|SSE or WebSocket| C2[Clients]
+```
+
+**Deploys and reconnect storms.** Restarting a server disconnects everyone on it, and they all return together. Stop accepting new connections, then close existing ones a few at a time, over minutes. Clients back off with jitter <Cite id="aws-builders-jitter" />, but that alone may not save you: in February 2022 Slack’s clients used backoff and jitter, and their retries still added load to an overloaded database <Cite id="slack-2022" />. Make a reconnect cheap (resume, don’t reload) and limit new connections at the edge.
+
+**Mobile.** iOS suspends an app soon after it leaves the screen <Cite id="apple-background" />. Use push notifications then <Cite id="apple-push" />, and resume the stream when it reopens.
+
+### Failure modes
+
+- **Errors sent as `200`, or bad input as `500`.** The first hides failures from monitoring and retries. The second makes clients resend requests that can never succeed.
+- **The front door takes everything down.** On 12 June 2025 a policy with blank fields spread globally within seconds and crashed the service that checks every Google Cloud API request; dozens of products returned `503` for about three hours. In one large region, restarts without randomised backoff then overloaded its database. Google’s follow-up was to rebuild it so that its functionality “is isolated and fails open” <Cite id="google-cloud-2025" />. In July 2019 one firewall rule, released without the usual stages, exhausted CPU across Cloudflare’s edge, and sites behind it returned `502` for 27 minutes <Cite id="cloudflare-2019" />. In November 2025 it was a configuration file that grew past a size limit <Cite id="cloudflare-2025" />. Validate edge config, release it in stages, and run spare instances.
+- **The god gateway.** It collects every client’s logic until all releases wait on one team <Cite id="dotnet-gateway" />.
+- **The bypass.** Backends that also accept direct traffic skip authentication and limits. The gateway is also a prime target: it holds the certificates and sees every request <Cite id="azure-gateway-offloading" />.
+- **An expensive query.** In 2020 The Graph lost a query timeout to a misconfiguration, and overly complex queries reached its production database <Cite id="thegraph-2020" />.
+- **No deadline, or one that never fires.** Calls pile up behind a slow dependency until threads run out. Test deadlines when the network pushes back: Hosted Graphite found a gRPC bug where one slow destination stalled them all <Cite id="hostedgraphite-2020" />.
+- **Silent buffering.** A proxy may hold a whole stream before passing anything on <Cite id="rfc6202" />.
+- **Messages lost on reconnect.** No event `id`, or no stored events to replay.
+
+### When not to use it
+
+- **REST** when one screen needs ten resources, or for high-volume internal calls with streaming.
+- **GraphQL** for public content a CDN should serve, for a few clients with the same needs, or for large files.
+- **gRPC** for third parties who expect JSON and `curl`, or where the network path cannot carry HTTP/2 end to end.
+- **A gateway** for one client and a handful of services: a load balancer will do. **A BFF** for clients that share one experience. **Federation** with one or two teams. **A mesh** for one or two of its features.
+- **WebSocket** for one-way updates, where you would rebuild what SSE has, or behind proxies that block upgrades. **SSE** when clients send as often as they receive.
+- **Any open connection** to reach a phone in the background.
+
+## Production scenario
+
+<Hypothetical />
+
+A ticketing company opens sales for a stadium tour. Web, iOS, Android and resellers all use one gateway, which also builds each client’s screens. The seat map polls every second.
+
+At 10:00 checkout slows to 12 seconds. The gateway gives up at 10 and retries; the app and the checkout service retry too. Some fans are charged twice, and others pay for seats already sold. An engineer pushes a gateway fix to every instance at once. It is malformed, and every client gets errors.
+
+<Illustrative block>
+
+500,000 fans polling every second is 500,000 requests a second, mostly with no change. Three layers with three attempts each can turn one checkout into 3³ = 27 payment calls.
+
+</Illustrative>
+
+**The redesign, in order:**
+
+1. **Make writes safe.** `POST /holds` and `POST /orders` need an `Idempotency-Key`. A taken seat returns `409` with a Problem Details `type`. A database constraint decides who gets the seat, not a check followed by a write.
+2. **Fix the time budget.** The app waits 10 s, the gateway 8, the BFF 6 in total, and checkout gives payments 4. Only the BFF retries: once, on `503`, with the same key, if time remains.
+3. **Thin the gateway** to TLS, token checks, limits and routing. The web team owns a BFF that keeps tokens on the server; iOS and Android share another. Both call services over gRPC with deadlines.
+4. **Give resellers a contract:** a versioned REST API, cursors for exports, a token bucket per key with a shared counter, and `429` with `Retry-After`. Shed browsing before checkout.
+5. **Push the seat map** over SSE on HTTP/2. Events carry an `id`, recent ones sit in a shared store, and heartbeats go out every 15 seconds. The client opens a new `EventSource` with jitter when the browser gives up.
+6. **Release in stages.** Gateway config is validated, then goes to one region first. Connection servers drain over minutes.
+
+**The trade-off to say aloud:** this adds two BFFs, a shared counter and an event store to run. In return, clients ship without waiting for one team, a slow payment is not multiplied, and one bad file cannot stop every sale at once. With one client and one team, I would keep the single API and do only steps 1, 2 and 6.

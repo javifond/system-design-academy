@@ -1,4 +1,4 @@
-// Lesson 16 widget model: consistent hashing on a ring, with and without virtual nodes, against mod N.
+// Lesson 5 widget model: consistent hashing on a ring, with and without virtual nodes, against mod N.
 
 const encoder = new TextEncoder();
 

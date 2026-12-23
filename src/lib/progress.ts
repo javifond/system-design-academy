@@ -206,7 +206,7 @@ export function discardMock(startedAt: string): void {
   update((s) => ({ ...s, mocks: s.mocks.filter((m) => m.startedAt !== startedAt) }));
 }
 
-/** Saves the learner's code for an L25 exercise; any self-score is kept. */
+/** Saves the learner's code for a Lesson 9 exercise; any self-score is kept. */
 export function saveLldDraft(id: string, text: string, nowIso: string): void {
   update((s) => ({
     ...s,
@@ -214,7 +214,7 @@ export function saveLldDraft(id: string, text: string, nowIso: string): void {
   }));
 }
 
-/** Rubric ticks for an L25 exercise; the draft is kept. */
+/** Rubric ticks for a Lesson 9 exercise; the draft is kept. */
 export function setLldSelfScore(id: string, rubricIds: string[]): void {
   update((s) => ({ ...s, lld: { ...s.lld, [id]: { ...s.lld[id], selfScore: [...rubricIds] } } }));
 }

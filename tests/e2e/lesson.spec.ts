@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const L1 = '/lessons/client-server-request-lifecycle';
+const L1 = '/lessons/request-path';
 
 /** Scrolls to the quiz (it hydrates when visible) and waits until React owns it. */
 async function openQuiz(page: Page): Promise<void> {
@@ -23,7 +23,7 @@ async function answerAll(page: Page): Promise<void> {
 test('lesson 1 shows the template sections in order', async ({ page }) => {
   await page.goto(L1);
   const article = page.locator('article');
-  await expect(article.locator('[data-lesson-header]')).toContainText('Week 1 · Lesson 1 of 5');
+  await expect(article.locator('[data-lesson-header]')).toContainText('Week 1 · Lesson 1 of 3');
   const headings = await article.locator('h2').allTextContents();
   expect(headings.map((h) => h.trim())).toEqual([
     'Real-life simile',
@@ -85,20 +85,21 @@ test('quiz hides answers until all three are submitted, then reveals and unlocks
   await expect(
     page
       .getByRole('complementary', { name: 'Curriculum' })
-      .locator('[data-lesson-slug="http-https"]'),
+      .locator('[data-lesson-slug="capacity-and-scaling"]'),
   ).toHaveAttribute('data-status', 'open');
 });
 
 test('lesson 2 is locked in the sidebar on a fresh visit', async ({ page }) => {
   await page.goto(L1);
   const sidebar = page.getByRole('complementary', { name: 'Curriculum' });
-  await expect(sidebar.locator('[data-lesson-slug="http-https"]')).toHaveAttribute(
+  await expect(sidebar.locator('[data-lesson-slug="capacity-and-scaling"]')).toHaveAttribute(
     'data-status',
     'locked',
   );
-  await expect(
-    sidebar.locator('[data-lesson-slug="client-server-request-lifecycle"]'),
-  ).toHaveAttribute('data-status', 'open');
+  await expect(sidebar.locator('[data-lesson-slug="request-path"]')).toHaveAttribute(
+    'data-status',
+    'open',
+  );
 });
 
 test('sources are listed and citations link to them', async ({ page }) => {

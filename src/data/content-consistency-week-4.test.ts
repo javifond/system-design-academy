@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { COPY as RING_COPY } from '../widgets/hash-ring/copy';
-import capCards from './flashcards/cap-pacelc';
-import consistencyCards from './flashcards/consistency-patterns';
-import hashingCards from './flashcards/consistent-hashing';
-import replicationCards from './flashcards/replication-sync-async';
+import capCards from './flashcards/topics/cap-pacelc';
+import consistencyCards from './flashcards/topics/consistency-patterns';
+import hashingCards from './flashcards/topics/consistent-hashing';
+import replicationCards from './flashcards/topics/replication-sync-async';
 import { GLOSSARY } from './glossary';
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 /** A card's front and back together: a fact may be dated on either side. */
 const card = (cards: { id: string; front: string; back: string }[], id: string): string => {
   const found = cards.find((c) => c.id === id);

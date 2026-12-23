@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { MOCKS } from './mocks';
 
 describe('Week 4 mock', () => {
-  test('the key-value store prompt is a system design interview for after Week 4, 45 minutes long', () => {
+  test('the key-value store prompt is a system design interview for after Week 2, 45 minutes long', () => {
     const mock = MOCKS.find((m) => m.id === 'key-value-store');
     expect(mock?.kind).toBe('hld');
     expect(mock?.title).toBe('A distributed key-value store');
-    expect(mock?.bestAfterWeek).toBe(4);
+    expect(mock?.bestAfterWeek).toBe(2);
     expect(mock?.phases.reduce((sum, phase) => sum + phase.minutes, 0)).toBe(45);
   });
 

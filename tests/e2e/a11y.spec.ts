@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { L1, seed, submittedState } from './helpers';
-import { WRITTEN_SLUGS } from './written';
+import { WRITTEN_SLUGS, skipUntilWritten } from './written';
 
 /** WCAG 2.1 levels A and AA. */
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -18,16 +18,17 @@ const ROUTES = [
   '/offline',
   '/nope',
 ];
-const WIDGET_LESSONS = [
-  'client-server-request-lifecycle',
-  'availability-sla-math',
-  'long-polling-websockets-sse',
-  'acid-isolation-levels',
-  'replication-sync-async',
-  'consistent-hashing',
-  'caching-strategies-eviction',
-  'resiliency-circuit-breakers',
-  'event-driven-queues',
+/** Every widget, by its lesson and figure class. */
+const WIDGETS: readonly [slug: string, figure: string][] = [
+  ['request-path', 'figure.lc'],
+  ['capacity-and-scaling', 'figure.av'],
+  ['apis-and-realtime', 'figure.tt'],
+  ['storage-and-transactions', 'figure.iso'],
+  ['replication-and-sharding', 'figure.rl'],
+  ['replication-and-sharding', 'figure.hr'],
+  ['consistency-and-caching', 'figure.ce'],
+  ['availability-and-resiliency', 'figure.cb'],
+  ['services-and-events', 'figure.qb'],
 ];
 
 function unlocked(theme: Theme, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -86,12 +87,13 @@ test('two copy dialogs on one page keep unique ids, each named by its own headin
       value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
     });
   });
-  // Lesson 25 with its quiz submitted: the quiz's dialog is mounted; a code exercise opens another.
-  const L25 = 'structural-design-patterns';
+  // Lesson 9 with its quiz submitted: the quiz's dialog is mounted; a code exercise opens another.
+  const L9 = 'lld-and-case-studies';
+  skipUntilWritten(L9);
   await seed(
     page,
-    submittedState([L25], { settings: { skipLock: true, theme: 'light' } }),
-    `/lessons/${L25}`,
+    submittedState([L9], { settings: { skipLock: true, theme: 'light' } }),
+    `/lessons/${L9}`,
   );
   await openQuiz(page);
   await expect(page.locator('[data-model-answer]').first()).toBeVisible();
@@ -136,10 +138,11 @@ for (const theme of THEMES) {
     }
 
     test('a locked lesson', async ({ page }) => {
+      skipUntilWritten('capacity-and-scaling');
       await seed(
         page,
         submittedState([], { settings: { skipLock: false, theme } }),
-        '/lessons/dns',
+        '/lessons/capacity-and-scaling',
       );
       await expect(page.locator('[data-lock-overlay]')).toBeVisible();
       await expectNoViolations(page);
@@ -246,7 +249,8 @@ for (const theme of THEMES) {
     });
 
     test('a code exercise with its solution open', async ({ page }) => {
-      await seed(page, unlocked(theme), '/lessons/structural-design-patterns');
+      skipUntilWritten('lld-and-case-studies');
+      await seed(page, unlocked(theme), '/lessons/lld-and-case-studies');
       const exercise = page.locator('[data-lld]').first();
       await hydrated(page, exercise);
       await exercise.locator('summary').click();
@@ -255,10 +259,11 @@ for (const theme of THEMES) {
       await expectNoViolations(page);
     });
 
-    for (const slug of WIDGET_LESSONS) {
-      test(`widget mid-interaction: ${slug}`, async ({ page }) => {
+    for (const [slug, figure] of WIDGETS) {
+      test(`widget mid-interaction: ${slug} ${figure}`, async ({ page }) => {
+        skipUntilWritten(slug);
         await seed(page, unlocked(theme), `/lessons/${slug}`);
-        const widget = page.locator('figure.lc').first();
+        const widget = page.locator(figure).first();
         await hydrated(page, widget);
         await interact(widget);
         await expectNoViolations(page);

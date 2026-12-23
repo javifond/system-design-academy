@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { lessonBySlug } from '../../src/data/curriculum';
 import { listFiles, writeServiceWorker } from '../../src/integrations/offline';
 import { precacheList } from '../../src/lib/offline-manifest';
-import { submittedState } from './helpers';
+import { L1, submittedState } from './helpers';
 import { serveCopyOfDist, type StaticSite } from './static-site';
 
 /** A production build keeps no worker on 127.0.0.1 or localhost unless this flag is set. */
@@ -100,10 +100,10 @@ test('offline, unvisited pages open in every URL shape; search, a widget, flashc
   await site.stop();
 
   const shapes: [path: string, slug: string][] = [
-    ['/lessons/dns', 'dns'],
-    ['/lessons/http-https/', 'http-https'],
-    ['/lessons/latency-vs-throughput/index.html', 'latency-vs-throughput'],
-    ['/lessons/consistent-hashing?from=offline#sources', 'consistent-hashing'],
+    [`/lessons/${L1}`, L1],
+    [`/lessons/${L1}/`, L1],
+    [`/lessons/${L1}/index.html`, L1],
+    [`/lessons/${L1}?from=offline#sources`, L1],
   ];
   for (const [path, slug] of shapes) {
     await page.goto(`${site.url}${path}`);
@@ -117,12 +117,12 @@ test('offline, unvisited pages open in every URL shape; search, a widget, flashc
   await expect(dialog.getByRole('option').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.goto(`${site.url}/lessons/availability-sla-math`);
-  const widget = page.locator('figure.av');
+  await page.goto(`${site.url}/lessons/${L1}`);
+  const widget = page.locator('figure.lc');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
-  await widget.getByRole('button', { name: '99.99%', exact: true }).click();
-  await expect(widget.locator('dd[data-period="year"]').first()).toHaveText('52 min 34 s');
+  await widget.getByRole('button', { name: 'Next step' }).click();
+  await expect(widget.getByRole('button', { name: 'Previous step' })).toBeEnabled();
 
   await page.goto(`${site.url}/flashcards`);
   await expect(page.getByRole('heading', { level: 1, name: 'Flashcards' })).toBeVisible();
@@ -158,17 +158,17 @@ test('a new deploy prompts once; Reload to update serves it and deletes the old 
   const before = await savedFiles(page);
 
   await deploy(site, (dir) => {
-    const lesson = join(dir, 'lessons/dns/index.html');
+    const lesson = join(dir, `lessons/${L1}/index.html`);
     const html = readFileSync(lesson, 'utf8');
     writeFileSync(
       lesson,
       html.replace('</main>', '<p id="deploy-marker">Deployed again</p></main>'),
     );
-    rmSync(join(dir, 'lessons/case-studies'), { recursive: true });
+    rmSync(join(dir, 'mock'), { recursive: true });
     writeFileSync(join(dir, '_astro/added.js'), 'export {};\n');
   });
 
-  await page.goto(`${site.url}/lessons/dns`);
+  await page.goto(`${site.url}/lessons/${L1}`);
   await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
   await expect(prompt(page)).toHaveCount(1);
   // Until the learner says so, the saved version keeps serving.
@@ -183,7 +183,7 @@ test('a new deploy prompts once; Reload to update serves it and deletes the old 
   expect(after.names[0]).not.toBe(before.names[0]);
   expect(after.urls).toEqual(expectedFiles(site));
   expect(after.urls).toContain('/_astro/added.js');
-  expect(after.urls).not.toContain('/lessons/case-studies');
+  expect(after.urls).not.toContain('/mock');
 });
 
 test('Later hides the prompt for the rest of the visit and leaves focus in the page', async ({

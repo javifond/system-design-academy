@@ -1,4 +1,4 @@
-// Lesson 22 widget model: a count-based circuit breaker in the style of Resilience4j, replayed over a
+// Lesson 7 widget model: a count-based circuit breaker in the style of Resilience4j, replayed over a
 // deterministic stream of calls to a dependency that has outages.
 
 export type BreakerState = 'closed' | 'open' | 'half-open';

@@ -3,21 +3,169 @@
   "framework": "astro",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/lessons/client-server-request-lifecycle{/}?",
+      "destination": "/lessons/request-path",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/http-https{/}?",
+      "destination": "/lessons/request-path",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/dns{/}?",
+      "destination": "/lessons/request-path",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/latency-vs-throughput{/}?",
+      "destination": "/lessons/capacity-and-scaling",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/availability-sla-math{/}?",
+      "destination": "/lessons/capacity-and-scaling",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/rest-design-status-codes{/}?",
+      "destination": "/lessons/apis-and-realtime",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/graphql-vs-grpc{/}?",
+      "destination": "/lessons/apis-and-realtime",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/api-gateways-bff{/}?",
+      "destination": "/lessons/apis-and-realtime",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/long-polling-websockets-sse{/}?",
+      "destination": "/lessons/apis-and-realtime",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/relational-model-indexes{/}?",
+      "destination": "/lessons/storage-and-transactions",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/acid-isolation-levels{/}?",
+      "destination": "/lessons/storage-and-transactions",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/document-wide-column-key-value{/}?",
+      "destination": "/lessons/storage-and-transactions",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/choosing-a-database{/}?",
+      "destination": "/lessons/storage-and-transactions",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/replication-sync-async{/}?",
+      "destination": "/lessons/replication-and-sharding",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/sharding-partitioning{/}?",
+      "destination": "/lessons/replication-and-sharding",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/consistent-hashing{/}?",
+      "destination": "/lessons/replication-and-sharding",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/consistency-patterns{/}?",
+      "destination": "/lessons/consistency-and-caching",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/cap-pacelc{/}?",
+      "destination": "/lessons/consistency-and-caching",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/scaling-load-balancers{/}?",
+      "destination": "/lessons/capacity-and-scaling",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/caching-strategies-eviction{/}?",
+      "destination": "/lessons/consistency-and-caching",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/availability-patterns{/}?",
+      "destination": "/lessons/availability-and-resiliency",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/resiliency-circuit-breakers{/}?",
+      "destination": "/lessons/availability-and-resiliency",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/monolith-vs-microservices{/}?",
+      "destination": "/lessons/services-and-events",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/event-driven-queues{/}?",
+      "destination": "/lessons/services-and-events",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/structural-design-patterns{/}?",
+      "destination": "/lessons/lld-and-case-studies",
+      "permanent": false
+    },
+    {
+      "source": "/lessons/case-studies{/}?",
+      "destination": "/lessons/lld-and-case-studies",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/manifest.webmanifest",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
-        { "key": "Content-Type", "value": "application/manifest+json" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
       ]
     },
     {
       "source": "/_astro/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }

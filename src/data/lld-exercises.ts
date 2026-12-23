@@ -7,7 +7,7 @@ import timeoutRetryStarter from './lld/timeout-retry-decorator.starter.ts?raw';
 import { LldExercisesSchema, type LldExercise } from './schemas';
 
 /**
- * Lesson 25 code exercises. Starters and solutions are real TypeScript modules in `./lld/`,
+ * Lesson 9 code exercises. Starters and solutions are real TypeScript modules in `./lld/`,
  * type-checked by `astro check` and tested by Vitest; the page shows their source unchanged.
  */
 export const LLD_EXERCISES: readonly LldExercise[] = LldExercisesSchema.parse([
@@ -95,7 +95,7 @@ Rules:
 3. If the caller aborts, stop at once, even in the middle of a backoff wait, and make no further attempt.
 4. Take \`sleep\` and \`random\` as options, so tests run without real waiting.
 
-Then choose the order, \`withRetry(withTimeout(client, 2000), …)\` or \`withTimeout(withRetry(client, …), 2000)\`, and say why. Lesson 22 adds a circuit breaker to the same stack.`,
+Then choose the order, \`withRetry(withTimeout(client, 2000), …)\` or \`withTimeout(withRetry(client, …), 2000)\`, and say why. Lesson 7 adds a circuit breaker to the same stack.`,
     starter: timeoutRetryStarter,
     solution: timeoutRetrySolution,
     rubric: [

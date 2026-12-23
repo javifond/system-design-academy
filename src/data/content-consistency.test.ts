@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import gatewayCards from './flashcards/api-gateways-bff';
-import restCards from './flashcards/rest-design-status-codes';
+import gatewayCards from './flashcards/topics/api-gateways-bff';
+import restCards from './flashcards/topics/rest-design-status-codes';
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 const back = (cards: { id: string; back: string }[], id: string): string =>
   cards.find((card) => card.id === id)?.back ?? '';
 

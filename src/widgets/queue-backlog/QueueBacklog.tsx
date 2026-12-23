@@ -126,7 +126,7 @@ function LagGraph({ input, result }: { input: QueueInput; result: QueueResult })
   );
 }
 
-/** Lesson 24 widget: producer and consumer rates, partitions, consumer-group scaling and the lag they produce. */
+/** Lesson 8 widget: producer and consumer rates, partitions, consumer-group scaling and the lag they produce. */
 export default function QueueBacklog() {
   const id = useId();
   const [input, setInput] = useState<QueueInput>(() => ({ ...DEFAULT_INPUT }));

@@ -10,7 +10,7 @@ export const MOCKS_WEEK_3: Mock[] = [
       'Design seat reservations for a concert on-sale. Fans pick specific seats on a seat map. The seats they choose are held for them for 10 minutes while they pay; a hold that is not paid for expires and frees its seats. A seat must never be sold twice. Payment goes through an external card processor, which can be slow, time out, or answer after you have given up.',
     scale:
       'Hypothetical scale for this exercise: one 60,000-seat stadium; 1 million fans arrive in the first 5 minutes after sales open, most of them refreshing the seat map; the seats sell out in about 20 minutes. Targets: a seat map at most a few seconds old, and a hold confirmed or refused within a second.',
-    bestAfterWeek: 3,
+    bestAfterWeek: 2,
     phases: [
       {
         id: 'requirements',

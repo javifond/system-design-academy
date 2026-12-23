@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../components/layout/BaseLayout.astro';
 import Dashboard from '../islands/dashboard/Dashboard';
 import SettingsPanel from '../islands/dashboard/SettingsPanel';
+import { LESSONS, WEEKS } from '../data/curriculum';
 
 const lessons = await getCollection('lessons');
 const writtenSlugs = lessons.map((lesson) => lesson.id);
@@ -14,7 +15,7 @@ const milestones = Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson
     <header class="grid gap-3">
       <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">System Design Academy</h1>
       <p class="max-w-[40rem] font-serif text-lg text-muted">
-        Six weeks, 26 lessons: from a single request to multi-region architecture. Built for HLD and LLD interviews
+        {WEEKS.length} weeks, {LESSONS.length} lessons: from a single request to multi-region architecture. Built for HLD and LLD interviews
         and for the design decisions you make at work.
       </p>
     </header>

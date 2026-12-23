@@ -153,7 +153,7 @@ function Lane({
   );
 }
 
-/** Lesson 14 widget: replication lag, stale reads, read-your-writes, and what an async failover loses. */
+/** Lesson 5 widget: replication lag, stale reads, read-your-writes, and what an async failover loses. */
 export default function ReplicationLag() {
   const id = useId();
   const [input, setInput] = useState<ReplicationInput>(() => ({ ...DEFAULT_INPUT }));

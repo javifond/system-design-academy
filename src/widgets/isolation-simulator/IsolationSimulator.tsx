@@ -90,7 +90,7 @@ function StepRow({ step, index, latest }: { step: SimStep; index: number; latest
   );
 }
 
-/** Lesson 11 widget: two interleaved transactions under each isolation level, one statement at a time. */
+/** Lesson 4 widget: two interleaved transactions under each isolation level, one statement at a time. */
 export default function IsolationSimulator() {
   const [state, dispatch] = useReducer(simReducer, initialSimState);
   const id = useId();

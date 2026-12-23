@@ -1,0 +1,448 @@
+---
+summary: How redundancy survives a dead component, and how timeouts, budgets, breakers, bulkheads and shedding survive a slow or overloaded one.
+milestone: Pick a redundancy and recovery strategy from its RTO and RPO, then stop one slow or failing dependency from becoming an outage.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Redundancy pays only if copies fail independently and traffic moves to the survivor. Route on local health checks, and fail open when the whole fleet looks unhealthy at once.'
+    - 'Choose the recovery tier from RTO and RPO: backup and restore, pilot light, warm standby, multi-site active/active. Each step recovers faster and costs more. Replication is not a backup: it copies mistakes too.'
+    - 'Static stability: own the spare capacity before the failure (three zones, each at about 66% of tested load) and fail over with data plane operations only. Cells and shuffle sharding limit who a bad deploy or a poison request can reach.'
+    - 'Every remote call gets a timeout, shorter than its caller’s. Retry only transient errors, only safe requests, at one layer, with capped exponential backoff, full jitter and a retry budget (Google: under 10% of requests).'
+    - 'A circuit breaker fails fast while a dependency keeps failing, and probes it in half-open. A bulkhead gives each dependency its own pool. A breaker without a timeout never sees a hung call.'
+    - 'Under overload, shed early and do less work per request. A fallback that does more work spreads the outage. Retries can hold a system down after the trigger has gone, so be able to cut load quickly.'
+  sayAloud: 'I start from RTO and RPO, and run in several zones with enough spare capacity to lose one without launching anything. But a slow dependency hurts more than a dead one, so every call gets a timeout inside the caller’s budget, safe retries at one layer under a budget, and a breaker and a pool per dependency. I shed load early, split customers into cells, and test the failure paths, because the path I never run is the one that breaks.'
+numbers:
+  - label: Static stability across three zones, as AWS describes it
+    value: 'Overprovision by 50%: each zone runs at about 66% of its tested load'
+    illustrative: false
+    sourceId: aws-static-stability
+  - label: Cells, 10 cells and one fails
+    value: '90% of requests unaffected'
+    illustrative: false
+    sourceId: aws-cells
+  - label: Shuffle sharding, 8 workers in shards of 2
+    value: '28 shuffle shards: a problem reaches 1/28 of customers, 7× better than 4 plain shards'
+    illustrative: false
+    sourceId: aws-shuffle-sharding
+  - label: Route 53 shuffle shards, 4 of 2,048 virtual name servers per domain
+    value: 'About 730 billion combinations'
+    illustrative: false
+    sourceId: aws-shuffle-sharding
+  - label: Route 53 TTL for records with a health check
+    value: '60 s or less'
+    illustrative: false
+    sourceId: r53-failover-values
+  - label: Amazon’s example of choosing a timeout
+    value: 'Accept 0.1% false timeouts, so use the dependency’s p99.9 latency'
+    illustrative: false
+    sourceId: aws-timeouts
+  - label: Retry amplification, up to 3 attempts at each of 5 layers
+    value: '243× load at the bottom (3⁵)'
+    illustrative: false
+    sourceId: aws-timeouts
+  - label: Google retry budgets, per request and per client
+    value: 'Up to 3 attempts; retries only while under 10% of requests'
+    illustrative: false
+    sourceId: sre-overload
+  - label: Load growth under overload, per-request budget alone vs with the 10% client budget
+    value: 'Just below 3× vs about 1.1×'
+    illustrative: false
+    sourceId: sre-overload
+  - label: gRPC retry throttling, the example in its design (`maxTokens` 10, `tokenRatio` 0.1)
+    value: 'Stops retries when failures exceed about 10% of successes'
+    illustrative: false
+    sourceId: grpc-a6
+  - label: Envoy retry budget, default
+    value: '20% of active and pending requests, at least 3 concurrent retries'
+    illustrative: false
+    sourceId: envoy-cb-proto
+  - label: Resilience4j documented defaults, failure rate threshold and window
+    value: '50%; count-based window of 100 calls; minimum 100 calls'
+    illustrative: false
+    sourceId: r4j-circuitbreaker
+  - label: Resilience4j documented defaults, open state and half-open
+    value: '60 s (60,000 ms) open; 10 permitted calls in half-open; moves to half-open only on a call'
+    illustrative: false
+    sourceId: r4j-circuitbreaker
+  - label: Those defaults at 30 calls a minute, with a full window, when every call starts failing
+    value: 'Opens on the 50th failure, 98 s into the outage'
+    illustrative: true
+  - label: Resilience4j semaphore bulkhead, default
+    value: '25 concurrent calls'
+    illustrative: false
+    sourceId: r4j-bulkhead
+  - label: Envoy circuit breaking, default connections per cluster
+    value: '1,024 (a concurrency limit, not an open or half-open state)'
+    illustrative: false
+    sourceId: envoy-circuit-breaking
+  - label: Envoy outlier detection defaults
+    value: '5 consecutive 5xx to eject; 30 s base ejection; at most 10% of hosts'
+    illustrative: false
+    sourceId: envoy-outlier-proto
+  - label: Google client-side throttling multiplier K, preferred
+    value: 'Reject locally with probability max(0, (requests − 2 × accepts) ÷ (requests + 1)), over the last two minutes'
+    illustrative: false
+    sourceId: sre-overload
+  - label: Metastable example, a database that copes with 300 queries a second
+    value: '280 a second plus one retry each = 560 a second, after the trigger has gone'
+    illustrative: false
+    sourceId: metastable-2021
+sources:
+  - id: aws-multi-az
+    title: 'REL10-BP01 Deploy the workload to multiple locations (Reliability Pillar)'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html
+    publisher: AWS Well-Architected
+    kind: official-docs
+  - id: aws-health-checks
+    title: 'Implementing health checks (December 2019)'
+    url: https://aws.amazon.com/builders-library/implementing-health-checks/
+    publisher: Amazon Builders’ Library (David Yanacek)
+    kind: eng-blog
+  - id: aws-dr-objectives
+    title: 'Business Continuity Plan: recovery objectives, RTO and RPO (Disaster Recovery of Workloads on AWS)'
+    url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-dr-options
+    title: 'Disaster recovery options in the cloud (Disaster Recovery of Workloads on AWS, whitepaper)'
+    url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: r53-failover-values
+    title: 'Values specific for failover records: TTL'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: r53-choosing-records
+    title: 'How Amazon Route 53 chooses records when health checking is configured'
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html
+    publisher: Amazon Route 53 Developer Guide
+    kind: official-docs
+  - id: aws-static-stability
+    title: 'Static stability using Availability Zones (December 2019)'
+    url: https://aws.amazon.com/builders-library/static-stability-using-availability-zones/
+    publisher: Amazon Builders’ Library (Mike Furr)
+    kind: eng-blog
+  - id: aws-cells
+    title: 'What is a cell-based architecture? (Reducing the Scope of Impact with Cell-Based Architecture, 2023)'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/what-is-a-cell-based-architecture.html
+    publisher: AWS Well-Architected
+    kind: official-docs
+  - id: aws-shuffle-sharding
+    title: 'Workload isolation using shuffle-sharding (December 2019)'
+    url: https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/
+    publisher: Amazon Builders’ Library (Colm MacCarthaigh)
+    kind: eng-blog
+  - id: aws-timeouts
+    title: 'Timeouts, retries, and backoff with jitter (December 2019)'
+    url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+    publisher: Amazon Builders’ Library (Marc Brooker)
+    kind: eng-blog
+  - id: sre-overload
+    title: 'Handling Overload (Site Reliability Engineering, chapter 21)'
+    url: https://sre.google/sre-book/handling-overload/
+    publisher: Google
+    kind: eng-blog
+  - id: aws-backoff-blog
+    title: 'Exponential Backoff And Jitter (March 2015, updated 2023)'
+    url: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+    publisher: AWS Architecture Blog (Marc Brooker)
+    kind: eng-blog
+  - id: grpc-a6
+    title: 'A6: gRPC Retry Design, throttling retry attempts and hedged RPCs'
+    url: https://github.com/grpc/proposal/blob/master/A6-client-retries.md
+    publisher: gRPC proposals
+    kind: spec
+  - id: envoy-cb-proto
+    title: 'CircuitBreakers.Thresholds and RetryBudget (Envoy API reference)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto
+    publisher: Envoy Project
+    kind: official-docs
+  - id: r4j-circuitbreaker
+    title: 'CircuitBreaker (Resilience4j documentation)'
+    url: https://resilience4j.readme.io/docs/circuitbreaker
+    publisher: Resilience4j
+    kind: official-docs
+  - id: azure-circuit-breaker
+    title: 'Circuit Breaker pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: envoy-circuit-breaking
+    title: 'Circuit breaking (Envoy documentation)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking
+    publisher: Envoy Project
+    kind: official-docs
+  - id: envoy-outlier-proto
+    title: 'OutlierDetection (Envoy API reference)'
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/outlier_detection.proto
+    publisher: Envoy Project
+    kind: official-docs
+  - id: azure-bulkhead
+    title: 'Bulkhead pattern'
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead
+    publisher: Microsoft Azure Architecture Center
+    kind: official-docs
+  - id: sre-cascading
+    title: 'Addressing Cascading Failures (Site Reliability Engineering, chapter 22)'
+    url: https://sre.google/sre-book/addressing-cascading-failures/
+    publisher: Google
+    kind: eng-blog
+  - id: aws-load-shedding
+    title: 'Using load shedding to avoid overload (December 2019)'
+    url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+    publisher: Amazon Builders’ Library (David Yanacek)
+    kind: eng-blog
+  - id: aws-fallback
+    title: 'Avoiding fallback in distributed systems (December 2019)'
+    url: https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: metastable-2021
+    title: 'Metastable Failures in Distributed Systems (2021)'
+    url: https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf
+    publisher: Bronson, Aghayev, Charapko and Zhu
+    kind: paper
+  - id: chaos-principles
+    title: 'Principles of Chaos Engineering'
+    url: https://principlesofchaos.org/
+    publisher: principlesofchaos.org (Netflix chaos engineers and community)
+    kind: official-docs
+  - id: chaos-monkey
+    title: 'Chaos Monkey README'
+    url: https://github.com/Netflix/chaosmonkey
+    publisher: Netflix
+    kind: official-docs
+  - id: cloudflare-2023
+    title: 'Post mortem on the Cloudflare Control Plane and Analytics Outage (November 2023)'
+    url: https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/
+    publisher: Cloudflare Blog
+    kind: eng-blog
+  - id: slack-cells
+    title: 'Slack’s Migration to a Cellular Architecture (August 2023)'
+    url: https://slack.engineering/slacks-migration-to-a-cellular-architecture/
+    publisher: Engineering at Slack (Cooper Bethea)
+    kind: eng-blog
+  - id: aws-kinesis-2020
+    title: 'Summary of the Amazon Kinesis Event in the Northern Virginia (US-EAST-1) Region (November 2020)'
+    url: https://aws.amazon.com/message/11201/
+    publisher: Amazon Web Services
+    kind: eng-blog
+  - id: r4j-bulkhead
+    title: 'Bulkhead (Resilience4j documentation)'
+    url: https://resilience4j.readme.io/docs/bulkhead
+    publisher: Resilience4j
+    kind: official-docs
+widgets:
+  - circuit-breaker
+related:
+  - capacity-and-scaling
+  - replication-and-sharding
+  - services-and-events
+---
+
+import CircuitBreaker from '../../widgets/circuit-breaker/CircuitBreaker';
+
+## Real-life simile
+
+Think of a hospital. Some of its plans are for losing something outright; others are for something that still works, but slowly.
+
+| At the hospital                                                         | In the system               | What it teaches you                                                         |
+| ----------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- |
+| A generator that starts when the mains fail                             | Active-passive failover     | It helps only if it starts, and you know that only by testing it under load |
+| Two theatres in use all day                                             | Active-active               | No switch-over, but each needs room for the other’s patients                |
+| Enough beds that losing a wing needs no building work                   | Static stability            | Capacity bought early beats capacity found in a crisis                      |
+| Wards that share nothing                                                | Cells                       | An infection stays in one ward                                              |
+| Hanging up on a laboratory that does not answer, and ringing back later | Timeout, retry with backoff | Waiting for ever ties up the person waiting                                 |
+| Not ringing it at all for an hour, then trying once                     | Circuit breaker             | Stop wasting effort, but keep checking                                      |
+| A separate phone line for each supplier                                 | Bulkhead                    | One jammed line does not block the others                                   |
+| Triage                                                                  | Load shedding               | Turning some people away early beats treating everyone badly                |
+
+The generator protects against a dead supply. The phone rules protect against a slow one, which is the more dangerous of the two: it looks alive while it uses up your staff.
+
+## Deep dive
+
+### Redundancy that works
+
+Two copies beat one (Lesson 2) only if two things hold: **the copies fail independently, and traffic moves to the survivor.**
+
+**Independence is placement.** AWS advises running production in at least two Availability Zones, each with its own power and network <Cite id="aws-multi-az" />. Two copies that share a database, a configuration push or a deploy pipeline can still fail together.
+
+**Moving traffic depends on health checks**, and their depth decides who gets removed <Cite id="aws-health-checks" />:
+
+- **Liveness:** the process is running and answers.
+- **Local:** also tests what this server does not share with its peers, so it is unlikely to fail on many servers at once.
+- **Dependency:** tests the services it calls, so it can fail on every server at once.
+
+So route on liveness and local checks, and let a slower, central system react to dependency problems. Then **fail open**: remove one bad server, but if the whole fleet looks unhealthy, keep sending traffic to all of it <Cite id="aws-health-checks" />. The check, or something every server shares, is the likelier fault, and removing the fleet turns a dependency’s trouble into your outage. Amazon admits fail open is not proven for every partial failure.
+
+### Active-passive and active-active
+
+Stateless servers are easy to run active-active. Data is the hard part: writes in several places need multi-leader replication, or one home per key (Lesson 5). A common mix is active-active app servers and reads with an active-passive database.
+
+<Compare title="Active-passive vs active-active">
+
+|                  | Active-passive                                  | Active-active                                   |
+| ---------------- | ----------------------------------------------- | ----------------------------------------------- |
+| Normal operation | The primary serves; a standby waits             | Every site serves a share                       |
+| On failure       | Detect, decide, promote, redirect               | Stop routing to the failed site                 |
+| Spare capacity   | The standby, often idle                         | Headroom in every site                          |
+| Main risk        | The failover path is rarely exercised           | Survivors overload if the headroom was not real |
+| Data             | One writer; may lose recent asynchronous writes | Needs conflict handling, or one home per key    |
+| Typical use      | Relational primaries, legacy systems            | Stateless tiers, caches, multi-site data stores |
+
+</Compare>
+
+### Disaster recovery: RTO and RPO
+
+Two business decisions set the requirement. The **<Term id="rto">RTO</Term>** is the longest acceptable time from interruption to restored service. The **<Term id="rpo">RPO</Term>** is the longest acceptable time since the last recovery point, so it bounds the data you may lose <Cite id="aws-dr-objectives" />. AWS describes four strategies that buy lower values <Cite id="aws-dr-options" />:
+
+<Compare title="The four disaster recovery strategies">
+
+|                  | Backup and restore               | Pilot light                  | Warm standby                              | Multi-site active/active             |
+| ---------------- | -------------------------------- | ---------------------------- | ----------------------------------------- | ------------------------------------ |
+| Second site runs | Nothing: backups only            | The data layer, replicating  | A smaller full copy                       | A full copy, with real traffic       |
+| On disaster      | Provision and restore everything | Start and scale the app tier | Scale up, redirect traffic                | Stop routing to the failed Region    |
+| Recovery time    | Slowest                          | Faster                       | Fast: serves at once, at reduced capacity | Near zero for most disasters         |
+| Data loss        | Back to the last backup          | Replication lag              | Replication lag                           | Lag, or none with synchronous writes |
+| Cost             | Lowest                           | Low                          | Higher                                    | Highest                              |
+
+</Compare>
+
+Three rules apply to all of them:
+
+- **Replication is not a backup.** It copies a bad `DELETE` within moments. Keep point-in-time backups as well <Cite id="aws-dr-options" />.
+- **Fail over with data plane operations only.** The control plane launches and configures things, and typically has a lower availability goal than the data plane that serves requests <Cite id="aws-dr-options" />. Our inference: starting a pilot light and scaling a warm standby break this rule, so rehearse those steps and leave room for them in the RTO.
+- **DNS moves traffic slowly.** Route 53 advises a TTL of 60 seconds or less on records with health checks <Cite id="r53-failover-values" />, and some clients hold answers longer (Lesson 1). If no record is healthy, it treats them all as healthy: it fails open too <Cite id="r53-choosing-records" />.
+
+### Containing failure: static stability, cells, shuffle sharding
+
+**Static stability** means that “the overall system keeps working even when a dependency becomes impaired” <Cite id="aws-static-stability" />. Own the spare capacity before the failure, instead of launching servers during it. Across three zones, Amazon overprovisions by 50%, so each runs at about 66% of its tested load <Cite id="aws-static-stability" />. Lose one, and the other two rise to full. With two zones, each runs at half. The price is capacity that idles on a normal day.
+
+Zones contain infrastructure failures. They do not contain a bad deploy, a poison request or one customer’s flood, which reach every zone.
+
+**Cells** do. Each cell is an isolated, full copy of the service that handles a subset of requests and shares no state, behind a thin router that picks a cell by partition key. With 10 cells, one failing leaves 90% of requests unaffected <Cite id="aws-cells" />. Deploy to one cell at a time, and a bad release hurts one cell.
+
+**Shuffle sharding** gives each customer a random combination of workers. Eight workers in pairs make 28 combinations, so a poison customer takes down only the customers on the same pair, 1/28 of them. A customer on a different pair shares at most one of those workers, and keeps working if its client retries on the other <Cite id="aws-shuffle-sharding" />.
+
+### Timeouts and retries
+
+So far, something died and traffic went elsewhere. A slow dependency is worse: every call to it holds a thread, a connection and memory, until its problem is yours.
+
+**Put a timeout on every remote call**, for connecting and for the request. Amazon picks an acceptable rate of false timeouts, such as 0.1%, and uses the matching latency percentile of the dependency, here p99.9 <Cite id="aws-timeouts" />. Give each layer a little less time than its caller (Lesson 3): work done after the caller has given up is wasted.
+
+**A retry fixes a blip and worsens an overload.** So limit it four ways:
+
+- **What:** transient failures only, such as a dropped connection, gRPC’s `UNAVAILABLE`, or a `503` after its `Retry-After`. And only requests that are safe to repeat: idempotent ones, or writes with an idempotency key (Lesson 3).
+- **Where:** one layer, the one just above the layer that is rejecting <Cite id="sre-overload" />. Up to three attempts at each of five layers is 3⁵ = 243 times the load at the bottom <Cite id="aws-timeouts" />.
+- **When:** after a random wait between zero and a limit that doubles each time, up to a cap (“full jitter”). In Marc Brooker’s simulation of clients contending for one record, backoff without jitter was “the clear loser” <Cite id="aws-backoff-blog" />: clients that fail together retry together.
+- **How many in total:** a budget. Google allows up to three attempts per request, and lets a client retry only while retries are under 10% of its requests. Under overload, the first rule alone lets load grow to almost 3×; with both it is about 1.1× <Cite id="sre-overload" />. gRPC <Cite id="grpc-a6" /> and Envoy <Cite id="envoy-cb-proto" /> have budgets built in.
+
+### Circuit breakers and bulkheads
+
+A **circuit breaker** watches the results of calls to one dependency. When too many fail it stops calling, which frees your threads and gives the dependency room to recover.
+
+```mermaid
+flowchart LR
+  C[Closed<br/>calls pass, results counted] -->|failure or slow-call rate reaches threshold| O[Open<br/>calls rejected at once]
+  O -->|wait has passed| H[Half-open<br/>a few trial calls]
+  H -->|trials succeed| C
+  H -->|trials fail| O
+```
+
+Resilience4j’s documented defaults are a 50% failure rate, a count-based window of 100 calls, a minimum of 100 calls before judging, 60 seconds open, and 10 trial calls <Cite id="r4j-circuitbreaker" />. The minimum only delays the first judgement, after start-up and after each close. With a full window, reaction time is threshold × window: at 30 calls a minute the 50th failure comes 98 seconds into an outage. If that is too slow, shrink the window.
+
+A breaker that _never_ opens has another cause: calls that hang without a timeout and are never recorded, or a time-based window whose minimum exceeds the calls that arrive in it.
+
+The widget uses smaller, illustrative values, so that a minute of calls shows every state.
+
+<CircuitBreaker client:visible />
+
+In **Long outage**, the breaker opens after five failures and then probes, so most failing calls are never made. In **Short blip**, four failures in a window of ten stay under 50%, and it never opens. In **Flapping dependency**, it stays open for a while after each recovery and rejects calls that would have worked.
+
+That is the cost. Amazon warns that breakers add “modal behavior” that is hard to test and can lengthen recovery <Cite id="aws-timeouts" />. Libraries differ, too. In Azure’s pattern a single failed trial reopens the breaker <Cite id="azure-circuit-breaker" />. Envoy’s “circuit breaking” is a set of concurrency limits with no open state <Cite id="envoy-circuit-breaking" />. Its outlier detection, which ejects failing hosts, is closer to a breaker <Cite id="envoy-outlier-proto" />.
+
+A **bulkhead** gives each dependency its own limited pool of threads, connections or concurrent calls <Cite id="azure-bulkhead" />. Without one, a single slow dependency takes every thread, and requests that never needed it fail too. Size the pool as rate × latency (Little’s Law, Lesson 2). It caps calls in flight, not calls per second; a per-second limit needs a rate limiter.
+
+### Fallbacks, shedding and degradation
+
+Overload is the failure redundancy cannot fix, because the traffic reaches every copy. One replica slows, its load moves to the others, and they follow: a **cascading failure** <Cite id="sre-cascading" />.
+
+**Load shedding** rejects excess requests early, so that the accepted ones finish before their clients time out <Cite id="aws-load-shedding" />. Two traps: shedding can hide the overload from autoscaling, and quick rejections flatter your median latency, so measure successful requests separately <Cite id="aws-load-shedding" />. Google rejects the least critical requests first, and has clients throttle themselves once a backend accepts too few of their requests <Cite id="sre-overload" />.
+
+**Graceful degradation** keeps the request but does less work for it: cached results, or no recommendations <Cite id="sre-cascading" />.
+
+**A fallback** does something else when a call fails, and direction matters. Around 2001, when Amazon’s shipping-speed caches all failed, every web server fell back to the supply chain database. It locked up, and a missing detail became a full-site outage <Cite id="aws-fallback" />. Amazon now almost never uses fallbacks. The rule: **under failure, do less work, never more,** and exercise that path regularly.
+
+<Compare title="Timeout vs retry vs circuit breaker vs bulkhead vs load shedding">
+
+|            | Timeout                          | Retry                                 | Circuit breaker                        | Bulkhead                            | Load shedding                 |
+| ---------- | -------------------------------- | ------------------------------------- | -------------------------------------- | ----------------------------------- | ----------------------------- |
+| Protects   | The caller from waiting for ever | The user from a blip                  | Both sides from repeated failing calls | Everything else from one dependency | The server from too much work |
+| Lives in   | Caller                           | Caller, one layer                     | Caller or its proxy                    | Caller                              | Server                        |
+| If misused | Healthy calls fail               | Amplifies overload, duplicates writes | Rejects good calls                     | Wasted capacity                     | Hides overload                |
+| Pair with  | A shrinking budget               | Jitter, budget, idempotency key       | Timeouts                               | Timeouts, breakers                  | Priorities, client throttling |
+
+</Compare>
+
+### Metastable failures and chaos testing
+
+Some outages outlive their cause. In a **metastable failure** a trigger pushes a system into a bad state that persists after the trigger is removed, most commonly because of retries <Cite id="metastable-2021" />. The authors’ example is a database that answers quickly below 300 queries a second and far more slowly above. It receives 280, each retried once after a 1-second timeout. A 10-second network blip creates a surge. Now every query times out and is retried, so 560 a second arrive, and it stays there until load is cut or the retry policy changes.
+
+So have a way to cut load fast, and in the review ask what kept the system down, not only what started it.
+
+**Chaos engineering** finds these paths first. Define a steady state you can measure, predict that it survives a failure, inject that failure, and limit the blast radius while you do <Cite id="chaos-principles" />. Netflix’s Chaos Monkey randomly terminates production instances <Cite id="chaos-monkey" />.
+
+### Failure modes
+
+- **Redundancy tested in parts.** In November 2023 one of Cloudflare’s three control plane data centres lost power. Some services on its redundant cluster depended on systems that ran only there. Cloudflare had never taken that whole site offline in a test, and new products could launch without joining the cluster. What held was the data plane: customers’ traffic kept flowing <Cite id="cloudflare-2023" />.
+- **A herd on recovery.** When it failed over to Europe, the API calls that had been failing overwhelmed the new site until rate limits went in <Cite id="cloudflare-2023" />. Bring traffic back gradually.
+- **A failover that needs the failed site.** Slack’s rule for draining a zone is that it “must not rely on resources in the AZ being drained” <Cite id="slack-cells" />.
+- **Gray failure.** Components disagree about whether something is up <Cite id="slack-cells" />, so automation may not fire. Give operators a manual drain.
+- **Survivors without capacity.** Failover works, then the remaining sites collapse.
+- **No timeout, or one shared pool.** The slowest dependency takes everything down.
+- **Retries at several layers, without jitter, or on writes without a key.** Load multiplies, and customers are charged twice.
+- **A buffer or fallback with a hidden bug,** found only in a long outage, as below.
+
+### When not to use it
+
+- **Multi-Region when several zones meet the objective.** AWS calls that an anti-pattern <Cite id="aws-multi-az" />.
+- **Active-active writes for data that needs one order,** such as balances. Keep one writer per key and accept a failover.
+- **Cells for a small system.** The router and per-cell operations cost more than the blast radius they save.
+- **Retries for what cannot succeed:** validation or authorisation errors, an explicit “don’t retry” signal <Cite id="sre-overload" />, or a `Retry-After` beyond your deadline.
+- **A breaker where failing fast does not help,** such as a batch job that can wait. Nor is it capacity: a dependency overloaded every day needs a fix.
+- **A fallback you will not test.** Fail clearly instead.
+
+## Production scenario
+
+<Simplified from="AWS’s summary of the Amazon Kinesis event of 25 November 2020" />
+
+Nothing died in this one. AWS added servers to the Kinesis front-end fleet, which routes requests to the clusters that hold the data. Each front-end server keeps a thread for every other one, so the new capacity pushed _every_ server past an operating system limit on threads <Cite id="aws-kinesis-2020" />.
+
+```mermaid
+flowchart TD
+  A[Capacity added to the front-end fleet] --> B[Every server exceeds its thread limit]
+  B --> C[Kinesis returns errors for most of a day]
+  C --> D[Cognito buffers fill, web servers block]
+  C --> E[CloudWatch metrics go unprocessed]
+  D --> F[Users of customer apps cannot sign in]
+  E --> G[Reactive autoscaling is delayed]
+```
+
+**What happened** <Cite id="aws-kinesis-2020" />:
+
+1. **Redundancy did not help.** Every server had the same limit, so all hit it together.
+2. **A best-effort dependency blocked sign-ins.** Cognito, the sign-in service, sends usage data to Kinesis and buffers it locally to ride out short problems. The long outage triggered a latent bug in that buffering code, and its web servers blocked.
+3. **A safety mechanism shared the fault.** Autoscaling policies use CloudWatch metrics, and CloudWatch processes them through Kinesis.
+4. **Recovery was slow on purpose.** Restarted servers busy building their routing maps could have been judged unhealthy and removed, so AWS added back a few hundred an hour.
+
+**What AWS changed.** Cognito’s web servers now survive Kinesis errors without exhausting their buffers. CloudWatch keeps three hours of metrics locally, so autoscaling no longer needs Kinesis for recent data. Kinesis sped up splitting its front end into cells <Cite id="aws-kinesis-2020" />.
+
+**The same fixes, in this lesson’s words** (our reading, not AWS’s):
+
+- **Bound the best-effort work.** A timeout, a fixed-size buffer that drops data when full, and its own pool, so that telemetry can never hold a sign-in thread.
+- **Cap the blast radius.** With cells, a fleet-wide limit is reached in one cell first.
+- **Hold capacity already.** Static stability keeps working while the autoscaler is blind.
+- **Rehearse the long outage.** Short tests never fill the buffer.
+
+**The trade-off to say aloud:** I choose to lose some usage data so that people can still sign in, and I pay for idle capacity and per-cell operations so that one mistake reaches one cell.

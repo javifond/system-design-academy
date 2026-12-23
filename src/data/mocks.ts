@@ -58,7 +58,7 @@ const DRAFT: Mock[] = [
       'Design live updates for a sports app. During a match, fans see the score, match events (goals, cards, substitutions) and a running commentary, on the web, iOS and Android. Updates come from an official data provider’s feed and from your own editors, who sometimes correct mistakes.',
     scale:
       'Hypothetical scale for this exercise: 20 million registered users; a final draws 5 million concurrent viewers; a match produces about 2,000 events and commentary lines over two hours, arriving in bursts. Target: 99% of updates on screen within 2 seconds of being published.',
-    bestAfterWeek: 2,
+    bestAfterWeek: 1,
     phases: HLD_PHASES,
     rubric: [
       {
@@ -125,7 +125,7 @@ const DRAFT: Mock[] = [
       'Design, and partly implement, an in-process rate limiter library in TypeScript that an API gateway or a Node.js service can use to enforce limits such as “100 requests per minute per API key, with bursts of up to 20”. Callers ask before doing the work and learn whether the request may go ahead and, if not, how long to wait.',
     scale:
       'Hypothetical scale for this exercise: one process handles up to 5,000 requests per second across about 50,000 distinct keys a day.',
-    bestAfterWeek: 2,
+    bestAfterWeek: 1,
     phases: [
       {
         id: 'clarify',

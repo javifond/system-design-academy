@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { L1, seed, submittedState } from './helpers';
+import { skipUntilWritten } from './written';
 
-const LESSON_5 = '/lessons/availability-sla-math';
-const unlocked = submittedState([L1, 'http-https', 'dns', 'latency-vs-throughput']);
+const LESSON_2 = '/lessons/capacity-and-scaling';
+const unlocked = submittedState([L1]);
+
+skipUntilWritten('capacity-and-scaling');
 
 test('the availability calculator turns nines into downtime and composes the example path', async ({
   page,
 }) => {
-  await seed(page, unlocked, LESSON_5);
+  await seed(page, unlocked, LESSON_2);
   const widget = page.locator('figure.av');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
@@ -25,7 +28,7 @@ test('the availability calculator turns nines into downtime and composes the exa
 });
 
 test('the availability calculator never shows NaN or Infinity for odd input', async ({ page }) => {
-  await seed(page, unlocked, LESSON_5);
+  await seed(page, unlocked, LESSON_2);
   const widget = page.locator('figure.av');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);

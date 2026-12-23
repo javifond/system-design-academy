@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import l10Cards from './flashcards/relational-model-indexes';
-import l11Cards from './flashcards/acid-isolation-levels';
-import l12Cards from './flashcards/document-wide-column-key-value';
-import l13Cards from './flashcards/choosing-a-database';
-import l10Quiz from './quizzes/relational-model-indexes';
-import l11Quiz from './quizzes/acid-isolation-levels';
-import l12Quiz from './quizzes/document-wide-column-key-value';
-import l13Quiz from './quizzes/choosing-a-database';
+import l10Cards from './flashcards/topics/relational-model-indexes';
+import l11Cards from './flashcards/topics/acid-isolation-levels';
+import l12Cards from './flashcards/topics/document-wide-column-key-value';
+import l13Cards from './flashcards/topics/choosing-a-database';
+import l10Quiz from '../../archive/lessons-26/quizzes/relational-model-indexes';
+import l11Quiz from '../../archive/lessons-26/quizzes/acid-isolation-levels';
+import l12Quiz from '../../archive/lessons-26/quizzes/document-wide-column-key-value';
+import l13Quiz from '../../archive/lessons-26/quizzes/choosing-a-database';
 import type { Flashcard, Quiz } from './schemas';
 
 const read = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 
 const L10 = read('10-relational-model-indexes.mdx');
 const L11 = read('11-acid-isolation-levels.mdx');

@@ -10,7 +10,7 @@ export const MOCKS_WEEK_6: Mock[] = [
       'Design a notification service for a marketplace app. Other services call it to tell a user about an order update, a message from a seller, a price drop or a security alert. It delivers by push notification to the iOS and Android apps, by email and by SMS, following each user’s preferences. Security alerts must arrive even when everything else is switched off; a marketing message must never arrive twice, or at 3 a.m. in the user’s time zone.',
     scale:
       'Hypothetical scale for this exercise: 30 million users; 50 million notifications on a normal day, plus marketing campaigns that send 10 million within an hour; security alerts delivered within 30 seconds at the 99th percentile. The email and SMS providers each rate-limit you and fail now and then.',
-    bestAfterWeek: 6,
+    bestAfterWeek: 3,
     phases: [
       {
         id: 'requirements',
@@ -108,7 +108,7 @@ export const MOCKS_WEEK_6: Mock[] = [
       'Design, and partly implement, a typed in-process event bus for a large frontend app or a Node.js service. Modules publish events such as `cart:item-added` with a payload, and other modules subscribe without importing each other. The compiler must reject a misspelled event name or a payload of the wrong shape, and a subscriber that throws must not break the others.',
     scale:
       'Hypothetical scale for this exercise: about 60 event types, up to 200 subscribers alive at once in a long-lived single-page app, and screens that mount and unmount their subscribers many times a session.',
-    bestAfterWeek: 6,
+    bestAfterWeek: 3,
     phases: [
       {
         id: 'clarify',
@@ -150,7 +150,7 @@ export const MOCKS_WEEK_6: Mock[] = [
         name: 'Wrap-up and extensions',
         minutes: 5,
         guidance:
-          'Explain how you would find leaked subscriptions in a long-lived page, and when an in-process bus is the wrong tool compared with direct calls, or with a real message broker between services (Lesson 24).',
+          'Explain how you would find leaked subscriptions in a long-lived page, and when an in-process bus is the wrong tool compared with direct calls, or with a real message broker between services (Lesson 8).',
       },
     ],
     rubric: [

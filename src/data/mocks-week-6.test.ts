@@ -10,10 +10,10 @@ const rubricText = (id: string) =>
     .join('\n') ?? '';
 
 describe('Week 6 mocks', () => {
-  test('the week adds one system design and one code design prompt, both best after Week 6', () => {
+  test('the week adds one system design and one code design prompt, both best after Week 3', () => {
     expect(MOCKS_WEEK_6.map((m) => [m.id, m.kind, m.bestAfterWeek])).toEqual([
-      ['notification-service', 'hld', 6],
-      ['event-bus', 'lld', 6],
+      ['notification-service', 'hld', 3],
+      ['event-bus', 'lld', 3],
     ]);
   });
 

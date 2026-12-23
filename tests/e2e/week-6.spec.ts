@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
+import { skipUntilWritten } from './written';
 
-const L25 = '/lessons/structural-design-patterns';
+const LLD = 'lld-and-case-studies';
+const L9 = `/lessons/${LLD}`;
 
-// Lessons 23–26 sit behind Lesson 22; skip the lock rather than submit every earlier quiz
+// Lessons 8 and 9 sit behind Lesson 7; skip the lock rather than submit every earlier quiz
 // (week-4.spec.ts walks one real unlock).
 const unlocked = (
   theme: 'system' | 'light' | 'dark' = 'system',
@@ -24,10 +26,11 @@ const noPageScroll = async (page: Page): Promise<void> => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 };
 
-const L24 = '/lessons/event-driven-queues';
+const EVENTS = 'services-and-events';
 
 async function queueWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
-  await seed(page, unlocked(theme), L24);
+  skipUntilWritten(EVENTS);
+  await seed(page, unlocked(theme), `/lessons/${EVENTS}`);
   const widget = page.locator('figure.qb');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
@@ -113,20 +116,9 @@ test.describe('queue widget at 375 px with reduced motion', () => {
   }
 });
 
-test('the cheatsheet lists the four Week 6 lessons', async ({ page }) => {
-  await page.goto('/cheatsheet');
-  const main = page.locator('main');
-  for (const title of [
-    'Monolith vs microservices',
-    'Event-driven architecture and queues (Kafka, RabbitMQ)',
-    'Structural design patterns, with TypeScript LLD exercises',
-    'Case studies: ride location updates, payment idempotency, region failover',
-  ]) {
-    await expect(main.getByRole('link', { name: title, exact: true })).toBeVisible();
-  }
-});
-
-test('the mock interview page lists both Week 6 prompts', async ({ page }) => {
+test('the mock interview page lists the notification service and event bus prompts', async ({
+  page,
+}) => {
   await page.goto('/mock');
   await expect(page.locator('[data-mock="notification-service"]')).toContainText(
     'A notification service (push, email, SMS)',
@@ -134,7 +126,7 @@ test('the mock interview page lists both Week 6 prompts', async ({ page }) => {
   await expect(page.locator('[data-mock="event-bus"]')).toContainText(
     'A typed in-process event bus in TypeScript',
   );
-  await expect(page.locator('[data-mock="event-bus"]')).toContainText('Best after Week 6');
+  await expect(page.locator('[data-mock="event-bus"]')).toContainText('Best after Week 3');
 });
 
 test('code exercise: the draft survives a reload, the solution opens, the rubric scores, Copy for review', async ({
@@ -142,7 +134,8 @@ test('code exercise: the draft survives a reload, the solution opens, the rubric
   page,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await seed(page, unlocked(), L25);
+  skipUntilWritten(LLD);
+  await seed(page, unlocked(), L9);
   let exercise = await openExercise(page, 'payment-adapter');
   const answer = () => exercise.getByRole('textbox', { name: /Your answer/ });
   await expect(answer()).toHaveValue(/export interface PaymentGateway/);
@@ -197,7 +190,8 @@ test('code exercise: when the clipboard is blocked, Copy for review falls back t
       value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
     });
   });
-  await seed(page, unlocked(), L25);
+  skipUntilWritten(LLD);
+  await seed(page, unlocked(), L9);
   const exercise = await openExercise(page, 'permission-composite');
   await exercise.getByRole('button', { name: 'Copy for review' }).click();
   const dialog = page.getByRole('dialog', { name: 'Copy your answers' });
@@ -223,7 +217,8 @@ test('code exercise: saved progress for an exercise the site no longer has is ig
     },
     'timeout-retry-decorator': { draft: 'const mine = 1;', selfScore: ['shape', 'gone'] },
   };
-  await seed(page, unlocked('system', { lld }), L25);
+  skipUntilWritten(LLD);
+  await seed(page, unlocked('system', { lld }), L9);
   const exercise = await openExercise(page, 'timeout-retry-decorator');
   await expect(exercise.getByRole('textbox', { name: /Your answer/ })).toHaveValue(
     'const mine = 1;',
@@ -237,7 +232,8 @@ test.describe('code exercises at 375 px with reduced motion', () => {
 
   for (const theme of ['light', 'dark'] as const) {
     test(`code scrolls inside its own box, never the page, ${theme}`, async ({ page }) => {
-      await seed(page, unlocked(theme), L25);
+      skipUntilWritten(LLD);
+      await seed(page, unlocked(theme), L9);
       const exercise = await openExercise(page, 'timeout-retry-decorator');
       await exercise.locator('summary').click();
       const starter = exercise.locator('[data-lld-starter] pre');

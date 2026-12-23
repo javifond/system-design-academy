@@ -9,15 +9,15 @@ describe('plan data', () => {
     for (const id of ids) expect(LESSONS.some((l) => l.slug === id)).toBe(false);
   });
 
-  test('every week lists its lessons on days 1..n in order, then its tasks after them', () => {
+  test('every week lists its lessons on days 1, 3 and 5 in order, then its practice tasks', () => {
     expect(PLAN_WEEKS.map((w) => w.number)).toEqual(WEEKS.map((w) => w.number));
     for (const week of PLAN_WEEKS) {
       const lessons = week.items.filter((i) => i.kind === 'lesson');
       const expected = WEEKS.find((w) => w.number === week.number)?.lessons.map((l) => l.slug);
       expect(lessons.map((i) => i.id)).toEqual(expected);
-      expect(lessons.map((i) => i.day)).toEqual(lessons.map((_, i) => i + 1));
+      expect(lessons.map((i) => i.day)).toEqual(lessons.map((_, i) => 2 * i + 1));
       for (const task of week.items.filter((i) => i.kind === 'task')) {
-        expect(task.day).toBeGreaterThan(lessons.length);
+        expect(lessons.map((i) => i.day)).not.toContain(task.day);
         expect(task.day).toBeLessThanOrEqual(7);
       }
     }

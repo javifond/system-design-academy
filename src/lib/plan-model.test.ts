@@ -37,7 +37,7 @@ function state(opts: { start?: string; submitted?: string[]; checked?: string[] 
   return s;
 }
 
-describe('six-week plan', () => {
+describe('study plan', () => {
   test('without a start date there are no dates and nothing is overdue', () => {
     const view = buildPlan(WEEKS, state(), '2026-12-10');
     expect(view.started).toBe(false);

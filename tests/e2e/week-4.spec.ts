@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, submittedState } from './helpers';
-import { WRITTEN_SLUGS } from './written';
+import { WRITTEN_SLUGS, skipUntilWritten } from './written';
 
-const L14 = '/lessons/replication-sync-async';
-const L16 = '/lessons/consistent-hashing';
+const SLUG = 'replication-and-sharding';
+const L5 = `/lessons/${SLUG}`;
 
-// Lessons 14–18 sit behind Lesson 13; skip the lock rather than submit every earlier quiz.
-// The real unlock from Lesson 13 to 14 is walked once, at the end of this file.
+// Lesson 5 sits behind Lesson 4; skip the lock rather than submit every earlier quiz.
+// The real unlock from Lesson 4 to 5 is walked once, at the end of this file.
 const unlocked = (theme: 'system' | 'light' | 'dark' = 'system') =>
   submittedState([], { settings: { skipLock: true, theme } });
 
@@ -16,14 +16,16 @@ async function hydrated(page: Page, widget: Locator): Promise<void> {
 }
 
 async function replicationWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
-  await seed(page, unlocked(theme), L14);
+  skipUntilWritten(SLUG);
+  await seed(page, unlocked(theme), L5);
   const widget = page.locator('figure.rl');
   await hydrated(page, widget);
   return widget;
 }
 
 async function ringWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
-  await seed(page, unlocked(theme), L16);
+  skipUntilWritten(SLUG);
+  await seed(page, unlocked(theme), L5);
   const widget = page.locator('figure.hr');
   await hydrated(page, widget);
   return widget;
@@ -145,20 +147,6 @@ test.describe('at 375 px with reduced motion', () => {
   }
 });
 
-test('the cheatsheet lists the five Week 4 lessons', async ({ page }) => {
-  await page.goto('/cheatsheet');
-  const main = page.locator('main');
-  for (const title of [
-    'Replication, sync vs async',
-    'Sharding and partitioning',
-    'Consistent hashing',
-    'Consistency patterns',
-    'CAP and PACELC',
-  ]) {
-    await expect(main.getByRole('link', { name: title, exact: true })).toBeVisible();
-  }
-});
-
 test('the mock interview page lists the key-value store prompt', async ({ page }) => {
   await page.goto('/mock');
   await expect(page.locator('[data-mock="key-value-store"]')).toContainText(
@@ -200,19 +188,20 @@ test('hash ring: keyboard focus survives Remove and the last Add, and each chang
   await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^Remove node-/);
 });
 
-test('submitting Lesson 13’s quiz unlocks Lesson 14, without skip lock', async ({
+test('submitting Lesson 4’s quiz unlocks Lesson 5, without skip lock', async ({
   page,
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const L13 = 'choosing-a-database';
-  const before = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf(L13));
-  expect(before).toHaveLength(12);
-  await seed(page, submittedState(before), L14);
+  skipUntilWritten(SLUG);
+  const L4 = 'storage-and-transactions';
+  const before = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf(L4));
+  expect(before).toHaveLength(3);
+  await seed(page, submittedState(before), L5);
   await expect(page.locator('[data-lock-overlay]')).toBeVisible();
-  await expect(page.locator('[data-lock-overlay]')).toContainText('Lesson 13');
+  await expect(page.locator('[data-lock-overlay]')).toContainText('Lesson 4');
 
-  await page.goto(`/lessons/${L13}`);
+  await page.goto(`/lessons/${L4}`);
   await expect(page.locator('[data-lock-overlay]')).toBeHidden();
   await page.locator('#quiz').scrollIntoViewIfNeeded();
   await expect(page.locator('#quiz astro-island')).not.toHaveAttribute('ssr', /.*/);
@@ -220,9 +209,9 @@ test('submitting Lesson 13’s quiz unlocks Lesson 14, without skip lock', async
   await page.getByRole('textbox', { name: 'Your answer' }).nth(0).fill('Find the hot query first.');
   await page.getByRole('textbox', { name: 'Your answer' }).nth(1).fill('Pick by access pattern.');
   await page.getByRole('button', { name: 'Submit answers' }).click();
-  await expect(page.locator('[data-unlock-banner]')).toContainText('Lesson 14 unlocked');
+  await expect(page.locator('[data-unlock-banner]')).toContainText('Lesson 5 unlocked');
 
-  await page.goto(L14);
+  await page.goto(L5);
   await expect(page.locator('main h1').first()).toBeVisible();
   await expect(page.locator('[data-lock-overlay]')).toBeHidden();
 });

@@ -1,4 +1,4 @@
-// Lesson 24 widget model: producers, a partitioned topic and one consumer group, second by second.
+// Lesson 8 widget model: producers, a partitioned topic and one consumer group, second by second.
 // A teaching model with illustrative numbers, not a simulation of any particular broker.
 //
 // Rules, and where they come from:

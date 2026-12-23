@@ -1,4 +1,4 @@
-export type WeekNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type WeekNumber = 1 | 2 | 3;
 
 export interface CurriculumLesson {
   slug: string;
@@ -22,64 +22,29 @@ type WeekDraft = {
 const DRAFT: readonly WeekDraft[] = [
   {
     number: 1,
-    title: 'Foundations, networking, metrics',
+    title: 'Requests, capacity, APIs',
     lessons: [
-      ['client-server-request-lifecycle', 'Client-server model and request lifecycle'],
-      ['http-https', 'HTTP/HTTPS'],
-      ['dns', 'DNS'],
-      ['latency-vs-throughput', 'Latency vs throughput'],
-      ['availability-sla-math', 'Availability and SLA math'],
+      ['request-path', 'The request path: DNS, TLS, HTTP'],
+      ['capacity-and-scaling', 'Capacity, availability and scaling'],
+      ['apis-and-realtime', 'API styles, gateways and real-time'],
     ],
   },
   {
     number: 2,
-    title: 'APIs and real-time',
+    title: 'Data: storage, distribution, consistency',
     lessons: [
-      ['rest-design-status-codes', 'REST design and status codes'],
-      ['graphql-vs-grpc', 'GraphQL vs gRPC'],
-      ['api-gateways-bff', 'API gateways and BFF'],
-      ['long-polling-websockets-sse', 'Long polling, WebSockets, SSE'],
+      ['storage-and-transactions', 'Storage engines, indexes and transactions'],
+      ['replication-and-sharding', 'Replication, sharding and consistent hashing'],
+      ['consistency-and-caching', 'Consistency, CAP and caching'],
     ],
   },
   {
     number: 3,
-    title: 'Databases and storage engines',
+    title: 'Production and design',
     lessons: [
-      ['relational-model-indexes', 'Relational model and indexes'],
-      ['acid-isolation-levels', 'ACID and isolation levels'],
-      ['document-wide-column-key-value', 'Document, wide-column, key-value stores'],
-      ['choosing-a-database', 'Choosing a database (B-tree vs LSM-tree)'],
-    ],
-  },
-  {
-    number: 4,
-    title: 'Distributed data',
-    lessons: [
-      ['replication-sync-async', 'Replication, sync vs async'],
-      ['sharding-partitioning', 'Sharding and partitioning'],
-      ['consistent-hashing', 'Consistent hashing'],
-      ['consistency-patterns', 'Consistency patterns'],
-      ['cap-pacelc', 'CAP and PACELC'],
-    ],
-  },
-  {
-    number: 5,
-    title: 'Scaling, caching, resiliency',
-    lessons: [
-      ['scaling-load-balancers', 'Vertical vs horizontal scaling, L4 vs L7 load balancers'],
-      ['caching-strategies-eviction', 'Caching strategies and eviction'],
-      ['availability-patterns', 'Availability patterns'],
-      ['resiliency-circuit-breakers', 'Resiliency and circuit breakers'],
-    ],
-  },
-  {
-    number: 6,
-    title: 'Architectures and patterns',
-    lessons: [
-      ['monolith-vs-microservices', 'Monolith vs microservices'],
-      ['event-driven-queues', 'Event-driven architecture and queues (Kafka, RabbitMQ)'],
-      ['structural-design-patterns', 'Structural design patterns, with TypeScript LLD exercises'],
-      ['case-studies', 'Case studies: ride location updates, payment idempotency, region failover'],
+      ['availability-and-resiliency', 'Availability and resiliency patterns'],
+      ['services-and-events', 'Service boundaries and event-driven design'],
+      ['lld-and-case-studies', 'LLD patterns and case-study capstone'],
     ],
   },
 ];

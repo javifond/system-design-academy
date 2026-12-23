@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { COPY as QUEUE_COPY } from '../widgets/queue-backlog/copy';
 import { GLOSSARY } from './glossary';
-import caseCards from './flashcards/case-studies';
-import queueCards from './flashcards/event-driven-queues';
-import monolithCards from './flashcards/monolith-vs-microservices';
-import patternCards from './flashcards/structural-design-patterns';
+import caseCards from './flashcards/topics/case-studies';
+import queueCards from './flashcards/topics/event-driven-queues';
+import monolithCards from './flashcards/topics/monolith-vs-microservices';
+import patternCards from './flashcards/topics/structural-design-patterns';
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 
 const L23 = lesson('23-monolith-vs-microservices.mdx');
 const L24 = lesson('24-event-driven-queues.mdx');

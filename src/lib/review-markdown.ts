@@ -166,7 +166,7 @@ function fenced(code: string, lang: string): string {
   return `${fence}${lang}\n${code}\n${fence}`;
 }
 
-/** Markdown for an L25 code exercise: prompt, my code, rubric and follow-ups, ready to paste to Claude. */
+/** Markdown for a Lesson 9 code exercise: prompt, my code, rubric and follow-ups, ready to paste to Claude. */
 export function lldReviewMarkdown({ exercise, progress, url }: LldReviewInput): string {
   const checked = progress?.selfScore ?? [];
   const ticked = new Set(checked);

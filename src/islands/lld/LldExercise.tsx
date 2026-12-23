@@ -24,7 +24,7 @@ const DRAFT_DELAY_MS = 400;
 const COPY_HINT =
   'Copies the prompt, your code, the rubric and the follow-up questions as Markdown.';
 
-/** Lesson 25: the learner's answer, the reference solution, a self-scored rubric and Copy for review. */
+/** Lesson 9: the learner's answer, the reference solution, a self-scored rubric and Copy for review. */
 export default function LldExercise({ exercise, html, lessonUrl, solution }: Props) {
   const state = useAppState();
   const hydrated = useHydrated();

@@ -25,7 +25,7 @@ function stepText(results: Record<Policy, SimResult>, position: number): string 
   }).join(' ');
 }
 
-/** Lesson 20 widget: LRU, LFU and FIFO on the same trace, with hit rates and a step-through. */
+/** Lesson 6 widget: LRU, LFU and FIFO on the same trace, with hit rates and a step-through. */
 export default function CacheEviction() {
   const id = useId();
   const [preset, setPreset] = useState<Preset>(DEFAULT_PRESET);

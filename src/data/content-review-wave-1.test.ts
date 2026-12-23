@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import hashingCards from './flashcards/consistent-hashing';
-import l10Quiz from './quizzes/relational-model-indexes';
-import l14Quiz from './quizzes/replication-sync-async';
+import hashingCards from './flashcards/topics/consistent-hashing';
+import l10Quiz from '../../archive/lessons-26/quizzes/relational-model-indexes';
+import l14Quiz from '../../archive/lessons-26/quizzes/replication-sync-async';
 
 // Findings from the wave-1 review (Weeks 3 and 4): each pins a fact a lesson once taught wrongly.
 
 const lesson = (file: string): string =>
-  readFileSync(new URL(`../content/lessons/${file}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../../archive/lessons-26/lessons/${file}`, import.meta.url), 'utf8');
 
 const L10 = lesson('10-relational-model-indexes.mdx');
 const L11 = lesson('11-acid-isolation-levels.mdx');
@@ -53,7 +53,7 @@ describe('wave-1 review fixes', () => {
     expect(L15).toMatch(/Couchstore/);
   });
 
-  test('L16: rendezvous details stay marked unverified in the table and the flashcard', () => {
+  test('L16: rendezvous stays marked unverified in the archived table; the card states the RFC 2991 rule', () => {
     expect(L16).toMatch(/\| Rendezvous <Verify/);
     const row = L16.split('\n').find((line) => line.startsWith('| Servers can be'));
     const cells = (row ?? '')
@@ -62,6 +62,7 @@ describe('wave-1 review fixes', () => {
       .filter(Boolean);
     expect(cells.at(-1)).not.toMatch(/weighted/);
     const rendezvous = hashingCards.find((c) => c.id === 'l16-rendezvous');
-    expect(rendezvous?.back).not.toMatch(/pick the highest/);
+    expect(rendezvous?.back).toMatch(/pick the highest/);
+    expect(rendezvous?.back).not.toMatch(/⚠/);
   });
 });
