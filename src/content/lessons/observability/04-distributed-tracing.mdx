@@ -1,0 +1,441 @@
+---
+summary: How one request keeps its identity across HTTP, gRPC and a queue, how to read the trace that results, and what a gap or a broken chain tells you.
+milestone: Follow one request through HTTP, gRPC and a queue, and find where its time went.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Read a trace from the end backwards: which step was the last one that everything else waited for? Only that chain makes the request faster.'
+    - 'A gap with no span is a finding. Either your own code was working, or something without tracing was.'
+    - 'If a message is put back, forwarded or retried by hand, check in review that its headers go with it.'
+    - 'One message: the sender may be the parent. A batch, or a long wait: a new trace with links.'
+    - 'Put IDs in attributes, never in span names. Put no secret in baggage, and stop baggage at the border.'
+    - 'At a public API, start your own trace and link to the one that came in.'
+  sayAloud: 'A trace is one request as a tree of timed steps. It exists only because every hop passes on a small header with the trace ID and the ID of the calling step. So I look first at the places where that header gets lost: proxies, queues, retries written by hand, and worker threads. When I read a trace, I follow the critical path, and I treat gaps and waiting time as results. For a single message I can continue the trace of the sender. For a batch or a long wait I start a new trace with links, because a span can have only one parent.'
+numbers:
+  - label: Length of a traceparent header in version 00
+    value: '55 characters'
+    illustrative: false
+    sourceId: trace-context
+  - label: Links that one span keeps by default in OpenTelemetry
+    value: '128'
+    illustrative: false
+    sourceId: otel-trace-sdk
+  - label: Dapper spans, and traces, with at least one note from the application, in 2010
+    value: '70% and 90%'
+    illustrative: false
+    sourceId: dapper
+  - label: Work done for one late message in this lesson’s scenario
+    value: '300 ms in 60 minutes'
+    illustrative: true
+sources:
+  - id: trace-context
+    title: 'Trace Context, W3C Recommendation (23 November 2021)'
+    url: https://www.w3.org/TR/trace-context-1/
+    publisher: W3C
+    kind: spec
+  - id: trace-context-2
+    title: 'Trace Context Level 2, Candidate Recommendation Draft (28 March 2024)'
+    url: https://www.w3.org/TR/trace-context-2/
+    publisher: W3C
+    kind: spec
+  - id: otel-traces
+    title: 'Traces'
+    url: https://opentelemetry.io/docs/concepts/signals/traces/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: otel-trace-api
+    title: 'Tracing API'
+    url: https://opentelemetry.io/docs/specs/otel/trace/api/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-trace-sdk
+    title: 'Tracing SDK: span limits'
+    url: https://opentelemetry.io/docs/specs/otel/trace/sdk/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-overview
+    title: 'Overview: links between spans'
+    url: https://opentelemetry.io/docs/specs/otel/overview/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-span-events
+    title: 'Deprecating Span Events API (2026)'
+    url: https://opentelemetry.io/blog/2026/deprecating-span-events/
+    publisher: OpenTelemetry
+    kind: eng-blog
+  - id: grpc-tracing
+    title: 'Proposal A72: OpenTelemetry Tracing (2024)'
+    url: https://github.com/grpc/proposal/blob/master/A72-open-telemetry-tracing.md
+    publisher: gRPC
+    kind: spec
+  - id: otel-messaging
+    title: 'Semantic conventions for messaging spans'
+    url: https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-http
+    title: 'Semantic conventions for HTTP spans'
+    url: https://opentelemetry.io/docs/specs/semconv/http/http-spans/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-propagation
+    title: 'Context propagation'
+    url: https://opentelemetry.io/docs/concepts/context-propagation/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: otel-js-propagation
+    title: 'Propagation in the JavaScript SDK'
+    url: https://opentelemetry.io/docs/languages/js/propagation/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: otel-baggage
+    title: 'Baggage'
+    url: https://opentelemetry.io/docs/concepts/signals/baggage/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: node-context
+    title: 'Asynchronous context tracking'
+    url: https://nodejs.org/docs/latest-v24.x/api/async_context.html
+    publisher: Node.js
+    kind: official-docs
+  - id: dapper
+    title: 'Dapper, a Large-Scale Distributed Systems Tracing Infrastructure (2010)'
+    url: https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/
+    publisher: Benjamin Sigelman and colleagues, Google
+    kind: paper
+related:
+  - observability-signals
+  - telemetry-pipelines
+  - services-and-events
+  - observability-and-cost
+---
+
+## Real-life simile
+
+A patient comes to the hospital with a sore wrist and leaves four hours later. The manager asks every department what took so long. Reception needed three minutes, the doctor ten, the X-ray room five. Everybody was fast, and everybody is telling the truth.
+
+So the next patient gets a slip with a number. Each room writes who sent the patient, the time in and the time out.
+
+| In the hospital                                              | In the system               | What it teaches you                                            |
+| ------------------------------------------------------------ | --------------------------- | -------------------------------------------------------------- |
+| The number on the slip                                       | The trace ID                | One number joins the notes of all the rooms                    |
+| One line: room, time in, time out                            | A span                      | Each room measures only its own part                           |
+| “Sent by Dr Ruiz”                                            | The parent                  | It turns a pile of notes into a path                           |
+| The hours in the corridor, between two lines                 | Waiting in a queue          | No room will ever report it. You see it only between the lines |
+| The laboratory that tests 20 blood samples in one run        | A batch, with span links    | One piece of work for 20 patients has no single “sent by”      |
+| A room that takes the patient but does not write on the slip | A service without tracing   | A hole in the record, and perhaps the end of it                |
+| Clocks that differ by four minutes                           | Clocks on different servers | A patient seems to arrive before being sent                    |
+
+More than three of the four hours were spent in corridors. **The missing time was between the people who measured.**
+
+## Deep dive
+
+### What a trace is made of
+
+A <Term id="trace">trace</Term> is the record of one request, made of <Term id="span">spans</Term>: one for each timed step. Spans belong together because they carry the same trace ID, and they form a tree because each one names its parent.
+
+| Part of a span    | What it holds                                                                                                                             | A common mistake                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Name              | The kind of work: `GET /track/:parcel`                                                                                                    | An ID in the name, so that no two spans can be grouped                                                |
+| Trace ID, span ID | Which request, and which step                                                                                                             | A new trace ID in the middle of the path                                                              |
+| Parent            | The span ID of the step that caused it. The first, or root, span has none                                                                 | Assuming that a root span is always the real beginning                                                |
+| Start and end     | The time on the clock of that machine                                                                                                     | Comparing two machines to the millisecond                                                             |
+| Kind              | `CLIENT` and `SERVER`: a call where somebody waits. `PRODUCER` and `CONSUMER`: work for later. Or `INTERNAL` <Cite id="otel-trace-api" /> | One span for both sides of a call                                                                     |
+| Attributes        | Fields: route, shop, parcel, version, number of rows                                                                                      | None at all, so that nobody can find the slow ones                                                    |
+| Status            | `Unset`, `Error` or `Ok`                                                                                                                  | Reading `Unset` as “unknown”. It means that the step ended without an error <Cite id="otel-traces" /> |
+| Links             | Other spans that are related, but are not the parent                                                                                      | Never used, so batches look as if they came from nowhere                                              |
+
+**Events** are notes with a time, inside a span: “retry started”. In March 2026 OpenTelemetry announced that it is deprecating the API that records them. New code should write a log that carries the trace context, and existing views of events on spans will keep working <Cite id="otel-span-events" />. If the exact moment does not matter, use an attribute.
+
+### The header that carries it
+
+A trace crosses the network because the caller sends its identity along. The standard is W3C Trace Context, a Recommendation since 23 November 2021 <Cite id="trace-context" />. The header is called `traceparent`, and this is the example in the specification:
+
+```text
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+             │  │                                │                └ trace-flags
+             │  │                                └ parent-id: the span that is calling
+             │  └ trace-id: the whole request
+             └ version
+```
+
+| Field         | Size                     | Meaning                                                                                            |
+| ------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `version`     | 2 hexadecimal characters | `00`. `ff` is invalid                                                                              |
+| `trace-id`    | 32, lower case           | The same on every hop. All zeros is invalid                                                        |
+| `parent-id`   | 16, lower case           | The caller’s span ID. **Each service replaces it with its own** before it calls the next           |
+| `trace-flags` | 2                        | Bits. The last one, `01`, means “sampled”: the caller may have recorded this. A hint, not an order |
+
+If the header is invalid, the receiver ignores it and starts a new trace. You get no error, only two traces where you expected one.
+
+A second header, `tracestate`, carries extra values for particular tracing products; pass it on, and put nothing of your own business in it. A Level 2 of the standard adds a flag which says that the trace ID is random. In December 2026 it was still a draft <Cite id="trace-context-2" />.
+
+**gRPC** does the same. In the project’s design for OpenTelemetry, the context goes into the metadata of the call, the key and value pairs that travel beside the message <Cite id="grpc-tracing" />. With the W3C format, the key is again `traceparent`. An older key is `grpc-trace-bin`. If one side writes only the old one and the other reads only the new one, the trace breaks between them.
+
+Two words to know: the caller **injects** the context into the headers, and the receiver **extracts** it. For HTTP and gRPC, instrumentation libraries usually do both.
+
+### What breaks the chain
+
+A lost context causes no error, and nobody is woken up. You recognise it by its shape: **a trace that ends at a call, and another that begins with a root span in the middle of your system.**
+
+| What happened                                | Why the context is lost                                 | What to do                                                       |
+| -------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
+| A proxy or gateway drops unknown headers     | `traceparent` is not on its list                        | Allow both headers, and test it with one request                 |
+| A client library without instrumentation     | Nobody injects the header                               | Add the instrumentation, or inject by hand                       |
+| Work after the reply, taken by a shared loop | The loop started with the program, not in the request   | Store the context with the job, and restore it when the job runs |
+| Worker threads                               | The new thread does not know the context of the old one | Send the headers inside the message to the thread                |
+| A queue, and above all a hand-written retry  | The new message has the old body and no headers         | One shared function for sending. The next section shows it       |
+
+In Node.js the current span is kept in storage that follows callbacks and promises, and in “rare situations” it gets lost <Cite id="node-context" />. We tried three cases with Node.js 24. A timer started inside a request still had the span. A job in an array, taken by a loop that started with the program, did not. Nor did a worker thread.
+
+### Context through a queue
+
+With a queue, nobody waits on an open call. The message itself must carry the context, in its headers. (What queues are for, and why a message can arrive twice, is taught in “Service boundaries and event-driven design” in the foundations course.)
+
+This is the whole idea with an array as the queue:
+
+```ts
+import { context, propagation, ROOT_CONTEXT, SpanKind, trace } from '@opentelemetry/api';
+
+type Message = { body: string; sentAt: number; headers: Record<string, string> };
+const queue: Message[] = [];
+const tracer = trace.getTracer('scans');
+
+export function send(body: string): void {
+  tracer.startActiveSpan('send scans', { kind: SpanKind.PRODUCER }, (span) => {
+    const headers: Record<string, string> = {};
+    propagation.inject(context.active(), headers); // writes headers.traceparent
+    queue.push({ body, sentAt: Date.now(), headers });
+    span.end();
+  });
+}
+
+const origin = (m: Message) => propagation.extract(ROOT_CONTEXT, m.headers);
+const waited = (m: Message) => ({ 'app.queue.waited_ms': Date.now() - m.sentAt });
+
+// One message: continue the trace of the sender.
+export function processOne(m: Message): void {
+  const options = { kind: SpanKind.CONSUMER, attributes: waited(m) };
+  tracer.startActiveSpan('process scans', options, origin(m), (span) => {
+    // ... handle the message
+    span.end();
+  });
+}
+
+// Many messages: a trace of its own, with a link to each sender.
+export function processBatch(batch: Message[]): void {
+  const links = batch.flatMap((m) => {
+    const sender = trace.getSpanContext(origin(m));
+    return sender ? [{ context: sender, attributes: waited(m) }] : [];
+  });
+  const options = { kind: SpanKind.CONSUMER, links, root: true };
+  tracer.startActiveSpan('process scans', options, (span) => {
+    // ... write them all with one INSERT
+    span.end();
+  });
+}
+```
+
+`inject` and `extract` are the functions that the documentation gives for this case <Cite id="otel-js-propagation" />. The setup of the SDK is left out here. Without it, `inject` writes nothing and reports no error. We sent one message and processed it alone, then two more and processed them together. This is the output, shortened, with version 1.10 of the API and 3.2 of the SDK:
+
+```text
+send scans     PRODUCER  trace 5e76  span e8ab  parent none
+process scans  CONSUMER  trace 5e76  span b375  parent e8ab  waited 41 ms
+send scans     PRODUCER  trace 76fc  span 3c97  parent none
+send scans     PRODUCER  trace 5b05  span af32  parent none
+process scans  CONSUMER  trace ae7a  span fd43  parent none
+   link to trace 76fc, span 3c97, waited 54 ms
+   link to trace 5b05, span af32, waited 22 ms
+```
+
+**Record the wait.** The sender’s span ends when the queue accepts the message. The receiver’s span begins when the work begins. The time between them belongs to neither, so no service reports it. In December 2026 the general conventions had no attribute for it, so the example uses a name of its own. It compares the clocks of two machines, which is good enough for seconds and useless for single milliseconds. And do not put a message back with a new `sentAt`: keep the first one beside it, or each retry sets the wait to zero.
+
+### Parent or link?
+
+A span can have only one parent. That one rule decides most cases.
+
+```mermaid
+flowchart LR
+  A[send<br/>trace A] -->|parent| P[process one message<br/>trace A]
+  B[send<br/>trace B] -.->|link| R[process a batch<br/>trace D]
+  C[send<br/>trace C] -.->|link| R
+```
+
+<Compare title="How to join the receiver to the sender">
+
+|             | The sender is the parent                                       | A new trace, with a link to the sender            |
+| ----------- | -------------------------------------------------------------- | ------------------------------------------------- |
+| You see     | One tree, from the click to the last effect                    | Two traces, with a step from one to the other     |
+| Fits        | One message, handled soon                                      | Batches, long waits, work inside another request  |
+| Batch of 50 | 49 senders lose their path, and one is blamed for all the work | Every sender is linked                            |
+| Long wait   | The trace is “open” for hours, and its total time means little | Each trace is short, and the wait is an attribute |
+| It costs    | Wrong pictures when it does not fit                            | One more click, and a tool that shows links well  |
+
+</Compare>
+
+Google described the batch problem in 2010: if several traced requests were handled together, only one of them appeared to be responsible <Cite id="dapper" />. A <Term id="span-link">span link</Term> is the answer to that.
+
+**What the conventions say.** OpenTelemetry’s messaging conventions use links as the default way to connect the two sides. For single messages, the sender may also be the parent, and libraries should say which they do. The status of these conventions was still “Development” in December 2026 <Cite id="otel-messaging" />, so names can change with an upgrade. Check what your own library does.
+
+One limit to know: by default a span keeps 128 links <Cite id="otel-trace-sdk" />. A job that handles 6,000 messages cannot link to all of them. Record the count, give the run an ID, and write that ID on the event of each message.
+
+### Baggage: values that travel along
+
+<Term id="baggage">Baggage</Term> is a second set of values that is passed on with the context, in a
+header called `baggage`. You set `shop.id` once at the edge, and every service behind it can read
+the value. It does not appear on spans by itself: each service has to copy it to an attribute
+<Cite id="otel-baggage" />.
+
+The danger is that this is automatic. **Libraries send baggage on, also to places that you did not think of.**
+
+- **No credentials and no personal data.** Every service, proxy and outside provider that receives the header can read it.
+- **Remove it at the border**, before a call leaves your network.
+- **Do not believe it.** Baggage has no protection against changes, so never use it to decide who somebody is or what they may do <Cite id="otel-baggage" />.
+
+### Reading a trace
+
+Here is a slow booking. <Illustrative />
+
+```text
+booking  POST /bookings        ████████████████████████████████ 0 to 640 ms
+├─ pricing  GetPrice           ██████                           10 to 130
+├─ routing  GetRoute                 ██████████████             130 to 390
+├─ booking  SELECT address × 8                     ████         390 to 470
+└─ booking  INSERT booking                                   ██ 590 to 635
+```
+
+**Start with the critical path.** It is the chain of steps that decides when the request ends. If you shorten a step on it, the request gets faster. If you shorten anything else, nothing happens. Work backwards: what was the last thing to finish, and what did it wait for? Here every step is on the path, because each one starts after the one before.
+
+Then look for these shapes:
+
+| Shape                                                     | What it usually means                                                                  | Next step                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Calls one after another, although neither needs the other | Somebody wrote them in that order                                                      | Start them together. `GetPrice` and `GetRoute` overlap: 120 ms saved      |
+| Many short spans that look the same                       | One query for each item in a list                                                      | One query for all items. Eight times 10 ms becomes 10 ms: 70 ms saved     |
+| A gap with no span, 470 to 590                            | Your own code at work, a wait for a connection or a lock, or a library without tracing | A wall-clock profile (Lesson 1), or a span of your own around the suspect |
+| A long client span with a short server span               | Time on the way: a queue in front of the server, a new connection, hidden retries      | Look at the caller and the path, not at the server’s code                 |
+| A child that begins before its parent                     | Clocks that disagree                                                                   | Trust the durations. Doubt the distances between machines                 |
+
+With the first two repairs, the request takes 450 ms. Afterwards `GetPrice` is no longer on the critical path, because it runs beside the longer `GetRoute`. To make it faster would now change nothing. **After each repair, find the path again.**
+
+This is a common find. A team at Google used Dapper to identify “unnecessary serial requests along the critical path”, often in systems that the developers had not written themselves <Cite id="dapper" />.
+
+**About clocks.** The length of a span comes from one machine and is reliable. Its position beside a span from another machine depends on two clocks. Dapper used a simple fact to limit the error: a client always sends a request before the server receives it <Cite id="dapper" />.
+
+**One trace is one case.** Compare it with a fast one, then check with a query whether other slow ones have the same shape.
+
+### Automatic spans, and spans of your own
+
+Instrumentation libraries give you a span for each incoming request, outgoing call and query, without a change to your code. Start there, above all because they also carry the context.
+
+What they cannot know is your business. Add a span of your own where there would otherwise be a gap: a long calculation, a loop, a wait for a lock. Do not add one for each function.
+
+**Names are for groups, attributes are for details.** The specification says that a name should describe a class of spans, not a single one: `get_account` is good, `get_account/42` is not, and 42 belongs in an attribute <Cite id="otel-trace-api" />. For HTTP servers the convention is the method and the route pattern, such as `GET /track/:parcel` <Cite id="otel-http" />.
+
+A useful minimum for attributes: the business IDs that support asks for (parcel, shop), the version, the number of items, and the answer in business words, such as `window.status = pending`. That last one matters, because a call can succeed and still not give you what you needed. In 2010, 70% of Dapper’s spans carried at least one such note from the application <Cite id="dapper" />.
+
+### Should you accept a trace from outside?
+
+`traceparent` is a request header, so anybody can write one. The W3C specification describes the danger. If a public API “naively continues any trace with the sampled flag set”, an attacker can overload it with recording, spoil the data with repeated trace IDs, or run up the bill <Cite id="trace-context" />.
+
+- **Between your own services:** continue the trace.
+- **From strangers:** start a new trace at the edge, and link to the one that came in. OpenTelemetry names this use of links, for a trace that enters “trusted boundaries” <Cite id="otel-overview" />. If a customer sends you their trace ID, you can still find the request.
+- **To strangers:** think before you send. IDs and baggage can reveal how your system is built <Cite id="otel-propagation" />.
+
+### Which traces to keep
+
+You will rarely keep them all. The decision can be made at the start, and then `trace-flags` carries it to every service, or at the end, when you know whether the request was slow. If each service decides for itself, you get traces with holes. Lesson 5 shows how to choose. For now remember: a trace that you cannot find may never have been kept.
+
+### What coding agents change here
+
+An agent that writes a retry, a worker or a new consumer produces code that works and passes its tests. If it copies only the body of the message, nothing fails except the trace, and you notice that in the next incident. So make the correct way the short way: one `send` function that always injects. And write a test: send a message through the real path, and expect the same trace ID, or a link, on the other side. When an agent reads traces for you, ask it for the trace IDs behind its claim. (Tracing the work of an agent itself is taught in “Observability and cost control” in the harness engineering course.)
+
+### Failure modes
+
+- **The trace ends at the queue.** The slow part of modern systems is often behind it, and nobody can see it.
+- **The retry that starts from zero.** Each attempt is a new, fast, successful trace. Together they took an hour.
+- **IDs in names.** A million span names with one span each. No list of “slowest operations” works any more.
+- **A span for every function.** The trace has 4,000 lines, and nobody can read it.
+- **Reading a missing span as proof.** “`pricing` was not called.” Or it was, and its spans were dropped, or it has no tracing.
+
+### When not to use it
+
+- **One program and one database.** One good event for each request, with the time of each step, is enough.
+- **Questions about everybody.** “Is it getting slower?” needs a metric. A trace is one example.
+- **A step that computes for a long time.** The trace says which step. Then you need a profile (Lesson 1).
+- **Tiny, very frequent operations.** For a million cache reads in a loop, record the number and total time on the span around them.
+- **Proof.** Traces are sampled and can be lost. Who did what belongs in an audit log.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service has 60 engineers. Scanners in 40 depots send an event for each parcel through a queue. `tracking` stores it. `notifications` reads the same events. When a parcel has been sorted in the evening, it asks `routing` over gRPC for the time window, and an outside provider then sends “Your parcel arrives tomorrow between 14:00 and 15:00”. Shops were promised this message within five minutes.
+
+On Thursday at 21:20, shops complain: since Monday, messages have come an hour late, some of them close to midnight. The on-call engineer asks the teams. Each says that it is fast, and shows a graph:
+
+| At 21:20                                   | Last week   | Now         |
+| ------------------------------------------ | ----------- | ----------- |
+| `tracking`, store a scan, p99              | 20 ms       | 20 ms       |
+| `notifications`, handle a message, p99     | 240 ms      | 240 ms      |
+| `notifications`, messages handled a second | 67          | 77          |
+| `routing`, `GetTimeWindow`, p99            | 9 ms        | 9 ms        |
+| Queue of scans, age of the oldest message  | 2 s         | 2 s         |
+| Errors, every service                      | almost none | almost none |
+
+**1. A metric: is it the last part, the provider?** Its receipts say that messages reach the phone four seconds after `notifications` hands them over. That rules out everything after `notifications`. The queue of scans is short, so that wait is ruled out too. But in this table each clock starts when a service picks up the work. Nobody measures the time from the scan to the message.
+
+**2. Events: who is affected?** `notifications` writes an event for each message sent, with the time of the scan.
+
+```sql
+SELECT depot, count(*) AS messages,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY sent_at - scanned_at) AS typical_delay
+FROM events
+WHERE service = 'notifications' AND name = 'message_sent'
+  AND sent_at > now() - interval '1 day'
+GROUP BY depot
+ORDER BY typical_delay DESC;
+```
+
+Six northern depots: 60 minutes. The other 34: two seconds. A general fault in `notifications` or at the provider would not choose depots.
+
+Exactly an hour, in one region, looks like a wrong time zone. That is easy to test: `tracking` notes when it received each scan, by its own clock. For the six depots the two times differ by less than a second. The hour is real.
+
+**3. A trace: where did the hour go?** They open the trace of one late parcel.
+
+```text
+depot  send parcel.scans                                  20:14:03     4 ms
+├─ tracking  process parcel.scans                                     14 ms
+└─ notifications  process parcel.scans                                31 ms
+   ├─ routing  GetTimeWindow    window.status=pending                  8 ms
+   └─ notifications  send notify.later    delay=5 min                  4 ms
+```
+
+No error, and no call to the provider. The trace ends with a message into a second queue, and nobody seems to take it out. This company keeps every trace for three days, so nothing was thrown away. Either that message was never processed, or its context was lost. The customer did get the news, so it was the second.
+
+**4. Search by parcel, not by trace.** Every span in `notifications` has the attribute `parcel.id`. It finds three more traces. Each starts with a root span, `process notify.later`, in the middle of the system:
+
+| Trace | Starts   | Took   | `routing` answered | Then                    |
+| ----- | -------- | ------ | ------------------ | ----------------------- |
+| 1     | 20:14:03 | 31 ms  | pending            | Try again in 5 minutes  |
+| 2     | 20:19:03 | 29 ms  | pending            | Try again in 15 minutes |
+| 3     | 20:34:03 | 30 ms  | pending            | Try again in 40 minutes |
+| 4     | 21:14:03 | 210 ms | 14:00 to 15:00     | Handed to the provider  |
+
+There is the hour: 300 ms of work, and 60 minutes of waiting between four traces that did not know each other. `notifications` was right: it was fast, four times, and it counts “try again later” as a success. The extra attempts were on the dashboard too, as 77 messages a second instead of 67. Nobody asked why.
+
+**5. Why “pending”?** They look at `routing` for the same depots. There is a span `plan time windows`, with 6 depots and 6,000 parcels. It started at 20:30 and took 22 minutes.
+
+Until Monday, `routing` fixed the time window when a parcel was unloaded, long before sorting. Since Monday, a trial plans the six northern depots together, from the parcels that have really been sorted. The routes are shorter. But a run starts only every 30 minutes and takes 22, so a window is ready between 22 and 52 minutes after the scan. That is always after the third attempt, at 20 minutes, and always before the fourth, at 60. So every message was an hour late, even when its window was ready much earlier. This one was ready at 20:52, and the message slept for 22 minutes more.
+
+**The symptom was in `notifications`. The change was in `routing`, whose graph was perfect:** it answered “not yet” in 9 ms.
+
+**What they did:**
+
+1. **21:45.** They switched the trial off. `routing` gave windows at unloading again, and planned the parcels that had none. New messages went out in seconds. About 12,000 were already asleep in the second queue, and those stayed late.
+2. **The chain.** The retry had been written by a coding agent. It built a new message from the body only. All sending now goes through one function that injects the context and keeps the first `sentAt`. Each attempt is a new trace with a link to the original scan. A test sends a message through a retry and expects that link.
+3. **The missing number.** A metric for the time from scan to message, for each depot, with the promised five minutes as its target. It belongs to no single service, so it got an owner.
+4. **The honest status.** “Pending” is counted on its own, and no longer as a success.
+5. **The design.** The trial will return when `routing` sends an event as soon as a window is ready. Then `notifications` waits for the news and not for a clock.
+
+**The trade-off to say aloud:** I join the attempts with links, and not as one long trace. So nobody sees the full hour in one picture, and I need one more click and a parcel number on every span. In return, each trace is short and ends, batches fit the same pattern, and waiting is a number that I can search and alert on. For a call that somebody is waiting for, I would do the opposite and keep everything in one tree.

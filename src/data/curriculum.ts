@@ -5,6 +5,7 @@ export const COURSE_SLUGS = [
   'harness-engineering',
   'application-security',
   'testing-deployment',
+  'observability',
 ] as const;
 
 /** URL segment of a course, and its folder in `src/content/lessons/`. */
@@ -183,6 +184,41 @@ const DRAFT: readonly CourseDraft[] = [
           ['feature-flags', 'Feature flags and release decoupling'],
           ['chaos-engineering', 'Chaos engineering and failure injection'],
           ['delivery-metrics', 'DORA metrics and release governance'],
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'observability',
+    title: 'Debugging and observability',
+    description:
+      'See inside a running system and find a fault without guessing: logs, metrics and traces that answer new questions, alerts worth waking up for, a method for debugging in production, and reviews that prevent the next incident.',
+    weeks: [
+      {
+        number: 1,
+        title: 'Signals',
+        lessons: [
+          ['observability-signals', 'Monitoring and observability'],
+          ['structured-logging', 'Structured logging'],
+          ['metrics-and-slos', 'Metrics, SLIs and SLOs'],
+        ],
+      },
+      {
+        number: 2,
+        title: 'Across services',
+        lessons: [
+          ['distributed-tracing', 'Distributed tracing and OpenTelemetry'],
+          ['telemetry-pipelines', 'Telemetry pipelines and cost'],
+          ['actionable-alerting', 'Actionable alerting without burnout'],
+        ],
+      },
+      {
+        number: 3,
+        title: 'Diagnosis and learning',
+        lessons: [
+          ['production-debugging', 'Systematic production debugging'],
+          ['observability-driven-development', 'Observability-driven development and AI agents'],
+          ['incident-reviews', 'Incident reviews and capstone'],
         ],
       },
     ],

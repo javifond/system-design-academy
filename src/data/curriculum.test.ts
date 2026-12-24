@@ -58,6 +58,10 @@ describe('academy', () => {
       course: 'testing-deployment',
       number: 7,
     });
+    expect(lessonBySlug('telemetry-pipelines')).toMatchObject({
+      course: 'observability',
+      number: 5,
+    });
     expect(lessonBySlug('nope')).toBeUndefined();
   });
 

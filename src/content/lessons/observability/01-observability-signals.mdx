@@ -1,0 +1,366 @@
+---
+summary: What logs, metrics, traces and profiles can each tell you, what each one hides, and how to move from a green dashboard to the line of code that hurts.
+milestone: Say which signal answers a question, and which question your telemetry cannot answer yet.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Monitoring answers the questions that you wrote down in advance. Observability is being able to ask a new one without shipping code.'
+    - 'Metrics say that something is wrong and since when. Events say for whom. Traces say where the time went. Profiles say which code used it.'
+    - 'Before you open a signal, say what each possible answer would rule out.'
+    - 'A p99 is silent about up to 1 request in 100. Ask who is in the slowest group.'
+    - 'Put the same service name, version and trace ID on every signal, or you cannot move between them.'
+    - 'After each incident, write down the question that you could not answer, and add what would answer it.'
+  sayAloud: 'I separate two jobs. Monitoring watches for the failures that I expected, with a few numbers about what users feel. Observability is for the failure that I did not expect, so I keep detailed events and traces that I can group by any field. In an incident I go from cheap to detailed: a metric tells me since when, events tell me who is affected, a trace tells me which service, and a profile tells me which function. That only works if all of them carry the same service name, version and trace ID.'
+numbers:
+  - label: Average size of one stored sample in Prometheus
+    value: '1 to 2 bytes'
+    illustrative: false
+    sourceId: prometheus-storage
+  - label: Average size of one span in Google’s Dapper, in 2010
+    value: '426 bytes'
+    illustrative: false
+    sourceId: dapper
+  - label: Added latency when Dapper recorded every web search, and 1 in 16
+    value: '16.3%, and 2.12% (within the error of 2.5%)'
+    illustrative: false
+    sourceId: dapper
+  - label: Overhead of Google’s continuous profiling over all machines, in 2010
+    value: 'Less than 0.01%'
+    illustrative: false
+    sourceId: gwp
+  - label: Slow pages in this lesson’s scenario, which the p99 does not show
+    value: '0.4% of requests, 8,000 a day'
+    illustrative: true
+sources:
+  - id: sre-monitoring
+    title: 'Site Reliability Engineering, chapter 6: Monitoring Distributed Systems (2016)'
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    publisher: Google
+    kind: eng-blog
+  - id: otel-primer
+    title: 'Observability primer'
+    url: https://opentelemetry.io/docs/concepts/observability-primer/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: scuba
+    title: 'Scuba: Diving into Data at Facebook (2013)'
+    url: https://research.facebook.com/publications/scuba-diving-into-data-at-facebook/
+    publisher: Lior Abraham and colleagues, Facebook
+    kind: paper
+  - id: dapper
+    title: 'Dapper, a Large-Scale Distributed Systems Tracing Infrastructure (2010)'
+    url: https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/
+    publisher: Benjamin Sigelman and colleagues, Google
+    kind: paper
+  - id: gwp
+    title: 'Google-Wide Profiling: A Continuous Profiling Infrastructure for Data Centers (2010)'
+    url: https://research.google/pubs/google-wide-profiling-a-continuous-profiling-infrastructure-for-data-centers/
+    publisher: Gang Ren and colleagues, Google
+    kind: paper
+  - id: prometheus-storage
+    title: 'Storage'
+    url: https://prometheus.io/docs/prometheus/latest/storage/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prometheus-overview
+    title: 'Overview'
+    url: https://prometheus.io/docs/introduction/overview/
+    publisher: Prometheus
+    kind: official-docs
+  - id: otel-signals
+    title: 'Signals'
+    url: https://opentelemetry.io/docs/concepts/signals/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: otel-profiles
+    title: 'OpenTelemetry Profiles Enters Public Alpha (2026)'
+    url: https://opentelemetry.io/blog/2026/profiles-alpha/
+    publisher: OpenTelemetry
+    kind: eng-blog
+  - id: otel-logs
+    title: 'OpenTelemetry Logging: log correlation'
+    url: https://opentelemetry.io/docs/specs/otel/logs/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-exemplars
+    title: 'Metrics Data Model: exemplars'
+    url: https://opentelemetry.io/docs/specs/otel/metrics/data-model/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-service
+    title: 'Semantic conventions for a service'
+    url: https://opentelemetry.io/docs/specs/semconv/resource/service/
+    publisher: OpenTelemetry
+    kind: spec
+related:
+  - structured-logging
+  - production-debugging
+  - capacity-and-scaling
+  - observability-and-cost
+---
+
+## Real-life simile
+
+A restaurant has a kitchen alarm. It rings when there is smoke, when the freezer gets warm and when the gas is on without a flame. Somebody thought of each of these dangers, and fitted a sensor.
+
+On Thursday, three guests say that their soup was cold. No alarm rang. Nobody had thought of cold soup.
+
+| In the restaurant                                | In the system                      | What it teaches you                                                           |
+| ------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------- |
+| The alarm for smoke, freezer and gas             | Monitoring                         | It is excellent for the dangers that you know                                 |
+| The thermometer on the freezer                   | A metric                           | One number, always there, cheap to keep. It says nothing about soup           |
+| The order slips: table, dish, cook, time out     | Logs, with one event for each dish | You can sort them by any column, even one that nobody cared about until today |
+| One slip followed from table to kitchen and back | A trace                            | It shows where the time went: nine minutes on the pass, waiting for a waiter  |
+| Watching what the cook’s hands do for an hour    | A profile                          | It shows which work takes the time, and not which guest it was for            |
+| Slips without a table number                     | Telemetry that cannot be joined    | You have the information, and you cannot use it                               |
+
+The slips showed it. All three soups went to the terrace, on the evening when one waiter was missing. The owner did not need a new sensor to learn that. **They needed records that were detailed enough for a question that nobody had asked before.**
+
+## Deep dive
+
+### Two kinds of question
+
+Google’s book on reliability defines monitoring as “collecting, processing, aggregating, and displaying real-time quantitative data about a system” <Cite id="sre-monitoring" />. You choose the numbers in advance, then you watch them. That works for every failure that you can imagine: the disk fills up, errors rise, the queue grows.
+
+OpenTelemetry, the open standard for this kind of data, describes <Term id="observability">observability</Term> as something that lets you “understand a system from the outside by letting you ask questions about that system without knowing its inner workings” <Cite id="otel-primer" />. It names the target too: “unknown unknowns”, the problems that nobody predicted.
+
+|               | Monitoring                              | Observability                                              |
+| ------------- | --------------------------------------- | ---------------------------------------------------------- |
+| The question  | Written before the incident             | Invented during the incident                               |
+| Example       | “Are more than 1% of requests failing?” | “What do the slow requests have in common?”                |
+| What you need | A few numbers, watched all the time     | Detailed records that can be grouped by any field          |
+| What you get  | “Something is wrong, since 18:04”       | “Only shops with many return points, only on version 7f3a” |
+| It fails when | Nobody predicted the failure            | The one field that matters was never recorded              |
+
+They are not rivals, and the second does not replace the first. Nobody can look through detailed records all day. A number has to call you, and then the records have to answer you.
+
+**A practical test.** Take your last incident. Did you have to add a log line and deploy it, just to understand what was happening? OpenTelemetry puts the bar there: an application is properly instrumented when developers “don’t need to add more instrumentation to troubleshoot an issue” <Cite id="otel-primer" />.
+
+### Adding up throws away the answer
+
+Why can’t a dashboard answer every question? Because it shows sums, and a sum forgets what it was made of.
+
+Facebook met this wall by 2011. It relied on graphs that were calculated in advance, and that became “too rigid and slow”. They also could not keep up with the growing amount of data. So it built Scuba, a database that keeps single events, often only a sample of them, and answers new questions in under a second. Its authors call “being able to break down the data along multiple dimensions in an ad hoc manner” crucial <Cite id="scuba" />. When errors rose, an engineer could see whether they came from one page, one data centre or one group of servers.
+
+Here are eight requests. <Illustrative />
+
+| Shop | Country  | Version | Time     |
+| ---- | -------- | ------- | -------- |
+| 17   | Spain    | 7f3a    | 90 ms    |
+| 52   | France   | 7f3a    | 110 ms   |
+| 17   | Spain    | 7f3a    | 95 ms    |
+| 88   | Spain    | 7f3a    | 7,900 ms |
+| 23   | Portugal | 6c01    | 105 ms   |
+| 88   | France   | 7f3a    | 7,800 ms |
+| 52   | France   | 6c01    | 100 ms   |
+| 88   | Spain    | 6c01    | 100 ms   |
+
+From these rows you can calculate the average, 2,038 ms, or any other number. From the average you can never get the rows back. Only the rows show that the slow requests are those of shop 88 **on version 7f3a**. Neither the shop alone nor the version alone explains it.
+
+So the rule is: **keep detail for as long as you can afford it, and add up as late as possible.** What you can afford is the subject of Lesson 5.
+
+### Four signals, four questions
+
+A **signal** is one kind of <Term id="telemetry">telemetry</Term>. This course uses four.
+
+<Compare title="What each signal is for">
+
+|                   | Metrics                                  | Logs, as events                              | Traces                                | Profiles                                                            |
+| ----------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| One record is     | A number, at a time, with a few labels   | One thing that happened, with many fields    | One request, as a tree of timed steps | Samples of which code was running                                   |
+| It answers        | Is something wrong? Since when? How bad? | For whom? What do the bad ones share?        | In which service, and in which step?  | In which function?                                                  |
+| It hides          | Who, and everything below the percentile | The path between services, if there is no ID | What a step did between two calls     | Which request the work was for; in a processor profile, all waiting |
+| Cost grows with   | The number of label combinations         | Requests, and the size of each event         | Requests × steps in each              | The number of processes, not requests                               |
+| Usual way to save | Fewer labels                             | One event instead of ten lines               | Keep a sample                         | It samples already                                                  |
+| Taught in         | Lesson 3                                 | Lesson 2                                     | Lesson 4                              | Here                                                                |
+
+</Compare>
+
+You may hear of “three pillars”: logs, metrics and traces. That is a common phrase, and not a law. Two warnings about it:
+
+- **Three stores do not make a system observable.** If you cannot get from the graph to the matching trace, you have three separate products, and three bills.
+- **The list is still changing.** OpenTelemetry supports traces, metrics and logs. (It also counts baggage, values that travel with a request, as a signal.) In December 2026, profiles were still listed as under development <Cite id="otel-signals" />. They had reached a public alpha, and the project advises against using it for critical production work <Cite id="otel-profiles" />. Profiling itself is much older than that standard, and other tools for it are mature.
+
+### What each one costs
+
+The costs grow for different reasons, so a good mix uses each signal for what it does cheaply. Take a system with 1,000 requests a second, and 20 steps in each. <Illustrative />
+
+| Signal                             | The sum                        | In a day |
+| ---------------------------------- | ------------------------------ | -------- |
+| Metrics: 10,000 series, every 15 s | 57.6 million samples × 2 bytes | 0.12 GB  |
+| Events: one for each request, 1 KB | 86.4 million × 1 KB            | 86 GB    |
+| Traces: every request, all steps   | 1,728 million × 426 bytes      | 736 GB   |
+| Traces: 1 request in 1,024         | The same, divided by 1,024     | 0.7 GB   |
+
+The sizes come from Prometheus, which stores a sample in 1 to 2 bytes on average <Cite id="prometheus-storage" />, and from Dapper, Google’s tracing system, whose spans took 426 bytes on average in 2010 <Cite id="dapper" />. Your numbers will differ. The proportions are the lesson:
+
+- **Metrics cost the same on a quiet day and on a wild one.** Double the traffic, and the first row does not change. That is why they are the right thing to watch all the time, and the right thing to send an alert.
+- **Metrics are estimates.** The documentation of Prometheus says that it is “not a good choice” where you need complete accuracy, such as billing for each request <Cite id="prometheus-overview" />.
+- **Traces are usually sampled, for two reasons.** One is storage. The other is the work of recording. When Dapper recorded every request of a web search, the average latency rose by 16.3%. At 1 in 16 or fewer, the effect was within the error of the measurement <Cite id="dapper" />. Today’s tools and systems differ, so measure your own.
+- **A sample hides what is rare.** Google’s reasoning was that an important pattern in a very busy service will appear thousands of times. The same paper says that services with less traffic may miss important events at such a rate <Cite id="dapper" />. Lesson 5 shows how to keep the failures and drop the rest.
+
+### Profiles: which code used the time?
+
+A trace stops at the edges that you marked. If a step took 7 seconds and called nobody, the trace has no more to say. A profile goes on from there.
+
+A **sampling profiler** interrupts the program many times a second and writes down which function is running, and which functions called it. A function that appears in 22% of the samples used about 22% of the processor time. Nobody has to add a line of code.
+
+<Term id="continuous-profiling">Continuous profiling</Term> does this in production, all the time,
+at a low rate. Google described in 2010 how it did so across thousands of applications. It samples
+in time, and also takes turns between machines, so that only a few are profiled at any moment. That
+kept the overhead over all machines below 0.01%. On a machine that was being profiled, the limit was
+“less than a few percent” <Cite id="gwp" />. The gain is that the profile of last Tuesday already
+exists when you need it on Thursday. You can compare the two and see which function grew.
+
+Know which kind you are looking at:
+
+- **A processor profile** shows work. A program that waits for a database is not running, so it does not appear at all.
+- **A wall-clock profile** counts waiting too. It fits the question “why is this slow?” when the processor is nearly idle.
+- **A memory profile** shows who asks for memory, or who holds it.
+
+**A busy processor suggests a profile. A slow request with an idle processor suggests a trace.**
+
+### Move from one signal to the next
+
+An investigation goes from cheap and wide to detailed and narrow. Each step needs a key to the next one.
+
+```mermaid
+flowchart LR
+  A[Alert or complaint] --> M[Metric<br/>since when, how bad]
+  M -->|time, service, version| E[Events<br/>who, what in common]
+  E -->|trace ID| T[Trace<br/>which service, which step]
+  T -->|service, version, time| P[Profile<br/>which function]
+  P --> C[The change that did it]
+```
+
+OpenTelemetry names three ways to join logs to the other signals: the time, the trace context, and the origin, which means the service that sent it <Cite id="otel-logs" />. In practice you need three things:
+
+1. **The same names everywhere.** Every signal carries `service.name` and `service.version`. Both are stable names in OpenTelemetry’s conventions, and the first must be the same for all copies of a service <Cite id="otel-service" />. If one tool says `booking`, a second says `booking-svc` and a third says `prod-bkg`, you lose minutes at each step.
+2. **The trace ID in every event.** Then one search shows everything that one request did.
+3. **An example beside the number.** A metric can carry an **exemplar**: one recorded value, with the ID of its trace <Cite id="otel-exemplars" />. You click on the slow part of the graph and land in a real slow request.
+
+**The version is the field that people forget.** Most investigations ask “what changed?”, and without a version on each signal, the answer is somebody’s memory.
+
+### From outside, and from inside
+
+All four signals come from inside your own code. They have a common blind spot: **a request that never arrived leaves no record.** If a DNS entry is wrong, your dashboards show a calm evening with fewer visitors.
+
+Google distinguishes **white-box** monitoring, which uses what the system says about itself, from **black-box** monitoring: “testing externally visible behavior as a user would see it” <Cite id="sre-monitoring" />. You need a little of the second:
+
+- A **probe** that books a test parcel every minute, from outside your network.
+- An alert on **missing traffic**. Half the usual number of bookings at 19:00 on a Tuesday is an incident, even with no errors.
+- Measurements from the **browser or the app**. Your server says 100 ms, and the user waited for four seconds.
+
+### Where to start: four numbers for each service
+
+If you have nothing yet, do not begin with 60 graphs. Google’s book offers four, the **golden signals**, for a system that serves users <Cite id="sre-monitoring" />:
+
+- **Latency:** how long requests take. Keep failed requests separate, because a fast error makes the figure look better.
+- **Traffic:** how much is asked of the system.
+- **Errors:** the share that fail, including a `200` with the wrong content.
+- **Saturation:** how full the service is, measured at the part that fills up first.
+
+These four are monitoring. For the other half, add one detailed event for each request, with every field that you might want to group by. Those two together, for every service, are worth more than any number of special dashboards.
+
+### Which question can you not answer yet?
+
+Buying a tool does not make a system observable. This exercise does more. Take one service and try each question, with a real request from today. Say how long the answer took.
+
+| Question                                                 | It needs                                                |
+| -------------------------------------------------------- | ------------------------------------------------------- |
+| Did it get worse in the last hour?                       | A metric, with yesterday beside it                      |
+| Which customers are affected, and how many?              | Events with a customer field                            |
+| Did it begin with a release, a flag or a setting?        | Version and flags on every event, and a list of changes |
+| A customer sends one parcel number. What happened to it? | The parcel number on events and spans, in every service |
+| Which of the six services is slow?                       | A trace that does not stop at the queue                 |
+| Is it our code, or are we waiting?                       | A trace, then a profile                                 |
+| Are there users who cannot reach us at all?              | A probe from outside                                    |
+
+Each “I would have to add a log line” is a gap. Close the one that your last incident needed first.
+
+### What coding agents change here
+
+An agent can read a thousand events in the time that you need for one graph. But it has the same limit as you: it cannot group by a field that was never recorded. It is also less likely to say so. A person who finds no data asks a colleague, while an agent may offer a reasonable story in place of the missing fact. So the preparation in this lesson, common names, versions and trace IDs, matters more when an agent investigates, and not less. Lesson 8 shows what to give it, and how to test what it says.
+
+### Failure modes
+
+- **The wall of green.** Sixty graphs, all fine, while a customer is on the phone. Each graph was built for an old incident.
+- **Averages of everybody.** The figure for all customers is healthy. The three who suffer are 0.4% of it.
+- **Islands.** Logs in one product, traces in another, and no common field. People copy timestamps from one window to the next.
+- **Recording without a question.** Everything is collected, nobody knows the names of the fields, and the bill grows faster than the traffic.
+- **The tool as the answer.** The team moves to a new product, and the events still have no customer number.
+- **Telemetry that dies with the service.** The dashboard runs in the same cluster as the shop. When the cluster fails, both are dark.
+
+### When not to use it
+
+- **One program on one server.** Structured logs and four numbers are enough. A trace of a single step is a log line with a longer name.
+- **A failure that you know well.** If the disk fills up every month, you do not need to explore. You need an alert, or better, a job that deletes old files.
+- **Exact counts for money or law.** Metrics are estimates and traces are samples. Count invoices in the database, and record who did what in an audit log, which the application security course teaches.
+- **Continuous profiling before the basics.** If you cannot say which service is slow, the name of the slowest function in each of them does not help.
+- **A prototype with ten users.** Ask them.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service has 60 engineers. Web shops book parcels through its API, and people follow them on a tracking page that is opened 2 million times a day. The `tracking` service builds the page. It asks the `booking` service for the shop’s settings, such as its logo and the places where a parcel can be returned.
+
+On Thursday at 09:10, a large shop writes: “Your tracking page has needed eight seconds since Tuesday.” Two others say the same. The on-call engineer opens the dashboard:
+
+| Tracking page       | Last week | Now    |
+| ------------------- | --------- | ------ |
+| Requests a second   | 23        | 23     |
+| Errors              | 0.02%     | 0.02%  |
+| Average time        | 120 ms    | 150 ms |
+| p99                 | 410 ms    | 455 ms |
+| Processor, tracking | 40%       | 40%    |
+
+Everything is green. The easy reply is “we cannot reproduce this”. Instead, they ask four questions, and before each one they say what the answer would rule out.
+
+**1. A metric: is it everybody?** No. The p99 has hardly moved, so at least 99 requests in 100 are about as fast as before. That does not contradict the shops. It says where to look: **in the slowest 1%, which this dashboard never shows.**
+
+**2. Events: who is in that 1%?** Each request to `tracking` leaves one event. They group the slow ones:
+
+```sql
+SELECT shop_id, count(*) AS slow_pages, min(time) AS first_seen
+FROM events
+WHERE service = 'tracking' AND route = '/track/:parcel'
+  AND duration_ms > 3000 AND time > now() - interval '7 days'
+GROUP BY shop_id
+ORDER BY slow_pages DESC;
+```
+
+Three shops, and nobody else. The first slow page was on Tuesday at 10:42. Together the three have 0.4% of the traffic, which is 8,000 slow pages a day. All their pages are slow, in every country and in every browser. That rules out the network, the browser and a single bad server. `tracking` was last released nine days ago, so that is ruled out too.
+
+**3. A trace: where does the time go?** They open one slow request by its trace ID.
+
+```text
+tracking  GET /track/:parcel                            7,730 ms
+├─ tracking  SELECT scans                                  12 ms
+├─ booking   gRPC GetShopSettings                       7,640 ms
+│  └─ booking  SELECT shop, return_points                  38 ms
+└─ tracking  render page                                   21 ms
+```
+
+The time is not in `tracking`, where the customer sees the problem. It is in `booking`. It is not in the database either, which needed 38 ms. For about 7.6 seconds, `booking` does something that has no span.
+
+**4. A profile: what is it doing?** `booking` keeps a continuous profile. Compared with last Monday, one function has gone from almost nothing to 7% of all processor time: `parseOpeningHours`.
+
+Now the list of changes is short. On Tuesday at 10:40, `booking` was released. A coding agent had simplified how settings are read. For each return point, the code finds the nearest open depot, and it now parses the opening hours of all 40 depots again each time.
+
+- A normal shop has one return point: 40 parses, less than half a millisecond.
+- The three shops are chains with 14,000 return points: 560,000 parses, about 5.2 seconds of work. Other requests take turns on the same core, so it lasts 7.6 seconds.
+
+The tests used a shop with two. The review saw a shorter function. And the 20 copies of `booking`, with one processor core each, had room to spare. One slow page every 11 seconds, with 5.2 seconds of work in each, moved their load from 31% to 33.4%. <Illustrative /> The code also lets other requests run between two return points, so nobody else had to wait long.
+
+**What they did:**
+
+1. **09:40.** They put the previous version of `booking` back. Pages take 100 ms again. The repair can wait, and the shops cannot.
+2. **The fix.** Opening hours are parsed once, when a depot is saved.
+3. **The missing field.** The number of return points is now on the event and on the span. The next engineer can group by it.
+4. **The missing span.** The search for the nearest depot has its own step in the trace.
+5. **The missing question.** A daily query lists every shop where more than 5% of the pages are slow. It needs no new metric, because the events already hold the answer.
+
+**Which signal solved it?** None of them alone. The metric gave a direction by hardly moving. The events gave the shops, the trace gave the service, and the profile gave the function. Take away the shop number on the event, and the engineer would still be looking at a green dashboard.
+
+**The trade-off to say aloud:** one detailed event for each request is not free, and on most days nobody reads them. I accept that cost, for a limited number of days, because I cannot know which field the next incident will need. What I would not do is put the shop number on every metric to get the same answer. That multiplies the cost of the one signal that has to stay cheap, as Lesson 3 explains.

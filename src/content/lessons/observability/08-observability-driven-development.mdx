@@ -1,0 +1,492 @@
+---
+summary: How to decide before the code how you will see that it works, test what it reports, and give an agent the evidence it needs to explain a fault.
+milestone: Ship a change with its evidence, and give an agent what it needs to diagnose a fault.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Before the code, write the question for production: how will I know that it works, and for whom does it not?'
+    - 'Test the telemetry like any other result. Remove the attribute once, and see the test fail.'
+    - 'Look at your own change within the hour, compared by version. Merged is not done.'
+    - 'Give an agent the problem, the window, all changes, a bad and a good trace, grouped events, the code and the map.'
+    - 'The answer of an agent is a hypothesis. Ask what speaks against it, and which check would prove it wrong.'
+    - 'An agent that reads production has read-only credentials, limits on each query, and no personal data.'
+  sayAloud: 'Before I write a change, I write the question that production has to answer, and the telemetry goes into the same pull request, with a test. After the release I look at my change myself, by version. When something breaks, I let an agent read, and I give it evidence and not only error lines: every change in the window, one bad and one good trace, and events that are already grouped. What it says is a hypothesis. I ask what would prove it wrong, I run that check outside the agent, and a person decides what we do.'
+numbers:
+  - label: Tasks where the best of five agents named every cause, from a realistic user report, 2026
+    value: '25.3%'
+    illustrative: false
+    sourceId: orca-bench
+  - label: The best result when the report only said that users have problems
+    value: '10.0%'
+    illustrative: false
+    sourceId: orca-bench
+  - label: Accuracy lost in that test when the agents could not read the source code
+    value: '9 to 16 percentage points'
+    illustrative: false
+    sourceId: orca-bench
+  - label: Trials in which false telemetry led an agent to a harmful repair, 2025
+    value: '90% of 180'
+    illustrative: false
+    sourceId: aiops-attack
+  - label: Time to mitigate at Google, with an AI hypothesis beside the alert
+    value: '10% lower'
+    illustrative: false
+    sourceId: google-ai-sre
+  - label: Bookings that failed in this lesson’s scenario
+    value: '864, in 40 minutes'
+    illustrative: true
+sources:
+  - id: majors-odd
+    title: 'A Next Step Beyond Test Driven Development (June 2020)'
+    url: https://dev.to/honeycombio/a-next-step-beyond-test-driven-development-h05
+    publisher: Charity Majors, Honeycomb
+    kind: eng-blog
+  - id: otel-in-memory
+    title: 'InMemorySpanExporter, in the OpenTelemetry SDK for JavaScript'
+    url: https://github.com/open-telemetry/opentelemetry-js/blob/main/packages/sdk-trace/src/export/InMemorySpanExporter.ts
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: sre-monitoring
+    title: 'Site Reliability Engineering, chapter 6: Monitoring Distributed Systems (2016)'
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-troubleshooting
+    title: 'Site Reliability Engineering, chapter 12: Effective Troubleshooting (2016)'
+    url: https://sre.google/sre-book/effective-troubleshooting/
+    publisher: Google
+    kind: eng-blog
+  - id: orca-bench
+    title: 'ORCA-bench: How Ready Are Language Model Agents for Oncall? (July 2026, version 3 of September)'
+    url: https://arxiv.org/abs/2607.28545
+    publisher: Albert Gong and colleagues, Cornell Tech, Traversal and Columbia University
+    kind: paper
+  - id: openrca
+    title: 'OpenRCA: Can Large Language Models Locate the Root Cause of Software Failures? (2025)'
+    url: https://proceedings.iclr.cc/paper_files/paper/2025/file/d29b8d53678015079e1d245c023e49d2-Paper-Conference.pdf
+    publisher: Junjielong Xu and colleagues, Microsoft and universities
+    kind: paper
+  - id: agent-pitfalls
+    title: 'Why Do AI Agents Systematically Fail at Cloud Root Cause Analysis? (2026)'
+    url: https://arxiv.org/abs/2602.09937
+    publisher: Taeyoon Kim and colleagues, Hanyang University and Okestro
+    kind: paper
+  - id: aiops-attack
+    title: 'When AIOps Become “AI Oops”: Subverting LLM-driven IT Operations via Telemetry Manipulation (2025)'
+    url: https://arxiv.org/abs/2508.06394
+    publisher: Dario Pasquini and colleagues, RSAC Labs and George Mason University
+    kind: paper
+  - id: google-ai-sre
+    title: 'AI in SRE: How Google is Engineering the Future of Reliable Operations (no date on the page, read in December 2026)'
+    url: https://sre.google/resources/practices-and-processes/ai-engineering-reliable-operations/
+    publisher: Ioannis Papapanagiotou and colleagues, Google
+    kind: eng-blog
+  - id: mcp-tools
+    title: 'Model Context Protocol specification, version 2026-07-28: Tools'
+    url: https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+    publisher: Model Context Protocol
+    kind: spec
+  - id: grafana-mcp
+    title: 'Grafana MCP server: read-only mode'
+    url: https://github.com/grafana/mcp-grafana
+    publisher: Grafana Labs
+    kind: official-docs
+  - id: prometheus-flags
+    title: 'Command line flags of the Prometheus server'
+    url: https://prometheus.io/docs/prometheus/latest/command-line/prometheus/
+    publisher: Prometheus
+    kind: official-docs
+related:
+  - production-debugging
+  - permissions-and-sandboxing
+  - verification-harnesses
+  - securing-ai-features
+---
+
+## Real-life simile
+
+A farmer calls a vet who is 200 kilometres away. The vet is excellent, and will never see the animal.
+
+“My cow does not eat.” The vet could name twenty illnesses, and one of them would sound right. Instead she asks questions.
+
+| On the phone                                               | In the system                      | What it teaches you                                                 |
+| ---------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------- |
+| The farmer writes down feed and temperature every day      | Telemetry, added with the code     | You cannot write yesterday’s notes today                            |
+| “Since when? Which animals? What did you change?”          | Problem, window, list of changes   | A good answer needs these three first                               |
+| “Tell me about a cow that eats, too”                       | A good trace beside the bad one    | Only the difference is informative                                  |
+| The farmer mentions the new feed, and forgets the new pump | A change that is not on the list   | The vet will blame the feed, and sound sure                         |
+| “If I am right, the fever is gone by six”                  | A prediction that can fail         | Advice that you can test is worth more than advice that sounds good |
+| The vet advises, and the farmer holds the needle           | Read-only access, a person decides | Whoever cannot see the animal should not treat it                   |
+
+The vet’s knowledge did not change between the first minute and the tenth. **What changed was the evidence, and with it the answer.**
+
+## Deep dive
+
+### Write the question before the code
+
+<Term id="odd">Observability-driven development</Term> starts with one question, before the first
+line of code: **how will I know that it works, and for whom does it not?**
+
+Charity Majors of Honeycomb, who described the practice under this name in 2020, asks for it at review time: never accept a pull request “unless you can answer the question, ‘how will I know when this isn’t working?’” <Cite id="majors-odd" />. It is cheaper to ask even earlier, because the answer can change the design.
+
+An example. `booking`, a service that takes parcel orders, asks `pricing` for a price each time. You want to keep prices in memory for 60 seconds. <Hypothetical />
+
+| The question                   | What answers it                             | What would worry me                 |
+| ------------------------------ | ------------------------------------------- | ----------------------------------- |
+| Does the cache do anything?    | Where each price came from                  | Under 30% from the cache: remove it |
+| Does anybody pay an old price? | The age of the price that was used          | Any age over 60 seconds             |
+| For whom does it fail?         | The same two, with the zone and the version | One zone that never uses the cache  |
+
+Three fields came out of this: source, age, zone. None of them would have appeared in a list of “things to log”. And the last column is written while you are still neutral. After the release, every number looks acceptable.
+
+### Telemetry is part of done
+
+The fields go into the same pull request as the cache. “We add monitoring later” means that the first week, when faults are most likely to show, is the week that you cannot see.
+
+Ask these in review:
+
+- Which question does each new field answer? No question, no field.
+- Can I tell the new path from the old one, by version or by flag?
+- What does a failure look like? Is it different from “nothing happened”?
+- Is there a name, an address or free text in it? (Lesson 2)
+- Does it add a label with many values to a metric? (Lesson 3)
+- Which existing line or metric can go?
+
+### Test what production will say
+
+Telemetry breaks quietly. Someone renames a variable, the attribute is gone, and nobody notices until the night when it is needed. So treat it as a result of the code, and test it.
+
+```ts
+// price.ts
+import { SpanStatusCode, trace } from '@opentelemetry/api';
+
+const tracer = trace.getTracer('booking');
+type Parcel = { zone: string; size: string };
+type Quote = { pence: number; at: number };
+
+export async function priceOf(
+  parcel: Parcel,
+  cache: Map<string, Quote>,
+  askPricing: (parcel: Parcel) => Promise<number>,
+  now = Date.now(),
+): Promise<number> {
+  return tracer.startActiveSpan('price parcel', async (span) => {
+    span.setAttribute('parcel.zone', parcel.zone);
+    const key = `${parcel.zone}/${parcel.size}`;
+    try {
+      const known = cache.get(key);
+      const fresh = known !== undefined && now - known.at < 60_000;
+      const quote = fresh ? known : { pence: await askPricing(parcel), at: now };
+      cache.set(key, quote);
+      span.setAttribute('price.source', fresh ? 'cache' : 'pricing');
+      span.setAttribute('price.age_ms', now - quote.at);
+      return quote.pence;
+    } catch (error) {
+      span.setAttribute('error.type', error instanceof Error ? error.name : '_OTHER');
+      span.setStatus({ code: SpanStatusCode.ERROR });
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+}
+```
+
+OpenTelemetry’s library for JavaScript has an exporter that keeps finished spans in memory, “for testing purposes” <Cite id="otel-in-memory" />. No server is needed:
+
+```ts
+// price.test.ts
+import { trace } from '@opentelemetry/api';
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider,
+} from '@opentelemetry/sdk-trace';
+import { beforeEach, expect, test } from 'vitest';
+import { priceOf } from './price';
+
+const spans = new InMemorySpanExporter();
+trace.setGlobalTracerProvider(
+  new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter: spans })] }),
+);
+beforeEach(() => spans.reset());
+
+test('production can see that a price came from the cache, and its age', async () => {
+  const cache = new Map([['island/M', { pence: 940, at: 1_000 }]]);
+  await priceOf({ zone: 'island', size: 'M' }, cache, async () => 990, 46_000);
+
+  const [span] = spans.getFinishedSpans();
+  expect(span?.attributes).toEqual({
+    'parcel.zone': 'island',
+    'price.source': 'cache',
+    'price.age_ms': 45_000,
+  });
+});
+```
+
+Delete the line that sets the age, and the test says what production would have lost (shortened):
+
+```text
+AssertionError: expected { 'parcel.zone': 'island', …(1) } to deeply equal { 'parcel.zone': 'island', …(2) }
+
+  {
+    "parcel.zone": "island",
+-   "price.age_ms": 45000,
+    "price.source": "cache",
+  }
+```
+
+This ran with versions 2.12.2 and 3.2.0 of `@opentelemetry/sdk-trace`, on Node 24. Two choices matter:
+
+- **`toEqual` on all attributes, not on one.** If somebody adds the customer’s phone number, this test fails too.
+- **One test for the failure path.** Make `askPricing` throw, and expect the error status and `error.type`.
+
+Test the few fields that a question depends on. A test for every span makes each small refactoring expensive. And no unit test proves that the data arrives. For that, you have to look.
+
+### Look at your own change, within the hour
+
+Majors calls this closing the loop: the job is not done until you have watched the code run, “while your original intent is still warm and fresh in your mind” <Cite id="majors-odd" />. The hour is our rule, not hers. Choose a time in which enough requests arrive.
+
+Compare **versions, not times**. If you compare with yesterday, you also compare Tuesday with Monday. During a gradual release both versions serve the same hour:
+
+```sql
+SELECT version,
+       count(*) AS bookings,
+       round(100.0 * count(error_type) / count(*), 2) AS failed_pct,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms,
+       round(100.0 * count(*) FILTER (WHERE price_source = 'cache') / count(*)) AS cached_pct,
+       max(price_age_ms) AS oldest_price_ms
+FROM events
+WHERE service = 'booking' AND route = '/bookings' AND time > now() - interval '1 hour'
+GROUP BY version;
+```
+
+<Compare title="Both versions in the same hour">
+
+| version | bookings | failed_pct | p95_ms | cached_pct | oldest_price_ms |
+| ------- | -------- | ---------- | ------ | ---------- | --------------- |
+| 8a20    | 38,880   | 0.20       | 188    | 0          |                 |
+| c3d1    | 4,320    | 0.19       | 134    | 62         | 59,000          |
+
+</Compare>
+
+<Illustrative /> The three questions are answered: the cache works, no price is older than 60
+seconds, and failures are equal. Then group by zone, for the second half of the first question. How
+many requests you need before you believe such a table is taught in the progressive delivery lesson
+of the testing course.
+
+### Remove what nobody uses
+
+Telemetry that is only ever added becomes noise and cost. Google’s book is direct: signals that are collected, but not shown on any dashboard or used by any alert, “are candidates for removal” <Cite id="sre-monitoring" />. Go through metrics, dashboards and log lines every quarter, and ask when each was last used. Be more careful with fields on events. Their value is in the question that you do not know yet.
+
+### What coding agents change here
+
+Two things. **When an agent writes the code**, telemetry is easy to get and easy to get wrong: ask for “logging”, and you may receive 14 lines that repeat the names of the functions. Give it the question table and the test instead, and let it fill in the rest.
+
+**When an agent reads the telemetry**, everything above becomes its eyesight. The rest of this lesson is about that.
+
+How good are agents at finding causes? Measured results are sober, and they depend on the test.
+
+| Test                                                                | Result                                                                                    | Its limits                                                                                 |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 335 failures from three company systems, 2025 <Cite id="openrca" /> | The best model solved 11.34%                                                              | Models of 2024. Every part of the answer had to be right                                   |
+| 1,079 tasks on a demonstration shop, 2026 <Cite id="orca-bench" />  | The best of five agents: 25.3% with a realistic report, 10.0% with a vague one            | Several faults could overlap, and an answer counted only if it named every plausible cause |
+| Google, inside its own incident tool <Cite id="google-ai-sre" />    | Time to mitigate was 10% lower in an A/B test, with an AI hypothesis next to the incident | Google about its own system, on a page without a date, and without the details of the test |
+
+These do not contradict each other. An agent can be wrong often and still help, **if checking its idea is quicker than finding one yourself.** The numbers will age, so look at the date of any such figure. How to trace the agent’s own steps is taught in the harness engineering course.
+
+### What an agent needs
+
+The 2026 benchmark also shows what helps. From a precise report to a vague one, accuracy fell by 19 to 50 percentage points. Part of this is the test itself: a vague report fits more causes, and all of them had to be named. Without the source code, it fell by 9 to 16 points, and all five agents more often named a cause that did not fit <Cite id="orca-bench" />.
+
+| Give it                                                                        | Because without it                                        |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| **The problem in one line:** what, who, how much, since when                   | It explains the loudest error, not yours                  |
+| **The window,** with one time zone, and some time before it                    | It cannot see what was normal                             |
+| **Every change** in the window, with its diff: releases, settings, flags, data | It blames the change that it knows                        |
+| **One bad and one good trace,** from the same minutes                          | It cannot see which part of the bad one is unusual        |
+| **Grouped events:** failures by version, zone, size and copy                   | It judges from the lines that happened to be on top       |
+| **The code** at the version that is running                                    | It guesses what the code probably does                    |
+| **A map** of who calls whom                                                    | It stops at the service that complains                    |
+| **What is missing,** and what you already tried                                | It fills the gap with a story, or suggests the same again |
+
+Write a script that collects this for any service and window. At 03:00, nobody copies eight things by hand.
+
+**Grouped results, not raw logs.** Ten minutes at 12 bookings a second are 7,200 events. At 1 KB each that is 7.2 MB, or about 1.8 million tokens if a token is four characters. <Illustrative /> A query that groups them by zone returns two lines. It is also the better evidence: it counts everything, while 200 pasted lines are whatever was on top. Let the database count, and let the model think.
+
+### Paste, or let it query?
+
+<Compare title="Two ways to give an agent evidence">
+
+|                      | A prepared bundle                             | Tools, for example through an MCP server           |
+| -------------------- | --------------------------------------------- | -------------------------------------------------- |
+| What it sees         | What your script collects, the same each time | What it thinks of asking                           |
+| Good for             | The first ten minutes, and fair comparisons   | The second question, which nobody prepared         |
+| Main risk            | The one missing fact is not in it             | It searches where it already believes the cause is |
+| Cost                 | Known in advance                              | Open, unless you limit it                          |
+| Access to production | None                                          | A credential that must be read-only                |
+
+</Compare>
+
+Use both: the bundle first, then tools for the follow-up. In the 2026 benchmark, 26 to 40% of the agents’ telemetry queries failed or came back empty <Cite id="orca-bench" />. An empty result can mean “no errors”, or “wrong field name”. Let the tool say which.
+
+### Read-only, limited, and suspicious
+
+General rules for limiting an agent are in the harness engineering course. Telemetry adds these.
+
+**Read-only belongs in the credential.** The documentation of Grafana’s MCP server explains why it removes its raw SQL tools in read-only mode: they “execute whatever query you give them without inspecting it, so they can write when the datasource credentials permit it” <Cite id="grafana-mcp" />. So give the agent its own database user, and a view without personal data:
+
+```sql
+CREATE ROLE diagnosis_agent LOGIN;
+CREATE VIEW events_for_agent AS
+  SELECT time, service, version, route, zone, size, duration_ms, error_type, trace_id
+  FROM events;
+GRANT SELECT ON events_for_agent TO diagnosis_agent;
+```
+
+The postcode, the recipient and the parcel notes are not in the view, so no prompt can bring them out.
+
+**Limit each query.** An agent can ask 50 heavy questions in a minute, during the outage, on the system that you need yourself. Limit time, rows and range in the tool or the database, not in the prompt. By default, Prometheus stops a query after two minutes or 50 million samples <Cite id="prometheus-flags" />. For an agent, choose less. The MCP specification requires servers to limit the rate of calls, and advises clients to set timeouts and keep a log of tool use <Cite id="mcp-tools" />.
+
+**A log line is written by strangers.** A user agent, a parcel note or a failing address can carry text that is meant for your agent. That is <Term id="prompt-injection">prompt injection</Term>, which the application security course teaches. Telemetry has its own variant. In 2025, researchers made systems log errors with a plausible, false explanation, for example that an older version would repair the fault. In 90% of 180 trials, the agent chose the harmful repair. In the one setup where the authors tried it, plain orders in the same place did not work at all <Cite id="aiops-attack" />. The models were from 2024 and early 2025. The consequence holds: **an agent that reads logs must not be the one that acts on them.** With read-only access, and no way to send data out, the worst result is a wrong idea that a person still has to check.
+
+### The answer is a hypothesis
+
+Lesson 7 teaches hypothesis, prediction, check and result. An agent’s answer enters that loop at the first step, however finished it sounds.
+
+A study of 1,675 agent runs shows the usual ways to be wrong. In 71.2%, the agent read a meaning into the data that was not there. In 63.9%, it did not look everywhere that it should have. In 39.9%, it took a symptom for the cause <Cite id="agent-pitfalls" />. In a small test with one model, warning it about these mistakes in the prompt did not help much. The authors recommend verification from outside.
+
+So ask for five things, every time:
+
+1. **The claim** in one sentence, with the mechanism: which change, in which service, makes which request fail.
+2. **Evidence for it,** each with a link or a query that you can open. Google built its alert assistant on this idea: “verifiable facts and evidence-based insights rather than speculative conclusions”, with links to the source data <Cite id="google-ai-sre" />.
+3. **Evidence against it,** and what it does not explain. This is the most useful line. “None” is a warning.
+4. **What would prove it wrong.**
+5. **The cheapest next check,** and what each result would mean. Google’s book describes the ideal: a test with “mutually exclusive alternatives”, which rules one group of ideas in and the other out <Cite id="sre-troubleshooting" />.
+
+Then the check happens **outside the agent**. Asking “are you sure?” only gives you the same evidence, read again. Good checks bring a new fact: you reproduce the failure, you undo the change and the harm stops, or a second signal agrees that the agent has not seen.
+
+```mermaid
+flowchart LR
+  B[Evidence bundle] --> H[Agent: claim, for,<br/>against, next check]
+  H --> C[Check outside<br/>the agent]
+  C -->|prediction fails| N[Add the result<br/>to the bundle]
+  N --> H
+  C -->|prediction holds| T[A test that fails<br/>for this reason]
+  T --> F[Fix, reviewed<br/>by a person]
+```
+
+**A failing test before the fix.** Let the agent write a test that reproduces the fault, and see it fail for the reason that the claim names. If it cannot, the claim is not understood yet. Checking the code itself belongs to the harness engineering course.
+
+**May it act alone?** Hardly ever. It proposes, and a person decides. A canary that rolls back by itself is fine, but that is a fixed rule with a tested threshold, and not an agent’s opinion. Google does let its own agent “execute mitigations autonomously for minor incidents”. Look at what stands around it: a separate system that checks each action, dry runs, a stop button, and constant evaluation on past incidents <Cite id="google-ai-sre" />. Without those, stay with proposals.
+
+### Measure whether it helps
+
+You already own the test set: **your past incidents, with known causes.** For each, save the bundle as it was before anybody knew the answer, without the chat and the review. Run the agent on all of them after each change of model, prompt or bundle.
+
+| Count                                            | Why                                                    |
+| ------------------------------------------------ | ------------------------------------------------------ |
+| Right cause, with evidence that supports it      | A lucky guess will not repeat                          |
+| Wrong cause, stated with confidence              | The expensive one. Each sends a person the wrong way   |
+| “The evidence is not enough”, when that was true | You want this answer, so include cases without a fault |
+| Minutes until a person had checked the cause     | The reason why you do all this                         |
+
+Stay modest with small numbers. If it solves 9 of 15, that is 60%, and one lucky case moves it by 7 points. Run each case several times, because the answers vary. Google tests its agents every night, on “recent, real-world Google incidents” <Cite id="google-ai-sre" />.
+
+### Failure modes
+
+- **Telemetry for the author.** `entering handleRequest`. It answers no question that production will ever be asked.
+- **The green release.** Nobody saw that the new code path was never used, because nobody looked.
+- **The renamed attribute.** The code works, all its tests pass, and the saved query returns nothing.
+- **The first fluent answer.** The agent was given one service, so it found the cause in that service.
+- **Counting only the bad ones.** “All failures are on the new version.” So are all successes, if every copy runs it.
+- **Two agents that agree.** They read the same bundle, so they share its gap. That is one piece of evidence, not two.
+- **The forgotten skill.** Nobody has read a trace by hand for a year, and today the agent is not available.
+
+### When not to use it
+
+- **A change with nothing to see.** For a corrected spelling or an internal rename, the existing signals are enough.
+- **A prototype.** Its question is “does anybody want this?”. Ask them.
+- **An agent, when the runbook already says what to do.** A known failure with a known switch needs the switch.
+- **An agent instead of a rollback.** If the harm began with a release, go back first, and investigate afterwards.
+- **An agent for data that it must not see.** If the evidence cannot be separated from personal data, a person who has access reads it.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service has 60 engineers. Web shops book parcels through `booking`, which asks `pricing` for a price over gRPC. At 17:40, an alert says that 3% of all bookings fail. There are 12 bookings a second. The on-call engineer opens the metrics:
+
+| At 17:44                      | Value                          |
+| ----------------------------- | ------------------------------ |
+| `booking`, failures           | 3%, since 17:30. Before: 0.02% |
+| `booking`, release `4c1e`     | On all copies since 17:10      |
+| `pricing`, p99 of its answers | 38 ms, as always               |
+
+They give an agent 200 error lines, the last change to `booking`, and this table. It answers in a minute:
+
+```text
+Cause:      Release 4c1e of booking. It lowered the deadline for calls to pricing
+            from 500 ms to 300 ms. In the evening some calls need longer, and
+            booking gives up.
+Evidence:   200 of 200 errors say "deadline exceeded after 300 ms".
+            200 of 200 come from version 4c1e. They begin after the release.
+Confidence: high
+Action:     Roll back to 9b07.
+```
+
+Each line of evidence is true. The diff really has that change in it.
+
+**1. A rollback: does the harm stop?** Going back is safe and quick, so they do it, and write the prediction first: if the agent is right, failures fall to 0.02%. At 17:55, all copies run `9b07`. **Failures stay at 3%.** Only the message is new: “deadline exceeded after 500 ms”. That rules out the release.
+
+**2. What did the first answer leave out?** Now they ask the question that should have come with it: what speaks against you? The agent lists it at once. If 99 in 100 calls to `pricing` take under 38 ms, 3 in 100 cannot need more than 300. And version `4c1e` had served 14,400 bookings between 17:10 and 17:30, with 3 failures. Both facts had been there since 17:44. Nobody had asked. The second one speaks against the release. The first one is a contradiction: calls run into a deadline of 300 ms, and the dashboard says that they take 38. One of the two must be incomplete, and it turns out to be the dashboard.
+
+**3. Better evidence.** The engineer runs the script that collects a full bundle. This is what the agent gets at 17:58:
+
+```text
+PROBLEM  Since 17:30, 3% of bookings fail with status 502. Before: 0.02%.
+WINDOW   17:00 to 17:58
+TRIED    Rolled booking back to 9b07, complete at 17:55. No effect.
+MAP      booking -> pricing -> carrier API (outside)
+         booking -> routing
+CHANGES  all services on the map, all kinds, last 24 hours
+  11:05  routing  release 88d2   new names for two depots
+  17:10  booking  release 4c1e   deadline for pricing 500 -> 300 ms
+  17:30  pricing  setting        tariff.island.source: "table" -> "carrier_api"
+GROUPED  17:30 to 17:40, 7,200 bookings, 216 failed
+  by zone     island 216 of 216        mainland 0 of 6,984
+  by size     S 3.1%   M 2.9%   L 3.0%
+  by copy     between 1.8% and 4.2% on each of 12
+TRACES   both from 17:57
+  bad   booking  POST /bookings                 512 ms   502
+        └─ booking  gRPC PriceParcel            500 ms   DEADLINE_EXCEEDED
+           └─ pricing  PriceParcel            2,893 ms
+              └─ pricing  GET carrier quote   2,861 ms   200
+  good  booking  POST /bookings                  96 ms   201
+        └─ booking  gRPC PriceParcel             37 ms   OK
+           └─ pricing  PriceParcel               35 ms
+              └─ pricing  SELECT tariff          21 ms
+CODE     booking at 9b07, pricing at 51f0
+MISSING  How long the carrier API took before today. We never called it.
+```
+
+**4. Events and traces: who, and where?** The groups rule out a bad copy and large parcels. Every failure is an island parcel, and every island parcel fails. The trace rules out `booking`: the time is in `pricing`, waiting for a company outside. The list of changes has one line that touches islands.
+
+The second hypothesis: since 17:30, `pricing` asks a ferry company for each island price. That takes 2.9 seconds, and no deadline of 300 or 500 ms can wait for it. Against it, the agent now writes: “The carrier may be slow only this evening. I have no earlier data.”
+
+**5. A check outside the agent.** The engineer calls `pricing` directly, without `booking` and without a deadline. Five island parcels take between 2.8 and 3.0 seconds. Five mainland parcels take under 40 ms. At 18:10, the pricing team puts the setting back, and island bookings work at once. The prediction held twice.
+
+**Why was the dashboard of `pricing` green?** It showed the time of successful answers only. Calls where the caller had given up were counted elsewhere, as “cancelled”. The new setting had been tested, too: with `pricing` alone, where an answer after 2.9 seconds is still an answer.
+
+In 40 minutes, 864 bookings failed. The first answer cost about ten of those minutes. <Illustrative />
+
+**What they did:**
+
+1. **One list of changes.** Settings, flags and price tables now go into the same list as releases.
+2. **The dashboard of `pricing`** counts all calls, including those where nobody waited for the answer.
+3. **The bundle comes first.** The alert starts the script, and the agent gets no error lines without it.
+4. **The answer has a fixed form,** with “against” and “would prove me wrong” above “action”.
+5. **The setting has a question.** Island prices now come from a table that is filled at night, and an event records the source and age of each price.
+6. **A new case in the test set.** Both bundles are kept, the poor one too. With that one, the right answer is “the evidence is not enough”.
+
+**The trade-off to say aloud:** a bundle costs a script that somebody has to maintain, and in most incidents half of it is not needed. I accept that, because the missing half is what makes a wrong answer sound right. What I would not do is let the agent roll back by itself, although this time it would have done no harm. The next sentence with “confidence: high” may recommend something that I cannot undo.

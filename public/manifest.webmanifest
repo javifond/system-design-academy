@@ -1,7 +1,7 @@
 {
   "name": "System Design Academy",
   "short_name": "SD Academy",
-  "description": "Nine-lesson courses on system design, harness engineering, application security, and testing and deployment, with quizzes, flashcards and mock interviews.",
+  "description": "Nine-lesson courses on system design, harness engineering, application security, testing and deployment, and debugging and observability, with quizzes, flashcards and mock interviews.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
