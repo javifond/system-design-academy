@@ -145,7 +145,12 @@ test('finishing a lesson unlocks the next one in its own course only', async ({ 
   await expect(status(L3)).toHaveAttribute('data-status', 'locked');
 });
 
-for (const course of ['application-security', 'testing-deployment', 'observability'] as const) {
+for (const course of [
+  'application-security',
+  'testing-deployment',
+  'observability',
+  'performance-finops',
+] as const) {
   test(`${course} opens at its own lesson 1, whatever is done elsewhere`, async ({ page }) => {
     const [first, second] = getCourse(course).lessons.map((l) => l.slug) as [string, string];
     const status = (slug: string) =>

@@ -6,6 +6,7 @@ export const COURSE_SLUGS = [
   'application-security',
   'testing-deployment',
   'observability',
+  'performance-finops',
 ] as const;
 
 /** URL segment of a course, and its folder in `src/content/lessons/`. */
@@ -219,6 +220,41 @@ const DRAFT: readonly CourseDraft[] = [
           ['production-debugging', 'Systematic production debugging'],
           ['observability-driven-development', 'Observability-driven development and AI agents'],
           ['incident-reviews', 'Incident reviews and capstone'],
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'performance-finops',
+    title: 'Performance and cloud FinOps',
+    description:
+      'Make a system faster and cheaper without making it less reliable: what one request costs, where the time and the money really go, which fixes pay back, and how to defend them to engineering and to finance.',
+    weeks: [
+      {
+        number: 1,
+        title: 'Measure first',
+        lessons: [
+          ['unit-economics', 'The performance and FinOps mindset'],
+          ['application-profiling', 'Profiling and runtime bottlenecks'],
+          ['database-cost', 'Database and query cost'],
+        ],
+      },
+      {
+        number: 2,
+        title: 'Spend less on the same work',
+        lessons: [
+          ['network-and-egress', 'Network, payloads and data transfer'],
+          ['compute-and-autoscaling', 'Compute sizing, autoscaling and Spot'],
+          ['storage-and-retention', 'Storage, retention and telemetry cost'],
+        ],
+      },
+      {
+        number: 3,
+        title: 'AI, governance and audit',
+        lessons: [
+          ['ai-and-gpu-cost', 'AI and GPU cost engineering'],
+          ['finops-governance', 'FinOps governance and cost-aware design'],
+          ['performance-cost-audit', 'Performance and cost audit capstone'],
         ],
       },
     ],

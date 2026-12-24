@@ -1,0 +1,526 @@
+---
+summary: Ask for what the work needs, run it only when it is needed, buy it at a discount where a machine may vanish, and promise a year of spending last of all.
+milestone: Size, scale and buy compute so that losing a machine costs nothing but time.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Compare three numbers: what the nodes offer, what containers request, and what they use at the peak. You pay for the first, and the second decides it.'
+    - 'Set the request from a high percentile of use plus a margin. Give memory more room than processor time, because memory kills.'
+    - 'Scale on what runs out: processor time for computing, requests in flight for waiting, queue length for workers.'
+    - 'If you know when the crowd comes, raise the floor before it. A schedule is cheaper than an apology.'
+    - 'Use Spot where a piece of work can start again: small pieces, fixed names for results, many machine types, a limit on the fallback.'
+    - 'Size first, scale second, Spot third, commit last, and only to what runs in your quietest month.'
+  sayAloud: 'Nodes are bought for what containers ask for, not for what they use. So I first set the requests from measured use, with a margin. Then I let the number of copies follow the load, with a schedule for the peak that I can see coming. Work that can stop and start again goes to Spot, in small pieces and on many machine types. Only then do I look at a commitment, and I commit to the hours that remain in our quietest month. At each step I check that we still survive the loss of a zone, and that the nodes really went away.'
+numbers:
+  - label: Default period in which a processor limit is counted
+    value: '100 ms'
+    illustrative: false
+    sourceId: kubelet-config
+  - label: Default recommendation of the Vertical Pod Autoscaler
+    value: '90th percentile of use + 15%'
+    illustrative: false
+    sourceId: vpa-flags
+  - label: Warning before Amazon takes back a Spot Instance
+    value: '2 minutes, best effort'
+    illustrative: false
+    sourceId: spot-notice
+  - label: Price of an m8i.4xlarge (Intel) and an m8g.4xlarge (Arm) in N. Virginia, December 2026
+    value: '$0.84672 and $0.71808 an hour'
+    illustrative: false
+    sourceId: ec2-prices
+  - label: Hours that a one-year Compute Savings Plan must be used to pay off, m8i.4xlarge, nothing upfront
+    value: '73.5%'
+    illustrative: false
+    sourceId: sp-prices
+sources:
+  - id: k8s-resources
+    title: 'Resource Management for Pods and Containers'
+    url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: k8s-nodes
+    title: 'Node Autoscaling'
+    url: https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: kernel-bwc
+    title: 'CFS Bandwidth Control'
+    url: https://docs.kernel.org/scheduler/sched-bwc.html
+    publisher: The Linux Kernel documentation
+    kind: official-docs
+  - id: kubelet-config
+    title: 'Kubelet Configuration (v1beta1)'
+    url: https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: vpa-flags
+    title: 'Vertical Pod Autoscaler: flags'
+    url: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/flags.md
+    publisher: Kubernetes Autoscaler project
+    kind: official-docs
+  - id: vpa-limits
+    title: 'Vertical Pod Autoscaler: known limitations'
+    url: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/known-limitations.md
+    publisher: Kubernetes Autoscaler project
+    kind: official-docs
+  - id: k8s-pod-lifecycle
+    title: 'Pod Lifecycle'
+    url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: k8s-resize
+    title: 'Resize CPU and Memory Resources assigned to Containers'
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: k8s-hpa
+    title: 'Horizontal Pod Autoscaling'
+    url: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+    publisher: Kubernetes documentation
+    kind: official-docs
+  - id: keda-scaling
+    title: 'Scaling Deployments, StatefulSets and Custom Resources (KEDA 2.21)'
+    url: https://keda.sh/docs/2.21/concepts/scaling-deployments/
+    publisher: KEDA documentation
+    kind: official-docs
+  - id: keda-jobs
+    title: 'Scaling Jobs (KEDA 2.21)'
+    url: https://keda.sh/docs/2.21/concepts/scaling-jobs/
+    publisher: KEDA documentation
+    kind: official-docs
+  - id: keda-cron
+    title: 'Cron scaler (KEDA 2.21)'
+    url: https://keda.sh/docs/2.21/scalers/cron/
+    publisher: KEDA documentation
+    kind: official-docs
+  - id: karpenter-disruption
+    title: 'Karpenter: Disruption'
+    url: https://karpenter.sh/docs/concepts/disruption/
+    publisher: Karpenter documentation
+    kind: official-docs
+  - id: karpenter-nodepools
+    title: 'Karpenter: NodePools'
+    url: https://karpenter.sh/docs/concepts/nodepools/
+    publisher: Karpenter documentation
+    kind: official-docs
+  - id: ec2-prices
+    title: 'Amazon EC2 On-Demand Pricing'
+    url: https://aws.amazon.com/ec2/pricing/on-demand/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: graviton
+    title: 'AWS Graviton Processors'
+    url: https://aws.amazon.com/ec2/graviton/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: graviton-containers
+    title: 'Container-based workloads on Graviton'
+    url: https://github.com/aws/aws-graviton-getting-started/blob/main/containers.md
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: graviton-transition
+    title: 'Considerations when transitioning workloads to AWS Graviton'
+    url: https://github.com/aws/aws-graviton-getting-started/blob/main/transition-guide.md
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: spot-prices
+    title: 'Amazon EC2 Spot Instances Pricing'
+    url: https://aws.amazon.com/ec2/spot/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: spot-notice
+    title: 'Spot Instance interruption notices'
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: spot-rebalance
+    title: 'EC2 instance rebalance recommendations'
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/rebalance-recommendations.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: spot-practices
+    title: 'Best practices for Amazon EC2 Spot'
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sp-prices
+    title: 'Compute and EC2 Instance Savings Plans: pricing'
+    url: https://aws.amazon.com/savingsplans/compute-pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sp-applying
+    title: 'Understanding how Savings Plans apply to your usage'
+    url: https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sp-reserved
+    title: 'Compute Savings Plans and Reserved Instances'
+    url: https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html
+    publisher: Amazon Web Services
+    kind: official-docs
+related:
+  - unit-economics
+  - application-profiling
+  - capacity-and-scaling
+  - ai-and-gpu-cost
+---
+
+## Real-life simile
+
+A restaurant is fully booked every day, and the owner rents the room next door to fit everybody in. One evening she counts. Groups reserve a table for eight and arrive as four. On paper there is no free chair. In the room, half of them are empty.
+
+| In the restaurant                                                                | In the system                               | What it teaches you                                  |
+| -------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------- |
+| The booking, for eight                                                           | The resource request                        | The room fills up with bookings, and not with people |
+| Asking “how many came the last ten times?”, plus one chair                       | Right-sizing from measured use, with margin | The next room may not be needed                      |
+| A table for five in a corner for six                                             | Bin packing                                 | Some space is lost by shape alone                    |
+| All waiters on shift at three in the afternoon                                   | No scaling at night                         | Being ready costs the same as being busy             |
+| Lunch begins at twelve, so the tables are laid at half past eleven               | Scaling on a schedule                       | You need no sensor for a crowd that has a timetable  |
+| Cheap tables from the bar next door, which may take them back within two minutes | Spot capacity                               | Fold napkins there. Do not seat the wedding there    |
+| A lower rent for signing for a year                                              | A commitment                                | Sign for the room that you still fill in August      |
+
+She asked for honest bookings first, and gave up the second room. **Had she signed the cheaper yearly rent before counting, she would have saved on a room that she did not need.**
+
+## Deep dive
+
+### You pay for what is reserved
+
+A container on Kubernetes can state two numbers for processor time and two for memory. The **<Term id="resource-request">request</Term>** is what it reserves. The **limit** is what it may not exceed. The scheduler places containers by their requests. If the requests on a node are used up, the node is full, even when the actual use “is very low” <Cite id="k8s-resources" />.
+
+The programs that add and remove nodes work the same way. They consider “Pod resource requests and not real resource usage” <Cite id="k8s-nodes" />. So an honest graph of a cluster has three lines, and the distance between them is your money: <Illustrative />
+
+|                                 | Processors | Share of what you pay for |
+| ------------------------------- | ---------- | ------------------------- |
+| Nodes: paid for                 | 512        | 100%                      |
+| Containers: requested           | 450        | 88%                       |
+| Used in the busiest hours (p95) | 220        | **43%**                   |
+| Used at night                   | 10         | **2%**                    |
+
+A team that watches the second line sees a cluster that is 88% full, and orders more nodes. The gap between the first two lines is a packing problem. The gap between the second and the third is a sizing problem. The gap between the last two is a scaling problem. Each has its own remedy.
+
+### What a limit does: slow down or kill
+
+The two limits behave differently <Cite id="k8s-resources" />.
+
+**Processor: the container is slowed down.** The limit is a quota for each period. When it is used up, the threads are held back until the next period <Cite id="kernel-bwc" />. The period is 100 ms by default <Cite id="kubelet-config" />. Take a limit of half a processor, and a request that needs 120 ms of computing:
+
+```text
+period 1    works 50 ms, waits 50 ms
+period 2    works 50 ms, waits 50 ms
+period 3    works 20 ms, done          220 ms instead of 120 ms
+```
+
+We ran 120 ms of work in a container with that limit, and it took between 180 and 220 ms, on a machine with nothing else to do. This is why a p99 can be poor while the average processor use looks calm. Look for throttled periods before you blame the code.
+
+**Memory: the process is killed.** A process cannot give back a part of its memory on request. Above the limit, the kernel may end the process, and its requests in progress are lost.
+
+From this follow two habits. Give memory a request near its real peak, and a limit close to the request, so that a node never promises more than it has. For processor time the request matters most, because it is also the container’s share when the node is busy. A processor limit is useful to contain a stranger, or to keep tests comparable. On a service that must answer quickly, it often throws away time that nobody else wanted.
+
+### How large should a request be?
+
+**<Term id="right-sizing">Right-sizing</Term>: request = a high percentile of measured use + a margin.**
+
+An average is too low, since it includes the night. The maximum is often one strange minute. Kubernetes’ <Term id="vpa">Vertical Pod Autoscaler</Term>, an add-on, takes the 90th percentile and adds 15% by default <Cite id="vpa-flags" />. With a p95 of 0.49 processors for one copy, the same margin gives 0.49 × 1.15 = 0.56, and you would round up to 0.6. <Illustrative />
+
+Start the add-on in the mode `Off`. It then only writes recommendations, and you compare them with your own measurements. Two things to know before you trust it:
+
+- **It forgets quickly.** A sample loses half of its weight every 24 hours <Cite id="vpa-flags" />. On Monday morning, Friday’s peak counts for about an eighth. If your load follows a school year or a payday, choose the window yourself.
+- **It must not fight the other autoscaler.** Do not let it set processor requests for a service that also scales its number of copies on processor use <Cite id="vpa-limits" />. Each would react to the other.
+
+Changing a size used to mean replacing the container. Since Kubernetes 1.35, resizing a running one is a stable feature, by default without a restart. Lowering memory is the delicate direction: the system tries to avoid a kill, and does not guarantee it <Cite id="k8s-resize" />.
+
+### Bin packing: the space between the boxes
+
+Suppose that a node has 15 processors to give away. <Illustrative /> Containers that ask for 4 fit three times, and 3 processors stay empty: 20% of the node. Containers that ask for 5 fill it.
+
+Memory can run out first. On a node with 16 processors and 64 GB, containers that ask for 1 processor and 8 GB fill the memory when at most half of the processors are taken. Smaller requests for processors would save nothing there. A machine type with more memory would. **Work on the resource that fills first.**
+
+Then somebody has to remove the empty nodes. On Amazon, that is often Karpenter. By default it looks for nodes that are empty or underused, moves their containers elsewhere, and deletes the node or replaces it with a cheaper one, with at most 10% of the nodes disturbed at a time <Cite id="karpenter-disruption" />. Three things stop it: a disruption budget that allows no container to move, an annotation that forbids it, and requests that are too large. For the first, Karpenter leaves an event on the node that says so. The last looks like success, because every node is “full”.
+
+### Which number should decide?
+
+The formula of the <Term id="hpa">Horizontal Pod Autoscaler</Term> and its delays are in the foundations course, Lesson 2. The formula is the easy part. The choice of the metric decides whether it helps.
+
+<Compare title="What to scale on">
+
+| The work                                | What runs out                 | Scale on                                 | What goes wrong otherwise                                             |
+| --------------------------------------- | ----------------------------- | ---------------------------------------- | --------------------------------------------------------------------- |
+| Computes: rendering, validation         | Processor time                | Processor use, as a share of the request | Requests in flight say little when one takes 5 ms and the next 500 ms |
+| Waits for a database or another service | Connections, memory, patience | Requests in flight for each copy         | Processor use stays low while users queue                             |
+| Takes tasks from a queue                | Time until the deadline       | Tasks waiting for each copy              | Processor use is 100% with one task or with ten thousand              |
+
+</Compare>
+
+The first row hides a trap. The target is a percentage **of the request**. If the request is twice too large, a target of 60% is reached at 120% of what the container was measured to need. So correct the size first, and scale second.
+
+For a queue, derive the target from the promise. If a task takes 2 minutes and may wait for 10, one copy can have 10 ÷ 2 = 5 tasks waiting. The **age** of the oldest task is the better alarm, because it is the promise itself. As a scaling signal it is late: it rises only after the wait has begun.
+
+### Down to nothing
+
+A copy that waits for work at night costs as much as one that works. Since Kubernetes 1.37, the built-in autoscaler can go to zero copies without a special switch. The feature is in beta and on by default. It accepts only `Object` and `External` metrics, since processor use cannot be measured on containers that do not exist <Cite id="k8s-hpa" />:
+
+```yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: encoder
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: encoder
+  minReplicas: 0 # needs an object or external metric
+  maxReplicas: 60
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: encoder_pieces_waiting
+        target:
+          type: AverageValue
+          averageValue: '5'
+```
+
+Is <Term id="keda">KEDA</Term> still needed, then? It did this for years before. Something must still bring the number of waiting tasks into Kubernetes, and KEDA has ready connections to dozens of queues, databases and monitoring systems <Cite id="keda-scaling" />. It also adds schedules, and can start one job for each task <Cite id="keda-jobs" />. That suits long tasks, because an autoscaler that reduces a group of copies may stop one that is still working. If you scale on one metric that your cluster already offers, you may not need it.
+
+Zero is for work that can wait. For a service that a person calls, the first caller pays with the time that a container, and perhaps a node, needs to start.
+
+### Load that has a timetable
+
+An autoscaler reacts to a crowd. A timetable tells you about it. For a school platform the crowd comes at 08:00, on each school day, all at once. New nodes take minutes, and the first lesson is then under way.
+
+So raise the floor before it. KEDA’s cron trigger holds a number of copies between two times. When several triggers disagree, the largest number wins, so the schedule is a floor that moves <Cite id="keda-cron" />:
+
+```yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: lessons
+spec:
+  scaleTargetRef:
+    name: lessons # the Deployment
+  minReplicaCount: 60 # nights and weekends: 20 in each zone
+  maxReplicaCount: 400
+  triggers:
+    - type: cron # a higher floor from 07:00, an hour before the pupils
+      metadata:
+        timezone: America/New_York
+        start: 0 7 * * 1-5
+        end: 0 17 * * 1-5
+        desiredReplicas: '170'
+    - type: cpu # above the floor, the load decides
+      metricType: Utilization
+      metadata:
+        value: '60'
+```
+
+The schedule covers what you expect, and the metric covers what you do not. Keep both.
+
+### The same work on another processor
+
+**Arm** is a processor architecture. Amazon’s own Arm processors are called Graviton, and it says that machines with them cost “up to 20% less” than comparable ones <Cite id="graviton" />. Check that against prices. In December 2026, with 16 processors and 64 GB in N. Virginia <Cite id="ec2-prices" />:
+
+- m8i.4xlarge (Intel): $0.84672 an hour
+- m8g.4xlarge (Arm): $0.71808 an hour, **15.2% less**
+
+The saving is real only if the work done is the same. Break-even is at 0.71808 ÷ 0.84672 = 84.8%: if the Arm machine does less than that share of the work, it is the dearer one. Measure your own service under its own load.
+
+A container image that was built for one architecture does not run on the other <Cite id="graviton-containers" />. Programs in JavaScript should run with few or no changes <Cite id="graviton-transition" />. What needs care:
+
+- **Rebuild** your images for both architectures, and everything compiled in them: Go or C programs, and packages with native code, such as image libraries.
+- **Check** what others built: base images, sidecars, monitoring and security agents.
+- **Test** the speed and the results, and then move a small share of the traffic. Amazon’s own guide ends with a canary or blue-green deployment <Cite id="graviton-transition" />.
+
+Keep images for both. The way back is then a change of nodes and not a new build, and you can choose from more machines in the next section.
+
+### Spot: cheap, because it can be taken back
+
+**<Term id="spot">Spot</Term>** is Amazon’s name for spare capacity at a discount. Other clouds sell the same idea. The promise is “up to 90%” <Cite id="spot-prices" />. We compared nine compute machines with 16 processors in N. Virginia in late December 2026, and found 48% to 64% below the <Term id="on-demand">on-demand</Term> price. The price moves, and each machine type has its own.
+
+In return, Amazon can take the machine back:
+
+- A notice comes **two minutes** before, on a “best effort” basis, so it may fail to come <Cite id="spot-notice" />.
+- A **rebalance recommendation** says that the risk has risen. It can come earlier, or together with the notice <Cite id="spot-rebalance" />. Karpenter reacts to the notice, once you have connected it to Amazon’s events, and not to the recommendation <Cite id="karpenter-disruption" />.
+
+What must work have, to live there?
+
+**1. Small pieces, with results that have fixed names.** When a machine vanishes, you repeat what was unfinished: on average half a piece.
+
+**Share repeated ≈ half of a piece ÷ time between interruptions.**
+
+If a machine is taken once in 100 hours, a task of 8 hours repeats about 4%. In pieces of 10 minutes, it repeats less than 0.1%. <Illustrative />
+
+```ts
+/** Encodes a video piece by piece, and stops between two pieces when it is told to. */
+async function encode(video: Video, store: Store, stop: AbortSignal): Promise<'done' | 'stopped'> {
+  for (const piece of video.pieces) {
+    if (stop.aborted) return 'stopped'; // the message goes back to the queue
+    const key = `${video.id}/${piece}`; // the same piece always has the same name
+    if (await store.has(key)) continue; // finished before the last interruption
+    await store.put(key, await transcode(video, piece));
+  }
+  return 'done';
+}
+
+const stop = new AbortController();
+process.once('SIGTERM', () => stop.abort());
+```
+
+Doing a piece twice is harmless here, because the second result replaces an equal one. Foundations Lesson 8 has the general method. A piece must also fit into the two minutes, or be cheap to lose. By default, Kubernetes gives a container only 30 seconds after `SIGTERM` <Cite id="k8s-pod-lifecycle" />. Set `terminationGracePeriodSeconds` to about 100, so that a piece can use most of the notice.
+
+**2. Many kinds of machine.** Each machine type in each zone is a pool of its own, and pools run dry separately. Amazon suggests at least 10 types, and all zones <Cite id="spot-practices" />. If you name one type, you have one pool in each zone.
+
+```yaml
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: encoder-spot
+spec:
+  limits:
+    cpu: '960'
+  template:
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+      taints: # nothing else may land here by accident
+        - key: interruptible
+          value: 'true'
+          effect: NoSchedule
+      requirements:
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: [spot]
+        - key: karpenter.k8s.aws/instance-category
+          operator: In
+          values: [c, m]
+        - key: karpenter.k8s.aws/instance-generation
+          operator: Gt
+          values: ['5']
+        - key: kubernetes.io/arch
+          operator: In
+          values: [amd64]
+```
+
+The taint keeps others out. The encoder’s own pods need two entries to get in: a toleration for `interruptible`, and a node selector `karpenter.sh/capacity-type: spot`.
+
+**3. A plan for the day without Spot.** If you add `on-demand` to the first list, Karpenter falls back to it when no Spot is available <Cite id="karpenter-nodepools" />. That is convenient, with two warnings. The bill can more than double without a message. And Amazon itself advises against it as an answer to interruptions: the switch “can inadvertently drive interruptions for your other Spot Instances”, and the same machine type may be hard to get on demand as well <Cite id="spot-practices" />. So put the fallback in a pool of its own with a low limit, use it only for work that nears its deadline, and let the rest wait.
+
+**What never belongs there?** Amazon names work that is “inflexible, stateful, fault-intolerant, or tightly coupled” <Cite id="spot-practices" />. In practice: databases, the only copy of anything, a payment that is half done, and a job of many hours that cannot save its progress. A web service with many copies can run partly on Spot, if what remains without it carries the peak.
+
+### Commitments come last
+
+A **<Term id="commitment-discount">commitment</Term>** lowers the price in return for a promise. Amazon’s Savings Plans promise an amount of dollars for each hour, for one or three years. What an hour does not use “cannot be carried over” <Cite id="sp-applying" />. Spot is not covered <Cite id="sp-reserved" />.
+
+**Break-even = price with the plan ÷ price on demand.**
+
+For an m8i.4xlarge with a one-year Compute Savings Plan and nothing paid upfront, in December 2026 <Cite id="sp-prices" />: $0.62207 ÷ $0.84672 = **73.5%**. The machine must run for at least 73.5% of all hours in the year. The plan costs $5,449 a year for one machine, whether it runs or not:
+
+<Compare title="One m8i.4xlarge for a year: on demand, or with a one-year plan at $5,449">
+
+| The machine is needed                   | Hours         | On demand | With the plan you |
+| --------------------------------------- | ------------- | --------- | ----------------- |
+| Every hour                              | 8,760         | $7,417    | save $1,968       |
+| Every hour except in August             | 8,016 (91.5%) | $6,787    | save $1,338       |
+| Every hour, but only in 39 school weeks | 6,552 (74.8%) | $5,548    | save $98          |
+| From 07:00 to 17:00 on 190 school days  | 1,900 (21.7%) | $1,609    | **lose $3,841**   |
+
+</Compare>
+
+August alone takes a third of the saving. All the holidays together take nearly all of it. And daytime machines never earn it. If you read your needs from a report about November, you commit to hours that will not come.
+
+The other reason for the order is that a commitment freezes your mistakes. Once you have promised to pay for 72 machines, needing only 50 saves nothing until the year is over. So: **use less, then commit to the floor that is left, measured over your quietest month.** Buy in steps, with a part each quarter, so that one wrong guess stays small.
+
+### What each step costs you
+
+<Compare title="Ways to pay less for compute">
+
+| Change                     | Latency                               | Reliability                                       | Dollars                                |
+| -------------------------- | ------------------------------------- | ------------------------------------------------- | -------------------------------------- |
+| Requests from measured use | The same, if the peak was in the data | Worse if memory is set too low                    | Lower once nodes are removed           |
+| Fuller nodes               | Neighbours compete at the peak        | One lost node takes more copies with it           | Lower                                  |
+| Fewer copies at night      | Slower for the first who come early   | Depends on a schedule and on new nodes            | Lower, only for the hours without load |
+| To zero                    | The first task waits for a start      | One more part that must work                      | Lowest when idle                       |
+| Arm                        | Measure it                            | The same after testing; two kinds of image        | 15% lower here, if speed is equal      |
+| Spot                       | Longer queues on a bad day            | Machines vanish: safe only for work that restarts | About half, and it moves               |
+| Commitment                 | The same                              | The same; it reserves no machine                  | Lower price, less freedom              |
+
+</Compare>
+
+### What coding agents change here
+
+An agent that writes a manifest needs a number for `requests`. It has no measurements, so it takes one from an example, usually round and generous, and the copy-and-paste spreads through forty services. When a container is killed, the quickest fix that an agent can propose is to double the memory. It works, and nobody looks again. Ask for the measurement in the pull request: which percentile, from which days. The same agent is good at the dull half of this work: it can compare requests with use for each service every week, and open small changes with the evidence attached.
+
+### Failure modes
+
+- **Sized on a quiet week.** The data came from the holidays. The first Monday of term is the first real test.
+- **Requests lowered, nodes still there.** One container on each node cannot be moved. The graph improved and the bill did not.
+- **The reserve that looked like waste.** Somebody removes the idle third, and it was the capacity for a lost zone.
+- **The schedule that knows no holidays.** The floor rises on every weekday of August for nobody. Keep the calendar in one place, and give it an owner.
+- **Scaling into a wall.** Two hundred new copies open two thousand connections to one database.
+- **A retry instead of a checkpoint.** An eight-hour job on Spot starts again from the beginning, three times.
+- **All of the fleet in one pool.** One machine type becomes scarce, and everything stops together.
+- **The plan that nobody uses.** The team moves to another service, and the commitment has nine months left.
+
+### When not to use it
+
+- **For a handful of machines.** With three nodes, two are there for safety. There is little to pack.
+- **Fine sizing of a service that changes weekly.** Set a sensible request, and look again each quarter.
+- **Scale to zero** for anything with a person waiting, or that takes minutes to load.
+- **Spot** for a deadline that cannot move, or before you have practised losing a machine on purpose.
+- **A commitment** in a year with a planned migration, a new architecture or an unclear budget.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools. Nearly all of its traffic comes on school days between 08:00 and 16:00. Two lines of the bill of $240,000 are compute. The services cost $44,000 a month, after the profiling work of Lesson 2 brought them down from $50,000. The `encoder`, which turns uploads into streams, costs $18,000. Somebody has already asked for a quote for a yearly commitment.
+
+**The evidence.** The services run on 72 nodes of type m8i.4xlarge, day and night. November has 720 hours: 72 × 720 × $0.84672 = $43,894, and $106 for smaller items. The two services that pupils use directly, `lessons` and `progress`, hold 32 of the nodes. Their numbers are those of the table at the start of this lesson:
+
+```text
+paid for            512 processors    32 nodes
+requested           450               88%
+used, 08:00-16:00   220 (p95)         43%
+used at night        10                2%
+copies              450, day and night, 1 processor requested by each
+```
+
+The other 40 nodes run `accounts`, `reports`, `feedback` and shared parts. Some of that peaks at the end of term, and nobody has measured an end of term yet. **They stay as they are in this round.**
+
+**Step 1: size.** One copy uses 0.49 processors at p95. With 15% on top, the request goes from 1 to 0.6. The autoscaler holds use at 60% of that. At the peak, 220 ÷ 0.6 = 367 processors are requested, in about 610 smaller copies. Packed to 88%, that is 26 nodes instead of 32. Memory does not get in the way here: a copy requests 2 GB, so 24 of them need 48 of the 64 GB on a node.
+
+Is it still safe? If a zone with 9 of the 26 nodes fails, 17 remain. They have 272 processors for a load of 220: 81% busy, and more once the system’s own share is taken off. That is tight, and it holds until new nodes arrive. With 20 nodes it would not, so the unused part of the 26 is a purchase and not waste.
+
+**Step 2: scale.** The full floor stands from 07:00 to 17:00 on 21 school days: 210 hours. In the other 510 hours, 9 nodes are enough, three in each zone. The night needs fewer. But nine can carry about half of the morning peak, if the schedule ever fails.
+
+| Services               | Node-hours | Cost        |
+| ---------------------- | ---------- | ----------- |
+| Before: 72 × 720       | 51,840     | $43,894     |
+| Left alone: 40 × 720   | 28,800     | $24,386     |
+| School hours: 26 × 210 | 5,460      | $4,623      |
+| Other hours: 9 × 510   | 4,590      | $3,886      |
+| **After**              | **38,850** | **$32,895** |
+
+With the $106, the line falls from $44,000 to $33,000. A third of the saving comes from the size, and two thirds from the clock.
+
+**Step 3: Spot, for the encoder.** Its work waits in a queue, and a teacher is content if a video is ready within the hour. It now encodes in pieces, on Spot machines of twelve types in three zones, 60% below the on-demand price. In a trial of two weeks, 5% of the work was done twice. Interruptions caused a small part of it, and pieces that two copies had taken at once caused the rest. They plan with 5%:
+
+$18,000 × 40% × 1.05 = **$7,560.**
+
+Repeated work is hardly the danger here. At this price, more than the whole work would have to be repeated before Spot cost more. The danger is a day without machines. If the oldest piece has waited for 30 minutes, a small on-demand pool with a fixed limit starts to help. <Illustrative />
+
+**Step 4: no commitment yet.** Finance had a point: a one-year plan for all 72 nodes would cost $32,248 a month, about as little as steps 1 and 2 achieve, and without any work. But then these steps would save nothing for a year. Now that they are done, a plan for the 49 nodes that run at every hour looks better still. Nobody knows yet how many of the 49 are needed in August. The team will measure that, decide in September, and count no saving until then.
+
+|                | Before      | After       | Share of the line | Share of the $240,000 bill |
+| -------------- | ----------- | ----------- | ----------------- | -------------------------- |
+| Services       | $44,000     | $33,000     | $11,000: 25%      | 4.6%                       |
+| Video encoding | $18,000     | $7,560      | $10,440: 58%      | 4.35%                      |
+| **Both**       | **$62,000** | **$40,560** | **$21,440: 35%**  | **8.9%**                   |
+
+**What it takes away.** Before, 32 nodes stood ready at any moment. Now the platform depends on a clock in the first minutes of the school day. If the schedule fails, 9 nodes meet the pupils at 08:00, and new ones need minutes. That is why the floor rises an hour early. The extra hour costs 17 nodes × 21 days × $0.84672 = $302 a month, and an alert at 07:30 checks that the copies are really there. The encoder loses its steady pace: most videos are as fast as before, and on a bad day some take an hour.
+
+**How they know that it worked.** They compare node-hours with the plan of 38,850, and not the processor graph. They watch the p99 between 08:00 and 08:15 on its own, since an average over the day would hide a bad start. And once a month they remove a Spot node on purpose.
+
+**The trade-off to say aloud:** I made us depend on a schedule, and I kept more machines than the average needs, because a school day starts whether we are ready or not. I left $24,000 of nodes alone, since I could not show what they need at the end of term. I would rather say “not measured yet” than cut a service in the week when the reports are due.

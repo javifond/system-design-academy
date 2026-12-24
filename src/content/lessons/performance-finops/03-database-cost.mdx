@@ -1,0 +1,488 @@
+---
+summary: What a database bill is made of, how to find the query that costs most over all its calls, and what to fix, move or buy first.
+milestone: 'Cut database load in the right order: fewer queries, better indexes, then copies and caches.'
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Split the line first: machines, storage, I/O, backups. Ask which part falls by itself, and which part waits for somebody to give it back.'
+    - 'Sort queries by total time, which is calls × mean. The slowest query is often far down that list.'
+    - 'Divide calls by page views. A query that runs 160 times for each view is an N+1, however fast it is.'
+    - 'Go in order: fewer queries, a better index, then a cache, a replica or a bigger machine. The last three send a bill every month.'
+    - 'Before you drop an index, read its counter on the primary and on every replica, over a full month.'
+    - 'Before you remove a copy, work out how busy the busiest machine is on the day when another one fails.'
+  sayAloud: 'I look at the database bill in parts, because most of it is machines, and machines do not shrink by themselves. Then I take the query statistics from every copy and sort them by total time. I compare calls with page views to find queries in a loop. I fix the number of queries first, then the index, and I buy a cache, a replica or a bigger machine only when that is not enough. When load has fallen, I work out the worst day: one machine is gone at the busiest hour. If the rest can carry it, I propose to remove a copy, and I say what protection goes with it.'
+numbers:
+  - label: Different statements that pg_stat_statements keeps by default
+    value: '5,000'
+    illustrative: false
+    sourceId: pg-stat-statements
+  - label: Aurora PostgreSQL, Standard plan, N. Virginia, December 2026
+    value: '$0.10 a GB each month, and $0.20 for a million I/O requests'
+    illustrative: false
+    sourceId: aurora-pricing
+  - label: Share of the bill for I/O from which Aurora’s plan without I/O charges can be cheaper
+    value: '25%'
+    illustrative: false
+    sourceId: aurora-storage
+  - label: Usual time until an Aurora replica has replaced a failed primary
+    value: 'Under 60 seconds'
+    illustrative: false
+    sourceId: aurora-ha
+  - label: The same page as 160 queries and as one, measured for this lesson
+    value: '1,123 ms and 35 ms in the database'
+    illustrative: false
+sources:
+  - id: pg-stat-statements
+    title: 'PostgreSQL 18: pg_stat_statements'
+    url: https://www.postgresql.org/docs/18/pgstatstatements.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-monitoring
+    title: 'PostgreSQL 18: The Cumulative Statistics System'
+    url: https://www.postgresql.org/docs/18/monitoring-stats.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-indexes
+    title: 'PostgreSQL 18: Indexes, Introduction'
+    url: https://www.postgresql.org/docs/18/indexes-intro.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-drop-index
+    title: 'PostgreSQL 18: DROP INDEX'
+    url: https://www.postgresql.org/docs/18/sql-dropindex.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-partitioning
+    title: 'PostgreSQL 18: Table Partitioning'
+    url: https://www.postgresql.org/docs/18/ddl-partitioning.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-alter-table
+    title: 'PostgreSQL 18: ALTER TABLE'
+    url: https://www.postgresql.org/docs/18/sql-altertable.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-vacuum
+    title: 'PostgreSQL 18: Routine Vacuuming'
+    url: https://www.postgresql.org/docs/18/routine-vacuuming.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: pg-repack
+    title: 'PostgreSQL 19: REPACK'
+    url: https://www.postgresql.org/docs/19/sql-repack.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: aurora-pricing
+    title: 'Amazon Aurora pricing'
+    url: https://aws.amazon.com/rds/aurora/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-faq
+    title: 'Amazon Aurora FAQs'
+    url: https://aws.amazon.com/rds/aurora/faqs/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-storage
+    title: 'Amazon Aurora storage'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-scaling
+    title: 'Managing performance and scaling for Aurora clusters'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Performance.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-ha
+    title: 'High availability for Amazon Aurora'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-endpoints
+    title: 'Amazon Aurora endpoint connections'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-reader
+    title: 'Reader endpoints for Amazon Aurora'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aurora-backup
+    title: 'Understanding Amazon Aurora backup storage usage'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-storage-backup.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rds-pricing
+    title: 'Pricing for managed PostgreSQL on Amazon'
+    url: https://aws.amazon.com/rds/postgresql/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rds-storage
+    title: 'Amazon managed database storage: volume types and baselines'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rds-replicas
+    title: 'Working with read replicas'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rds-autoscaling
+    title: 'Managing capacity automatically with storage autoscaling'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: rds-blue-green
+    title: 'Creating a blue/green deployment'
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-creating.html
+    publisher: Amazon Web Services
+    kind: official-docs
+related:
+  - unit-economics
+  - storage-and-transactions
+  - replication-and-sharding
+  - storage-and-retention
+---
+
+## Real-life simile
+
+A pharmacy keeps its stock in a cellar, two floors down. A prescription with eight items means eight trips: down, find one box, up, read the next line. The queue grows, so the owner hires a second assistant for the stairs. In winter she thinks about a third.
+
+Then somebody watches for an hour, and counts trips instead of customers. The stairs are full because of the way the list is read. With the whole list in hand, one trip is enough.
+
+| In the pharmacy                                   | In the database                       | What it teaches you                                         |
+| ------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
+| One trip for each line of the prescription        | An N+1: one query for each item       | Count the trips for each customer                           |
+| The yearly stocktake, which takes a whole Sunday  | The slowest query                     | It is long and rare, and it does not fill the stairs        |
+| Lists of the stock by name, by maker and by shelf | Indexes                               | Each finds things faster, and each delivery must update all |
+| A tray of common medicines at the counter         | A cache                               | Fast, sometimes out of date, and somebody has to refill it  |
+| The second assistant                              | A read replica                        | Paid every month, on quiet days too                         |
+| Boxes from 2019 on the best shelves               | Cold rows                             | Everybody walks past them on every trip                     |
+| The lease for the whole cellar                    | Disk that is paid for by its set size | Empty shelves do not lower the rent                         |
+
+The owner kept both assistants until the queue had been short for a week. **Then she could decide whether to keep the second one, for the day when the first is ill. That was a different question from the queue.**
+
+## Deep dive
+
+### What are you paying for?
+
+A managed database is one line on the bill and four different purchases. They react differently when you do less work. Here they are for the two managed forms of PostgreSQL that Amazon sells: Aurora, where all copies share one storage layer, and `RDS`, where every copy has its own disk. The prices are in dollars, for Amazon’s N. Virginia region in December 2026 <Cite id="aurora-pricing" /> <Cite id="rds-pricing" />.
+
+<Compare title="The parts of a database bill, and which fall by themselves">
+
+| Part     | Aurora, Standard                            | `RDS` with gp3 disks                                                                                   | Falls when you do less?                                                                                                                  |
+| -------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Machines | By the hour, for the primary and each copy  | The same                                                                                               | **No.** Somebody removes one, or chooses a smaller size                                                                                  |
+| Storage  | $0.10 a month for each GB used              | $0.115 for each GB allocated, $0.23 with a standby                                                     | Aurora: when a table or an index is dropped. gp3: **no**                                                                                 |
+| I/O      | $0.20 for a million requests                | 12,000 <Term id="iops">IOPS</Term> included from 400 GB, then $0.02 a month each, $0.04 with a standby | Aurora: **yes**, at once. gp3: no, it is a setting                                                                                       |
+| Backups  | $0.021 for each GB above the free allowance | $0.095 for each GB above the free allowance                                                            | Automatic ones: yes, as old changes pass the retention time <Cite id="aurora-backup" />. Manual snapshots: no, somebody must delete them |
+
+</Compare>
+
+The baseline of 12,000 comes from Amazon’s guide <Cite id="rds-storage" />. Three details decide what a fix is worth:
+
+- **Memory is free to read.** Aurora charges for pages “that need to be retrieved from storage”, and not for pages that are already in memory <Cite id="aurora-faq" />. A query can keep the processor busy all day and add nothing to the I/O line.
+- **A copy costs different things.** On `RDS`, a read replica is billed like any other instance <Cite id="rds-replicas" />, and it has a disk of its own. On Aurora you “only pay for one copy of the data” <Cite id="aurora-pricing" />. Removing an Aurora replica saves its machine, and nothing else.
+- **Aurora has a second price plan** without I/O charges, with dearer machines and storage. It can pay from the point where I/O is 25% of the database bill <Cite id="aurora-storage" />.
+
+In most bills, the machines are the largest part. So the work in this lesson has two halves: **do less, and then give a machine back.** Lesson 1 called the gap between them “freed is not saved”.
+
+### Which query costs most?
+
+People usually look for the slowest query. The one that fills the machine is the one with the largest **total**:
+
+**Total time = number of calls × mean time.**
+
+| Query <Illustrative /> | Calls in a day | Mean      | Total       |
+| ---------------------- | -------------- | --------- | ----------- |
+| Nightly export         | 1              | 90,000 ms | 90 s        |
+| Search                 | 50,000         | 40 ms     | 2,000 s     |
+| Price of one product   | 4,000,000      | 1.5 ms    | **6,000 s** |
+
+The export appears in every log of slow queries, and it has 1% of the total. The price lookup never appears there, and it has 74%. Make the export ten times as fast, and nobody can see it on the machine.
+
+PostgreSQL adds this up for you in the extension `pg_stat_statements`. It replaces constants with `$1`, so that all calls of the same shape share one row <Cite id="pg-stat-statements" />.
+
+```sql
+SELECT calls,
+       round(total_exec_time::numeric / 1000) AS total_s,
+       round(mean_exec_time::numeric, 1)      AS mean_ms,
+       round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1) AS share,
+       left(query, 60)                        AS query
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC
+LIMIT 10;
+```
+
+Read it with four things in mind:
+
+- **It counts since the last reset.** For one hour, save the numbers at the start and at the end, and subtract.
+- **Each server counts only its own work.** A query that runs on a replica is missing on the primary. Collect from all of them, and add up.
+- **It keeps 5,000 statements by default,** and drops the ones that ran least <Cite id="pg-stat-statements" />. An application that writes values into its SQL text can push useful rows out.
+- **It leaves things out.** Planning is not counted unless you switch that on <Cite id="pg-stat-statements" />. The trip over the network is not in it either. For very small queries, the `calls` column tells you more than the time.
+
+Total time also has a useful unit. 7,200 seconds of queries in an hour of 3,600 seconds means that two of them were running at any moment. If their rows are in memory, that is close to two processors.
+
+### N+1, as a cost
+
+Lesson 4 of the foundations course shows the pattern: load a list, then ask once for each item. Slow pages are the visible part. Here is the rest of the price.
+
+A teacher’s overview shows five classes with 32 pupils each, and what every pupil has finished:
+
+```ts
+// Before: 160 pupils, 160 queries.
+for (const pupil of pupils) {
+  await db.query(
+    `SELECT count(*), avg(score), max(finished_at) FROM attempts
+     WHERE class_id = $1 AND pupil_id = $2`,
+    [pupil.classId, pupil.id],
+  );
+}
+
+// After: one query. A pupil without attempts has no row here,
+// so the code fills in a zero from its list of pupils.
+await db.query(
+  `SELECT class_id, pupil_id, count(*), avg(score), max(finished_at) FROM attempts
+   WHERE class_id = ANY($1) GROUP BY class_id, pupil_id`,
+  [classIds],
+);
+```
+
+We ran both on PostgreSQL 18.7, on a laptop, with 4.8 million rows in memory and an index on `class_id`:
+
+<Compare title="One page view, in 160 queries or in one">
+
+| For one page view                     | 160 queries                  | One query                   |
+| ------------------------------------- | ---------------------------- | --------------------------- |
+| Time in the database                  | 160 × 7.02 ms = **1,123 ms** | **35 ms**                   |
+| Rows read                             | 160 × 9,600 = 1,536,000      | 5 × 9,600 = 48,000          |
+| Trips at 0.5 ms each <Illustrative /> | 80 ms                        | 0.5 ms                      |
+| Connections at 30 views a second      | 30 × 1.203 s = **36 busy**   | 30 × 0.0355 s = **about 1** |
+
+</Compare>
+
+You pay four times. **The trips** are waiting time for the user. **The connections** are held during all of it, and each costs memory on the server. (The last row is Little’s law, from Lesson 2 of the foundations course.) **The start and end of each query** cost processor time, 160 times. And here **the reading is repeated**: the index finds the class, so each query reads all 9,600 rows of the class and throws away 9,300. The next pupil’s query reads the same rows again. That is why the difference is 32 times, the number of pupils in a class.
+
+Do not expect that factor everywhere. If each small query touches only its own rows, one large query must read them all as well. Then you save trips, connections and overhead, and the reading stays.
+
+**How to see it:** divide calls by page views. A trace shows it for one request, as a row of identical bars (Lesson 4 of the observability course). The statistics show it for all of them: 16 million calls and 100,000 views are 160 for each view. A test can hold the line afterwards. Load the page with 5 items and with 50, count the queries, and expect the same number.
+
+### What does an index cost?
+
+An index speeds up some reads, and every insert pays for it. The manual lists the overhead on writes and the loss of cheap updates (<Term id="hot">HOT</Term>), and concludes that indexes “that are seldom or never used in queries should be removed” <Cite id="pg-indexes" />.
+
+We added a million rows of 260 bytes to an empty table, three times each way, on the same laptop:
+
+| Indexes                  | Time         | Written to the log | Size of the indexes |
+| ------------------------ | ------------ | ------------------ | ------------------- |
+| Primary key only         | 0.9 s        | 349 MB             | 21 MB               |
+| Primary key and six more | 5.5 to 6.1 s | 794 MB             | 117 MB              |
+
+Six more indexes make this insert **six times as slow, and more than double the log**, which is also what replicas replay and backups keep.
+
+Now in dollars. An index of 300 GB costs $30 a month on Aurora. That is rarely the reason to remove it. The real price is **memory**: pages of the index that every insert changes take the place of pages that your queries need. When the busy part of the data no longer fits, reads go to storage. Then somebody buys a machine that is twice as large, mostly for its memory.
+
+### Which indexes can go?
+
+```sql
+SELECT relname, indexrelname, idx_scan, last_idx_scan,
+       pg_size_pretty(pg_relation_size(s.indexrelid)) AS size
+FROM pg_stat_user_indexes s
+JOIN pg_index i USING (indexrelid)
+WHERE NOT i.indisunique
+  AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = s.indexrelid)
+ORDER BY idx_scan, pg_relation_size(s.indexrelid) DESC;
+```
+
+The query leaves out unique indexes and those behind a constraint. They protect the data even if no query ever reads them. For the others, a zero is a question:
+
+1. **Ask every copy.** We ran two lookups on a replica. Its counter for the index said 2, and the primary still said 0. If your reports run on a replica, the primary knows nothing about them.
+2. **Ask how old the zero is.** Counters restart from nothing after a crash, and on a server that was built from a base backup <Cite id="pg-monitoring" />. Wait for a full month, and for the end of term or the yearly report if you have one. `last_idx_scan` says when an index was last used.
+3. **Keep the definition,** from `pg_get_indexdef`. Building a large index again can take hours.
+4. **Drop it with `DROP INDEX CONCURRENTLY`.** The plain form blocks all access to the table until it is done. The concurrent form waits for others instead. It cannot run inside a transaction, or on the index of a partitioned table <Cite id="pg-drop-index" />.
+5. **Watch the statistics of every copy for a week.** One statement with a mean that jumped is your answer.
+
+### In which order do you fix it?
+
+Look at each option as a purchase. What do you get, what do you risk, and does it send a bill every month?
+
+<Compare title="Five ways to make room in a database">
+
+| Option                   | Latency                                                | Reliability                                                         | Dollars                                                                        |
+| ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1. Fewer queries         | Better: fewer trips, less work                         | Better: fewer connections, more room at the peak                    | Work once. Lower, if you give a machine back                                   |
+| 2. A better index        | Better for those reads, a little worse for every write | The same. The build itself is heavy                                 | Disk is cheap. Memory and writes are not                                       |
+| 3. A cache               | Better for hits. A miss is slower than before          | Worse if the database cannot live without it. Answers can be old    | Its machines each month, and the work of keeping it correct                    |
+| 4. One more read replica | The same for each query, with shorter queues           | Better: one more candidate if the primary fails. Answers can be old | One whole machine each month                                                   |
+| 5. A bigger machine      | Better if memory or processors were short              | The same, after a short interruption to change                      | Often twice as much for the next size, on the primary **and** on its stand-ins |
+
+</Compare>
+
+The first two remove work. The last three carry it. On Aurora, a `db.r8g.8xlarge` costs $4.416 an hour and the next size with double the memory costs $8.832 <Cite id="aurora-pricing" />. A copy that should take over from the primary has to grow with it.
+
+So start at the top, and stop when you have enough. There are good reasons to jump:
+
+- **In an incident,** a bigger machine or a replica buys time today. Write down the day when you will look at it again.
+- **If writes are the problem,** a cache or a replica hardly helps. Remove indexes, write in batches, or buy the machine.
+- **If you need the replica for failover,** it is worth its price with no reads at all. Then its purpose is protection, and its size follows from the primary.
+
+How to invalidate a cache and what a stale replica shows are in Lessons 6 and 5 of the foundations course.
+
+### Moving cold rows out
+
+Pupils’ answers from two years ago are hardly read. They still sit in the same table, make each index larger, and travel with every backup and restore.
+
+The obvious way out is `DELETE`. We removed a third of a table with 3 million rows, in two ways:
+
+|                          | `DELETE`, then `VACUUM` | Detach a partition, then drop it |
+| ------------------------ | ----------------------- | -------------------------------- |
+| Written to the log       | 288 MB                  | 0.1 MB                           |
+| Size of the data, before | 736 MB                  | 736 MB                           |
+| Size of the data, after  | **736 MB**              | **491 MB**                       |
+
+After a `DELETE` the old rows remain until `VACUUM` marks their space as free for new rows. As a rule, it does not give that space back to the operating system <Cite id="pg-vacuum" />. The space in between is called bloat. If new rows will fill it, that is fine. If the table will stay smaller, you keep paying for the hole.
+
+**Partitioning** splits a table into smaller ones, here one for each school year. Dropping or detaching one “is far faster than a bulk operation” and avoids the `VACUUM` work of a large `DELETE` <Cite id="pg-partitioning" />.
+
+```sql
+CREATE TABLE attempts (pupil_id int, answers text, finished_at date NOT NULL)
+  PARTITION BY RANGE (finished_at);
+CREATE TABLE attempts_2024 PARTITION OF attempts
+  FOR VALUES FROM ('2024-08-01') TO ('2025-08-01');
+
+ALTER TABLE attempts DETACH PARTITION attempts_2024 CONCURRENTLY; -- now a table of its own
+-- export it, check the copy, and only then:
+DROP TABLE attempts_2024;
+```
+
+What it asks of you:
+
+- **It needs planning.** PostgreSQL cannot turn an existing table into a partitioned one, though it can take that table in as a partition <Cite id="pg-partitioning" />.
+- **Unique keys must contain the date** <Cite id="pg-partitioning" />.
+- **Queries should name the date.** Otherwise they look into every partition.
+- **The concurrent form has limits.** It cannot run in a transaction, and not while there is a default partition <Cite id="pg-alter-table" />.
+
+Do the sum before you start. A terabyte of old rows costs $100 a month on Aurora. For the money alone, that may not pay for the project. Shorter restores and indexes that fit in memory may.
+
+**This is not the same as an object storage class.** Lesson 6 moves files between price lists, and in the classes that answer at once, a file is read as before. A row that leaves the database loses its joins, indexes and transactions. Whoever needs it later uses another tool, or waits until it is loaded again. So ask who still reads it, and how fast they need it.
+
+### Why the disk does not shrink
+
+There are two walls, one behind the other. The first is the file: `VACUUM` keeps it. To make it smaller, the table must be written again. `VACUUM FULL` does that and blocks the table meanwhile <Cite id="pg-vacuum" />. PostgreSQL 19 brought `REPACK`, which has a `CONCURRENTLY` option <Cite id="pg-repack" />. Both need space for a second copy.
+
+The second wall is the volume. On `RDS`, you pay for what you allocated, and it only grows. That includes automatic growth: after it, the allocated storage “can’t be reduced” <Cite id="rds-autoscaling" />. One weekend with a runaway log can raise the rent for good. The way out is a blue/green deployment: Amazon builds a second database with a smaller disk, with at least 20% of room above what is used, and you switch over <Cite id="rds-blue-green" />. So set the upper limit for automatic growth on purpose.
+
+Aurora has no second wall. You pay for what is used, and dropping a table or a partition lowers it. Deleting rows does not, until the table is reorganised <Cite id="aurora-scaling" />.
+
+### What coding agents change here
+
+An agent writes a loop with an `await` in it as easily as a person does, and the test with three rows passes. It also likes to add an index for each slow query that it is shown, and rarely asks which index is no longer needed. Give it the statistics from all copies and the number of page views, and let it propose the batch. Let a test count the queries. Keep `DROP INDEX`, `DELETE` and changes to the number of machines behind a person’s approval.
+
+### Failure modes
+
+- **Tuning the slowest query.** The weekly report is now three times as fast. The processor did not notice.
+- **The unused index that was used,** on a replica, on the last day of the month.
+- **An index for every complaint.** Fourteen of them, five of which begin with the same column.
+- **A replica to hide a loop.** The loop doubles with the next feature, and a third replica follows.
+- **The replica that nobody can lose.** Reads fill both copies. When one fails, the other fails after it.
+- **A cache in front of a query in a loop.** Now 160 trips go to the cache.
+- **The list without a limit.** The batch query is given 40,000 ids by one large customer. Load in portions.
+- **Deleting to save money.** Ten million rows are gone, and the bill is the same.
+
+### When not to use it
+
+- **On a small database.** At $200 a month, take the bigger machine and return to the product.
+- **An N+1 over three rows,** on a page that two people open each day. Clear code is worth more.
+- **Partitioning a table that fits in memory.** The manual’s rule of thumb is to start when the table is larger than the memory of the server <Cite id="pg-partitioning" />.
+- **Removing a copy that exists for failover,** because its processor is idle. Being idle is its job.
+- **Deleting rows that a law or a contract tells you to keep,** or keeping rows that it tells you to delete. Ask before you count.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools with 1.2 million pupils. Its database is Aurora PostgreSQL: a primary and two read replicas, one in each of three zones. Each has 64 processors (a `db.r8a.16xlarge`, at $11.21 an hour) and costs about $8,000 a month. Finance has asked for savings, and the database costs $30,000 of a bill of $240,000: <Illustrative />
+
+```text
+three machines at $8,000                    $24,000
+storage     20,000 GB at $0.10               $2,000
+I/O         17,500 million at $0.20          $3,500
+backups     23,800 GB at $0.021                $500
+total                                       $30,000
+```
+
+I/O is 12% of the line, so the plan without I/O charges would not pay. The machines are 80%.
+
+There is already a request, for a **third** replica. Teachers say that their overview is slow in the morning, and the replicas reach 40% of their processors at the peak. The team’s rule says that one machine must be able to carry the other’s work, and stay below 70%. Two times 40% is 80%.
+
+**1. The evidence.** An engineer takes `pg_stat_statements` from both replicas at 10:00 and at 11:00 on the busiest Tuesday, subtracts, and adds the two together: <Illustrative />
+
+```text
+      calls   mean_ms   total_s   share   query
+ 16,000,000       8.0   128,000   69.6%   … FROM attempts WHERE class_id = $1 AND pupil_id = $2
+  5,200,000       4.0    20,800   11.3%   the lesson page
+ 36,000,000       0.5    18,000    9.8%   accounts and classes by key
+        160  75,000.0    12,000    6.5%   export for a school
+          –         –     5,200    2.8%   all other statements
+                        184,000  100.0%
+```
+
+Does it fit the graph? Two machines with 64 processors have 2 × 64 × 3,600 = 460,800 seconds of processor time in an hour. 184,000 of them is 40%. The queries find their rows in memory, so their time is processor time, and the two sources agree.
+
+The slowest query is the export, with 75 seconds. It is 6.5% of the load. The first row is 70%, with a mean of 8 ms, and it has never been in a log of slow queries.
+
+**2. Calls for each view.** The overview was opened 100,000 times in that hour. 16 million ÷ 100,000 = **160 queries for each view**, one for each pupil. It is the loop from the deep dive.
+
+**3. The fix, in order.** Fewer queries come first: one query for all classes of the teacher, with a mean of 45 ms. An index on `pupil_id` was the other candidate. In our test it cut one lookup from 7 ms to 0.23 ms, so it would relieve the database about as well. But every answer that a pupil hands in would pay for it, and the page would still make 160 trips. A cache would need its own machines, and teachers want to see who has just finished.
+
+|                                                  | Before    | After                     |
+| ------------------------------------------------ | --------- | ------------------------- |
+| This query, in the busiest hour                  | 128,000 s | 100,000 × 45 ms = 4,500 s |
+| All reads on the replicas                        | 184,000 s | 60,500 s                  |
+| Each replica at the peak                         | 40%       | 13%                       |
+| Database time for one page, with trips at 0.5 ms | 1,360 ms  | 45.5 ms                   |
+
+The page is fast, and the third replica is not needed. **The bill is still $30,000.**
+
+**4. Can a replica go?** This is a separate decision, with a separate sum. All reads together would keep one replica 60,500 ÷ 230,400 = 26% busy. The primary is at 30%, with writes and the reads that must be fresh. The interesting column is the bad day, at the busiest hour:
+
+<Compare title="How busy the busiest machine is at the peak">
+
+|                   | Two replicas, before the fix | One replica, before the fix | One replica, after the fix    |
+| ----------------- | ---------------------------- | --------------------------- | ----------------------------- |
+| A normal Tuesday  | 40%                          | 80%                         | 30%                           |
+| A replica fails   | 80%: the other one           | 110%: the primary alone     | **56%: the primary alone**    |
+| The primary fails | 80%: the last replica        | 110%: the promoted replica  | **56%: the promoted replica** |
+
+</Compare>
+
+Before the fix, removing a replica was impossible. After it, the worst case is 56%, below the limit of 70%. If the platform grows by 25% again, it is 70%. So the decision gets a date: check the sum again before next September.
+
+**5. The rehearsal.** The new code runs for a week. Then the application reads through a custom endpoint that leaves out the second replica <Cite id="aurora-endpoints" />, for another week. The replica is not deleted yet. On a quiet evening, the team makes the primary fail over to the first replica on purpose, and times it. They also check that no commitment pays for this replica, because a promise for a year would go on without it. Then the platform team and its manager decide, and one person deletes it. The application goes back to the normal reader address.
+
+|                          | Before   | After    | Saved                   |
+| ------------------------ | -------- | -------- | ----------------------- |
+| Machines                 | $24,000  | $16,000  | 1 × $8,000              |
+| Storage, I/O and backups | $6,000   | $6,000   | $0                      |
+| Database                 | $30,000  | $22,000  | $8,000: 27% of the line |
+| The whole bill           | $240,000 | $232,000 | 3.3% of the bill        |
+
+The second row is honest. The copies share their storage, and the loop read from memory, which costs no I/O. If that line falls a little, it is a bonus and not part of the promise.
+
+**What it takes away.** Two things, and finance hears about both:
+
+- **Spare capacity for reads.** A new feature with heavy reads will find much less room than today.
+- **One of two failover candidates.** This is what remains in the three zones:
+
+```text
+              zone A       zone B       zone C
+before        primary      replica 1    replica 2
+after         primary      replica 1    no machine
+the data      a copy       a copy       a copy       (unchanged)
+```
+
+The data is as safe as before, because Aurora keeps it in three zones however many machines there are <Cite id="aurora-ha" />. If zone A fails, the replica in zone B takes over, usually in less than 60 seconds <Cite id="aurora-ha" />. If zone B fails, the reader address leads to the primary <Cite id="aurora-reader" />. If zone C fails, no machine is lost.
+
+What changed is the time **after** the first failure. One machine then does everything, with no other to follow it, until the team has created a new one. Before, there was still a second. If the last machine fails in that gap, the platform is down until it has recovered or a new one runs. So the instructions for a failure now begin with one line: create a replica in a healthy zone first, and look for the cause afterwards.
+
+**The trade-off to say aloud:** I saved $8,000 a month, and the fix did not do that. The fix made it possible, and then we chose to live with one machine to spare instead of two. If an hour without the platform costs the schools more than we think, the second replica is cheap insurance, and I would put it back. I would still not put it back to hide a loop.

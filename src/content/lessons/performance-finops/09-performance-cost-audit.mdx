@@ -1,0 +1,473 @@
+---
+summary: How a small team audits a system’s cost and speed in two weeks, ranks what it finds, refuses what is too dear in risk, and proves the result on the next bill.
+milestone: Run an audit, rank the fixes, and defend them to engineering and finance.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Write the promise first: which SLOs will not move, and who can stop a change that threatens them.'
+    - 'Freeze one baseline: dollars, units and latency for the same month. Every later claim is measured against it.'
+    - 'One row for each finding: evidence, ceiling, what it takes away, effort, risk, owner, proof, undo.'
+    - 'Cheap and certain first. Then what makes other fixes possible. Commitments last.'
+    - 'Savings on the same line multiply: 12% and then 25% is 34%. Never add percentages.'
+    - 'Prove it on the bill, line by line, against a forecast that is corrected for growth and season.'
+  sayAloud: 'I start with a promise: these service levels stay as they are. Then I fix a baseline of dollars, units and latency, and go through the bill line by line. Every finding gets one row, with the evidence, what it takes away, and how to undo it. I do the cheap and certain things first, because each week of waiting costs money. I say which savings I refuse, and why. I give finance an amount that I promise and an amount that I expect. And I count nothing as saved until I see it on the invoice.'
+numbers:
+  - label: Yearly cloud spending that Duolingo reports it saved in a few months of 2024
+    value: '20%'
+    illustrative: false
+    sourceId: duolingo
+  - label: Two savings of 12% and then 25% on the same line, together
+    value: '34%'
+    illustrative: false
+  - label: The bill in this lesson’s scenario, before and after ten findings
+    value: '$240,000 and $165,880'
+    illustrative: true
+  - label: Time until a month’s error budget is gone in the scenario, if half of the requests fail in school hours
+    value: '19 minutes'
+    illustrative: true
+sources:
+  - id: finops-phases
+    title: 'FinOps Phases'
+    url: https://www.finops.org/framework/phases/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-usage
+    title: 'Capability: Usage Optimization'
+    url: https://www.finops.org/framework/capabilities/usage-optimization/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-forecast
+    title: 'Capability: Forecasting'
+    url: https://www.finops.org/framework/capabilities/forecasting/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-rate
+    title: 'Capability: Rate Optimization'
+    url: https://www.finops.org/framework/capabilities/rate-optimization/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: aws-review
+    title: 'AWS Well-Architected Framework: COST09-BP01 Develop a workload review process'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/cost09-bp01.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-optimise
+    title: 'AWS Well-Architected Framework: COST09-BP02 Continuously review and optimize the workload'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/cost09-bp02.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-pricing-model
+    title: 'AWS Well-Architected Framework: COST07-BP01 Perform pricing model analysis'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/cost07-bp01.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-perf-tradeoffs
+    title: 'AWS Well-Architected Framework: Performance efficiency, understanding trade-offs'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-understanding-tradeoffs.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: sre-slo
+    title: 'The Site Reliability Workbook, chapter 2: Implementing SLOs (2018)'
+    url: https://sre.google/workbook/implementing-slos/
+    publisher: Google
+    kind: eng-blog
+  - id: duolingo
+    title: 'How we reduced our cloud spending by 20% (October 2024)'
+    url: https://blog.duolingo.com/reducing-cloud-spending/
+    publisher: Duolingo
+    kind: eng-blog
+related:
+  - unit-economics
+  - finops-governance
+  - capacity-and-scaling
+---
+
+## Real-life simile
+
+A couple expects a baby, and one of the two salaries will stop for a year. One evening they put the bank statement on the kitchen table.
+
+They choose October, because December is full of presents. Before they look for anything, they agree on what will not change: the insurance, and the music lessons of their older child. Then they go down the page, line by line, with a pencil.
+
+| At the kitchen table                                         | In the audit                       | What it teaches you                                        |
+| ------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------- |
+| “We do not touch the insurance”                              | The promise: SLOs stay as they are | Agree on it first, while nobody is defending an idea       |
+| The statement for an ordinary month                          | The baseline                       | A strange month makes every later comparison wrong         |
+| A gym that nobody has visited since spring                   | Waste                              | It takes one phone call, so make the call tonight          |
+| Insulating the loft, and then turning the heating down       | Two savings on one line            | The second one saves a share of a bill that already shrank |
+| A three-year gas contract at a good price, offered this week | A commitment discount              | Insulate first. Then you know how much gas you need        |
+| Cheaper car tyres                                            | A saving that is refused           | It is real money, and the price is paid on one wet morning |
+| The statement for the next October                           | The proof                          | A plan is a hope with numbers. The statement is the result |
+
+They finish with one page on the fridge. It says what they cancel, when, and who makes the call. **It also says what they decided to keep paying for, and that part prevents the most arguments later.**
+
+## Deep dive
+
+### What an audit is
+
+An audit uses Lessons 1 to 8 once, on one system, and ends with a decision. It is short on purpose: three people, two weeks, one page.
+
+```mermaid
+flowchart TD
+  S[Scope and promise<br/>day 1] --> B[Baseline<br/>days 2 to 3]
+  B --> E[Evidence, line by line<br/>days 4 to 8]
+  E --> R[Rank, order, refuse<br/>day 9]
+  R --> P[One page, one meeting<br/>day 10]
+  P --> D[Do the work]
+  D --> I[Prove it on the bill]
+  I -->|next quarter| S
+```
+
+The three are somebody who knows the platform, somebody who knows the code, and somebody who can read the bill. Finance joins for a few hours. The FinOps Foundation describes the same circle as three phases, Inform, Optimize and Operate <Cite id="finops-phases" />.
+
+Two weeks is a limit, and not an estimate. Amazon’s own guidance says that review effort “is itself a cost”, and that a week spent on a workload with two per cent of the bill “rarely pays back” <Cite id="aws-review" />.
+
+### Day 1: the scope and the promise
+
+Write three things before you open the bill:
+
+1. **The scope.** Which accounts and services, and which lines you will not look at.
+2. **The promise.** The <Term id="slo">SLOs</Term> that will be the same after the audit as before it.
+3. **The veto.** One named person, usually from the on-call team, can stop any change that threatens the promise.
+
+The promise makes the rest quicker. People who fear for their spare capacity will hide it. People who hold a veto will show it to you.
+
+If there are no agreed SLOs, agree on them now, even rough ones. Google’s guide wants three parties to say yes: product, that the level is good enough for users; developers, that they will act when the <Term id="error-budget">error budget</Term> is gone; and those who run the service, that they can defend it without burning out <Cite id="sre-slo" />. Without that, “is this safe?” has no answer.
+
+### Days 2 and 3: the baseline
+
+Take one normal month and write down three things about it, all from the same period:
+
+- **Dollars** for each line, as invoiced.
+- **Units**: customers, requests, and one resource unit for each large line, such as essays or gigabytes.
+- **Latency and errors** on the paths that users care about, at the peak.
+
+Then freeze it. Amazon’s guide also puts the baseline first: measure the present cost “before evaluating any change” <Cite id="aws-optimise" />.
+
+### Days 4 to 8: the evidence
+
+Go through the lines from the largest to the smallest, and ask each the question of the lesson that owns it. Stop at the lines that are too small to matter.
+
+| Lesson | The question                                    | What counts as evidence                     |
+| ------ | ----------------------------------------------- | ------------------------------------------- |
+| 1      | Did this line grow with the customers?          | The line ÷ units, for both years            |
+| 2      | What does the processor do at the peak?         | A flame graph from production               |
+| 3      | Which query costs the most over all its calls?  | Statement statistics for a week             |
+| 4      | Which gigabytes cross a border that we pay for? | A transfer map with an amount on each arrow |
+| 5      | How much is reserved, and how much is used?     | Requests against real use, over two weeks   |
+| 6      | Who read this in the last 90 days?              | Access logs and an inventory                |
+| 7      | What does one good answer cost?                 | Tokens for each task, and a quality score   |
+| 8      | Who owns this, and what would have caught it?   | Tags, and the pull request that added it    |
+
+“I think nobody uses it” is a hint. A count of the readers is evidence.
+
+### One row for each finding
+
+A finding is not finished until its row is. Amazon recommends a standard template with savings, effort and risk, so that the opportunities can be compared <Cite id="aws-review" />. I use eight fields:
+
+| Field                  | What to write                                              | If it is missing                          |
+| ---------------------- | ---------------------------------------------------------- | ----------------------------------------- |
+| Evidence               | The measurement, its date, and a link                      | It is an opinion                          |
+| Ceiling                | The most that it can save in a month (Lesson 1)            | Nobody can rank it                        |
+| **What it takes away** | Spare capacity, a copy, history, quality or someone’s time | The on-call engineer will find it for you |
+| Effort                 | Days of work, and any fee for moving                       | The payback is a guess                    |
+| Risk                   | What could break, and which SLO would show it              | “Low” means that nobody looked            |
+| Owner                  | One person                                                 | It will still be on the list next year    |
+| Proof                  | The line and the unit that will move, and when             | Success will be a matter of taste         |
+| Undo                   | How to go back, and how long that takes                    | A small mistake becomes a long one        |
+
+### Day 9: rank them
+
+The FinOps Foundation asks for one method for every finding, which weighs the expected savings against the “effort, risk, and disruption” <Cite id="finops-usage" />. Start with a division: the saving in a month ÷ the days of work.
+
+Suppose a clean-up saves $9,000 a month and takes a day, and a larger project saves $11,000 and takes 15 working days, which is three weeks. <Illustrative /> The project is “bigger”. But look at the **cost of delay**, which is what you lose while something waits:
+
+- Project first: the clean-up waits for three weeks, and loses $300 a day × 21 = **$6,300**.
+- Clean-up first: the project waits for one day, and loses about **$367**.
+
+So short and certain work goes first, even when it is not the largest. Then correct the order by hand:
+
+- **Risk.** A risky finding needs a condition and a way back before it gets a date.
+- **Dependency.** Some work makes other work possible. A fix for the queries comes before the smaller database.
+
+Payback, from Lesson 1, is the check at the end. In a first audit most rows pay back within weeks, so it rarely decides the order.
+
+**Put the performance findings on the same page.** They have effort, risk and proof like the others. In the column for dollars, write zero, and in the column beside it write the milliseconds. Do not invent a price for a second of waiting, because the first invented dollar makes finance doubt the real ones. And do not put every slow page on the list: Amazon’s guide says that if a faster option “does not move a metric the business cares about, the extra spend is hard to justify” <Cite id="aws-perf-tradeoffs" />.
+
+### Savings overlap: multiply, do not add
+
+Two findings on the same line share the same dollars. A line of $50,000 gets a code fix that removes 12% of the work, and then right-sizing that removes 25% of the machines: <Illustrative />
+
+```text
+start                        $50,000
+code fix, 12% less           $50,000 × 0.88 = $44,000
+right-sizing, 25% less       $44,000 × 0.75 = $33,000
+together                     1 − 0.88 × 0.75 = 34%
+added up by mistake          12% + 25% = 37%, or $18,500 instead of $17,000
+```
+
+$1,500 a month is missing. The rule: **fix the order, then calculate each saving from what the one before left over.** Different lines can be added in dollars. Percentages of different lines can never be added.
+
+Order also decides what is lost for good. A <Term id="commitment-discount">commitment</Term> comes after the work that changes how much you need. The FinOps Foundation names both mistakes: teams “may double count”, and they may “end up having to pay for a year for resources that no longer exist in their original form” <Cite id="finops-rate" />. It adds a warning in the other direction. Do not wait until everything is perfect, because that “will almost always lead to paying more than a balanced approach” <Cite id="finops-rate" />. So name the month in which you will commit, and cover only the part that you are sure of.
+
+### Refuse a saving, and say why
+
+If an idea is missing from your list, somebody in the meeting will bring it, and it will sound new. So write down the savings that you turned down, with the amount and the reason. Every finding belongs to one of six kinds:
+
+<Compare title="Six kinds of finding, and who decides">
+
+| Kind                                    | Latency       | Reliability                    | Dollars                  | Decision                                     |
+| --------------------------------------- | ------------- | ------------------------------ | ------------------------ | -------------------------------------------- |
+| Waste: nobody uses it                   | The same      | The same                       | Lower at once            | Do it now                                    |
+| Less work for the same result           | Better        | Better                         | Lower, once given back   | Do it, and return the capacity               |
+| Faster, with no saving                  | Better        | The same or better             | The same                 | Do it if users wait there often              |
+| Less spare capacity, or one copy fewer  | Same or worse | Worse: less room for a failure | Lower                    | Only with a condition, a veto and an undo    |
+| A different product: quality or history | It depends    | The same                       | Lower                    | The product owner decides, and not the audit |
+| A cut that breaks an SLO                | Worse         | Below the promise              | Lower, until the failure | **Refuse,** or change the SLO in the open    |
+
+</Compare>
+
+If the business wants the money more than the promise, it can lower the promise, with product at the table. An audit must not lower it silently.
+
+### Prove it on the next bill
+
+The usual proof is “the bill was $24,000, and now it is less”. That compares two different months. Growth hides a saving, and a quiet month invents one. Here are two bills for the same AI feature, which should fall from $0.04 an essay to $14,500 for 600,000 essays: <Illustrative />
+
+|                               | A busy month, after the change | A month with holidays, before the change |
+| ----------------------------- | ------------------------------ | ---------------------------------------- |
+| Essays                        | 690,000                        | 300,000                                  |
+| On the bill                   | $16,900                        | $12,000                                  |
+| Without the change, at $0.04  | $27,600                        | $12,000                                  |
+| **Saved by the change**       | **$10,700**                    | **$0**                                   |
+| What a simple comparison says | $7,100                         | $12,000                                  |
+
+The honest method has three steps:
+
+1. **Forecast each line:** units × the new price of a unit, plus what does not move. For the busy month that is about $16,675.
+2. **Compare the bill with the forecast,** and not with the old bill. $16,900 is 1% more, which is close enough.
+3. **Explain what is far off.** Agree before on what “far” means, for example 5% of a line. The Foundation leaves that limit to each organisation <Cite id="finops-forecast" />.
+
+For a school platform, December, Easter and August are not like November. Compare a school day with a school day, or a whole month with the same month a year earlier. If the bill does not follow, the usual reason is the one from Lesson 1: something was freed, and nobody gave it back.
+
+### One page, in two versions
+
+Write the rows once, and show them twice:
+
+| For engineering                           | For finance                                                      |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| Evidence, with links                      | The amount for each month, and from which bill on                |
+| What is taken away, and which SLO is near | How certain it is: done, promised or expected                    |
+| The order, and what depends on what       | What the work costs once                                         |
+| Who does it, and how it is undone         | What was refused, and which risk that avoids                     |
+| Milliseconds gained                       | <Term id="cost-avoidance">Avoidance</Term>, on a line of its own |
+
+The totals must be equal on both. The certainty column protects you: **promise what is certain, and show the rest as expected.** Here is a template that you can copy:
+
+```text
+AUDIT        <system>, <accounts in scope>          <date>, <author>
+PROMISE      <SLO 1>, <SLO 2> do not change. Veto: <name, on-call team>
+BASELINE     <month>: $<bill> for <units> = $<cost of a unit>
+             Latency on <path>: p50 <ms>, p99 <ms>
+
+FINDINGS     in the order of work
+#  Line, and finding   Before  After  Saved   ms   Days  Risk  Owner
+   Evidence:           <measurement, date, link>
+   Takes away:         <capacity, copy, history, quality, time>
+   Condition:          <what must be true first, and who says so>
+   Proof:              <line and unit that move, on which bill>
+   Undo:               <how, and how long>
+
+TOTAL        Done $<a>   Promised $<b>   Expected $<c>
+             Work, once: <days> days, $<amount>
+AVOIDED      $<amount>, not in the total
+REFUSED      <idea>, $<amount>: <reason>. Look again on <date or event>
+DECISION     <what you want from this meeting, by whom, by when>
+```
+
+### Defend it: the questions that will come
+
+| They ask                                                  | A good answer                                        |
+| --------------------------------------------------------- | ---------------------------------------------------- |
+| **Finance:** “Why not 40%?”                               | The refused list, with an amount and a risk for each |
+| **Finance:** “Can I put it in the budget?”                | “This part, yes. That part after the test in March”  |
+| **Finance:** “How will I see it?”                         | The line, the unit and the month                     |
+| **On call:** “What happens at 09:00 when a machine dies?” | The load after the loss, calculated and tested       |
+| **On call:** “How do I undo it at night?”                 | One command, and how long it took when you tried it  |
+| **Product:** “Will users notice?”                         | “Here, yes, so you decide.” Never “probably not”     |
+
+If you do not know, say so, and say when you will. One invented answer costs you the other nine rows.
+
+### What this looks like in a real company
+
+In October 2024, Duolingo described a cost effort that began at the start of that year. Dozens of engineers took part, and the company reports 20% saved, as a yearly rate, “in just a few months” <Cite id="duolingo" />. The method will look familiar:
+
+- **First, see it.** They broke the bill into lines that people could query. One service’s staging resources cost more than its production ones, because somebody had scaled them up for a test and forgotten them.
+- **Then waste.** Old caches, whole databases and one whole microservice, with the complete history of storage buckets, and logs that were far too detailed.
+- **Then the size of what is needed,** and purchase commitments that were informed by the measured baseline.
+- **Freed is not saved.** One picture shows requests to a service falling, with an engineer “impatiently waiting for task counts to also go down”.
+
+The report gives no amounts, on its lawyers’ advice, and does not say what the work itself cost. The 20% is this company’s result, and not a target for you.
+
+### Make it a habit
+
+Amazon warns against looking at cost “only when costs spike or during annual budget planning” <Cite id="aws-review" />. A rhythm that a small team can keep:
+
+- **Every month:** 30 minutes. The bill against the forecast, line by line.
+- **Every quarter:** the three largest lines again, and the refused list. A reason may have gone.
+- **After every finding:** ask what would have caught it. If Lesson 8 has a check for that, add it. The same finding in two audits is a missing guardrail.
+
+### What coding agents change here
+
+Agents are good at days 4 to 8: they read a bill export, compare requests with use, and draft the rows. Give them read access only. Ask for the query behind each number, and run it yourself, since a tidy sum can rest on the wrong unit.
+
+Agents also change the ranking. Some effort falls, so small findings become worth doing. The risk does not fall with it. The veto and the refusals stay with the people who are woken at night.
+
+### The course in one picture
+
+```mermaid
+flowchart TD
+  U["<b>What does one unit cost?</b><br/>1 unit cost"] --> W["<b>Do less work</b><br/>2 code, 3 queries, 4 transfer"]
+  W --> P["<b>Pay less for what is left</b><br/>5 compute, 6 storage and logs, 7 AI"]
+  P --> K["<b>Keep it that way</b><br/>8 owners and checks"]
+  K --> A["<b>Decide, and prove it</b><br/>9 audit"]
+  A -->|next quarter| U
+```
+
+**The capstone.** Take one system that you know. Answer without looking anything up, and then check. Each “I do not know” is a place to begin.
+
+1. What did one customer cost last month, and a year ago?
+2. Which function uses the most processor time at the peak?
+3. Which query costs the most over all its calls?
+4. Which transfer do we pay for twice?
+5. What share of the capacity that we reserve do we use?
+6. Which stored data has nobody read this year?
+7. What does one good AI answer cost, with the failed ones included?
+8. Which line of the bill has no owner?
+9. Which saving would you refuse, and what would you say?
+
+### Failure modes
+
+- **The audit that is a list of tips.** Forty recommendations from a tool, with no owner and no order.
+- **The annual figure.** A November saving is multiplied by twelve, and August proves it wrong.
+- **The silent trade.** Spare capacity goes, nobody writes it down, and the next incident review finds it.
+- **The heroic total.** Avoidance, freed capacity and overlaps are added to the savings. Finance believes it once.
+- **The veto that is always used.** If every row is too risky, the promise is not an SLO. It is a wish for no change.
+
+### When not to use it
+
+- **When one line explains the problem.** A sudden jump needs an investigation today (Lesson 8), and not a two-week method.
+- **During an unstable month.** If the error budget is empty, make the service well first. Savings that take away spare capacity can wait.
+- **For a small bill.** Three people for two weeks cost $18,000 at $600 a day. <Illustrative /> For a bill of $5,000 a month, take an afternoon and the questions above.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools. The bill for November was $240,000, and finance asked for $24,000 less a month. Lessons 2 to 7 show the findings one at a time. This is the meeting in January that came before most of that work, when only the forgotten test environments were already gone.
+
+Four people are in the room: the finance director, the engineer on call, the head of product, and Irene, who led the audit.
+
+**She starts with the promise.** “99.9% of API requests succeed in a month, and 99% of them answer within 500 ms. A page may need several. That is true today, and it will be true afterwards. Marek is on call, and he can stop any row.”
+
+**Then the ten findings, in the order of work.** An engineer’s day is counted as $600. <Illustrative />
+
+<Compare title="Ten findings, ranked">
+
+| #   | Finding (lesson)                               | Before → after    | Saved a month | Days   | Pays back in |
+| --- | ---------------------------------------------- | ----------------- | ------------- | ------ | ------------ |
+| 1   | Forgotten test environments (1), done          | $15,000 → $6,000  | $9,000        | 1      | 2 days       |
+| 2   | A free path from the encoders to storage (4)   | $14,000 → $8,600  | $5,400        | 2      | 7 days       |
+| 3   | Planning page loads in parallel (1)            | 800 ms → 510 ms   | $0            | 1      | Never        |
+| 4   | Old file versions, and original uploads (6)    | $23,000 → $13,220 | $9,780        | 3      | 6 days       |
+| 5   | `progress` rebuilds its validator (2)          | $50,000 → $44,000 | $6,000        | 3      | 9 days       |
+| 6   | Log lines that nobody reads (6)                | $20,000 → $15,000 | $5,000        | 3      | 11 days      |
+| 7   | Encoding on Spot (5)                           | $18,000 → $7,560  | $10,440       | 10     | 17 days      |
+| 8   | AI feedback: a cache and a batch (7)           | $24,000 → $14,500 | $9,500        | 10     | 19 days      |
+| 9   | Services sized to their real use (5)           | $44,000 → $33,000 | $11,000       | 15     | 25 days      |
+| 10  | One query fixed, then one database replica (3) | $30,000 → $22,000 | $8,000        | 5      | 11 days      |
+|     | **Together**                                   |                   | **$74,120**   | **53** | **13 days**  |
+
+</Compare>
+
+Three rows are out of their natural place. Number 2 pays back a day later than number 4, and goes first because it can be undone. Number 3 saves nothing, and is early because it takes one day and teachers feel it. Number 10 would pay back sooner than three rows above it, but it carries the most risk, so it goes last. And number 9 starts from $44,000, because it comes after number 5.
+
+Teachers open the planning page of number 3 about 3 million times a month, <Illustrative /> and 290 ms less each time is about 240 hours of waiting.
+
+<Compare title="What each finding takes away, and the way back">
+
+| Finding           | What it takes away                                                           | Proof                                   | Undo                                                      |
+| ----------------- | ---------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------- |
+| Test environments | Four minutes, to open an old one again                                       | Environments ÷ open pull requests       | Open it again                                             |
+| Path to storage   | Rules that allow only public addresses; open connections break at the switch | Gigabytes through NAT                   | Remove the route, with the encoders paused                |
+| Planning page     | Three loads at once: a slightly higher peak                                  | p50 and p99 of the page                 | Previous version                                          |
+| Stored files      | Versions older than 30 days; a fee to read originals                         | Terabytes in each class                 | **None for deleted versions**                             |
+| Validator         | Nothing                                                                      | Nodes, and not only processor use       | Previous version                                          |
+| Log lines         | Some detail when searching for a cause                                       | Gigabytes taken in each day             | Switch a source on again                                  |
+| Spot              | Predictable time: 5% of the work is done twice                               | Cost of an hour of encoded video        | Back to on-demand machines                                |
+| AI feedback       | Half of the essays wait until morning                                        | Cost of an essay, and its quality       | Send all at once again                                    |
+| Smaller requests  | Spare room, and machines at night: the morning now depends on a schedule     | Node-hours, and p99 from 08:00 to 08:15 | Raise the requests, and keep the daytime number all night |
+| Database replica  | **One copy that could take over**                                            | Load on the machines that remain        | Add a new one, in about 20 minutes                        |
+
+</Compare>
+
+**The plan covers three months.** The first row is done, and these are bills at the volume of November:
+
+| Work done in  | Findings      | Saved more | First full bill after it |
+| ------------- | ------------- | ---------- | ------------------------ |
+| January, done | 1             | $9,000     | $231,000                 |
+| First month   | 2, 3, 4, 5, 6 | $26,180    | $204,820                 |
+| Second month  | 7, 8          | $19,940    | $184,880                 |
+| Third month   | 9, 10         | $19,000    | **$165,880**             |
+
+**“You reach my $24,000 with the first month’s work,”** says the finance director. **“Is the rest certain?”**
+
+“You will see it in full on the bill for the month after. The rest is not certain, and here is how sure I am. Four findings are a measured quantity times a price on a list: environments, transfer, files and logs. That is $29,180. Two are proven in a test, and need the machines or the calls to really go down: $15,500. **I promise the sum, $44,680.** The other three depend on conditions: Spot, the smaller services and the replica. That is $29,440. I expect it, and you should not spend it yet.”
+
+**“So $74,120 times twelve is $889,440 a year?”**
+
+“Please do not write that down. Environments, the replica, stored files and the services cost the same in every month today. That is $43,780 which does not depend on school days. In August the services may even save more, because the daytime machines never start. Encoding, transfer, logs and feedback follow the lessons, and for those you will get a forecast for each month, with the number of schools in it.”
+
+**“And the change that was stopped in review last month?”** “It is on its own line, as avoidance (Lesson 8). It was never on a bill, so it is not in my total.”
+
+**Marek has two questions.** The first is about number 9. “What happens on a Monday at 09:00 when a zone goes down?”
+
+“The services still run in three zones, and are sized so that any two carry the peak. We test it with one zone switched off before we call it finished. That is true for the load of November. With 25% more schools, two zones are full, and the one replica reaches our limit of 70%. So both rows have a date: we do the sums again before September. Growth will take some of this saving back.”
+
+**The second is about number 10. “You are taking a copy of my database.”**
+
+“Yes. This is the row that I would drop first. Today the primary has two replicas. Afterwards, it has one, in another zone. These are the conditions, and you decide if they are met:
+
+1. The repaired query has run for two full school weeks, and the read load has really fallen.
+2. The second replica then gets no traffic for another week, but keeps running. To undo that takes a minute.
+3. In that week, on an evening, we switch the primary over to the remaining replica. One machine alone must then carry a replayed Monday peak, below 60% of its processor.
+4. We add a new replica once, and note the time. Until it is ready after a failure, there is no second copy to turn to. We found about 20 minutes. <Illustrative /> If you cannot accept that, we keep the replica, and the total is $66,120.”
+
+Marek accepts, and adds a fifth: not in the weeks of final exams.
+
+**Now the three ideas that are not in the total.**
+
+**Refused: two zones instead of three.** It looks like $12,600 a month: a third of the services, $11,000, and $1,600 of traffic between zones. But three zones that survive the loss of one hold 1.5 times the peak. Close one for good, and exactly the peak is left. On the day when another fails, half of the requests fail with it. With 400 million requests in 160 school hours, the 400,000 failures that a month allows are used up in **19 minutes.** To keep the promise with two zones, each needs room for the whole peak. That is twice the peak instead of 1.5 times, so the services would cost $44,000 instead of $33,000. The idea either breaks the promise or costs more.
+
+**Postponed: a three-year commitment.** A supplier offers 40% off for a promise to pay for all of today’s machines. <Illustrative /> That is $30,000 a month instead of $50,000. After numbers 5 and 9, the services need only $33,000 at list price, or $19,800 with the same discount. The company would pay $10,200 a month for machines that are gone, because use that drops below the commitment “is paid for regardless” <Cite id="aws-pricing-model" />. And the mistake would be hard to see, since $30,000 still looks better than $33,000. They will measure August, the quietest month, and decide in September, for the part that runs at every hour of the year.
+
+**Not ours to decide: a lower video bitrate.** Video delivery costs $38,000. It does not change, and at the end it is the largest line, at 23% of the bill. Each 10% fewer gigabytes would save up to $3,800, if the contract allows a lower volume. Pupils on poor connections are the argument on both sides. A smaller file starts sooner, stops less often and uses less of their data. It can also make a whiteboard unreadable on a cheap phone, and those pupils have no better version to switch to. The head of product takes it: two subjects, four weeks, and a question to pupils and teachers about whether they could read the board.
+
+**What was decided:**
+
+|                      | November     | After all ten | Change              |
+| -------------------- | ------------ | ------------- | ------------------- |
+| Services             | $50,000      | $33,000       | −34%: 12%, then 25% |
+| Video encoding       | $18,000      | $7,560        | −58%                |
+| Database             | $30,000      | $22,000       | −27%                |
+| Video delivery       | $38,000      | $38,000       | A product decision  |
+| Internal transfer    | $14,000      | $8,600        | −39%                |
+| Object storage       | $23,000      | $13,220       | −43%                |
+| Telemetry            | $20,000      | $15,000       | −25%                |
+| AI feedback          | $24,000      | $14,500       | −40%                |
+| Test environments    | $15,000      | $6,000        | −60%                |
+| Support and other    | $8,000       | $8,000        | Not examined        |
+| **Total**            | **$240,000** | **$165,880**  | **−30.9%**          |
+| **Cost of a school** | **$80.00**   | **$55.29**    | **−$24.71**         |
+
+The work costs 53 days, or $31,800 once, and the audit itself cost $18,000. <Illustrative /> Together that is $49,800, which pays back in about 20 days once all ten are done. The query for number 10 is repaired in the second month, so that its conditions can be checked in the third.
+
+**The trade-off to say aloud:** I could have shown a larger total. Two zones and the commitment would have made this month look better, and somebody else would have paid for it on a Monday morning or in the third year. I also left the largest line alone, because what a pupil can read is not for an audit to decide. What I ask for today is a yes to the list, with Marek’s conditions on the last row.

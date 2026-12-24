@@ -178,6 +178,39 @@ const OBSERVABILITY: TaskDraft[] = [
   { id: 'o3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
 ];
 
+const PERFORMANCE_FINOPS: TaskDraft[] = [
+  {
+    id: 'p1-cost-of-a-request',
+    week: 1,
+    day: 6,
+    link: { lesson: 'unit-economics' },
+    title:
+      'For one service of your own, work out the cost of 1,000 requests, then profile its slowest endpoint and write down the most that a fix could save',
+  },
+  { id: 'p1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'p1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'p2-transfer-map',
+    week: 2,
+    day: 6,
+    link: { lesson: 'network-and-egress' },
+    title:
+      'Draw where the data of one service travels and mark each crossing that you pay for, then compare what one workload asks for with what it uses',
+  },
+  { id: 'p2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'p2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'p3-one-page-audit',
+    week: 3,
+    day: 6,
+    link: { lesson: 'performance-cost-audit' },
+    title:
+      'Write a one-page audit of a system you know: three ranked fixes, what each saves, what it risks, and one saving that you would refuse',
+  },
+  { id: 'p3-say-aloud', week: 3, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'p3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
+];
+
 /** Three lessons a week, on days 1, 3 and 5; the days between are for practice and review. */
 const lessonDay = (index: number): number => 2 * index + 1;
 
@@ -188,6 +221,7 @@ export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse([
   ...APPLICATION_SECURITY.map((task) => ({ ...task, course: 'application-security' })),
   ...TESTING_DEPLOYMENT.map((task) => ({ ...task, course: 'testing-deployment' })),
   ...OBSERVABILITY.map((task) => ({ ...task, course: 'observability' })),
+  ...PERFORMANCE_FINOPS.map((task) => ({ ...task, course: 'performance-finops' })),
 ]);
 
 /** Each week's lessons in curriculum order, then its practice tasks. */

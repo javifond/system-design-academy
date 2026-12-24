@@ -62,6 +62,10 @@ describe('academy', () => {
       course: 'observability',
       number: 5,
     });
+    expect(lessonBySlug('compute-and-autoscaling')).toMatchObject({
+      course: 'performance-finops',
+      number: 5,
+    });
     expect(lessonBySlug('nope')).toBeUndefined();
   });
 

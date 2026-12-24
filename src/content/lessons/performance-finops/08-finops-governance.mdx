@@ -1,0 +1,499 @@
+---
+summary: How to give every dollar of the bill an owner, hear about a jump within a day, and catch a costly change in review, before it costs anything.
+milestone: Give every dollar an owner, and catch a costly change in review.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Accounts first, then a few tags. What nobody can tag gets a written rule for sharing it, and an owner.'
+    - 'Charge a team for the larger of what it reserved and what it used. Keep empty machines on a line of their own.'
+    - 'A budget compares with the plan. Anomaly detection compares with normal. You need both, and both are about a day late.'
+    - 'For what can run away in hours, count units in your own system and multiply by the price.'
+    - 'Put an estimate in the pull request. Let it start a conversation, and block only on what is certain.'
+    - 'Report savings and avoidance on separate lines. Only one of them ever shows on a bill.'
+  sayAloud: 'Every line of our bill has one owner, and shared lines have a rule that we wrote down. Teams see their own numbers every week. A budget tells us that the plan is wrong, and anomaly detection tells us that today is strange, but both read billing data, which is up to a day old. So for anything that can run away faster we count units ourselves. Before a change ships, the design says what it costs now and at ten times the load, and the pull request shows an estimate. That estimate starts a conversation. It rarely blocks. What we avoid that way I report apart from what we saved.'
+numbers:
+  - label: How late Amazon’s billing data can be before its anomaly detection sees it
+    value: 'up to 24 hours'
+    illustrative: false
+    sourceId: aws-anomaly
+  - label: How far back Amazon can switch on a tag that your resources already carried
+    value: '12 months'
+    illustrative: false
+    sourceId: aws-backfill
+  - label: Time until somebody noticed the same mistake, before and after, in this lesson’s scenario
+    value: '32 days, then 4 minutes'
+    illustrative: true
+  - label: Avoided by one comment in a pull request, in this lesson’s scenario
+    value: '$16,548 a month'
+    illustrative: true
+sources:
+  - id: finops-2026
+    title: 'FinOps Framework 2026: Executive Strategy, Technology Categories, and Converging Disciplines'
+    url: https://www.finops.org/insights/2026-finops-framework/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-phases
+    title: 'FinOps Phases'
+    url: https://www.finops.org/framework/phases/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-principles
+    title: 'FinOps Principles'
+    url: https://www.finops.org/framework/principles/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-allocation
+    title: 'Capability: Allocation'
+    url: https://www.finops.org/framework/capabilities/allocation/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-chargeback
+    title: 'Capability: Invoicing & Chargeback'
+    url: https://www.finops.org/framework/capabilities/invoicing-chargeback/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-terms
+    title: 'FinOps Terminology and Definitions'
+    url: https://www.finops.org/assets/terminology/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: focus-spec
+    title: 'FinOps Open Cost and Usage Specification 1.5'
+    url: https://focus.finops.org/docs/specification/v1-5/
+    publisher: FinOps Foundation
+    kind: spec
+  - id: aws-focus
+    title: 'FOCUS 1.2 with AWS columns'
+    url: https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-accounts
+    title: 'Benefits of using multiple AWS accounts'
+    url: https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/benefits-of-using-multiple-aws-accounts.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-tags
+    title: 'Activating user-defined cost allocation tags'
+    url: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-backfill
+    title: 'Backfill cost allocation tags'
+    url: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-split-charges
+    title: 'Splitting charges within cost categories'
+    url: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-split-data
+    title: 'Example of split cost allocation data'
+    url: https://docs.aws.amazon.com/cur/latest/userguide/example-split-cost-allocation-data.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: opencost
+    title: 'OpenCost Specification'
+    url: https://opencost.io/docs/specification/
+    publisher: OpenCost
+    kind: spec
+  - id: aws-budgets
+    title: 'Managing your costs with AWS Budgets'
+    url: https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-budgets-practice
+    title: 'Best practices for AWS Budgets'
+    url: https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-budget-actions
+    title: 'Configuring budget actions'
+    url: https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: aws-anomaly
+    title: 'Detecting unusual spend with AWS Cost Anomaly Detection'
+    url: https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: infracost-usage
+    title: 'Usage costs'
+    url: https://www.infracost.io/docs/features/usage_based_resources/
+    publisher: Infracost
+    kind: official-docs
+  - id: infracost-faq
+    title: 'FAQ'
+    url: https://www.infracost.io/docs/faq/
+    publisher: Infracost
+    kind: official-docs
+  - id: infracost-guardrails
+    title: 'Cost guardrails'
+    url: https://www.infracost.io/docs/infracost_cloud/guardrails/
+    publisher: Infracost
+    kind: official-docs
+  - id: k8s-quota
+    title: 'Resource Quotas'
+    url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: s3-pricing
+    title: 'Amazon S3 pricing'
+    url: https://aws.amazon.com/s3/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+related:
+  - unit-economics
+  - performance-cost-audit
+  - ci-pipelines
+  - actionable-alerting
+---
+
+## Real-life simile
+
+Five people share a house. The electricity bill comes every three months, and they split it by five.
+
+One winter it is $300 higher. Nobody knows why. Everybody suspects the person with the large computer. After a week of bad mood they find a heater in the cellar, which somebody switched on in November to dry a tent.
+
+They do not forbid heaters. They buy small meters for the rooms, and agree who looks after the cellar. A display in the hall shows today’s use beside a normal day. And whoever plugs in something that runs all day first writes on the board what it will cost.
+
+| In the house                           | In the system                   | What it teaches you                                   |
+| -------------------------------------- | ------------------------------- | ----------------------------------------------------- |
+| A meter for each room                  | Accounts and tags               | People change what they can see is theirs             |
+| Fridge, hall light and cellar          | Shared cost                     | It needs a rule and an owner, or it belongs to nobody |
+| “We planned $200 a month”              | A budget                        | It says that the plan was wrong, and not where        |
+| The display in the hall                | Anomaly detection               | Today against a normal day finds the heater in a day  |
+| The bill, three months later           | The invoice                     | It is exact, and far too late                         |
+| A note on the board before you plug in | An estimate in the pull request | The cheapest moment to talk is before anything runs   |
+
+The large computer cost $9 a month. **Without meters, a house argues about people. With meters, it talks about heaters.**
+
+## Deep dive
+
+### First, every dollar gets an owner
+
+An owner is the team that can change the number. If a line has no such team, nobody looks at it until finance does.
+
+The FinOps Foundation wants ownership “pushed to the edge”, to the engineers who design and run the system, with a central team that helps them <Cite id="finops-principles" />. Dividing the bill is called **allocation**.
+
+**Start with accounts.** A separate account for each team or purpose, and at least one apart for production and for tests, needs no discipline afterwards. Everything that is created inside it is counted there. Amazon calls the account “the default means by which AWS costs are allocated” <Cite id="aws-accounts" />. Other clouds call it a project or a subscription <Cite id="finops-allocation" />.
+
+**Then add tags,** for what an account cannot say. A <Term id="cost-allocation-tag">cost allocation tag</Term> is a label that also appears on the bill. Three or four are enough: `team`, `service`, `environment`, and an end date for anything temporary. Set them in the code that creates the resource.
+
+On Amazon, four details surprise people:
+
+- **A tag does nothing on the bill until you activate it,** in the account that manages the organisation. After that, reports can need another 24 hours to show it <Cite id="aws-tags" />.
+- **Tag names are case-sensitive.** `CostCenter` and `costcenter` are two different tags <Cite id="aws-tags" />.
+- **It does not reach back by itself.** You can ask for a backfill, from the first day of any of the previous 12 months <Cite id="aws-backfill" />.
+- **A backfill cannot invent history.** It changes only whether the tag is active in past months. If a disk got its tag in June, and you activate the tag in November, a backfill shows it from June. Everything before June stays without a tag <Cite id="aws-backfill" />.
+
+So tag today, even if nobody reads the reports yet. A tag that you did not set is the one thing that you cannot repair later.
+
+### What cannot carry a tag
+
+Support contracts, a network that all teams use, a database for five services, a shared cluster: some cost has no single owner. There are three ways to share it, and Amazon’s billing tool offers the same three <Cite id="aws-split-charges" />:
+
+| Way to share it | Good for                                       | Weakness                                       |
+| --------------- | ---------------------------------------------- | ---------------------------------------------- |
+| Evenly          | Small amounts, such as a support contract      | A team of two pays as much as a team of twenty |
+| In proportion   | Whatever you can measure: bytes, query time    | Somebody has to measure it, every month        |
+| Fixed shares    | What is too hard to measure, agreed for a year | The shares grow old, and nobody notices        |
+
+A fourth is to leave it in a central budget on purpose. The Foundation calls this “informed ignore” <Cite id="finops-allocation" />. For a small line it is the best answer. Write down who looks at it.
+
+### Splitting a shared cluster
+
+Kubernetes is the hard case. A node runs containers of five services, and the bill knows only the node.
+
+The usual rule charges a container for **the larger of what it reserved and what it used**. The open OpenCost specification defines the cost of a workload in this way <Cite id="opencost" />, and so does Amazon’s own split of the bill for containers <Cite id="aws-split-data" />. The reservation is the <Term id="resource-request">resource request</Term> of Lesson 5. It has to count, because nobody else can use that space. A service that reserves four processors and uses one has bought four.
+
+Something is left over: space that nobody reserved. Here the two differ. OpenCost gives this **idle cost** a number of its own. Amazon spreads it over the containers on that machine, in a separate column. Keep it visible. The feedback team cannot do anything about a node that is half empty. The platform team can.
+
+This is the cluster of the school video platform, for $50,000 in November. <Illustrative />
+
+| Service          | Share of what is reserved | Its cost | With its part of the idle cost |
+| ---------------- | ------------------------- | -------- | ------------------------------ |
+| `progress`       | 40%                       | $17,600  | $20,000                        |
+| `reports`        | 25%                       | $11,000  | $12,500                        |
+| `feedback`       | 16%                       | $7,040   | $8,000                         |
+| `lessons`        | 11%                       | $4,840   | $5,500                         |
+| `accounts`       | 8%                        | $3,520   | $4,000                         |
+| Idle, and system |                           | $6,000   |                                |
+| **Total**        | **100%**                  | $50,000  | $50,000                        |
+
+Both columns are right, for different questions. **Who should act?** Use the first, and give the $6,000 to the platform team. **What does a request cost?** Use the second, as in Lesson 1, because the requests have to pay for the empty space too.
+
+### The bill of November, with names on it
+
+Five teams share the bill. The table says who gets each line, and how that was decided. <Illustrative />
+
+<Compare title="Who owns the $240,000 of November">
+
+| Line                   | Split by                        | Video       | Learning    | Accounts   | Feedback    | Platform    |
+| ---------------------- | ------------------------------- | ----------- | ----------- | ---------- | ----------- | ----------- |
+| Services on Kubernetes | Requests, idle apart            | $4,840      | $28,600     | $3,520     | $7,040      | $6,000      |
+| Video encoding         | Tag                             | $18,000     |             |            |             |             |
+| Database               | Share of query time             | $4,500      | $21,000     | $3,000     | $1,500      |             |
+| Video delivery         | Tag                             | $38,000     |             |            |             |             |
+| Internal transfer      | NAT by sender, the rest central | $5,400      |             |            |             | $8,600      |
+| Object storage         | Bucket, by size                 | $20,700     | $2,300      |            |             |             |
+| Telemetry              | Bytes sent by each service      | $5,000      | $8,000      | $2,000     | $1,000      | $4,000      |
+| AI feedback            | Tag                             |             |             |            | $24,000     |             |
+| Test environments      | Account                         |             |             |            |             | $15,000     |
+| Support and other      | Central, on purpose             |             |             |            |             | $8,000      |
+| **Total**              |                                 | **$96,440** | **$59,900** | **$8,520** | **$33,540** | **$41,600** |
+
+</Compare>
+
+The Learning team runs `progress` and `reports`. The Video team runs `lessons` and the encoder.
+
+Two things were invisible before. The Video team owns 40% of the bill, while everybody discussed the price of the AI model. And of the $41,600 with Platform, $9,000 belonged to test environments that nobody claimed (Lesson 1).
+
+### Show it, or charge it?
+
+**<Term id="showback">Showback</Term>** shows each team what it spends. **<Term id="chargeback">Chargeback</Term>** takes the money from the team’s own budget, in the accounts of the company.
+
+The second is not the grown-up version of the first. The Foundation says: “Neither type of reporting should be considered more mature than the other.” Showback is always needed. Chargeback depends on how the company keeps its accounts <Cite id="finops-chargeback" />.
+
+|               | Showback              | Chargeback                                                        |
+| ------------- | --------------------- | ----------------------------------------------------------------- |
+| What moves    | Information           | Money between budgets                                             |
+| How exact     | Good enough to act on | It must match the invoice, and survive an argument                |
+| Worth it when | Always                | Units have their own profit and loss, or a customer or grant pays |
+
+For 50 engineers in one company, a weekly message to each team does the job: your cost, your unit cost, and what changed. Put the unit cost first. A plain total punishes the team whose feature people love.
+
+### Budget and anomaly: two different questions
+
+A **budget** compares spending with a plan. It finds slow growth. **<Term id="cost-anomaly">Anomaly</Term> detection** compares today with what is normal for that day. It finds a jump, also when the month is still far below the plan.
+
+In a bill of $240,000, a jump of $300 a day can stay below the budget for weeks. A steady rise of 2% each month never looks strange, and is 27% after a year. **Each one is blind where the other sees.** And both read billing data, which is late.
+
+<Compare title="Who tells you, and when (Amazon, December 2026)">
+
+| Signal                                | Compares with                                   | How late                                                                                 | Misses                                    |
+| ------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------- |
+| An estimate in the pull request       | The version on the main branch                  | Before anything runs                                                                     | Use that nobody told it about             |
+| Your own counter, multiplied by price | A limit that you chose                          | Minutes                                                                                  | What you did not think of counting        |
+| Anomaly detection                     | Its model of normal days                        | Up to 24 hours. A new service needs 10 days of history first <Cite id="aws-anomaly" />   | Slow growth, and what was always wasteful |
+| Budget                                | The plan, against actual spending or a forecast | Updated up to three times a day, typically 8 to 12 hours apart <Cite id="aws-budgets" /> | A jump that still fits in the plan        |
+| The invoice                           | Last month, if anybody compares                 | Weeks                                                                                    | The reason                                |
+
+</Compare>
+
+One exception is new. Amazon’s budgets for AI services update within minutes, and can block new requests to its Bedrock service at the limit <Cite id="aws-budgets" />.
+
+The budget alert on actual spending is sent **once in each period**, when the limit is first reached <Cite id="aws-budgets-practice" />. So set several steps, and one on the forecast.
+
+**How fast do you need to be?** Multiply:
+
+**Cost of noticing late = extra dollars an hour × hours until somebody acts.**
+
+A copy job that wastes $150 a day can wait for tomorrow’s alert. A group of GPU servers that wastes $700 an hour costs $16,800 in the day before the billing data arrives. <Illustrative /> For the second kind, count in your own system: tokens, gigabytes copied, machines running, supplier calls. Units per hour × price gives dollars per hour, without any billing data.
+
+Send such an alert to a ticket queue by default. It earns a page at night only if waiting until morning costs more than somebody’s sleep. How to write one is in Lesson 6 of Debugging and observability.
+
+### When the alert comes
+
+An anomaly without an owner is an email. So give each monitor the team from the allocation as its receiver, and a short <Term id="runbook">runbook</Term>:
+
+1. **Take it.** One name, within a working day. The team that owns the line, and not a central team that forwards mail.
+2. **Is it a fault?** Compare with the unit. More customers, a planned launch or a yearly invoice are not faults. Write the reason down and close it.
+3. **Narrow it down.** Price or use? Then which service, account, region and type of use. Amazon ranks possible causes by the same four <Cite id="aws-anomaly" />. Then which day, and what changed on that day.
+4. **Stop the growth.** Take the smallest step that you can undo: scale down, pause the job, go back one version. Deleting is not a first step.
+5. **Repair it,** or decide that this is the new normal, and change the plan.
+6. **Write four numbers:** when it began, when somebody noticed, when it stopped, and what it cost. Then ask which earlier signal could have caught it.
+
+### Cost in the design document
+
+The largest decisions about cost are made in a design. One paragraph is enough, and it answers four questions: **the cost of a unit, today and at ten times the load; the largest line; what would stop it; and what is not included.**
+
+> **Cost.** A weekly summary for the parents of each pupil, written by an AI model: 1.2 million pupils × 4 = 4.8 million summaries a month. Each needs 1,500 input and 200 output tokens. At $2 and $10 for a million, that is $0.005 each, or **$24,000 a month**: as much as all AI feedback on essays today. At ten times the load a summary still costs $0.005, and the month $240,000. The largest line is the model. What stops it: a counter with a limit of 1.5 million summaries a week. Not included: sending the messages. <Illustrative />
+
+It takes ten minutes to write, and it starts the right discussion before the launch. Do all parents open a weekly message? What about a summary only for those who opened the last one, or in a batch at half price (Lesson 7)?
+
+“Ten times” shows whether a cost is fixed, grows with use, or grows faster than use. The third kind needs a different design.
+
+### Cost in the pull request
+
+The same question comes back in review, in a smaller form. Tools read the infrastructure code, compare the two versions, and write a comment with the difference. Infracost is one. Its documentation states the limits, and most hold for any such tool:
+
+| The change                                           | What the estimate can see                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| A larger machine, a disk, a gateway by the hour      | The price. It assumes that the resource runs for the whole month, 730 hours <Cite id="infracost-usage" />                       |
+| Stored gigabytes, requests, data transfer            | Only what you tell it, in a file with expected use. Its default values aim at $5 a month for each <Cite id="infracost-usage" /> |
+| A group that scales                                  | The desired number, or else the minimum, or else one <Cite id="infracost-faq" />                                                |
+| A loop, a schedule or a log line in application code | Nothing. It is not in the infrastructure code                                                                                   |
+
+**So it knows the price of resources, and mostly not their use.** For lines that are mostly use, you add the use yourself. Fill the file with last month’s real numbers, or write a small check for the few jobs that matter:
+
+```ts
+interface Copy {
+  gbPerRun: number;
+  runs: number; // a month
+  keepDays: number;
+}
+
+// S3 Standard for a month: $0.023 a GB for the first 50 TB, then $0.022
+const storage = (gb: number) => Math.min(gb, 50_000) * 0.023 + Math.max(gb - 50_000, 0) * 0.022;
+
+// $0.02 for each GB sent to a distant region, and what is kept there
+const monthly = ({ gbPerRun, runs, keepDays }: Copy) =>
+  gbPerRun * runs * 0.02 + storage((gbPerRun * runs * keepDays) / 30);
+
+const before = monthly({ gbPerRun: 2_000, runs: 30, keepDays: 7 }); // 1522
+const after = monthly({ gbPerRun: 2_000, runs: 360, keepDays: 7 }); // 18146
+const rise = Math.round(after - before); // 16624
+
+if (rise > 500) console.log(`This change adds about $${rise} a month. Is there a cheaper way?`);
+```
+
+The prices are Amazon’s, from `us-east-1` (Northern Virginia) to `us-west-2` (Oregon), in December 2026 <Cite id="s3-pricing" />.
+
+**Comment, and do not block.** Such tools can also stop the merge above a limit <Cite id="infracost-guardrails" />. I would rarely use that. An estimate is a guess about use, and a gate that is often wrong teaches people to go round it (Testing and deployment, Lesson 3). A comment above a limit, with one question and one name, starts the conversation. Block only what is certain and cheap to repair, such as a resource without a `team`.
+
+### Guardrails that let people work
+
+Some accidents never pass a review. They need a limit that a normal day does not touch. Every control has a price of its own:
+
+<Compare title="What each control does to latency, reliability and dollars">
+
+| Control                                               | Latency of a change  | Reliability                                              | Dollars                            |
+| ----------------------------------------------------- | -------------------- | -------------------------------------------------------- | ---------------------------------- |
+| An end date on test machines, extended with one click | None                 | The same                                                 | Ends what everybody forgot         |
+| A quota in the test account, at twice the usual use   | None on a normal day | The same                                                 | Limits an accident at once         |
+| A daily limit on a paid supplier                      | None                 | Worse on that day. Plan what the feature does without it | Limits the loss to a day           |
+| An estimate in the pull request                       | Minutes              | The same                                                 | Stops what the author did not know |
+| An approval for each change                           | Days                 | Worse: repairs wait too                                  | Little. Accidents do not ask       |
+| A hard stop in production                             | None                 | An outage, on the busiest day                            | A certain limit                    |
+
+</Compare>
+
+In Kubernetes, a quota for a namespace that holds all previews looks like this:
+
+```yaml
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: previews-limit
+  namespace: previews
+spec:
+  hard:
+    requests.cpu: '40'
+    requests.memory: 80Gi
+    requests.storage: 500Gi
+    services.loadbalancers: '2'
+```
+
+A request beyond the quota is refused with a message that names the limit. Three things to know: a pod that states no request for processor or memory may be refused, so set defaults with a `LimitRange`; a new or lower quota does not touch what already runs; and a `Deployment` that is too large is accepted, but some of its pods never appear <Cite id="k8s-quota" />.
+
+**Hard limits belong where no customer is.** Amazon’s budgets can apply a policy that denies new resources, or act on chosen machines, by themselves or after your approval <Cite id="aws-budget-actions" />. In a test account, use it. In production, set a limit far above the peak, and tell a person long before.
+
+### Saving and avoidance
+
+A **saving** lowers a bill that you have already paid. **<Term id="cost-avoidance">Avoidance</Term>** stops a rise that would have come. The Foundation calls avoidance valuable, but adds that it “does not help us achieve lower levels of expense compared to where we started” <Cite id="finops-terms" />.
+
+|                  | Saving         | Avoidance                                               |
+| ---------------- | -------------- | ------------------------------------------------------- |
+| The proof        | Two invoices   | An estimate, and a story about what would have happened |
+| Who can check it | Finance, alone | Only somebody who knows the change                      |
+
+**Never add them.** If you report $74,000 saved and $17,000 avoided as $91,000, finance looks for $91,000 on the bill, finds $74,000, and trusts neither number again.
+
+### The common words for all this
+
+Most of these words come from the framework of the FinOps Foundation. It has three phases, and teams go round them again and again <Cite id="finops-phases" />:
+
+| Phase        | In this course                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| **Inform**   | See the cost and give it owners: unit cost in Lesson 1, and the first half of this lesson |
+| **Optimize** | Find what could be smaller or cheaper: Lessons 2 to 7                                     |
+| **Operate**  | Do it, and keep it that way: the second half of this lesson, and the audit in Lesson 9    |
+
+The version of 2026 renamed some parts. “Workload Optimization” is now **Usage Optimization**, and “Policy & Governance” is now **Governance, Policy & Risk**, because the framework covers more than cloud: data centres, licences and AI as well <Cite id="finops-2026" />.
+
+Each supplier’s bill has its own column names. **<Term id="focus">FOCUS</Term>** is an open specification for billing data that gives them a common form. Version 1.5 is published <Cite id="focus-spec" />. Suppliers follow at their own speed: in December 2026, Amazon’s documentation offers an export in version 1.2 <Cite id="aws-focus" />.
+
+### What coding agents change here
+
+An agent writes infrastructure in seconds, and never sees the invoice. If the task says “make it safer”, it makes it safer, and the price stays unsaid.
+
+So put the price where the agent works: the estimate as a command that it can run, your main unit prices in the file with its instructions, and a cost line in the template of the pull request. Give agents an account or a role of their own, so that the bill can tell their work from the rest. And set the end date in the tool that creates the resource, because an agent does not come back on Monday.
+
+### Failure modes
+
+- **Tag everything, later.** Forty tags are designed, six are used, and none was active when they were needed.
+- **“Shared: $90,000.”** The largest owner on the report is nobody.
+- **The alert for the finance inbox.** It arrived in time, and was forwarded on Friday.
+- **Alerts for every $20.** After two weeks, the channel is muted.
+- **The hero of avoidance.** A team proposes something absurd, withdraws it, and reports a million avoided.
+
+### When not to use it
+
+- **With one team and one product.** A budget, an anomaly alert and an end date for test machines are enough.
+- **To rank teams.** The team with the largest bill may run the part that earns the money. Compare a team with its own past.
+- **Before people trust the numbers.** Show them for three months before you charge anybody.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools, and 50 engineers build it. Every night, a job exports the pupils’ answers and results of the last 12 months from the database, and sends them to a second region: 2 TB, compressed. The last seven copies stay there. This is the 60 TB for $1,200 that Lesson 4 left on the bill of November. The 14 TB that lie there cost another $322, a part of “Support and other”.
+
+**March: nobody notices.** On 2 March, an engineer changes the schedule from once a day to every six hours. The reason is good: if the region fails, the platform would lose up to a day of pupils’ work. The change is one line, and the review takes a minute. Nobody mentions money.
+
+| A month             | Once a day | Every six hours | More       |
+| ------------------- | ---------- | --------------- | ---------- |
+| Sent                | 60 TB      | 240 TB          |            |
+| Transfer, at $0.02  | $1,200     | $4,800          | $3,600     |
+| Kept for seven days | 14 TB      | 56 TB           |            |
+| Storage             | $322       | $1,282          | $960       |
+| **Total**           | **$1,522** | **$6,082**      | **$4,560** |
+
+That is $152 a day, about 2% of the bill at that time. The only budget covers the whole company and still has room, so it says nothing. The invoice arrives on 3 April. A colleague in finance asks why transfer has risen by more than a quarter, and nobody can answer, because the job has no tag and no owner. **32 days have passed, and about $4,800 is gone.** The team goes back to one copy a day. The risk that the engineer wanted to remove is back as well, and nobody writes that down.
+
+**What they changed in autumn.** The bill gets owners, as in the table above. The job gets a tag, and the platform team gets its cost. Anomaly alerts go to the owners. The job reports how many bytes it sends, and more than 3 TB in a day opens a ticket. And the check from the deep dive runs on each pull request that touches a copy job.
+
+**December: a comment after four minutes.** A coding agent gets a ticket: “If the region fails, we lose up to a day of pupils’ work. Bring it down to two hours.” It opens a pull request that starts the same job every two hours. The code is correct. Then this appears below it:
+
+```text
+Cost estimate: +$16,624 a month
+
+                               main     this change
+full copies a month              30             360
+sent to second region         60 TB          720 TB
+  at $0.02 a GB              $1,200         $14,400
+kept there for 7 days         14 TB          168 TB
+  at $0.023, then $0.022       $322          $3,746
+total a month                $1,522         $18,146
+
+Assumes 2 TB for each copy, as last night.
+Comments above $500. Owner: Platform. Not a blocker.
+Is there a cheaper way to the same goal?
+```
+
+The change would add 6.9% to the whole bill, and nearly double the line for internal transfer. The reviewer asks what really has to travel. In a day, only about 100 GB of the 2 TB change.
+
+Each row already carries the time of its last change. So the agent’s second version keeps one full copy a night, and every ten minutes it sends only the rows that changed. Each run reaches back a few minutes further than the one before, so that a slow transaction is not missed:
+
+| A month            | As before  | Every two hours | One copy, and changes |
+| ------------------ | ---------- | --------------- | --------------------- |
+| Transfer           | $1,200     | $14,400         | $1,260                |
+| Storage            | $322       | $3,746          | $338                  |
+| **Total**          | **$1,522** | **$18,146**     | **$1,598**            |
+| Work lost at worst | 24 hours   | About 2 hours   | About 10 minutes      |
+
+The cheap version is also the better one. It costs $76 a month more than before, and two days of work, or $1,200 once. That is new spending, bought on purpose. It was not on the bill for November, so it is in none of the totals of this course.
+
+| How they would find out    | March               | December                            |
+| -------------------------- | ------------------- | ----------------------------------- |
+| In review                  | Nobody asked        | **4 minutes, at a cost of $0**      |
+| If that fails: own counter | Did not exist       | The same day, after the second copy |
+| If that fails: anomaly     | Not switched on     | About a day                         |
+| The invoice                | **32 days, $4,800** | Next month                          |
+
+**What they report.** $18,146 − $1,598 = **$16,548 a month avoided.** The saving is $0: no line of the bill is smaller, neither in dollars nor in percent. Finance gets the figure on a line of its own, for three reasons. It will never appear on an invoice. It rests on an estimate. And nobody knows for how many months it would have lasted: after 32 days, somebody would probably have asked again. So the team does not multiply it by twelve.
+
+**What it takes away.** A restore takes longer, because the changes must be applied after the copy: up to half an hour in their test. A row that was deleted since the last full copy comes back. And if one of the small runs is missing, the copy has a hole, so there is one more thing to watch.
+
+**The trade-off to say aloud:** I let expensive changes through if the author answers the question, and one day an answer will be wrong. A gate would stop that one. It would also stop twenty good changes in the meantime, and in March the change was good too. Only its form was expensive. I accept a mistake that I hear about on the same day, and I would not accept a month.
