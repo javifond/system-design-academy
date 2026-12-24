@@ -1,0 +1,330 @@
+---
+summary: How to find the security problems in a design while it is still a drawing, and turn them into a short, ranked list of fixes.
+milestone: Draw the trust boundaries of a design, use STRIDE to find what can go wrong, and leave the review with a ranked list of fixes.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Draw it before you judge it: people, processes, stores, the data between them, and a line wherever trust changes.'
+    - 'Check on the trusted side of the line. Nothing that a browser, a phone or a partner sends is a fact until your server has checked it.'
+    - 'Walk each crossing with STRIDE: false identity, changed data, deniable actions, leaked data, lost service, gained rights.'
+    - 'Every threat gets one of four answers: reduce it, remove the cause, transfer it or accept it. Accepting needs a name and a date.'
+    - 'A fix is not done until a test fails without it.'
+    - 'Review again when a line moves: a new input, a new party, a new kind of data, a new right.'
+  sayAloud: 'Before we build, I draw the data flows and mark where trust changes. At each crossing I ask the six STRIDE questions, and I write threats as sentences: who does what, and what it costs us. We rank them by harm and by how easy they are, fix the top few in the design, and give every accepted risk an owner. It takes an hour, and it finds the flaws that no scanner can see, because the code would be doing exactly what we designed.'
+numbers:
+  - label: Position of “Insecure Design” in the OWASP Top 10 for 2025 (4 in 2021)
+    value: '6'
+    illustrative: false
+    sourceId: owasp-insecure-design
+  - label: Kinds of STRIDE threat to check for a process
+    value: '6'
+    illustrative: false
+    sourceId: stride-approach
+  - label: Kinds of STRIDE threat to check for a data flow or a data store
+    value: '3'
+    illustrative: false
+    sourceId: stride-approach
+  - label: How often GitHub suggested reviewing a feature’s threat model, in 2020
+    value: 'Every couple of months to once a year'
+    illustrative: false
+    sourceId: github-threat-model
+  - label: Threats found, and fixed before launch, in this lesson’s design review
+    value: '14 and 6'
+    illustrative: true
+sources:
+  - id: owasp-insecure-design
+    title: 'A06:2025 Insecure Design'
+    url: https://top10.owasp.org/2025/A06_2025-Insecure_Design/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: manifesto
+    title: 'Threat Modeling Manifesto'
+    url: https://www.threatmodelingmanifesto.org/
+    publisher: Threat Modeling Manifesto working group
+    kind: official-docs
+  - id: ms-stride
+    title: 'Microsoft Threat Modeling Tool threats'
+    url: https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats
+    publisher: Microsoft Learn
+    kind: official-docs
+  - id: stride-approach
+    title: 'Uncover Security Design Flaws Using The STRIDE Approach (November 2006)'
+    url: https://learn.microsoft.com/en-us/archive/msdn-magazine/2006/november/uncover-security-design-flaws-using-the-stride-approach
+    publisher: MSDN Magazine, Microsoft (Shawn Hernan, Scott Lambert, Tomasz Ostwald and Adam Shostack)
+    kind: official-docs
+  - id: owasp-cheatsheet
+    title: 'Threat Modeling Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: github-threat-model
+    title: 'How we threat model (September 2020)'
+    url: https://blog.github.com/engineering/how-we-threat-model/
+    publisher: The GitHub Blog (Robert Reichel)
+    kind: eng-blog
+  - id: ms-sdl
+    title: 'Microsoft Security Development Lifecycle'
+    url: https://learn.microsoft.com/en-us/compliance/assurance/assurance-microsoft-security-development-lifecycle
+    publisher: Microsoft Learn
+    kind: official-docs
+  - id: ssdf
+    title: 'SP 800-218: Secure Software Development Framework, version 1.1 (February 2022)'
+    url: https://csrc.nist.gov/pubs/sp/800/218/final
+    publisher: NIST
+    kind: spec
+  - id: saltzer-schroeder
+    title: 'The Protection of Information in Computer Systems (1975)'
+    url: https://web.mit.edu/Saltzer/www/publications/protection/Basic.html
+    publisher: Jerome H. Saltzer and Michael D. Schroeder
+    kind: paper
+related:
+  - authorisation-and-access-control
+  - api-and-service-security
+  - permissions-and-sandboxing
+---
+
+## Real-life simile
+
+Think of an architect planning a small museum. Before a wall goes up, she walks through the drawings with the head of security, a curator and somebody who once worked for the insurers. They ask one question in every room: “If I wanted to take something, how would I do it here?”
+
+| In the museum                                          | In the system                   | What it teaches you                               |
+| ------------------------------------------------------ | ------------------------------- | ------------------------------------------------- |
+| The floor plan                                         | A data flow diagram             | You cannot protect a room that is not on the plan |
+| The door between the public hall and the store room    | A trust boundary                | Checks belong at the door, on the inside          |
+| Every door, window, lift and delivery hatch            | The attack surface              | Fewer openings, fewer guards                      |
+| “How would I steal it, damage it, or deny that I did?” | STRIDE                          | A list of questions finds more than a feeling     |
+| The vase needs a case, the poster does not             | Ranking                         | Spend where the loss would hurt                   |
+| Moving a door on paper takes an eraser                 | Fixing the design, not the code | Some changes are cheap only now                   |
+| A new café opens a second entrance                     | A change that moves a boundary  | The old plan is now wrong                         |
+
+The alarm company still tests the building before it opens. But no alarm can repair a store room whose only door leads to the street.
+
+## Deep dive
+
+### What shifting left means
+
+Draw a project as a line from idea on the left to production on the right. A security audit before launch sits at the far right. **Shifting left means asking the security questions earlier, while the answers can still change the design.** It adds a step. It does not remove the later ones.
+
+There is a good reason for an early step: two kinds of flaw exist, and late tests are good at only one. OWASP separates **insecure implementation**, where the plan was right and the code is wrong, from **insecure design**, where the needed control was never planned. It adds that “an insecure design cannot be fixed by a perfect implementation” <Cite id="owasp-insecure-design" />.
+
+Take a password reset that sends a four-digit code and accepts any number of guesses. The code may be tidy, tested and free of known vulnerabilities. A scanner has nothing to report, because nothing is broken. The limit on guesses is not there because nobody asked for one.
+
+Guidance from governments and vendors now expects the early step. NIST’s <Term id="ssdf">SSDF</Term> is a set of practices to be built into whatever development process a team already has <Cite id="ssdf" />, and Microsoft’s own process makes threat models part of design, then keeps them up to date through a product’s life <Cite id="ms-sdl" />.
+
+### Four questions
+
+Threat modelling has many methods, and nearly all of them answer the same four questions. This wording is from the Threat Modeling Manifesto, written by a group of practitioners <Cite id="manifesto" />:
+
+1. **What are we working on?** Draw it.
+2. **What can go wrong?** Search it, with a list to help you.
+3. **What are we going to do about it?** Decide, and write down who will do it.
+4. **Did we do a good enough job?** Test the fixes, and look again when the design changes.
+
+The rest of this lesson takes them in order.
+
+### Question 1: draw what you are building
+
+A <Term id="dfd">data flow diagram</Term> needs only four kinds of element, plus one kind of line.
+
+| Element            | What it is                               | Example                              |
+| ------------------ | ---------------------------------------- | ------------------------------------ |
+| **Outside party**  | Somebody or something you do not control | A customer, a partner’s server       |
+| **Process**        | Code that you run                        | The API, a worker, a scheduled job   |
+| **Data store**     | Where data rests                         | A database, a bucket, a queue, a log |
+| **Data flow**      | Data on the move                         | A request, a webhook, a nightly file |
+| **Trust boundary** | A line where the level of trust changes  | Between the internet and your API    |
+
+The authors of a 2006 Microsoft article on STRIDE say of the <Term id="trust-boundary">trust boundary</Term>: “you don’t trust what’s on the other side” <Cite id="stride-approach" />. The internet edge is the obvious one. The ones that people forget do more harm. Ask four questions at each arrow:
+
+- **Does somebody else control the sender?** Your own mobile app counts. It runs on the user’s phone, and the user can change it.
+- **Does the customer change?** Two companies in one database are divided by a boundary, even though no network lies between them.
+- **Do the rights change?** A worker with an administrator’s database account sits on the other side of a line from the web server that sends it jobs.
+- **Does the owner change?** A payment provider, an npm package and a build service all act inside your system, under somebody else’s control.
+
+**Put the check on the trusted side.** A form that hides the “approve” button from a junior user is good design and no protection at all. The server must check, because the request can be sent without the form.
+
+The <Term id="attack-surface">attack surface</Term> is the sum of the places where something can cross a line inwards. Each one needs a check, an owner and maintenance. So the first improvement to look for is to remove one: an old endpoint, an open port, an administration page on the public internet.
+
+Keep the drawing at the size of one feature. If it has more than about a dozen elements, you will discuss the drawing and not the threats.
+
+### Question 2: search with STRIDE
+
+A blank page and the words “think like an attacker” favour the people who already do. A list lets everybody take part. <Term id="stride">STRIDE</Term> names six kinds of threat, each of which breaks one property that you want <Cite id="stride-approach" />. Microsoft’s own modelling tool still sorts threats by the same six <Cite id="ms-stride" />.
+
+<Compare title="The six STRIDE threats">
+
+| Threat                     | It breaks       | Ask at each crossing                                                | Typical defences                                   |
+| -------------------------- | --------------- | ------------------------------------------------------------------- | -------------------------------------------------- |
+| **S**poofing               | Authentication  | How do we know who sent this?                                       | Sign-in, signatures, certificates                  |
+| **T**ampering              | Integrity       | What if a value was changed on the way, or before it was sent?      | Look it up on the server, sign it, use constraints |
+| **R**epudiation            | Non-repudiation | If somebody says “it was not me”, what can we show?                 | An audit log that they cannot change               |
+| **I**nformation disclosure | Confidentiality | Who else can read it, in the reply, the error, the log or the link? | Access checks, fewer fields, encryption            |
+| **D**enial of service      | Availability    | What is the most expensive thing that a stranger can ask for?       | Limits, quotas, queues                             |
+| **E**levation of privilege | Authorisation   | What could this caller do that it should not?                       | Permission checks at the resource, least privilege |
+
+</Compare>
+
+Two pairs are easy to confuse. **Spoofing** is being taken for somebody else; **elevation** is being yourself with rights that you should not have. **Tampering** changes data; **disclosure** only reads it.
+
+**You do not need all six everywhere.** The same article gives a table of which threats apply to which element <Cite id="stride-approach" />:
+
+| Element       | S   | T   | R   | I   | D   | E   |
+| ------------- | --- | --- | --- | --- | --- | --- |
+| Outside party | ✓   |     | ✓   |     |     |     |
+| Process       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   |
+| Data store    |     | ✓   |     | ✓   | ✓   |     |
+| Data flow     |     | ✓   |     | ✓   | ✓   |     |
+
+Start with the flows that cross a boundary, then the processes that receive them. That is where most of the value is.
+
+**Write each threat as a sentence with an actor, an action and a cost.** “Tampering with the API” cannot be ranked or fixed. “A customer changes `amount` in the request, and pays £1 for a £900 invoice” can be both.
+
+STRIDE has a blind spot: abuse by rules. A user who opens 500 free trials breaks none of the six properties cleanly. So after the list, ask one more question: **how would somebody make money, or make trouble, with this feature working as designed?**
+
+### Question 3: rank, then decide
+
+A review of one feature can easily produce fifteen threats. If they all become tickets of equal weight, none is done. Rank them with two rough questions:
+
+- **How bad is it?** Think of money, people’s data and how many customers. Can it be undone?
+- **How easy is it?** Must the attacker be a member of staff, a customer, or anybody with a browser? Can it be repeated by a script?
+
+High, medium and low are enough. Avoid scores with decimals: they turn a disagreement about facts into one about arithmetic. When two people rank a threat differently, one of them usually knows something. Ask what.
+
+Then give each threat one of four answers. OWASP’s cheat sheet lists them, and credits Adam Shostack <Cite id="owasp-cheatsheet" />:
+
+| Answer        | Means                                    | Example                                                                  |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------ |
+| **Mitigate**  | Make it less likely                      | Limit guesses to five an hour                                            |
+| **Eliminate** | Remove the part that causes it           | Stop storing card numbers, and let the payment provider hold them        |
+| **Transfer**  | Give the responsibility to another party | A contract or insurance. The harm to your customer does not move with it |
+| **Accept**    | Live with it, on purpose                 | Somebody with the authority signs it, with a reason and a review date    |
+
+Look at **eliminate** first. It is the only one that needs no maintenance, and it is available mostly at design time. That is the real case for shifting left. You may have read that a late fix costs some fixed number of times more. You do not need such a figure: deleting a box from a drawing is free, and deleting it from a product that customers use is a project.
+
+When you do need a control, rules written in 1975 still tell the good ones from the bad. Saltzer and Schroeder ask for designs that are “as simple and small as possible”, that base access “on permission rather than exclusion”, and that check “every access to every object” <Cite id="saltzer-schroeder" />.
+
+### Question 4: did we do a good enough job?
+
+A threat model that ends as a document has changed nothing. Three things show that it worked:
+
+- **Each chosen fix is a ticket** in the same list as the feature, and the feature is not finished without it.
+- **Each fix has a test that plays the attacker.** Send the changed amount, and expect a refusal. This test also protects the fix from the next person who tidies up the code.
+- **The drawing matches what was built.** Microsoft reviews its threat models for accuracy and completeness before it releases a product <Cite id="ms-sdl" />.
+
+### Where it fits beside other checks
+
+<Compare title="Four ways to find a security flaw">
+
+|                   | Threat model                                 | Code review               | Automated scanning                      | Penetration test                  |
+| ----------------- | -------------------------------------------- | ------------------------- | --------------------------------------- | --------------------------------- |
+| When              | Before the code, and when the design changes | Each change               | Each change, and nightly                | Before a big release, or yearly   |
+| Looks at          | The design                                   | One change                | Code patterns and known vulnerabilities | The running system                |
+| Finds best        | A control that nobody planned                | A mistake in a control    | Known mistakes, at scale                | What really works for an attacker |
+| Misses            | Mistakes in the code                         | What is not in the change | Missing rules, business logic           | Whatever does not fit in the time |
+| Cost of a finding | Change the drawing                           | Change the code           | Many false alarms to sort               | Change a finished product         |
+| Who does it       | The team that builds it                      | A colleague               | A machine                               | Specialists                       |
+
+</Compare>
+
+They do not replace each other. A threat model also makes the others better: it tells the reviewer which lines matter, and the tester where to push.
+
+### Make it a habit
+
+**When.** Do not review everything. Review when a line moves. Any “yes” here calls for a session:
+
+- Does something new come in from outside: an endpoint, a file, a webhook, a link that works without signing in?
+- Is there a new party: a provider, a package that runs with your rights, an AI model?
+- Do we store or show a new kind of sensitive data?
+- Does somebody get a new right, or does money move in a new way?
+
+**Who.** The people who will build it, somebody from product, and somebody who knows how it is run. A security specialist helps, and should coach instead of owning the result. The manifesto calls the opposite the “Hero Threat Modeler”: the work “does not depend on one’s innate ability or unique mindset” <Cite id="manifesto" />.
+
+**How long.** An hour for one feature. GitHub wrote in 2020 that its engineering and security teams met in this way with each feature team at set intervals, as well as before large changes to the architecture. It suggests every couple of months for a feature that changes a lot, and once a year for a quiet one. The team brought its drawing to the meeting, and STRIDE guided the discussion <Cite id="github-threat-model" />.
+
+An hour that works: ten minutes on the drawing, twenty-five on threats, fifteen to rank and decide, ten to write down owners and tests.
+
+### Failure modes
+
+- **The trusted client.** The drawing has a box called “our app”, with no line around it. Prices, roles and limits are then checked on the user’s own device.
+- **The soft inside.** There is one boundary, at the internet. Behind it every service believes every other, so one weak service opens all of them.
+- **The list nobody ranks.** Forty threats, no owners. The team learns that the exercise is paperwork.
+- **Admiring the problem.** A clever discussion of an attack by a foreign government, and nobody mentions that the support tool has one shared password. The manifesto lists this as an anti-pattern: “Admiration for the Problem” <Cite id="manifesto" />.
+- **The model from last year.** The feature has three new inputs, and the drawing has none of them.
+- **Accepted by silence.** Nobody decided to accept the risk. It was found, not fixed and forgotten.
+
+### When not to use it
+
+- **No line has moved.** A new colour, a faster query, or a text change needs no session. Asking the four trigger questions in the pull request is enough.
+- **A known shape.** For the tenth simple form behind the same sign-in, reuse the last model as a checklist, and discuss only what is different.
+- **During an incident.** Contain it first. Draw afterwards.
+- **A throwaway prototype** with invented data and no access to real systems can wait. Real data or a real credential ends that exception.
+- **In place of testing.** A model shows what you planned. It says nothing about whether the code does it.
+
+## Production scenario
+
+<Hypothetical />
+
+An invoicing service has 4,000 small companies as customers and 30 engineers. The next feature is **get paid by link**. A company sends its client an email with a link. The client opens a page, without signing in, sees the invoice and pays by card. The payment provider then sends a webhook, and the service pays the money out to the company’s bank account. In the same release, companies can change that bank account themselves on a settings page. Until now, they had to phone.
+
+The first design is one page long, and it has a demonstration date.
+
+**What an attacker would have done.** The links in the first design end in the invoice number, such as `/pay/10482`. Follow one criminal through it:
+
+1. He receives a real invoice from one customer, so he has one link. He changes the number and sees other companies’ invoices: names, addresses, amounts, bank details.
+2. He now knows who invoices for large sums. He sends one of them a convincing email about invoice 10511, with a false sign-in page, and gets a password.
+3. He signs in and changes the bank account. The page asks for nothing more, and nobody is told.
+4. For nine days, clients pay real invoices, and the money goes to him.
+5. When the company complains, the service cannot show who changed the account, or when.
+
+No line of code in this story is wrong. Every step uses the feature as it was designed.
+
+**The review.** The team of five meets for an hour, before any code. They draw this:
+
+```mermaid
+flowchart LR
+  subgraph out [Outside: not trusted]
+    CL[Client, no account]
+    CO[Company user]
+    PP[Payment provider]
+  end
+  subgraph app [Our service]
+    API[API]
+    W[Payout job]
+  end
+  subgraph data [Data: every company in one database]
+    DB[(Invoices and bank accounts)]
+    AL[(Audit log)]
+  end
+  CL -->|1. open link| API
+  CO -->|2. change bank account| API
+  PP -->|3. webhook: paid| API
+  API --> DB
+  API --> AL
+  W --> DB
+  W -->|4. pay out| PP
+```
+
+They find 14 threats and fix six before launch. <Illustrative /> These are the six:
+
+<Compare title="Six threats fixed before launch">
+
+| #   | Threat, as a sentence                                                          | STRIDE | Rank | Answer                                                                                                    |
+| --- | ------------------------------------------------------------------------------ | ------ | ---- | --------------------------------------------------------------------------------------------------------- |
+| 1   | Anybody counts through the links and reads every company’s invoices            | I      | High | Mitigate: a long random token in place of the number, which expires                                       |
+| 2   | Somebody with a stolen password sends all future payments to their own account | S      | High | Mitigate: confirm with a second factor, tell every administrator, and hold payouts for three days         |
+| 3   | A stranger sends a false “paid” webhook, and we pay out money that never came  | S      | High | Mitigate: check the provider’s signature, then ask the provider for the payment before paying out         |
+| 4   | The client changes the amount in the request and pays £1                       | T      | High | Eliminate: the request has no amount. The server reads it from the invoice                                |
+| 5   | A company denies changing the account, and we cannot show who did              | R      | Med  | Mitigate: an audit log with user, time, address, old and new value, which the API can add to but not edit |
+| 6   | The payment page shows bank details that a client paying by card does not need | I      | Med  | Eliminate: remove them from the page                                                                      |
+
+</Compare>
+
+One threat is accepted: a client may forward the link, and the reader then sees that invoice. The head of product signs it, because clients forward invoices to their accountants, and the page shows only what the PDF shows. The decision has a review date six months later.
+
+**The same criminal, after the review.** He has one real link. Changing characters in it finds nothing. He guesses at a target and still gets a password, since people can always be fooled. He opens the settings page, and it asks for a second factor. Suppose that he gets that too. Now three administrators receive a message, payouts are held for three days, and the log shows the change. One phone call ends it, and no money has moved.
+
+That is **defence in depth**. The team did not find one perfect control. Each layer assumes that the one before it has failed, and the last one buys time for a person to notice.
+
+**What it cost.** An hour for five people, and about two weeks of extra work. The demonstration showed payment by link, and the settings page came a sprint later.
+
+**The trade-off to say aloud:** a three-day hold annoys an honest company that has just changed its bank. I accept that, and say so on the page. A wrong payout can rarely be called back, and changing a bank account is rare. If support calls show that it hurts, I would shorten the hold for companies that confirm by phone, before I would remove it.

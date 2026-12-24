@@ -161,6 +161,23 @@ test('when the clipboard is blocked, Copy for review shows the text selected for
 test.describe('at 375 px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
+  test('code in a quiz scrolls in its own box, before and after submitting', async ({ page }) => {
+    await page.goto(lessonPath('threat-modelling'));
+    const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
+    const quiz = page.locator('#quiz');
+    await quiz.scrollIntoViewIfNeeded();
+    const code = quiz.locator('pre').first();
+    await expect(code).toHaveAttribute('tabindex', '0');
+    expect(await code.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+    expect(await pageWidth()).toBeLessThanOrEqual(375);
+
+    await quiz.getByRole('radio').first().check();
+    for (const answer of await quiz.getByRole('textbox').all()) await answer.fill('An answer.');
+    await quiz.getByRole('button', { name: 'Submit answers' }).click();
+    await expect(quiz.locator('[data-model-answer]').first()).toBeVisible();
+    expect(await pageWidth()).toBeLessThanOrEqual(375);
+  });
+
   test('diagrams keep a readable size and scroll inside their box', async ({ page }) => {
     await page.goto(L1);
     const diagram = page.locator('.mermaid-diagram').first();

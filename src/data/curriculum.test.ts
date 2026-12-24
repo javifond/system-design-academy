@@ -50,6 +50,10 @@ describe('academy', () => {
       number: 5,
     });
     expect(lessonBySlug('agent-loop')).toMatchObject({ course: 'harness-engineering', number: 2 });
+    expect(lessonBySlug('securing-ai-features')).toMatchObject({
+      course: 'application-security',
+      number: 8,
+    });
     expect(lessonBySlug('nope')).toBeUndefined();
   });
 

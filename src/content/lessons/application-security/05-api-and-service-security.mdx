@@ -1,0 +1,478 @@
+---
+summary: How a partner, another service or a webhook proves who it is, what that proof does not tell you, and how limits keep one caller from hurting the rest.
+milestone: Choose the right proof for each kind of caller, verify a webhook so that a forged or repeated one does nothing, and set limits that an attacker cannot simply walk round.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Name the caller first: a person, a partner, our own service or a webhook. Each one needs a different proof.'
+    - 'An API key is a password for a program: long, random, with a known prefix, stored as a hash, scoped, and replaced with two valid at once.'
+    - 'Being on our network is not proof. A certificate says who is calling. A separate check says what they may do, and for which user.'
+    - 'Webhooks: check the signature over the raw bytes, then the signed time, then the event id. Ask the provider before money moves.'
+    - 'Limit by account, key, address and cost. Any one of them alone has an easy way round.'
+    - 'Name the fields that a caller may write and the fields that you return. Never pass a whole object through.'
+  sayAloud: 'I start with who is calling, because a partner, a service of ours and a webhook need different proofs. Partners get scoped keys or short-lived tokens. Our services use mutual TLS with short-lived certificates, and pass on which user they act for. For webhooks I verify the signature over the raw body, check the signed time, store the event id once, and answer fast. Then a worker asks the provider for the real payment before we pay anything out. The signature tells me who sent the message. Asking tells me whether it is true now.'
+numbers:
+  - label: Default time window for a signed webhook in Stripe’s libraries
+    value: '5 minutes'
+    illustrative: false
+    sourceId: stripe-webhooks
+  - label: Time to answer a webhook from GitHub before it counts as failed
+    value: '10 seconds'
+    illustrative: false
+    sourceId: github-webhook-practice
+  - label: Longest time that Stripe keeps an old key valid beside its replacement, when you rotate it in the dashboard
+    value: '7 days'
+    illustrative: false
+    sourceId: stripe-keys
+  - label: Least randomness for a secret that no person has to type
+    value: '128 bits'
+    illustrative: false
+    sourceId: rfc6819
+  - label: Paid out for invoices that nobody had paid, in this lesson’s scenario
+    value: '£53,900'
+    illustrative: true
+sources:
+  - id: owasp-auth
+    title: 'API2:2023 Broken Authentication'
+    url: https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: owasp-properties
+    title: 'API3:2023 Broken Object Property Level Authorization'
+    url: https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: owasp-consumption
+    title: 'API4:2023 Unrestricted Resource Consumption'
+    url: https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: owasp-misconfiguration
+    title: 'API8:2023 Security Misconfiguration'
+    url: https://api-security.owasp.org/editions/2023/en/0xa8-security-misconfiguration/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: owasp-inventory
+    title: 'API9:2023 Improper Inventory Management'
+    url: https://api-security.owasp.org/editions/2023/en/0xa9-improper-inventory-management/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: owasp-stuffing
+    title: 'Credential Stuffing Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: github-tokens
+    title: 'Behind GitHub’s new authentication token formats (April 2021)'
+    url: https://blog.github.com/engineering/behind-githubs-new-authentication-token-formats/
+    publisher: The GitHub Blog (Indigo K)
+    kind: eng-blog
+  - id: rfc6819
+    title: 'RFC 6819: OAuth 2.0 Threat Model and Security Considerations (January 2013)'
+    url: https://www.rfc-editor.org/rfc/rfc6819.html
+    publisher: IETF
+    kind: rfc
+  - id: stripe-keys
+    title: 'API keys'
+    url: https://docs.stripe.com/keys
+    publisher: Stripe Documentation
+    kind: official-docs
+  - id: rfc6749
+    title: 'RFC 6749: The OAuth 2.0 Authorization Framework (October 2012)'
+    url: https://www.rfc-editor.org/rfc/rfc6749.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc9700
+    title: 'RFC 9700: Best Current Practice for OAuth 2.0 Security (January 2025)'
+    url: https://www.rfc-editor.org/rfc/rfc9700.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc8705
+    title: 'RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens (February 2020)'
+    url: https://www.rfc-editor.org/rfc/rfc8705.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc8693
+    title: 'RFC 8693: OAuth 2.0 Token Exchange (January 2020)'
+    url: https://www.rfc-editor.org/rfc/rfc8693.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc9421
+    title: 'RFC 9421: HTTP Message Signatures (February 2024)'
+    url: https://www.rfc-editor.org/rfc/rfc9421.html
+    publisher: IETF
+    kind: rfc
+  - id: zero-trust
+    title: 'SP 800-207: Zero Trust Architecture (August 2020)'
+    url: https://csrc.nist.gov/pubs/sp/800/207/final
+    publisher: NIST
+    kind: spec
+  - id: spiffe
+    title: 'SPIFFE Concepts'
+    url: https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/
+    publisher: SPIFFE
+    kind: official-docs
+  - id: aws-deputy
+    title: 'The confused deputy problem'
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html
+    publisher: AWS Identity and Access Management User Guide
+    kind: official-docs
+  - id: rfc2104
+    title: 'RFC 2104: HMAC: Keyed-Hashing for Message Authentication (February 1997)'
+    url: https://www.rfc-editor.org/rfc/rfc2104.html
+    publisher: IETF
+    kind: rfc
+  - id: stripe-webhooks
+    title: 'Receive Stripe events in your webhook endpoint'
+    url: https://docs.stripe.com/webhooks
+    publisher: Stripe Documentation
+    kind: official-docs
+  - id: github-webhook-validate
+    title: 'Validating webhook deliveries'
+    url: https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: github-webhook-practice
+    title: 'Best practices for using webhooks'
+    url: https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: node-crypto
+    title: 'Crypto: crypto.timingSafeEqual(a, b)'
+    url: https://nodejs.org/api/crypto.html
+    publisher: Node.js documentation
+    kind: official-docs
+  - id: express-raw
+    title: 'express(): express.raw(), Express 5'
+    url: https://expressjs.com/en/5x/api/express/
+    publisher: Express documentation
+    kind: official-docs
+  - id: rfc6585
+    title: 'RFC 6585: Additional HTTP Status Codes (April 2012)'
+    url: https://www.rfc-editor.org/rfc/rfc6585.html
+    publisher: IETF
+    kind: rfc
+  - id: graphql-security
+    title: 'Security'
+    url: https://graphql.org/learn/security/
+    publisher: GraphQL Foundation
+    kind: official-docs
+related:
+  - authorisation-and-access-control
+  - secrets-and-encryption
+  - apis-and-realtime
+---
+
+## Real-life simile
+
+Think of a busy harbour. Nobody there knows every ship by sight, so the harbour office works with proofs, not with faces.
+
+| In the harbour                                                          | In the system                      | What it teaches you                                             |
+| ----------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| Each ship shows its papers                                              | An API key or a token              | The papers name the ship, not the sailor on deck                |
+| The papers say who, and a separate list says what she may unload        | Authentication, then authorisation | Knowing the caller is only the first check                      |
+| A sealed container with a numbered seal                                 | A signed webhook                   | A broken seal means changed. A number seen twice means repeated |
+| Berths are limited per company, not per ship                            | Limits by account                  | One company can send twenty small ships                         |
+| Pilots check each other’s licence, and ignore the uniform               | Service identity                   | Being inside the harbour proves nothing                         |
+| The office phones the shipping line before it pays for a valuable cargo | Asking the provider                | A genuine paper can still be wrong or out of date               |
+| An old quay that nobody patrols                                         | A forgotten API version            | Smugglers use the quay that is not on the map                   |
+
+## Deep dive
+
+### Four kinds of caller
+
+Start each API review with one question: **who is on the other end?** What kind of thing is calling, and can it keep a secret?
+
+| Caller                      | Can it keep a secret?                  | Proof to ask for                                                |
+| --------------------------- | -------------------------------------- | --------------------------------------------------------------- |
+| **A person in a browser**   | No. The user can read everything in it | A session after sign-in, as in Lesson 2                         |
+| **A partner’s server**      | Yes, more or less                      | A scoped API key, or OAuth client credentials                   |
+| **Another service of ours** | Yes                                    | Its own short-lived certificate, plus the user it is acting for |
+| **A sender of webhooks**    | Yes, and we share it                   | A signature on each message                                     |
+
+The proofs differ in what an attacker gains by copying one request. Requests get copied more than people expect: into logs, proxies, error reports and support tickets.
+
+<Compare title="Four proofs for a calling program">
+
+|                        | API key                           | OAuth client credentials                          | mTLS                                         | Signed request                                           |
+| ---------------------- | --------------------------------- | ------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
+| What travels           | The secret itself, on each call   | A short-lived token                               | A certificate. The private key stays at home | A code computed from the message                         |
+| A copied request gives | Full use of the key until revoked | Use of the token until it expires                 | Nothing to reuse                             | A repeat of that message, unless time and id are checked |
+| Protects the content   | No, only TLS does                 | No, only TLS does                                 | While the connection lasts                   | Yes, even after a proxy has opened the connection        |
+| Changing the secret    | Two valid keys for a while        | In one place, at the token service                | Automatic with an issuer, painful by hand    | Two valid secrets for a while                            |
+| Main cost              | Every leak is serious             | A token service to run, and a step for the caller | Issuing and renewing certificates            | Both sides must agree on the exact bytes                 |
+| Fits                   | Small partners and scripts        | Larger partners, several scopes                   | Your own services, a few strict partners     | Webhooks, payment instructions                           |
+
+</Compare>
+
+With OAuth client credentials, no user is involved: the partner’s server proves itself to a token service and gets an access token. The flow is only for clients that can keep a secret <Cite id="rfc6749" />. A certificate can take the place of the shared secret there, and the token can be tied to that certificate, so that a stolen token is useless without the private key <Cite id="rfc8705" />.
+
+The usual mistake is one proof for everything: an API key that means “trusted”, given to partners, to the mobile app and to internal jobs alike.
+
+### API keys
+
+An API key identifies **a program, not a person**. OWASP says it plainly: “API keys should not be used for user authentication” <Cite id="owasp-auth" />. If a key stands for a person, you cannot say who acted, and you cannot ask for a second factor.
+
+Treat it as a password that a machine types:
+
+- **Long and random.** Use at least 128 bits from a cryptographic random generator <Cite id="rfc6819" />.
+- **A prefix that says what it is.** GitHub’s tokens start with letters for the company and the type, then an underscore. That lets a scanner recognise a leaked one, and a checksum at the end removes most false alarms without a database call <Cite id="github-tokens" />.
+- **Stored as a hash.** Then a stolen table holds no working keys. A fast hash is right here, although it is wrong for passwords: nobody can guess 256 random bits, so slowing down each guess buys nothing.
+- **Shown once.** Stripe displays a live secret key one time, and cannot show it again <Cite id="stripe-keys" />.
+- **Scoped.** One key per integration, with only the rights it needs. A key that reads invoices should not be able to change a bank account.
+
+```ts
+import { createHash, randomBytes } from 'node:crypto';
+
+const key = `inv_live_${randomBytes(32).toString('hex')}`;
+
+await apiKeys.insert({
+  companyId,
+  hash: createHash('sha256').update(key).digest('hex'),
+  hint: key.slice(-4), // so that a person can tell two keys apart
+  scopes: ['invoices:read'],
+});
+return key; // the only time that we show it
+```
+
+**Rotation needs two valid keys at once.** Create the new one, let the partner deploy it, watch the old one’s traffic fall to nothing, then revoke it. Stripe keeps both working for up to seven days when you rotate in its dashboard, and advises checking the old key’s log before it goes <Cite id="stripe-keys" />. If only one key can be valid, each rotation is an outage, so nobody will rotate.
+
+Store **when each key was last used**. Revoke keys that have been silent for months, but tell the partner first: some jobs run once a year.
+
+### A secret inside an app is public
+
+Whatever you ship to a phone or a browser, you publish. The OAuth threat model warns that a secret burned into an application “is not protected from reverse engineering”, and that you cannot revoke it without breaking every copy <Cite id="rfc6819" />.
+
+So do one of two things. Call your own server, which holds the key and knows which user is asking. Or use a key that is **meant** to be public and can do very little, such as Stripe’s publishable keys <Cite id="stripe-keys" />.
+
+### Service to service: prove it, do not assume it
+
+“It came from our network” was once accepted as proof. It fails as soon as one machine inside is taken over, or one feature can be tricked into sending a request. NIST’s zero trust model grants no implicit trust “based solely on their physical or network location” <Cite id="zero-trust" />. Keep the private network as an outer layer. It is not an identity.
+
+With <Term id="mtls">mTLS</Term>, both ends of the connection show a certificate and prove that they hold its key. Note what that does and does not give you:
+
+- **It says who**, for example “this is the invoice API”.
+- **It does not say what they may do.** A service that accepts every certificate from your own authority has replaced “anyone on the network” with “any of our services”. Each service still needs a short list of who may call which endpoint.
+- **It stops where the connection stops.** If a load balancer ends the TLS connection and passes the name on in a header, that header is only as good as the rule that nobody else can send it.
+
+The hard part is not the handshake. It is issuing and renewing certificates for every service. <Term id="spiffe">SPIFFE</Term> is a standard for that. Each running service gets a name such as `spiffe://example.com/billing/payments`, and asks a local interface for a certificate that carries it. The keys are short-lived and replaced automatically, and the service needs no stored secret to ask <Cite id="spiffe" />. A stolen key then stops working by itself, even if nobody notices the theft.
+
+The trade-off is a new critical system. If the issuer is down for longer than a certificate lives, your services stop trusting each other. Alert on renewals that fail, not on certificates that have expired.
+
+### Carry the user along
+
+Suppose that the web API asks the PDF service: “Make invoice 10482 as a file.” The PDF service checks the certificate. It really is the API, so it makes the file. But who wanted it? If a bug in the API lets a user choose any number, the PDF service helps them to read another company’s invoice.
+
+This is the **confused deputy**: a party without a right gets a more privileged one to act for it <Cite id="aws-deputy" />.
+
+The fix is to send **two identities**: the service that is calling, and the user it acts for. The receiver checks both. Three ways to do it, from worst to best:
+
+1. **A plain header** such as `x-user-id`. Any service, or anyone who can reach one, can write any name in it.
+2. **Pass on the user’s own token.** It is signed, but every service that receives it can now use it, as that user, at every other service that accepts it.
+3. **Exchange it.** The API swaps the user’s token for a new one, with a short life, that names the user, the acting service, and the one service that may accept it. RFC 8693 defines the exchange, with an `act` claim for the acting party <Cite id="rfc8693" />.
+
+The last part, the audience, is easy to forget. Each service must refuse a token that was issued for another one <Cite id="rfc9700" />. The cost is one more call to the token service, which you can cache for the life of the token. A nightly job has no user. Give it its own identity and narrow rights, not a pretend user with all of them.
+
+### Webhooks: a stranger’s request that moves money
+
+A <Term id="webhook">webhook</Term> turns the usual direction round. Your address is on the internet, anyone can post to it, and the message often says “money arrived”. Six steps make it safe.
+
+**1. Verify the signature over the raw bytes.** The sender computes an <Term id="hmac">HMAC</Term> from the message and a secret that only the two of you know. You compute it again and compare. Use the body exactly as it arrived. If a framework parses it first and you turn the object back into text, spaces go and `1.0` becomes `1`, so genuine messages fail. Stripe’s guide warns that any change to the raw body makes the check fail <Cite id="stripe-webhooks" />. The real danger is what happens next: someone switches off the check “for now”.
+
+**2. Compare in constant time.** An ordinary comparison may stop at the first wrong character, and the time it takes can leak how much was right. GitHub’s advice is never to use a plain `==` <Cite id="github-webhook-validate" />. In Node.js, use `timingSafeEqual`, which throws an error if the lengths differ <Cite id="node-crypto" />. So check the length first.
+
+**3. Check the time, if the time is signed.** A valid message stays valid for ever unless something in it gets old. Stripe signs a timestamp together with the body, and its libraries allow five minutes by default <Cite id="stripe-webhooks" />. A time that sits outside the signature is only a claim. The standard for signed HTTP messages gives the general rule: “The verifier should only trust message components that have been signed” <Cite id="rfc9421" />.
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const TOLERANCE_SECONDS = 300;
+
+// This provider signs `<timestamp>.<raw body>` with SHA-256.
+export function isGenuine(
+  rawBody: Buffer,
+  timestamp: string,
+  signature: string,
+  secrets: string[], // current, and previous while rotating; never an empty string
+): boolean {
+  const age = Date.now() / 1000 - Number(timestamp);
+  // Written this way round so that a missing or odd value fails.
+  if (!(Math.abs(age) <= TOLERANCE_SECONDS)) return false;
+
+  const given = Buffer.from(signature, 'hex');
+  return secrets.some((secret) => {
+    const expected = createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest();
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+```
+
+**4. Do each event once.** Within those five minutes, a copy still passes. Honest copies come too: Stripe says that an endpoint may get the same event more than once, and tells you to log the ids that you have processed <Cite id="stripe-webhooks" />. Put a unique constraint on the event id. Keep the ids for longer than the sender can resend, which may be weeks, not just for the time window. Two different events can also describe the same payment, so the worker marks an invoice as paid only if it is not paid yet.
+
+**5. Store, answer, then work.** GitHub gives you ten seconds before it counts the delivery as failed <Cite id="github-webhook-practice" />. Save the event, reply with 200, and let a worker do the rest. Do not reply before the save: a crash in between would lose the event, and the sender believes that you have it.
+
+```ts
+app.post('/webhooks/payments', express.raw({ type: 'application/json' }), async (req, res) => {
+  const time = req.get('x-pay-timestamp') ?? '';
+  const signature = req.get('x-pay-signature') ?? '';
+  if (!Buffer.isBuffer(req.body) || !isGenuine(req.body, time, signature, webhookSecrets)) {
+    return res.sendStatus(400);
+  }
+  const event = JSON.parse(req.body.toString('utf8'));
+  await db.query(
+    `INSERT INTO webhook_events (id, type, payment_id)
+     VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
+    [event.id, event.type, event.data.paymentId],
+  );
+  res.sendStatus(200); // a worker takes the new rows from here
+});
+```
+
+`express.raw` gives you a buffer, and leaves `req.body` undefined if the content type does not match, so the code tests for a buffer first <Cite id="express-raw" />. Register this route before any `express.json()` that covers the whole app.
+
+**6. Before money moves, ask.** Take only the payment’s id from the event. Fetch the payment from the provider with your own key. Compare the status, the amount and the currency with **your** record. This covers what a signature cannot: a leaked secret, an event that is genuine but old, and a genuine payment of the wrong amount.
+
+**Rotate the signing secret** in the same way as an API key. Accept two for a while, as `secrets` does above. An HMAC key should be random, at least as long as the hash, and changed from time to time <Cite id="rfc2104" />. Remember that both sides hold it, so a leak from your system lets a stranger sign as the sender. A signature with a private key avoids that: the receiver can check it but not make one.
+
+If the provider has an official library, use it for steps 1 to 3. Steps 4 to 6 are yours.
+
+### Rate limits as a security control
+
+Foundations covers how a token bucket works. Here the question is **what to count**, because each choice has a way round it.
+
+<Compare title="What to count, and how it is evaded">
+
+| Count by                 | Stops                                          | Way round it                                  | Harm to honest callers                 |
+| ------------------------ | ---------------------------------------------- | --------------------------------------------- | -------------------------------------- |
+| **Address**              | One noisy script                               | Send from thousands of addresses              | A whole office may share one address   |
+| **Account under attack** | Many guesses at one password                   | One guess each at thousands of accounts       | An attacker can lock the real user out |
+| **Key or customer**      | A partner’s loop, or a stolen key copying data | Open many free accounts                       | Few, if limits are published           |
+| **Cost of the work**     | A few very expensive requests                  | Many cheap ones, which the other limits catch | Large customers need a higher budget   |
+
+</Compare>
+
+**An address alone is never enough.** OWASP points out that tools for trying stolen passwords can use proxy networks, so each address sends little even when the attack is large <Cite id="owasp-stuffing" />. On sign-in, count failures by account and by address, and watch the total across the site. Prefer a growing delay or an extra challenge to a hard lock, so that the limit does not become a way to shut people out.
+
+**A request is not a unit of work.** One API that OWASP describes allowed three sign-in attempts a minute. The attacker put many attempts into one batched GraphQL request, and the limiter counted one <Cite id="owasp-auth" />. Count operations, not requests.
+
+The same goes for size. `?limit=1000000` is one request. Set a maximum page size on the server, whatever the caller asks for, and also limit body size, run time, and spending on paid services such as text messages <Cite id="owasp-consumption" />. For GraphQL, limit depth, the number of aliases and batches, and give costly fields a price <Cite id="graphql-security" />. If only your own front end uses the API, accept only the queries that you have approved in advance.
+
+Reply with 429, and add `Retry-After` so that honest clients know when to come back <Cite id="rfc6585" />. Then decide what happens **when the limiter itself is down**. Letting everything through is right for reading invoices. For sign-in and for sending money, keep a small local limit on each server instead of none.
+
+### What goes in, what comes out
+
+A partner with a valid key is still one customer among many. Three checks remain after authentication.
+
+- **Which object?** This is <Term id="bola">BOLA</Term>, which Lesson 3 explains. One rule for APIs: take the company from the key’s own record, never from the request.
+- **Which fields in?** With `invoices.update(id, req.body)`, a caller can add `"status": "paid"` and it is saved. That is **mass assignment**.
+- **Which fields out?** Returning the whole row and letting the screen hide some of it gives every field to anyone who opens the network tab. OWASP now treats both as one flaw: nobody checked access to the single property <Cite id="owasp-properties" />.
+
+The fix for the last two is a list of allowed names in each direction:
+
+```ts
+const InvoicePatch = z.strictObject({
+  dueDate: z.iso.date().optional(),
+  note: z.string().max(500).optional(),
+});
+
+app.patch('/v1/invoices/:id', async (req, res) => {
+  const patch = InvoicePatch.safeParse(req.body);
+  if (!patch.success) return res.sendStatus(400);
+
+  const owner = { id: req.params.id, companyId: req.caller.companyId };
+  const invoice = await invoices.update(owner, patch.data);
+  if (!invoice) return res.sendStatus(404);
+
+  const { id, status, dueDate, note } = invoice;
+  res.json({ id, status, dueDate, note });
+});
+```
+
+**Errors are replies too.** A stack trace tells a stranger your libraries, your paths and sometimes your queries. OWASP suggests a defined schema for error replies as well <Cite id="owasp-misconfiguration" />. Send a stable code and a request id. Keep the detail in your own log, under that id.
+
+### Know what you run
+
+You cannot protect an endpoint that you have forgotten. OWASP’s example is a rate limit on password resets that sat in front of the main API. A beta host ran the same code without that limit, and there a six-digit code could be guessed <Cite id="owasp-inventory" />.
+
+So keep a list of every host and version, with an owner and an end date, and generate it from gateway and DNS records instead of memory. Give old versions the same checks as the new one.
+
+### Failure modes
+
+- **The check that is switched off.** Verification failed in testing, someone added a flag, and the flag reached production. Make a missing secret stop the service from starting.
+- **One key for everything.** Nobody can revoke it, because nobody knows what would break.
+- **Test events in production.** A payment made with a test card arrives at the live address and passes. Use a separate secret for each environment, and check the mode.
+- **The key in the address.** `?api_key=…` ends up in logs, browser history and analytics. Accept keys in a header only.
+- **Silent rejections.** A real provider almost never sends a bad signature. A sudden run of them is either an attack or your own broken rotation, and both deserve an alert.
+
+### When not to use it
+
+- **mTLS for a public API with many small partners.** Support will spend its days on renewals. Use scoped keys or client credentials.
+- **A service identity platform for three services.** Your cloud provider’s own service identities are enough. Move when you have several clusters or clouds.
+- **OAuth for one partner with one script.** A narrow key with an expiry date is easier to get right.
+- **Asking the provider about each event.** For “customer changed their email”, the signature and the id are enough. Keep the extra call for money and for access.
+
+## Production scenario
+
+<Hypothetical />
+
+An invoicing service has 4,000 small companies as customers and 30 engineers. A company’s client pays an invoice by card. The payment provider sends a webhook, the service marks the invoice as paid, and every morning a job pays the company what its invoices have collected. This is the same service as in Lesson 1, if it had skipped that design review.
+
+During development, signature checks failed. The framework had already parsed the body, so the bytes no longer matched. An engineer put the check behind a setting, and turned it off to meet the launch. There was a ticket to turn it on.
+
+**The attack.**
+
+1. A criminal opens an account in a false company’s name and adds a bank account.
+2. He writes an invoice for £4,900 to a client that does not exist, then opens its payment page. The provider now has a payment waiting, and its id, `pay_7Hq2`, is in the page, because the card form needs it.
+3. The provider’s public documentation shows what an event looks like. He guesses the address `/webhooks/payments` at the second try.
+4. He sends the event himself:
+
+```http
+POST /webhooks/payments HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+
+{ "id": "evt_1", "type": "payment.succeeded",
+  "data": { "paymentId": "pay_7Hq2", "amount": 490000 } }
+```
+
+5. The service replies 200, and the invoice turns green. The next morning, £4,900 goes to his bank.
+6. He repeats it with ten more invoices. Finance finds it six days later, when the provider’s total does not match: £53,900 is gone. <Illustrative />
+
+**The rebuild.** The team turns the check on, and assumes that it will fail again one day.
+
+```mermaid
+sequenceDiagram
+  participant P as Payment provider
+  participant W as Webhook endpoint
+  participant J as Worker
+  P->>W: Event, time, signature
+  W->>W: Check signature and time
+  W->>W: Save event id, once
+  W-->>P: 200
+  J->>P: Get payment by id
+  P-->>J: Status, amount, currency
+  J->>J: Compare with our invoice
+  J->>J: Mark as paid
+```
+
+**The same criminal, and more patient ones.**
+
+<Compare title="Five attempts after the rebuild">
+
+| Attempt                                                                      | What stops it                                                                                                                                            |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| He sends the same forged event                                               | No valid signature: 400, and an alert after a few                                                                                                        |
+| He finds a real, signed event in a leaked log, and sends it again            | The signed time is too old. Within five minutes, the event id is already used                                                                            |
+| He pays £1 for real, and describes it as invoice 10622, which is for £4,900  | The worker finds the invoice through the payment id that our server saved when it created the payment, not through a description. The amounts must match |
+| He gets hold of the signing secret, and signs a perfect event for `pay_7Hq2` | The worker asks the provider, which says that the payment is still waiting                                                                               |
+| A bug in the worker marks invoices as paid without asking                    | Before each payout run, the job compares its total with the provider’s report, and stops if they differ                                                  |
+
+</Compare>
+
+In the third row, the event is genuine, correctly signed, on time and new. **A signature proves who wrote the message. It does not prove that the message means what your code assumes.**
+
+**Tests that keep it fixed.** Send a changed body, a signature from the wrong secret, a time that is six minutes old, the same event twice at the same moment, and a payment for less than the invoice. The repeat must count once, and none of the others may mark an invoice as paid. The setting is gone, and the service does not start without a secret.
+
+**What it does not cover.** A client who pays with a stolen card creates a real payment, and the money may be taken back later. That needs fraud checks, and a delay for new companies.
+
+**The trade-off to say aloud:** asking the provider makes us depend on it twice. If its API is down, invoices are marked as paid late, and a payout may wait a day. I accept that. The page says “payment received, being confirmed”, so clients do not pay again. A late payout costs an apology. A false one costs the money.

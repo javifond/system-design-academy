@@ -1,0 +1,469 @@
+---
+summary: How to decide what a signed-in user may do, enforce it beside the data, and test that no user can reach another’s records.
+milestone: Pick an access model for a product, and prove with tests that no user can reach another’s data.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Every handler answers three questions: may this role do this action, on this record, now? A role check answers only the first.'
+    - 'Put the caller in the query. Load the record through the caller’s membership, not by its identifier alone.'
+    - 'A random identifier is not a permission. Ask what happens when somebody already has it.'
+    - 'Deny by default. A route with no access rule must fail the build, not open to everybody.'
+    - 'Use row-level security as a second layer. Check that the application is neither a superuser nor the table’s owner, and that the company is set for one transaction only.'
+    - 'Test every route as every role from two companies. The other company must get none of the first one’s data, and change none of it.'
+  sayAloud: 'Signing in tells me who you are. It does not tell me what you may touch. I keep a few roles per company, and I load each record through the caller’s membership, so a wrong identifier finds nothing. The database applies the same company rule again, in case a query forgets. Then I prove it: a list of all routes, two companies and every role, where each route must refuse the other company. When customers start to share single records, I add relationships, and I add a separate permission service only when several products need the same answers.'
+numbers:
+  - label: Position of “Broken Access Control” in the OWASP Top 10 for 2025
+    value: '1'
+    illustrative: false
+    sourceId: owasp-a01
+  - label: Occurrences of broken access control in the data for that list, the most of any category
+    value: '1,839,701'
+    illustrative: false
+    sourceId: owasp-a01
+  - label: Access control lists stored in Google’s Zanzibar, in 2019
+    value: 'More than 2 trillion'
+    illustrative: false
+    sourceId: zanzibar
+  - label: Time in which Zanzibar answered 95% of its checks, in 2019
+    value: 'Within 10 ms'
+    illustrative: false
+    sourceId: zanzibar
+  - label: Tests for 70 routes that name a record, two companies and three roles, in this lesson’s scenario
+    value: '420'
+    illustrative: true
+sources:
+  - id: owasp-a01
+    title: 'A01:2025 Broken Access Control'
+    url: https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: api1
+    title: 'API1:2023 Broken Object Level Authorization'
+    url: https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: api3
+    title: 'API3:2023 Broken Object Property Level Authorization'
+    url: https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: api5
+    title: 'API5:2023 Broken Function Level Authorization'
+    url: https://api-security.owasp.org/editions/2023/en/0xa5-broken-function-level-authorization/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: authz-cheatsheet
+    title: 'Authorization Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: idor-cheatsheet
+    title: 'Insecure Direct Object Reference Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: asvs
+    title: 'Application Security Verification Standard 5.0.0, chapter V8: Authorization (May 2025)'
+    url: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md
+    publisher: OWASP
+    kind: spec
+  - id: nist-rbac
+    title: 'Role Based Access Control: overview (archived project)'
+    url: https://csrc.nist.gov/projects/role-based-access-control
+    publisher: NIST
+    kind: official-docs
+  - id: nist-rbac-faq
+    title: 'Role Based Access Control: FAQs (archived project)'
+    url: https://csrc.nist.gov/projects/role-based-access-control/faqs
+    publisher: NIST
+    kind: official-docs
+  - id: sp-800-162
+    title: 'SP 800-162: Guide to Attribute Based Access Control (January 2014, updated August 2019)'
+    url: https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-162.pdf
+    publisher: NIST
+    kind: spec
+  - id: nist-sod
+    title: 'Glossary: separation of duty'
+    url: https://csrc.nist.gov/glossary/term/separation_of_duty
+    publisher: NIST
+    kind: official-docs
+  - id: zanzibar
+    title: 'Zanzibar: Google’s Consistent, Global Authorization System (USENIX ATC 2019)'
+    url: https://www.usenix.org/system/files/atc19-pang.pdf
+    publisher: Google and USENIX (Ruoming Pang and others)
+    kind: paper
+  - id: pg-row-security
+    title: 'PostgreSQL 19: Row Security Policies'
+    url: https://www.postgresql.org/docs/current/ddl-rowsecurity.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-create-policy
+    title: 'PostgreSQL 19: CREATE POLICY'
+    url: https://www.postgresql.org/docs/current/sql-createpolicy.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-set-config
+    title: 'PostgreSQL 19: System Administration Functions'
+    url: https://www.postgresql.org/docs/current/functions-admin.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pgbouncer
+    title: 'PgBouncer features'
+    url: https://www.pgbouncer.org/features.html
+    publisher: PgBouncer
+    kind: official-docs
+  - id: node-postgres
+    title: 'node-postgres: Transactions'
+    url: https://node-postgres.com/features/transactions
+    publisher: node-postgres
+    kind: official-docs
+  - id: rfc9110
+    title: 'RFC 9110: HTTP Semantics (June 2022)'
+    url: https://www.rfc-editor.org/rfc/rfc9110.txt
+    publisher: IETF
+    kind: rfc
+related:
+  - authentication-and-identity
+  - api-and-service-security
+  - threat-modelling
+---
+
+## Real-life simile
+
+Think of a hospital. A nurse’s badge opens the ward, because opening wards is part of the job. It does not open every patient’s notes. Those are for the team that treats this patient, while they treat them.
+
+| In the hospital                                       | In the system                | What it teaches you                                    |
+| ----------------------------------------------------- | ---------------------------- | ------------------------------------------------------ |
+| Reception checks your identity card                   | Authentication               | Knowing who you are gives you no rights yet            |
+| The badge opens the ward for all nurses               | A role                       | Good for a kind of work, blind to the single record    |
+| Only the treating team opens these notes              | A relationship to the record | The question is “this patient?”, not “a patient?”      |
+| Access ends when the patient leaves the ward          | A permission that ends       | A right that was correct last month may be wrong today |
+| Break the glass: a doctor opens any file in emergency | Temporary elevation          | Allow the exception, record it, and ask afterwards     |
+| A patient number on a wristband                       | An identifier                | Reading the number does not entitle you to the file    |
+| The records room checks again at its own door         | Enforcement next to the data | The corridor door may be held open                     |
+
+NIST’s page on roles discusses this very case: the “Doctor” role is not enough to open a chart, because it does not say **whose** doctor. Its answer is that a role is a minimum, and a system may add conditions to it <Cite id="nist-rbac-faq" />.
+
+## Deep dive
+
+### Three questions
+
+**Authentication** asks who you are. **Authorisation** asks what you may do. The first happens once per session. The second must happen on every request, because the answer depends on what is requested <Cite id="authz-cheatsheet" />.
+
+Break it into three questions:
+
+1. **May this role do this action?** An accountant may read invoices. A viewer may not delete them.
+2. **On this record?** Invoice 10482 belongs to a company that this accountant works for.
+3. **Now?** The contract has not ended, and the invoice is still a draft.
+
+Most teams answer the first one well. The second is the one that goes missing.
+
+### The missing question: IDOR
+
+Here is the flaw. The user is signed in, and the role is checked.
+
+```ts
+app.get('/invoices/:id', requireUser, async (req, res) => {
+  if (!req.user.roles.includes('accountant')) {
+    return res.sendStatus(403);
+  }
+  const { rows } = await pool.query('SELECT * FROM invoices WHERE id = $1', [req.params.id]);
+  if (rows.length === 0) return res.sendStatus(404);
+  res.json(rows[0]);
+});
+```
+
+An accountant opens `/invoices/10482`, changes the number to 10483, and reads another company’s invoice. That is an <Term id="idor">insecure direct object reference</Term>. OWASP’s list for APIs calls it <Term id="bola">broken object level authorisation</Term>, and puts it first <Cite id="api1" />. The two names describe the same missing check.
+
+The identifier need not be in the address. Look for it in the query string, the body, a header, a file name, a list of identifiers for a bulk action, and a message on a queue.
+
+**Why it is so common.** Nothing looks broken. The code is tidy, the user is genuine, and the reply is 200. A scanner cannot know that company A must not see company C, because that rule is in your head.
+
+**Random identifiers are not the fix.** They make guessing impractical, so they are worth having as a second layer. But an identifier is made to be passed around. It appears in links, exports, logs and the replies of other endpoints. OWASP says that access checks are essential even with complex identifiers <Cite id="idor-cheatsheet" />.
+
+**The fix is to put the caller in the query.** Ask for the record through the caller’s membership:
+
+```ts
+app.get('/invoices/:id', requireUser, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT i.id, i.number, i.total, i.due_on
+       FROM invoices i
+       JOIN memberships m ON m.company_id = i.company_id
+      WHERE i.id = $1
+        AND m.user_id = $2
+        AND m.role = ANY($3)
+        AND (m.ends_at IS NULL OR m.ends_at > now())`,
+    [req.params.id, req.user.id, ['owner', 'accountant', 'viewer']],
+  );
+  if (rows.length === 0) return res.sendStatus(404);
+  res.json(rows[0]);
+});
+```
+
+All three questions are now in one place: `role` for the action, the join for the record, `ends_at` for now. The user’s identifier comes from the session, never from the request.
+
+**What this does not cover.** It protects one route. The list, the search, the export, the PDF and the nightly email each need the same rule. So put it in one function, and let no handler query the table directly.
+
+### The hidden route
+
+The sibling flaw is about the function, not the record. An ordinary user calls `GET /admin/companies`. The menu does not show it, but the server answers. OWASP names it broken function level authorisation, and warns against assuming that an endpoint is ordinary or administrative from its path alone <Cite id="api5" />. Look for a method nobody considered, too: `GET` is checked, and `DELETE` on the same path is not.
+
+The fix is **deny by default**. Each route must declare who may use it, and a route that declares nothing is refused. The usual mistake is the reverse: a check that developers must remember to add.
+
+### Why it is first on the list
+
+“Broken Access Control” is number one in the OWASP Top 10 for 2025, as it was in 2021. It covers 40 kinds of weakness, and has the most occurrences in the data: 1,839,701 <Cite id="owasp-a01" />.
+
+Quote that data with care. The same page says that every application tested had some form of it, while its table gives an average incidence rate of 3.74%. The category is also wide: it now includes forged requests, which Lesson 4 covers. The safe claim is the ranking and the count, not “every application is broken”.
+
+### Choosing a model
+
+Three models answer the question “who may do this?” They differ in what you must store and what you can review.
+
+- <Term id="rbac">RBAC</Term>: people have roles, and roles have permissions. NIST staff formalised
+  it in 1992, and it became an American national standard in 2004, revised in 2012
+  <Cite id="nist-rbac" />.
+- <Term id="abac">ABAC</Term>: a rule looks at attributes of the user, the record, the action and
+  the situation <Cite id="sp-800-162" />. “An accountant may approve invoices under £5,000 that they
+  did not create.”
+- <Term id="rebac">ReBAC</Term>: access follows from how the user is connected to the record. “You
+  can see this file, because you belong to a team that can see its folder.”
+
+<Compare title="Three access models, and where each breaks">
+
+|                   | RBAC                                 | ABAC                                                | ReBAC                                                                |
+| ----------------- | ------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------- |
+| Decides by        | Your role                            | Rules over attributes                               | A path from you to the record                                        |
+| Good for          | Jobs that differ clearly             | Limits by amount, status, place or time             | Sharing, folders, teams within teams                                 |
+| You store         | User, role, and the company it is in | Attributes, and the rules                           | One fact for each connection                                         |
+| “Who can see it?” | Easy: list the role’s members        | Hard: try the rule for each user                    | Possible, but you must follow the paths                              |
+| Breaks when       | Each exception becomes a new role    | Nobody can read all the rules together              | The connections and the real data disagree                           |
+| Warning sign      | Roles with a customer’s name in them | “Try it and see” is how you learn who has access    | A deleted project still gives access                                 |
+| Cost              | Low. A table and a join              | Medium. Tests for the rules, and trusted attributes | High if it is a separate service: one more thing to run and to match |
+
+</Compare>
+
+NIST describes both ends of this trade. Forcing dynamic decisions into roles creates many roles with few members, “often termed ‘role explosion’”. But with attributes, finding out who can open a given object may mean running the request for every known subject <Cite id="sp-800-162" />.
+
+**Real systems mix them.** Even the plainest business product has “accountant **of company 7**”, which is a role and a relationship. OWASP’s cheat sheet advises preferring attributes and relationships to roles <Cite id="authz-cheatsheet" />. I would read that as advice against roles **alone**. A good order for a new product:
+
+1. A few roles, each held **within** a company, and never globally.
+2. A rule or two in code for amounts and status.
+3. Stored relationships, once customers ask to share one record or one folder. Start in the same database.
+4. A separate permission service, once several products must give the same answer.
+
+The usual mistake is to begin at step 4.
+
+### What Zanzibar teaches
+
+Zanzibar is Google’s system for step 4. Calendar, Drive, Photos and YouTube use it. It stores relationships as small facts, such as `doc:readme#viewer@group:eng#member`: members of the group `eng` may view this document. In 2019 it held more than two trillion access control lists, and answered 95% of its checks within 10 milliseconds <Cite id="zanzibar" />.
+
+The useful part for you is a problem that the paper calls the **“new enemy”** <Cite id="zanzibar" />:
+
+1. Alice removes Bob from a document.
+2. Alice asks Charlie to add new content to it.
+3. Bob opens the document. The check runs against an old copy of the permissions, and Bob reads content that was written after he was removed.
+
+No rule was wrong. The permission was simply older than the content. Zanzibar’s answer is to store a token with each version of the content. A later check sends the token, and must then use permissions at least as new as that version.
+
+You meet the same problem at a small size whenever permissions sit in a cache, a token or another service, and the data does not. **If permissions and data are in one database, read in one query, you do not have it.** That is a strong reason to stay there as long as you can.
+
+### Where to enforce
+
+<Compare title="Three places to check access">
+
+|               | Gateway                                            | Service                             | Database                                           |
+| ------------- | -------------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
+| Can answer    | Is there a session? May this role call this route? | All three questions                 | Which company’s rows may be touched?               |
+| Cannot see    | Who owns the record                                | Queries that go round it            | Your roles and business rules, unless you add them |
+| Good for      | Refusing strangers early                           | The real decision                   | Catching the query that forgot                     |
+| Usual mistake | Calling it “the” access check                      | A different version in each handler | Connecting as a superuser or as the table’s owner  |
+
+</Compare>
+
+The browser is not in the table. Hiding a button is good design, and it protects nothing. The standard asks for the rules at “a trusted service layer” <Cite id="asvs" />.
+
+**Put the deciding check next to the data.** The further away it is, the more paths go round it: a scheduled job, a new endpoint, an internal tool. When one service calls another on a user’s behalf, the second must check the rights of the **user**, and not only those of the calling service <Cite id="asvs" />.
+
+### Tenant isolation, and row-level security
+
+A tenant is one customer of a shared system. When all of them share one database, a single forgotten `WHERE` shows one customer’s data to another. PostgreSQL can apply the filter itself, with **row-level security**:
+
+```sql
+-- Run by the owner of the table. The application signs in as app_user.
+ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE invoices FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY one_company ON invoices TO app_user
+  USING (company_id =
+    NULLIF(current_setting('app.company_id', true), '')::bigint);
+```
+
+If no company is set, the comparison gives null and no row is visible. The same expression also checks rows that are written, so a user of company 7 cannot insert a row for company 31 <Cite id="pg-create-policy" />.
+
+The application sets the company for one transaction, on one connection:
+
+```ts
+async function inCompany<T>(companyId: string, work: (db: PoolClient) => Promise<T>) {
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    // The third argument, true, limits the setting to this transaction.
+    await db.query("SELECT set_config('app.company_id', $1, true)", [companyId]);
+    const result = await work(db);
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally {
+    db.release();
+  }
+}
+```
+
+Call it only after you have checked that the user belongs to `companyId`. The database trusts whatever you set. Every query must also use the `db` that it passes on: a call to `pool.query` may run on another connection, outside the transaction <Cite id="node-postgres" />.
+
+**The invoice route above must change too.** With the policy on, a plain `pool.query` sees no rows, so the route would answer 404 to everybody. Take the company from the address or the session, check the membership, then run the lookup inside `inCompany`.
+
+**The traps** are well documented, and most of them fail without an error:
+
+<Compare title="How row-level security gets switched off">
+
+| Trap                              | What happens                                                                                                                                                                                | What to do                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **You connect as the owner**      | The table’s owner normally skips its policies. Superusers and roles with `BYPASSRLS` always do <Cite id="pg-row-security" />                                                                | A plain role for the application. `FORCE` covers the owner too, so data migrations then need their own role with `BYPASSRLS` |
+| **The setting outlives the user** | A plain `SET` stays on a pooled connection, and the next request inherits the last company. PgBouncer does not support it when it shares connections by transaction <Cite id="pgbouncer" /> | Set it for one transaction only <Cite id="pg-set-config" />                                                                  |
+| **A view goes round it**          | By default, a view uses the policies of the view’s owner <Cite id="pg-create-policy" />                                                                                                     | Create the view with `security_invoker`                                                                                      |
+| **Two policies add up**           | Ordinary policies are joined with `OR`, so a second one can only widen access <Cite id="pg-row-security" />                                                                                 | Make the company rule a restrictive policy once a table has several                                                          |
+| **Keys look past it**             | Unique and foreign keys ignore policies, so an error can reveal a hidden row <Cite id="pg-row-security" />                                                                                  | Put `company_id` in unique and foreign keys                                                                                  |
+
+</Compare>
+
+It has limits even when it is set up well. This policy knows the company and nothing about the role, so a viewer could still delete. And whoever can run SQL of their own through an injection flaw can also change the setting. Treat it as the second layer. The first is still the check in the service.
+
+A database for each customer isolates better. You pay for it at every migration. It suits a few large customers with strict contracts, and hurts with thousands of small ones.
+
+### Fields, and refusals
+
+**Fields.** Access to a record is not access to all of it. An outside accountant may see an invoice, but not the internal note about the client’s debts. `SELECT *` followed by `res.json` sends both, and hiding the note in the page changes nothing. OWASP advises picking the properties to return one by one <Cite id="api3" />. That is why the query above names its columns.
+
+**403 or 404?** 401 means that you have not proved who you are. 403 means that the server understood, and refuses. The HTTP standard also lets a server answer 404 to hide that a forbidden resource exists <Cite id="rfc9110" />. A simple rule:
+
+- **404** when the caller should not even know that the record exists, such as another company’s invoice. Use the same body and headers as for a record that is really missing.
+- **403** when the caller can see the record and may not do this to it, such as a viewer who presses “delete”. An honest message saves a support call.
+
+### Rights that shrink again
+
+**Least privilege** means that everybody, and every program, has only the rights that the task needs. It is easier to give a right than to take it back, so rights grow. Three habits work against that:
+
+- **Programs too.** The web application needs to read and write rows. It does not need to own tables or read backups. The report job needs to read only.
+- **Temporary elevation.** Nobody in support is an administrator all day. They ask for access to one customer, with a reason, and it ends by itself after an hour. For an emergency, allow it at once, tell somebody, and review it the next day. That is the hospital’s broken glass.
+- **Separation of duties.** NIST’s wording: “no user should be given enough privileges to misuse the system on their own” <Cite id="nist-sod" />. Whoever adds a supplier’s bank account does not also approve its payment.
+
+**Stale permissions.** A role inside a signed token stays true until the token expires, whatever the database says. A cache does the same. The standard’s strictest level asks for changes to apply immediately. It accepts detecting and reverting where that is impossible, and points out that this does not undo a leak of information <Cite id="asvs" />. So decide a number: how long may a dismissed employee keep reading? If the answer is “not at all”, keep the identity in the token and look up the rights in the database.
+
+### How to prove it
+
+A reviewer cannot promise that all routes are safe. A table can. Write one line for each route, and run every line as every role of two companies:
+
+```ts
+const ACCESS: Record<string, Role[]> = {
+  'GET /invoices/:id': ['owner', 'accountant', 'viewer'],
+  'DELETE /invoices/:id': ['owner'],
+  'GET /admin/companies': [], // our own staff only: tested apart
+};
+
+test('every route has a rule', () => {
+  expect(Object.keys(ACCESS).sort()).toEqual(registeredRoutes(app).sort());
+});
+
+describe.each(Object.entries(ACCESS))('%s', (route, allowed) => {
+  test.each(ROLES)('company A, as %s', async (role) => {
+    const target = await createRecords('A');
+    const res = await call(route, { as: users.A[role], target });
+    expect(res.ok).toBe(allowed.includes(role));
+  });
+});
+
+// Only routes that name a record. Lists and creation are tested apart.
+const RECORD_ROUTES = Object.keys(ACCESS).filter((route) => route.includes('/:'));
+
+describe.each(RECORD_ROUTES)('%s', (route) => {
+  test.each(ROLES)('company B, as %s, asking for A’s record', async (role) => {
+    const target = await createRecords('A');
+    const res = await call(route, { as: users.B[role], target });
+    expect(res.ok).toBe(false);
+    expect(await res.text()).not.toContain(target.secret);
+    expect(await readRecords(target)).toEqual(target.before);
+  });
+});
+```
+
+`registeredRoutes`, `call` and the record helpers are yours to write. Four details make this worth having:
+
+- **The first test** fails when somebody adds a route without a rule.
+- **The company A test shows that the request is valid.** Without it, a typing mistake in the address gives 404, and the company B test passes for the wrong reason.
+- **The last line checks that nothing changed.** A handler can delete first and refuse afterwards.
+- **It runs as the application’s own database role.** Run it as a superuser, and row-level security is not being tested at all.
+
+Lists, searches and routes that create something are not in the last block, because they succeed for both companies. They need their own test. Create a record for A, list as B, and look for A’s secret text in the reply. For a route with two identifiers, mix them: B’s own company with A’s record.
+
+### Failure modes
+
+- **The role without the record.** “Is an accountant” is checked. “Of this company” is not.
+- **The parent without the child.** The address holds two identifiers, and only the first is checked.
+- **The second door.** The page is safe. The export, the PDF link, the mobile endpoint and the search index are not.
+- **The global administrator.** One flag opens every customer, and everybody in support has it.
+- **The old token.** The person was removed at nine, and can still download at ten.
+- **The silent refusal.** Somebody tries 5,000 numbers and gets 5,000 refusals. The checks work, and nobody hears about it.
+
+### When not to use it
+
+- **A policy engine or a permission service for one application.** With four roles and one database, a join is easier to read and cannot disagree with the data.
+- **Row-level security in place of checks in the service.** It knows the company, and not the role or the reason.
+- **Public data.** A price list needs no owner check. Mark the route as public on purpose, in a list beside the table that the first test also accepts, so that the difference between “public” and “forgotten” stays visible.
+- **404 for everything.** In a small internal tool, a clear 403 that says whom to ask is more useful.
+
+## Production scenario
+
+<Hypothetical />
+
+An invoicing service has 4,000 small companies in one PostgreSQL database, with a company number on each row. At first, each user belonged to one company, and the code compared `invoice.companyId` with `user.companyId`. Then outside accountants asked for access. One accountant may work for several companies, so the comparison failed for them. Under pressure, a developer gave them a role, `accountant`, and let that role open invoices. The tests passed. They used one company.
+
+**What happens.** Maria keeps the books for two companies, A and B.
+
+1. She opens invoice 10482 of company A. All is well.
+2. The next day she types 10428 by mistake. She sees an invoice of company C, a stranger, with its prices and its client’s address.
+3. She is curious, and tries more numbers. Each one opens. The PDF link works in the same way.
+4. Company C competes with company A. A month later, C asks support how a rival knows its prices.
+5. The logs show a valid user, valid addresses and a row of 200s. They do not say whose invoice each one was, so nobody can tell C how much was seen.
+
+**The repair, in layers.**
+
+```mermaid
+flowchart TD
+  M[Maria, member of A and B] -->|company A, invoice 10428| S{Is she a member of A?}
+  S -->|no| N1[404]
+  S -->|yes| Q[Query, limited to company A]
+  Q --> P{Row of A?}
+  P -->|no, it is C’s| N2[404, and a log line]
+  P -->|yes| R[Only the fields for her role]
+```
+
+| #   | Layer                                                                                                    | What it stops                             |
+| --- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 1   | **A role inside a membership:** Maria is accountant of A and of B, each until a date                     | The global role that caused this          |
+| 2   | **One function loads invoices,** always through the membership. Handlers use only that                   | A route with its own version of the rule  |
+| 3   | **Row-level security,** set for one company in each transaction                                          | The query that somebody forgets next year |
+| 4   | **PDFs go through the same function,** and links to the file store last five minutes                     | The second door                           |
+| 5   | **The route test:** 70 routes that name a record, two companies, three roles, 420 tests <Illustrative /> | The next exception made under pressure    |
+| 6   | **Each read is logged** with the user, the company and the result                                        | Not knowing what to tell company C        |
+
+**The same day, after the repair.** Maria types 10428 while she works for company A. The membership check passes, since she does belong to A. The query looks for that number among A’s invoices and finds none. She gets a 404, corrects the number and carries on.
+
+Now suppose that a new report forgets the condition. The database still returns only A’s rows. Suppose too that somebody connects the report as a superuser, which skips the policy. The route test fails, because it finds C’s text in the reply.
+
+**What it cost.** Three weeks, most of it spent on moving old queries into the one function. That work, and the test, found four more places with the same flaw: two exports, a search and a reminder email. <Illustrative />
+
+**The trade-off to say aloud:** row-level security allows one company at a time, so Maria cannot have one screen with the invoices of A and B from a single query. We run one query for each company and join the results in the service. It is slower for the few accountants with many companies, and I accept that. A policy that looks up her memberships would allow one query, but it adds work to all of them and is harder to reason about. If accountants become our main users, I would measure it and look again.

@@ -1,0 +1,420 @@
+---
+summary: How users prove who they are, how they stay signed in, and the password, token, session and recovery flaws that let somebody else in.
+milestone: Choose how users sign in and stay signed in, and spot the token and session flaws in a design or a pull request.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Passwords are stored with a salt and a slow hash such as Argon2id, and checked against a list of leaked ones. No composition rules, no forced monthly change.'
+    - 'Offer a passkey. Codes and approvals stop a stolen password, but a false site can still pass them on.'
+    - 'OAuth sign-in uses the code flow with PKCE, exact redirect addresses, and an ID token whose issuer, audience, expiry and nonce are checked.'
+    - 'A valid signature says who made a token. It does not say that the token was meant for you.'
+    - 'A browser gets a random session ID in a `__Host-` cookie that scripts cannot read. A new ID at sign-in, and the server ends the session at sign-out.'
+    - 'Recovery needs as much proof as sign-in. Any weaker way in is the real strength of the account.'
+  sayAloud: 'I treat authentication as three doors: signing in, staying signed in and getting back in. For the first, I offer passkeys, because they are tied to our site and a false one cannot use them, and I keep passwords behind a slow hash and a second factor. For the second, the browser holds only a random session ID in a cookie, and the server can end that session at any moment. If we use an identity provider, the backend runs the code flow with PKCE and checks that each token was issued for us. Then I spend the most time on recovery, because an attacker takes the weakest door, and that is usually the help desk.'
+numbers:
+  - label: Shortest password NIST allows when it is the only factor (8 as part of multi-factor)
+    value: '15 characters'
+    illustrative: false
+    sourceId: nist-63b
+  - label: Most failed attempts in a row that NIST allows before an authenticator is disabled
+    value: '100'
+    illustrative: false
+    sourceId: nist-63b
+  - label: OWASP’s minimum for Argon2id
+    value: '19 MiB of memory, 2 iterations, parallelism of 1'
+    illustrative: false
+    sourceId: owasp-passwords
+  - label: OWASP’s minimum size for a session ID that you create yourself
+    value: '128 bits'
+    illustrative: false
+    sourceId: owasp-sessions
+  - label: NIST’s limits for a session with two factors
+    value: '24 hours in total, 1 hour idle'
+    illustrative: false
+    sourceId: nist-63b
+  - label: Accounts opened with leaked passwords in this lesson’s scenario
+    value: '130 of 2,400 tried'
+    illustrative: true
+sources:
+  - id: nist-63b
+    title: 'SP 800-63B-4: Authentication and Authenticator Management (2025)'
+    url: https://pages.nist.gov/800-63-4/sp800-63b.html
+    publisher: NIST
+    kind: spec
+  - id: owasp-passwords
+    title: 'Password Storage Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: owasp-stuffing
+    title: 'Credential Stuffing Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: pwned-passwords
+    title: 'Pwned Passwords: searching by hash range (API version 3)'
+    url: https://haveibeenpwned.com/API/v3
+    publisher: Have I Been Pwned
+    kind: official-docs
+  - id: webauthn
+    title: 'Web Authentication, Level 3 (W3C Recommendation, 25 August 2026)'
+    url: https://www.w3.org/TR/webauthn-3/
+    publisher: W3C
+    kind: spec
+  - id: rfc9700
+    title: 'RFC 9700: Best Current Practice for OAuth 2.0 Security (January 2025)'
+    url: https://www.rfc-editor.org/rfc/rfc9700.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc7636
+    title: 'RFC 7636: Proof Key for Code Exchange by OAuth Public Clients (September 2015)'
+    url: https://www.rfc-editor.org/rfc/rfc7636.html
+    publisher: IETF
+    kind: rfc
+  - id: oauth21
+    title: 'The OAuth 2.1 Authorization Framework, draft 18 (December 2026)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/
+    publisher: IETF
+    kind: spec
+  - id: oidc-core
+    title: 'OpenID Connect Core 1.0 incorporating errata set 2'
+    url: https://openid.net/specs/openid-connect-core-1_0.html
+    publisher: OpenID Foundation
+    kind: spec
+  - id: rfc6749
+    title: 'RFC 6749: The OAuth 2.0 Authorization Framework (October 2012)'
+    url: https://www.rfc-editor.org/rfc/rfc6749.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc7519
+    title: 'RFC 7519: JSON Web Token (May 2015)'
+    url: https://www.rfc-editor.org/rfc/rfc7519.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc8725
+    title: 'RFC 8725: JSON Web Token Best Current Practices (February 2020)'
+    url: https://www.rfc-editor.org/rfc/rfc8725.html
+    publisher: IETF
+    kind: rfc
+  - id: rfc8725bis
+    title: 'JSON Web Token Best Current Practices, draft 10 (August 2026)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-oauth-rfc8725bis/
+    publisher: IETF
+    kind: spec
+  - id: jose
+    title: 'jose: JWTVerifyOptions (version 6)'
+    url: https://github.com/panva/jose/blob/main/docs/jwt/verify/interfaces/JWTVerifyOptions.md
+    publisher: jose, by Filip Skokan
+    kind: official-docs
+  - id: rfc10017
+    title: 'RFC 10017: OAuth 2.0 for Browser-Based Applications (August 2026)'
+    url: https://www.rfc-editor.org/rfc/rfc10017.html
+    publisher: IETF
+    kind: rfc
+  - id: cookies
+    title: 'Cookies: HTTP State Management Mechanism, draft 22 (December 2025)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/
+    publisher: IETF
+    kind: spec
+  - id: owasp-sessions
+    title: 'Session Management Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: owasp-forgot
+    title: 'Forgot Password Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+related:
+  - threat-modelling
+  - authorisation-and-access-control
+  - input-validation-and-injection
+---
+
+## Real-life simile
+
+The desk of a hotel looks at your passport once, with care, and gives you a key card. From then on, no door asks who you are. It asks only whether the card is good.
+
+| In the hotel                                              | In the system                  | What it teaches you                                 |
+| --------------------------------------------------------- | ------------------------------ | --------------------------------------------------- |
+| Showing a passport at the desk                            | Signing in                     | Check carefully, and seldom                         |
+| The key card                                              | A session or a token           | Whoever holds it is treated as you                  |
+| The card stops working at noon on the last day            | Expiry                         | A lost card should not work for ever                |
+| The desk can cancel a card                                | Ending a session on the server | Waiting for noon is no answer to a theft            |
+| A card opens room 412, and not the hotel next door        | The audience of a token        | A real card can still be the wrong card             |
+| The desk makes a new card, and never reuses one you bring | A new session ID at sign-in    | An old card may have a copy                         |
+| “I lost my card. Room 412, please”                        | Account recovery               | The thief does not forge a passport. He asks nicely |
+
+The last row matters most. With perfect passport checks and a kind night porter, the hotel is as safe as the porter.
+
+## Deep dive
+
+**Authentication answers “who is this?”** What that person may then do is authorisation, the subject of Lesson 3. There are three doors to guard: signing in, staying signed in, and getting back in after losing a password or a phone.
+
+### Store passwords for the day the database leaks
+
+A **hash** cannot be reversed, but whoever steals the table can guess: hash a likely password, compare, repeat. So each guess must be expensive.
+
+SHA-256 is wrong for this because it is fast. A password hash has to be slow on purpose, and should also need a lot of memory, which makes it dear to guess on many graphics cards at once. The first three choices in OWASP’s current advice, in order <Cite id="owasp-passwords" />:
+
+| Choice       | Minimum settings                                 | Use it when                                            |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------ |
+| **Argon2id** | 19 MiB of memory, 2 iterations, parallelism of 1 | You can choose                                         |
+| **scrypt**   | Cost 2^17, block size 8, parallelism of 1        | Argon2id is not available                              |
+| **bcrypt**   | Work factor of 10                                | An older system already uses it. Most stop at 72 bytes |
+
+A **salt** is a random value for each user, kept beside the hash, so the attacker must work on one account at a time. Libraries add it for you.
+
+**The trade-off is your own memory.** A hundred sign-ins at the same moment need about 1.9 GiB at 19 MiB each. <Illustrative /> Limit how many run at once, or the sign-in page becomes a cheap way to stop your service. As hardware improves, raise the settings, and hash again when each user next signs in.
+
+**The usual mistake** is to stop here. Hashing does nothing about a password that the attacker already knows.
+
+### Password rules that help
+
+Many sites still ask for a capital, a digit and a new password every 90 days. NIST’s current guidance, SP 800-63B-4, forbids both. It is written for United States government services, and is a good baseline for anybody <Cite id="nist-63b" />:
+
+- **Length:** at least 15 characters if the password is the only factor, or 8 if there is a second one. Accept at least 64.
+- **A blocklist:** refuse passwords that are common, expected or already leaked, and say why.
+- **No composition rules,** and **no change on a schedule.** Do force a change when there is evidence that the password is known.
+- **Let password managers work.** Allow autofill and paste.
+
+The old rules lead people to `Summer2026!`, then `Autumn2026!`. Both pass, and both are easy to guess.
+
+You can check a list of leaked passwords without showing anybody the password. The Pwned Passwords service takes the first five characters of the password’s SHA-1 hash, and returns every ending that it knows. You compare on your own server <Cite id="pwned-passwords" />.
+
+### Guessing and stuffing are different attacks
+
+| Attack                  | What the attacker does <Cite id="owasp-stuffing" />          | Why simple limits miss it                          |
+| ----------------------- | ------------------------------------------------------------ | -------------------------------------------------- |
+| **Brute force**         | Many passwords against one account                           | They do not. A limit per account works             |
+| **Password spraying**   | One weak password against many accounts                      | Each account sees one failure                      |
+| **Credential stuffing** | Email and password pairs leaked from another site, once each | Each account sees one try, and it may be **right** |
+
+Design for stuffing. Strength rules do not touch it: a perfect 20-character password is useless once another site has leaked it. The tools also spread their traffic over many addresses, so a limit per address may see nothing unusual either <Cite id="owasp-stuffing" />.
+
+What works, in order: a passkey or a second factor; a check against leaked passwords, both when one is set and at sign-in; and an alert on the **total** rate of failures. Keep a limit per account too: NIST’s ceiling is 100 failures in a row <Cite id="nist-63b" />. Give the same answer, in the same time, for a wrong password and an unknown email, or your sign-in page will tell attackers who your customers are.
+
+### Second factors, and which ones resist phishing
+
+<Term id="mfa">MFA</Term> asks for two different kinds of proof. Every kind below stops a leaked
+password. Only the last stops a false site.
+
+That site looks like yours, and passes everything that the user types to the real one. The user types the code. Two seconds later, so does the attacker.
+
+<Compare title="Kinds of second factor">
+
+|                         | Text message code                             | Code from an app                 | “Approve” on a phone                               | Passkey or security key                |
+| ----------------------- | --------------------------------------------- | -------------------------------- | -------------------------------------------------- | -------------------------------------- |
+| Stops a leaked password | Yes                                           | Yes                              | Yes                                                | Yes                                    |
+| Stops a false site      | No                                            | No                               | No                                                 | **Yes**                                |
+| Its own weak spot       | The phone number can be moved to another card | The shared secret on your server | People approve to stop the noise                   | Losing the device, so recovery matters |
+| Use it as               | A last resort, better than nothing            | A fallback                       | Show a number to type, and limit how many are sent | The first choice                       |
+
+</Compare>
+
+NIST’s reasoning: a code that a person types is not tied to the session that it is typed into, so it “SHALL NOT be considered phishing-resistant”. It also calls codes over the phone network a restricted method, and does not allow email as a second channel for sign-in <Cite id="nist-63b" />.
+
+### Passkeys: tied to the site
+
+A <Term id="passkey">passkey</Term> is a key pair. The private key stays with the user’s device or password manager. Your server stores only the public key, so a stolen table lets nobody sign in.
+
+To sign in, your server sends a random challenge, and the device signs it. Meanwhile **the browser, not the user, checks the site.** Each passkey belongs to the domain that it was made for. It works only there, on subdomains, and on related sites that you list yourself <Cite id="webauthn" />. On a look-alike such as `example.net`, a passkey for `example.com` is simply not offered. There is nothing to type, so nothing to give away.
+
+Three things remain for your server <Cite id="webauthn" />:
+
+- **Check the `origin`** in the signed data against your exact list. A subdomain that somebody else controls can also ask for the passkey.
+- **Check the challenge,** and use it once.
+- **Check that the user was verified** (by fingerprint, face or device code) if you count the passkey as two factors.
+
+**The trade-off:** a synced passkey is as safe as the account that syncs it, and a user who loses everything needs recovery. **The usual mistake** is to add passkeys and leave “use a password instead” open to all. The attacker chooses the door, so for important accounts, remove the old one.
+
+### Signing in through somebody else
+
+The best way to store passwords is often not to. With OAuth 2.0 and <Term id="oidc">OpenID Connect</Term>, an identity provider checks the user, and you receive a signed result. Four parties take part: the **user**, the **client** (your application), the **authorisation server** (the identity provider) and the **resource server** (an API that accepts access tokens).
+
+The flow to use is the **authorisation code flow with <Term id="pkce">PKCE</Term>**:
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Your backend
+  participant P as Identity provider
+  B->>A: Sign in
+  Note over A: Make verifier, state, nonce
+  A-->>B: Redirect with hash of verifier, state, nonce
+  B->>P: User signs in here
+  P-->>B: Redirect back with code and state
+  B->>A: Code and state
+  Note over A: Is it the state I gave this browser?
+  A->>P: Code, verifier, client secret
+  P-->>A: ID token and access token
+  Note over A: Check ID token, start session
+```
+
+The code passes through the browser, where it can leak. The tokens do not. Each extra value closes one hole:
+
+<Compare title="What each value in the flow is for">
+
+| Value                    | What it is                                                                    | What it stops                                                            |
+| ------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Exact redirect address   | The provider compares it, character by character, with the one you registered | Sending the code to an attacker’s page through a loose pattern           |
+| `code_challenge`, `S256` | A hash of a random secret. The secret itself is sent later, with the code     | Using a stolen code: the thief does not have the secret                  |
+| `state`                  | A random value kept in this browser’s session, and returned with the code     | Being signed in to the **attacker’s** account by a link that he prepared |
+| `nonce`                  | A random value that comes back inside the ID token                            | An ID token or code from another sign-in being slipped into this one     |
+
+</Compare>
+
+RFC 9700, the current security practice for OAuth, requires exact matching (except for the port of native apps on `localhost`). It requires PKCE for clients that cannot keep a secret, and recommends it for the rest. PKCE or `nonce` may replace `state`, if you know that the provider supports it <Cite id="rfc9700" />. Sending all three costs nothing. Use `S256`, not `plain`, which puts the secret itself in the first request <Cite id="rfc7636" />.
+
+Two older flows are finished <Cite id="rfc9700" />:
+
+- **The implicit grant** put the access token in the redirect address, from where it can leak. Clients should not use it.
+- **The password grant** had your app collect the user’s password for the provider. It “MUST NOT be used”. It teaches users to type passwords in the wrong place, and it does not fit second factors or passkeys.
+
+OAuth 2.1 puts these rules into one document, without the two old grants. In December 2026 it is still a draft <Cite id="oauth21" />, so cite RFC 9700 in a review.
+
+### An access token does not say who signed in
+
+|                 | ID token                                  | Access token                            |
+| --------------- | ----------------------------------------- | --------------------------------------- |
+| Says            | This user signed in, now, for this app    | The holder may call this API            |
+| Your app should | Check it, start a session, then forget it | Send it to the API, and not look inside |
+
+Suppose that your backend accepts any access token, asks the provider “whose is this?”, and signs that person in. An attacker offers a harmless quiz game with the same provider. Your user signs in to the game, and the attacker now holds a real access token for that user. He sends it to you, and he is in. RFC 6749 describes this attack, and says that identifying the user is outside its scope <Cite id="rfc6749" />. OpenID Connect fills that gap: the ID token names the application it was made for, and you must reject one that does not name you <Cite id="oidc-core" />.
+
+Identify the user by the issuer and `sub` together. They are the only stable pair <Cite id="oidc-core" />. An email address can be given to somebody else.
+
+### JWT mistakes
+
+A <Term id="jwt">JWT</Term> is a signed list of claims. Anybody can read it, so keep secrets out of it. The signature proves who made it. **Everything else is up to you.**
+
+| Mistake                 | What the attacker does                                                                       | The check                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Trusting `alg`          | Sets it to `none` and removes the signature                                                  | Your code names the allowed algorithms                       |
+| **Algorithm confusion** | Changes `RS256` to `HS256`, and signs with your **public** key as if it were a shared secret | One key, one algorithm                                       |
+| No audience check       | Brings a real token made for another app                                                     | `aud` is me                                                  |
+| No issuer check         | Brings a token from another provider, or another customer’s                                  | `iss` is exactly the one I expect, and the key belongs to it |
+| No expiry check         | Uses a token found in an old log                                                             | `exp` is present and in the future                           |
+| A weak shared secret    | Guesses it offline from one token                                                            | A long random key, or a key pair                             |
+
+RFC 8725 describes all of these except expiry <Cite id="rfc8725" />. In December 2026 its replacement is approved, but not yet published <Cite id="rfc8725bis" />. Expiry has a trap of its own: in the JWT standard, `exp` is **optional** <Cite id="rfc7519" />, so a library may check it only when it is there. With `jose` for JavaScript, set `algorithms`, `issuer` and `audience`, and list `exp` in `requiredClaims` <Cite id="jose" />.
+
+One weakness is not a mistake but the design: **a JWT on its own cannot be withdrawn.** Nobody is asked, so it works until it expires. That is fine for ten minutes, and poor for thirty days.
+
+### Staying signed in: server session or JWT?
+
+<Compare title="Two ways to stay signed in">
+
+|                          | Session on the server                           | JWT as the session                                             |
+| ------------------------ | ----------------------------------------------- | -------------------------------------------------------------- |
+| The browser holds        | A random ID that means nothing                  | The facts themselves, signed                                   |
+| Each request costs       | One lookup in a shared store                    | One signature check                                            |
+| Sign out, or end a theft | Delete the record. It works on the next request | Wait for expiry, or keep a list of dead tokens: a lookup again |
+| If the store is down     | Nobody is signed in                             | Checks go on working                                           |
+| Good for                 | People in a web app                             | Short calls between services, with minutes of life             |
+
+</Compare>
+
+For people in a browser, I would choose the server session. The lookup is small beside the queries that follow it, and ending a session is what you need on the worst day. RFC 10017 is more careful: it praises that control, but recommends server sessions in a BFF (described below) only at small scale, because of the shared state <Cite id="rfc10017" />. So measure the lookup at your own size.
+
+A common middle way is a short access token with a long refresh token. The refresh token is then the real session. Replace it on each use, and cancel its successors if an old one comes back <Cite id="rfc9700" />.
+
+### The session cookie
+
+```http
+Set-Cookie: __Host-sid=<128 random bits>; Path=/; Secure; HttpOnly; SameSite=Lax
+```
+
+| Part           | What it does <Cite id="cookies" />                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| `HttpOnly`     | Scripts cannot read it, so injected code cannot carry it away                                    |
+| `Secure`       | It travels only over an encrypted connection                                                     |
+| `SameSite=Lax` | Another site’s scripts and `POST` forms do not send it. A link does                              |
+| `__Host-`      | The browser refuses the cookie unless it is `Secure`, for the whole path, and for this host only |
+
+`SameSite=Strict` is tighter, but a user who follows a link from another site, such as webmail, arrives signed out, and the redirect from an identity provider arrives without the cookie that remembers `state`. Neither setting fully stops <Term id="csrf">CSRF</Term>, where another site makes the browser send a request: Lesson 4 has the rest.
+
+These rules come from the revised cookie standard, approved but not yet published as an RFC in December 2026 <Cite id="cookies" />.
+
+### Where tokens live in a browser app
+
+The easy place for a token is `localStorage`. Any script on the page can read it there, including one injected through <Term id="xss">XSS</Term> or a bad package. NIST says not to keep session secrets there <Cite id="nist-63b" />.
+
+Memory or a worker is better, and not enough. Injected code can start a new sign-in flow in a hidden frame and collect **fresh** tokens of its own <Cite id="rfc10017" />. RFC 10017 ranks three designs, safest first <Cite id="rfc10017" />:
+
+1. **<Term id="bff">BFF</Term>.** A small backend holds the tokens and forwards the calls. The browser has only a cookie.
+2. **Token-mediating backend.** It signs the user in and keeps the refresh token, but gives the page an access token.
+3. **The browser does everything.** Not recommended for business applications or personal data.
+
+**The trade-off:** a BFF does not make injected code harmless. It can still send requests as the user, from the open page. But it cannot take a token away and carry on from elsewhere. The price is one more service, which all your traffic passes through.
+
+### The life of a session
+
+- **Birth: a new ID at sign-in.** In **session fixation**, the attacker plants an ID that he knows in the victim’s browser, for example from a weak subdomain. If the ID stays the same when the victim signs in, the attacker is signed in too. Make a new one whenever rights change, and delete the old one <Cite id="owasp-sessions" />.
+- **Life: two limits, on the server.** An idle limit covers the forgotten laptop. A total limit covers the thief, who can keep a session busy for ever. For two-factor sessions, NIST suggests at most 24 hours in total and one hour idle <Cite id="nist-63b" />. Shorter is not always better: people who sign in ten times a day stop looking at the page that asks.
+- **Important moments: ask again.** Changing the email, the password, a second factor or a bank account needs fresh proof, even in a live session.
+- **Death: on the server.** Clearing the cookie only tidies the browser, so delete the record. Offer “sign out everywhere”, and end the other sessions when a password changes.
+
+### Account recovery is the weakest door
+
+An attacker who meets a passkey clicks “I lost my phone”. If the answer is a link by email, the account is as safe as that mailbox. If it is a helpful person on the phone, it is as safe as that person’s patience on a Friday.
+
+**Rule: recovery needs as much proof as the sign-in it replaces.** For accounts with two factors, NIST asks for two recovery codes from different channels, or one code and a factor that still works, or proving identity again. The user must be told every time <Cite id="nist-63b" />. So:
+
+- **Before the loss:** ask for a second passkey, and give saved codes.
+- **Links and codes** are random, stored securely, work once and expire soon. The page says the same thing whether or not the account exists <Cite id="owasp-forgot" />. Store only a hash of them, as NIST requires for saved recovery codes <Cite id="nist-63b" />.
+- **Afterwards,** the user signs in normally, and all old sessions and links end <Cite id="owasp-forgot" />.
+- **Support staff** follow a script that they cannot shorten, and need a second person to remove a factor.
+- **A wait** of a day or two, with messages to every known address, lets the real owner object.
+
+**The trade-off:** strict recovery locks some honest people out for days. Decide it for each kind of account, and tell users before they need it.
+
+### Failure modes
+
+- **Sign-out for show.** The cookie goes, and the session or JWT still works.
+- **A reset that leaves the thief inside.** The password changes, and his session does not end.
+- **The old mobile endpoint.** The web asks for a second factor, and `/v1/login` never did.
+- **Accounts joined by email.** A sign-in from a new provider opens an existing account because the addresses match.
+
+### When not to use it
+
+- **Do not write your own** password hashing, token format or OAuth client. Choose a maintained library or provider.
+- **No OAuth between your own page and your own backend.** With one site and one API on one domain, a session cookie is enough. RFC 10017 calls OAuth in such simple apps “needlessly complex”, while still seeing value in OpenID Connect for the sign-in itself <Cite id="rfc10017" />.
+
+## Production scenario
+
+<Hypothetical />
+
+An invoicing service has 4,000 small companies as customers, and 11,000 users. They sign in with an email address and a password of at least eight characters, with a capital and a digit. The session is a JWT that lasts 30 days. A second factor exists, and 6% use it. <Illustrative /> This is the same service as in Lesson 1, if it had skipped that design review.
+
+**The attack.** Somewhere else, a shop for office supplies has lost its user table.
+
+1. An attacker has its 300,000 emails and passwords. The sign-in page answers “no account with this email” for most of them, and so tells him which 2,400 are customers here.
+2. He tries each of those pairs once, over five days, from thousands of home addresses. No account sees more than one attempt. No limit is reached, and no alert sounds.
+3. 130 passwords work. All of them pass the service’s rules.
+4. He looks for companies that receive large sums. In nine accounts he changes the email address, then the bank account.
+5. One customer notices. Support puts her address back, and she sets a new password. The attacker’s token still has 24 days to live, so he stays signed in, and changes the address again.
+6. Another customer does have a second factor. The attacker phones support, quotes two of her invoices, and says that he has a new phone. Support removes the factor.
+
+**The first day.** The team cannot end single sessions, so it changes the key that signs the tokens, and all 11,000 users are signed out. It freezes changes to bank accounts and calls the nine companies.
+
+**The layers that they then build:**
+
+<Compare title="What stops the same attack next time">
+
+| Layer                                                                                                      | Stops step | What still gets through                                          |
+| ---------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------- |
+| One answer for every failed sign-in                                                                        | 1          | He can try the whole list                                        |
+| Alert on total failures, and a challenge for traffic that looks automated                                  | 2          | A slower attack                                                  |
+| Check for leaked passwords when set and at sign-in. A match needs a code by email and a new password       | 3          | Leaks that no list has yet, and a mailbox with the same password |
+| Passkey or second factor, required for whoever can change money or users                                   | 3, 4       | A code typed into a false site. A passkey closes that too        |
+| Fresh proof before a new email or bank account, a message to the **old** address, and a wait before payout | 4          | An owner who ignores three messages                              |
+| Sessions on the server: 24 hours, ended by a password change                                               | 5          | Requests in the minutes before                                   |
+| Support cannot remove a factor alone: two proofs, two people, one day                                      | 6          | Two people fooled together                                       |
+
+</Compare>
+
+No row is enough alone. The team starts with fresh proof for bank accounts, because it is small and protects the money. Passkeys come last, because recovery and support must be ready first.
+
+**The trade-off to say aloud:** I require a second factor only for people who can move money or manage users, about 4,500 of the 11,000. <Illustrative /> For the rest, I offer a passkey, and accept that a reused password may expose that person’s view of the invoices. Forcing everybody at once would bury support in recovery requests, and tired support is the door that I am trying to close.
