@@ -11,6 +11,8 @@ import { TEST_QUIZ } from './test-quiz';
 
 const L1 = 'request-path';
 const L2 = 'capacity-and-scaling';
+const H1 = 'prompt-context-harness';
+const H2 = 'agent-loop';
 
 const frontmatter: LessonFrontmatter = {
   summary: 's',
@@ -65,6 +67,7 @@ function valid(): IntegrityInput {
     lessons: [
       {
         id: L1,
+        folder: 'foundations',
         fileNumber: 1,
         data: structuredClone(frontmatter),
         body: 'Text <Cite id="rfc9110" /> and <Term id="tcp">TCP</Term>.',
@@ -97,6 +100,7 @@ describe('checkIntegrity', () => {
     const input = valid();
     input.lessons.push({
       id: 'made-up',
+      folder: 'foundations',
       fileNumber: 2,
       data: structuredClone(frontmatter),
       body: '',
@@ -119,6 +123,33 @@ describe('checkIntegrity', () => {
     input.flashcards = { [L2]: [card('c1', L2)] };
     input.lessons[0].data.related = [];
     expectOneError(input, /contiguous run from 1; missing: 1/);
+  });
+
+  /** Adds a second course's lesson, complete with its quiz and a card. */
+  function withHarnessLesson(id: string, fileNumber: number): IntegrityInput {
+    const input = valid();
+    const data = { ...structuredClone(frontmatter), related: [] };
+    input.lessons.push({ id, folder: 'harness-engineering', fileNumber, data, body: '' });
+    input.quizzes[id] = { ...TEST_QUIZ, lesson: id };
+    input.flashcards[id] = [card('c9', id)];
+    return input;
+  }
+
+  test('each course numbers its own lessons, so two may have a lesson 1', () => {
+    expect(checkIntegrity(withHarnessLesson(H1, 1))).toEqual([]);
+  });
+
+  test('a gap is found in the course that has it', () => {
+    expectOneError(
+      withHarnessLesson(H2, 2),
+      /"harness-engineering": written lessons .* contiguous run from 1; missing: 1/,
+    );
+  });
+
+  test('a lesson file must be in the folder of its own course', () => {
+    const input = valid();
+    firstLesson(input).folder = 'harness-engineering';
+    expectOneError(input, /is in folder "harness-engineering" but belongs to course "foundations"/);
   });
 
   test('a gap in the written lessons is allowed only when allowLessonGaps is set', () => {
@@ -249,7 +280,7 @@ describe('checkCurriculumAcronyms', () => {
   test('reports the title and the unknown acronym', () => {
     expect(checkCurriculumAcronyms([])).toContainEqual(
       expect.stringMatching(
-        /Lesson 1 title "The request path: DNS, TLS, HTTP": unknown acronym "DNS"/,
+        /foundations Lesson 1 title "The request path: DNS, TLS, HTTP": unknown acronym "DNS"/,
       ),
     );
   });

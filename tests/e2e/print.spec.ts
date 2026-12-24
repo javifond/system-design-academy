@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, seed, submittedState } from './helpers';
 
 const DARK = submittedState([], { settings: { skipLock: false, theme: 'dark' } });
 
@@ -14,7 +14,7 @@ const MAX_PAGES = 18;
 const PRINTABLE_WIDTH = 688;
 
 async function openDarkCheatsheetForPrint(page: Page): Promise<void> {
-  await seed(page, DARK, '/cheatsheet');
+  await seed(page, DARK, `${FOUNDATIONS}/cheatsheet`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ media: 'print' });
 }
@@ -88,7 +88,7 @@ test.describe('printing the cheatsheet', () => {
   test('the printer’s paper size wins: the stylesheet sets margins, not a page size', async ({
     page,
   }) => {
-    await seed(page, DARK, '/cheatsheet');
+    await seed(page, DARK, `${FOUNDATIONS}/cheatsheet`);
     // Honour any CSS @page size, as a print dialog does: a forced A4 would beat US Letter here.
     const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true });
     const boxes = pdf.toString('latin1').match(/\/MediaBox\s*\[[^\]]*\]/g) ?? [];
@@ -97,7 +97,7 @@ test.describe('printing the cheatsheet', () => {
   });
 
   test(`an A4 PDF takes at most ${String(MAX_PAGES)} pages`, async ({ page }) => {
-    await seed(page, DARK, '/cheatsheet');
+    await seed(page, DARK, `${FOUNDATIONS}/cheatsheet`);
     const pdf = await page.pdf({ format: 'A4' });
     const pages = pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g)?.length ?? 0;
     expect(pages).toBeGreaterThan(0);

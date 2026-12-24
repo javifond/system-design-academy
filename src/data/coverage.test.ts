@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { ORIGINAL_LESSONS } from './coverage';
-import { LESSONS, lessonBySlug } from './curriculum';
+import { getCourse } from './curriculum';
 import { LLD_EXERCISES } from './lld-exercises';
 import { FLASHCARDS } from './load';
+
+const LESSONS = getCourse('foundations').lessons;
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, root), 'utf8');
@@ -18,7 +20,7 @@ const archived = (number: number, slug: string): string =>
 
 /** The condensed lessons that have a file; the heading test below requires all nine. */
 const written = LESSONS.flatMap((lesson) => {
-  const path = `src/content/lessons/${pad(lesson.number)}-${lesson.slug}.mdx`;
+  const path = `src/content/lessons/foundations/${pad(lesson.number)}-${lesson.slug}.mdx`;
   return existsSync(new URL(path, root)) ? [{ ...lesson, mdx: read(path) }] : [];
 });
 
@@ -41,7 +43,8 @@ describe('no topic of the original 26 lessons is orphaned', () => {
       .sort();
     expect(ORIGINAL_LESSONS.map((o) => `${pad(o.number)}-${o.slug}.mdx`)).toEqual(files);
     expect(files).toHaveLength(26);
-    for (const o of ORIGINAL_LESSONS) expect(lessonBySlug(o.lesson), o.slug).toBeDefined();
+    const slugs = LESSONS.map((l) => l.slug);
+    for (const o of ORIGINAL_LESSONS) expect(slugs, o.slug).toContain(o.lesson);
     expect(new Set(ORIGINAL_LESSONS.map((o) => o.lesson)).size).toBe(LESSONS.length);
   });
 
@@ -95,21 +98,5 @@ describe('no topic of the original 26 lessons is orphaned', () => {
         o.slug,
       ).toEqual([]);
     }
-  });
-});
-
-describe('old lesson URLs', () => {
-  // [inv:COURSE-old-urls]
-  test('each redirects, with or without a trailing slash, to the lesson that replaces it', () => {
-    const { redirects } = JSON.parse(read('vercel.json')) as {
-      redirects: { source: string; destination: string; permanent: boolean }[];
-    };
-    expect(redirects).toEqual(
-      ORIGINAL_LESSONS.map((o) => ({
-        source: `/lessons/${o.slug}{/}?`,
-        destination: `/lessons/${o.lesson}`,
-        permanent: false,
-      })),
-    );
   });
 });

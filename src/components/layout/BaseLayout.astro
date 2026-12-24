@@ -11,11 +11,14 @@ import Header from './Header.astro';
 import Sidebar from './Sidebar.astro';
 import ThemeScript from './ThemeScript.astro';
 import UpdatePrompt from './UpdatePrompt.astro';
+import type { CourseSlug } from '../../data/curriculum';
 import { href } from '../../lib/url';
 
 interface Props {
   title: string;
   description?: string | undefined;
+  /** The course this page belongs to; leave out on pages that every course shares. */
+  course?: CourseSlug | undefined;
   currentSlug?: string | undefined;
   /** Keep the page out of search engines (the offline page). */
   noindex?: boolean | undefined;
@@ -23,7 +26,8 @@ interface Props {
 
 const {
   title,
-  description = 'A three-week system design study path for HLD and LLD interviews.',
+  description = 'Nine-lesson courses on system design and harness engineering, with quizzes, flashcards and mock interviews.',
+  course,
   currentSlug,
   noindex = false,
 } = Astro.props;
@@ -47,13 +51,13 @@ const pageTitle = title === 'System Design Academy' ? title : `${title} | System
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <Header currentSlug={currentSlug}>
+    <Header course={course} currentSlug={currentSlug}>
       <slot name="header-actions" slot="actions" />
     </Header>
     <div id="storage-banner" role="status" hidden class="border-b border-border bg-warn-soft text-sm">
       <div class="mx-auto max-w-[90rem] px-3 py-2 sm:px-5">
         <p data-persist-message hidden>
-          Progress can't be saved in this browser. Export it from the dashboard before closing.
+          Progress can't be saved in this browser. Export it from the home page before closing.
         </p>
         <p data-notice hidden class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span data-notice-text></span>
@@ -64,10 +68,10 @@ const pageTitle = title === 'System Design Academy' ? title : `${title} | System
     <UpdatePrompt />
     <div class="mx-auto max-w-[90rem] lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]">
       <aside
-        aria-label="Curriculum"
+        aria-label={course ? 'Curriculum' : 'All courses'}
         class="sticky top-14 hidden h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-border px-3 py-5 lg:block"
       >
-        <Sidebar idPrefix="d" currentSlug={currentSlug} />
+        <Sidebar idPrefix="d" course={course} currentSlug={currentSlug} />
       </aside>
       <main id="main" tabindex="-1" class="min-w-0 px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-8">
         <slot />

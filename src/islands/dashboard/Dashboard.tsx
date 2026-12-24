@@ -1,14 +1,28 @@
 import type { CSSProperties } from 'react';
-import { LESSONS, WEEKS, lessonBySlug, type CurriculumLesson } from '../../data/curriculum';
-import { isSubmitted, isUnlocked, nextLessonSlug, weekCompletion } from '../../lib/progress';
+import {
+  getCourse,
+  lessonBySlug,
+  type Course,
+  type CourseSlug,
+  type CurriculumLesson,
+} from '../../data/curriculum';
+import {
+  courseCompletion,
+  isSubmitted,
+  isUnlocked,
+  nextLessonSlug,
+  weekCompletion,
+} from '../../lib/progress';
+import { lessonHref } from '../../lib/routes';
 import type { AppState } from '../../lib/state-schema';
-import { href } from '../../lib/url';
 import { useAppState } from '../use-app-state';
 
 interface Props {
+  course: CourseSlug;
   writtenSlugs: string[];
   /** Milestone text per written lesson, shown on hover/focus in the map. */
   milestones: Record<string, string>;
+  hasMocks: boolean;
 }
 
 type NodeState = 'done' | 'open' | 'locked' | 'unwritten';
@@ -30,14 +44,28 @@ function nodeState(
   return isUnlocked(state, lesson.slug) ? 'open' : 'locked';
 }
 
-function NextStop({ state, written }: { state: AppState; written: ReadonlySet<string> }) {
-  const slug = nextLessonSlug(state);
+function NextStop({
+  course,
+  state,
+  written,
+  hasMocks,
+}: {
+  course: Course;
+  state: AppState;
+  written: ReadonlySet<string>;
+  hasMocks: boolean;
+}) {
+  const slug = nextLessonSlug(state, course.slug);
   const next = slug ? lessonBySlug(slug) : undefined;
   if (!next) {
     return (
       <div className="next-stop">
-        <p className="font-semibold">You have finished all {LESSONS.length} lessons.</p>
-        <p className="text-muted text-sm">Review with flashcards, or run a mock interview.</p>
+        <p className="font-semibold">You have finished all {course.lessons.length} lessons.</p>
+        <p className="text-muted text-sm">
+          {hasMocks
+            ? 'Review with flashcards, or run a mock interview.'
+            : 'Review with flashcards.'}
+        </p>
       </div>
     );
   }
@@ -52,7 +80,7 @@ function NextStop({ state, written }: { state: AppState; written: ReadonlySet<st
       </p>
       <p className="next-stop-title">{next.title}</p>
       {isWritten ? (
-        <a className="next-stop-button" href={href(`/lessons/${next.slug}`)}>
+        <a className="next-stop-button" href={lessonHref(next.slug)}>
           Continue with Lesson {next.number}
         </a>
       ) : (
@@ -67,20 +95,26 @@ function NextStop({ state, written }: { state: AppState; written: ReadonlySet<st
   );
 }
 
-export default function Dashboard({ writtenSlugs, milestones }: Props) {
+export default function Dashboard({
+  course: courseSlug,
+  writtenSlugs,
+  milestones,
+  hasMocks,
+}: Props) {
+  const course = getCourse(courseSlug);
   const state = useAppState();
   const written = new Set(writtenSlugs);
-  const done = LESSONS.filter((lesson) => isSubmitted(state, lesson.slug)).length;
-  const percent = Math.round((done / LESSONS.length) * 100);
+  const { done, total } = courseCompletion(state, courseSlug);
+  const percent = Math.round((done / total) * 100);
 
   return (
     <div className="grid gap-10">
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <NextStop state={state} written={written} />
+        <NextStop course={course} state={state} written={written} hasMocks={hasMocks} />
         <div className="progress-card">
           <p data-overall-progress>
             <span className="progress-count">
-              {done}/{LESSONS.length}
+              {done}/{total}
             </span>{' '}
             lessons done ({percent}%)
           </p>
@@ -95,8 +129,8 @@ export default function Dashboard({ writtenSlugs, milestones }: Props) {
           Your route
         </h2>
         <ol className="map">
-          {WEEKS.map((week) => {
-            const completion = weekCompletion(state, week.number);
+          {course.weeks.map((week) => {
+            const completion = weekCompletion(state, courseSlug, week.number);
             return (
               <li
                 key={week.number}
@@ -117,7 +151,7 @@ export default function Dashboard({ writtenSlugs, milestones }: Props) {
                         {written.has(lesson.slug) ? (
                           <a
                             className="map-node"
-                            href={href(`/lessons/${lesson.slug}`)}
+                            href={lessonHref(lesson.slug)}
                             data-map-lesson={lesson.slug}
                             data-state={nodeStateValue}
                             data-tip-title={`Lesson ${String(lesson.number)}: ${lesson.title}`}

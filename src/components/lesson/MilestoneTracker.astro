@@ -1,16 +1,17 @@
 ---
-import { WEEKS } from '../../data/curriculum';
+import { getCourse, type CourseSlug } from '../../data/curriculum';
 
 interface Props {
+  course: CourseSlug;
   slug: string;
 }
 
-const { slug } = Astro.props;
+const { course, slug } = Astro.props;
 ---
 
 <ol class="tracker" aria-label="Where this lesson sits in the course">
   {
-    WEEKS.map((week) => {
+    getCourse(course).weeks.map((week) => {
       const current = week.lessons.some((lesson) => lesson.slug === slug);
       return (
         <li

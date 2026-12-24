@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { LESSONS } from '../data/curriculum';
+import { LESSONS, courseBySlug } from '../data/curriculum';
 import { createSafeStorage } from './storage';
-import { STATE_KEY, defaultState } from './state-schema';
+import { STATE_KEY, defaultState, planStart } from './state-schema';
 import { FakeStorage } from './test-utils';
 
 type ProgressModule = typeof import('./progress');
@@ -14,6 +14,10 @@ function slugAt(index: number): string {
 const L1 = slugAt(0);
 const L2 = slugAt(1);
 const L3 = slugAt(2);
+const [H1, H2] = (courseBySlug('harness-engineering')?.lessons ?? []).map((l) => l.slug) as [
+  string,
+  string,
+];
 const answers = { q1: 'B', q2: 'two', q3: 'three' } as const;
 
 let backing: FakeStorage;
@@ -43,6 +47,25 @@ describe('unlock rules', () => {
     expect(progress.isUnlocked(progress.$state.get(), L3)).toBe(false);
   });
 
+  test('each course opens at its own lesson 1 and unlocks on its own', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    expect(progress.isUnlocked(progress.$state.get(), H1)).toBe(true);
+    progress.submitQuiz(L1, answers);
+    expect(progress.isUnlocked(progress.$state.get(), H2)).toBe(false);
+    progress.submitQuiz(H1, answers);
+    expect(progress.isUnlocked(progress.$state.get(), H2)).toBe(true);
+    expect(progress.isUnlocked(progress.$state.get(), L3)).toBe(false);
+  });
+
+  test('finishing a course does not carry over into the next one', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    for (const lesson of courseBySlug('foundations')?.lessons ?? [])
+      progress.submitQuiz(lesson.slug, answers);
+    expect(progress.nextLessonSlug(progress.$state.get(), 'foundations')).toBeUndefined();
+    expect(progress.nextLessonSlug(progress.$state.get(), 'harness-engineering')).toBe(H1);
+    expect(progress.isUnlocked(progress.$state.get(), H2)).toBe(false);
+  });
+
   test('skipLock unlocks every lesson', () => {
     const state = defaultState();
     state.settings.skipLock = true;
@@ -64,15 +87,27 @@ describe('mutations', () => {
   });
 
   test('nextLessonSlug advances as quizzes are submitted', () => {
-    expect(progress.nextLessonSlug(progress.$state.get())).toBe(L1);
+    expect(progress.nextLessonSlug(progress.$state.get(), 'foundations')).toBe(L1);
     progress.submitQuiz(L1, answers);
-    expect(progress.nextLessonSlug(progress.$state.get())).toBe(L2);
+    expect(progress.nextLessonSlug(progress.$state.get(), 'foundations')).toBe(L2);
   });
 
   test('weekCompletion counts submitted lessons in a week', () => {
     progress.submitQuiz(L1, answers);
-    expect(progress.weekCompletion(progress.$state.get(), 1)).toEqual({ done: 1, total: 3 });
-    expect(progress.weekCompletion(progress.$state.get(), 2)).toEqual({ done: 0, total: 3 });
+    const week = (course: 'foundations' | 'harness-engineering', n: 1 | 2) =>
+      progress.weekCompletion(progress.$state.get(), course, n);
+    expect(week('foundations', 1)).toEqual({ done: 1, total: 3 });
+    expect(week('foundations', 2)).toEqual({ done: 0, total: 3 });
+    expect(week('harness-engineering', 1)).toEqual({ done: 0, total: 3 });
+  });
+
+  test('courseCompletion counts submitted lessons in one course', () => {
+    progress.submitQuiz(L1, answers);
+    progress.submitQuiz(L2, answers);
+    progress.submitQuiz(H1, answers);
+    const state = progress.$state.get();
+    expect(progress.courseCompletion(state, 'foundations')).toEqual({ done: 2, total: 9 });
+    expect(progress.courseCompletion(state, 'harness-engineering')).toEqual({ done: 1, total: 9 });
   });
 
   test('saveDraft and setSelfScore persist to storage', () => {
@@ -196,16 +231,35 @@ describe('flashcard reviews', () => {
 describe('plan', () => {
   test('setPlanStart stores a calendar date and clears it with undefined', () => {
     progress.initProgress(createSafeStorage(() => backing));
-    progress.setPlanStart('2026-12-07');
+    progress.setPlanStart('foundations', '2026-12-07');
     expect(progress.$state.get().plan.startDate).toBe('2026-12-07');
-    progress.setPlanStart(undefined);
+    progress.setPlanStart('foundations', undefined);
     expect('startDate' in progress.$state.get().plan).toBe(false);
+  });
+
+  test('each course keeps its own start date, whichever is set or cleared', () => {
+    progress.initProgress(createSafeStorage(() => backing));
+    progress.togglePlanTask('m1-cards');
+    progress.setPlanStart('foundations', '2026-12-07');
+    progress.setPlanStart('harness-engineering', '2027-01-04');
+    const dates = () => {
+      const state = progress.$state.get();
+      return [planStart(state, 'foundations'), planStart(state, 'harness-engineering')];
+    };
+    expect(dates()).toEqual(['2026-12-07', '2027-01-04']);
+    progress.setPlanStart('foundations', undefined);
+    expect(dates()).toEqual([undefined, '2027-01-04']);
+    progress.setPlanStart('foundations', '2026-12-14');
+    progress.setPlanStart('harness-engineering', undefined);
+    expect(dates()).toEqual(['2026-12-14', undefined]);
+    expect(progress.$state.get().plan.manualChecked).toEqual(['m1-cards']);
   });
 
   test('setPlanStart ignores text that is not a YYYY-MM-DD date', () => {
     progress.initProgress(createSafeStorage(() => backing));
-    progress.setPlanStart('7 Dec');
-    expect(progress.$state.get().plan.startDate).toBeUndefined();
+    progress.setPlanStart('foundations', '7 Dec');
+    progress.setPlanStart('harness-engineering', '7 Dec');
+    expect(progress.$state.get().plan).toEqual({ manualChecked: [] });
   });
 
   test('togglePlanTask ticks and unticks a task', () => {

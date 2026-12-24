@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { L1, seed, submittedState } from './helpers';
+import { L1, lessonPath, seed, submittedState } from './helpers';
 import { skipUntilWritten } from './written';
 
-const LESSON_2 = '/lessons/capacity-and-scaling';
+const LESSON_2 = lessonPath('capacity-and-scaling');
 const unlocked = submittedState([L1]);
 
 skipUntilWritten('capacity-and-scaling');

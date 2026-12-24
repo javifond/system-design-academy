@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, seed, submittedState } from './helpers';
 
 const HLD = 'live-match-updates';
 const MIN = 60_000;
@@ -24,7 +24,7 @@ async function savedMocks(
 test('starting an interview shows the prompt, a 45-minute timer and the first phase; notes survive a reload', async ({
   page,
 }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await page
     .locator(`[data-mock="${HLD}"]`)
     .getByRole('button', { name: 'Start interview' })
@@ -47,10 +47,14 @@ test('starting an interview shows the prompt, a 45-minute timer and the first ph
 });
 
 test('notes typed just before leaving the page are kept', async ({ page }) => {
-  await seed(page, withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }), '/mock');
+  await seed(
+    page,
+    withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }),
+    `${FOUNDATIONS}/mock`,
+  );
   await page.getByRole('textbox', { name: 'Notes for Requirements' }).fill('typed then left');
   await page.goto('/404'); // no wait for the debounce
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await expect(page.getByRole('textbox', { name: 'Notes for Requirements' })).toHaveValue(
     'typed then left',
   );
@@ -58,7 +62,7 @@ test('notes typed just before leaving the page are kept', async ({ page }) => {
 
 test('the phase follows the clock and the change is announced', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-08T10:00:00') });
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await page
     .locator(`[data-mock="${HLD}"]`)
     .getByRole('button', { name: 'Start interview' })
@@ -74,7 +78,7 @@ test('typing across a phase boundary keeps the notes box on its phase until you 
   page,
 }) => {
   await page.clock.install({ time: new Date('2026-12-08T10:00:00') });
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await page
     .locator(`[data-mock="${HLD}"]`)
     .getByRole('button', { name: 'Start interview' })
@@ -93,7 +97,7 @@ test('typing across a phase boundary keeps the notes box on its phase until you 
 test('keyboard focus moves into the interview on Start and back to the prompt after Discard', async ({
   page,
 }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   const start = page.getByRole('button', {
     name: 'Start interview: Live match updates for a sports app',
   });
@@ -108,7 +112,7 @@ test('an interview past 45 minutes says time is up and counts the overtime', asy
   await seed(
     page,
     withAttempt({ startedAt: new Date(Date.now() - 50 * MIN).toISOString() }),
-    '/mock',
+    `${FOUNDATIONS}/mock`,
   );
   await expect(running(page)).toContainText('Time’s up');
   await expect(page.getByRole('timer', { name: 'Overtime' })).toHaveText(/^05:0\d$/);
@@ -124,7 +128,7 @@ test('ending asks first, then shows the rubric; ticking scores; Copy for review 
   await seed(
     page,
     withAttempt({ startedAt, notes: { requirements: 'Fan-out to five million viewers' } }),
-    '/mock',
+    `${FOUNDATIONS}/mock`,
   );
   await page.getByRole('button', { name: 'End interview' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'End interview' }).click();
@@ -159,7 +163,7 @@ test('notes saved under a phase the interview no longer has show under Other not
       endedAt: '2026-12-01T10:41:00.000Z',
       notes: { requirements: 'Live scores', 'old-deep-dive': 'Fan-out through a pub/sub tier' },
     }),
-    '/mock',
+    `${FOUNDATIONS}/mock`,
   );
   await page
     .locator('[data-mock-history]')
@@ -182,9 +186,13 @@ test('notes typed in another tab are not overwritten by this tab’s older copy'
   page,
   context,
 }) => {
-  await seed(page, withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }), '/mock');
+  await seed(
+    page,
+    withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }),
+    `${FOUNDATIONS}/mock`,
+  );
   const other = await context.newPage();
-  await other.goto('/mock');
+  await other.goto(`${FOUNDATIONS}/mock`);
   const here = page.getByRole('textbox', { name: 'Notes for Requirements' });
   const there = other.getByRole('textbox', { name: 'Notes for Requirements' });
 
@@ -206,7 +214,11 @@ test('notes typed in another tab are not overwritten by this tab’s older copy'
 });
 
 test('Discard asks first, then removes the interview', async ({ page }) => {
-  await seed(page, withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }), '/mock');
+  await seed(
+    page,
+    withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }),
+    `${FOUNDATIONS}/mock`,
+  );
   await page.getByRole('button', { name: 'Discard' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
   await expect(page.locator(`[data-mock="${HLD}"]`)).toBeVisible();
@@ -222,7 +234,7 @@ test('finished interviews are listed and reopen their results', async ({ page })
       notes: { requirements: 'Earlier attempt notes' },
       selfScore: [],
     }),
-    '/mock',
+    `${FOUNDATIONS}/mock`,
   );
   const past = page.locator('[data-mock-history]');
   await expect(past).toContainText('41:00');
@@ -235,7 +247,11 @@ test('finished interviews are listed and reopen their results', async ({ page })
 
 test('a running interview fits a 375 px screen', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await seed(page, withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }), '/mock');
+  await seed(
+    page,
+    withAttempt({ startedAt: new Date(Date.now() - MIN).toISOString() }),
+    `${FOUNDATIONS}/mock`,
+  );
   await expect(running(page)).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(overflow).toBeLessThanOrEqual(375);

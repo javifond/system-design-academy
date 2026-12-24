@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, lessonPath, seed, submittedState } from './helpers';
 import { skipUntilWritten } from './written';
 
 const LLD = 'lld-and-case-studies';
-const L9 = `/lessons/${LLD}`;
+const L9 = lessonPath(LLD);
 
 // Lessons 8 and 9 sit behind Lesson 7; skip the lock rather than submit every earlier quiz
 // (week-4.spec.ts walks one real unlock).
@@ -30,7 +30,7 @@ const EVENTS = 'services-and-events';
 
 async function queueWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
   skipUntilWritten(EVENTS);
-  await seed(page, unlocked(theme), `/lessons/${EVENTS}`);
+  await seed(page, unlocked(theme), lessonPath(EVENTS));
   const widget = page.locator('figure.qb');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
@@ -119,7 +119,7 @@ test.describe('queue widget at 375 px with reduced motion', () => {
 test('the mock interview page lists the notification service and event bus prompts', async ({
   page,
 }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await expect(page.locator('[data-mock="notification-service"]')).toContainText(
     'A notification service (push, email, SMS)',
   );

@@ -1,0 +1,266 @@
+---
+summary: How an agent run works step by step, why it stops, and how to design recovery so that one bad step does not become fifty.
+milestone: Trace a run step by step, and design its stop, retry and resume rules.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'One step: send the context, get text or tool calls, run the tools, add the results, repeat. The model never runs anything itself.'
+    - 'No tool call means the model has stopped, not that the task is done. Read the stop reason, then verify.'
+    - 'Give every run limits in code: steps, money, time and repeated failures. Decide what happens to partial work when one is reached.'
+    - 'Sort failures. The transport retries short outages with backoff. The model gets errors it can fix, as a clear tool result. Everything else stops the run.'
+    - 'Keep failed attempts in the context, or the model repeats them. Detect the same call with the same result, and break the loop.'
+    - 'Checkpoint after each verified step. Before you resume, read the real state. Give every action with side effects an idempotency key.'
+  sayAloud: 'My loop is small: call the model, run its tools, add the results, repeat. The design is in the edges. I cap steps, money and time in code. I retry outages below the model, return fixable errors to it, and stop on the rest. When it says it has finished, I check the result, not the sentence. I checkpoint verified steps, and every side effect carries a key, so a resumed run cannot do it twice.'
+numbers:
+  - label: Default limit on turns, and on spend, in the Claude Agent SDK
+    value: 'None: you set both'
+    illustrative: false
+    sourceId: agent-sdk-loop
+  - label: Tool calls in a typical Manus task, July 2025
+    value: 'About 50'
+    illustrative: false
+    sourceId: manus-context
+  - label: Backoff in the Claude client libraries when the server gives no wait time
+    value: 'Exponential, from 0.5 to 8 seconds'
+    illustrative: false
+    sourceId: claude-errors
+  - label: Chance that 50 steps all succeed when each one is 99% reliable
+    value: '≈61%'
+    illustrative: true
+  - label: Input tokens over 50 steps, from 20,000 and growing by 2,000 a step
+    value: '3.45 million'
+    illustrative: true
+sources:
+  - id: codex-loop
+    title: 'Unrolling the Codex agent loop (January 2026)'
+    url: https://openai.com/index/unrolling-the-codex-agent-loop/
+    publisher: OpenAI (Michael Bolin)
+    kind: eng-blog
+  - id: tool-use
+    title: 'How tool use works'
+    url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: agent-sdk-loop
+    title: 'How the agent loop works'
+    url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+    publisher: Anthropic, Claude Agent SDK documentation
+    kind: official-docs
+  - id: stop-reasons
+    title: 'Stop reasons and fallback'
+    url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: tool-errors
+    title: 'Handle tool calls'
+    url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-errors
+    title: 'Errors'
+    url: https://platform.claude.com/docs/en/api/errors
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: react-2022
+    title: 'ReAct: Synergizing Reasoning and Acting in Language Models (2022)'
+    url: https://arxiv.org/abs/2210.03629
+    publisher: Yao, Zhao, Yu, Du, Shafran, Narasimhan and Cao
+    kind: paper
+  - id: manus-context
+    title: 'Context Engineering for AI Agents: Lessons from Building Manus (July 2025)'
+    url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
+    publisher: Manus (Yichao Ji)
+    kind: eng-blog
+  - id: anthropic-multi-agent
+    title: 'How we built our multi-agent research system (June 2025)'
+    url: https://www.anthropic.com/engineering/multi-agent-research-system
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: anthropic-long-running
+    title: 'Effective harnesses for long-running agents (November 2025)'
+    url: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+    publisher: Anthropic Engineering (Justin Young)
+    kind: eng-blog
+related:
+  - prompt-context-harness
+  - context-management
+  - verification-harnesses
+---
+
+## Real-life simile
+
+Think of a hiker crossing a mountain in fog. There is no view of the whole route, only the next stretch.
+
+| On the mountain                                        | In the system                        | What it teaches you                                                 |
+| ------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------- |
+| Check the map, walk a little, look around, check again | One step of the loop                 | Progress comes from checking, not from one perfect plan             |
+| The path is blocked by a fallen tree                   | A tool error the model can work with | Say what is blocked, and the hiker finds another way                |
+| The radio crackles, so you call again                  | A short outage                       | Retry without rethinking the route                                  |
+| Passing the same rock for the third time               | A loop with no progress              | Walking faster does not help; stop and think                        |
+| “Turn back at two o’clock, wherever you are”           | Step, time and cost limits           | Decide before you set off; a tired hiker always wants one more hour |
+| Cairns on the way up                                   | Checkpoints                          | You can go back to the last good point, not to the car park         |
+| “I think this is the summit”                           | The model says it has finished       | Check the height before you celebrate                               |
+
+The turn-back time is the most important row. It is set by someone who is not yet tired.
+
+## Deep dive
+
+### One step at a time
+
+OpenAI’s description of its Codex agent gives the whole mechanism. The model either produces a final response, or requests a tool call. In the second case “the agent executes the tool call and appends its output to the original prompt”, and asks the model again. This “repeats until the model stops emitting tool calls” <Cite id="codex-loop" />.
+
+The model itself “never runs anything on its own” <Cite id="tool-use" />. It writes a structured request; your code decides whether to run it. That gap is where every rule in this course lives.
+
+```ts
+let steps = 0;
+while (true) {
+  const stop = limits.reached({ steps, cost, elapsed });
+  if (stop) return handOver(stop); // a limit, not an error
+
+  const reply = await callModel(context); // short outages are retried in here
+  context.add(reply);
+  if (reply.toolCalls.length === 0) return checkFinished(reply);
+
+  for (const call of reply.toolCalls) {
+    const result = isAllowed(call) ? await run(call) : refusal(call);
+    context.add(result); // failures are added too
+  }
+  steps += 1;
+  await saveCheckpoint(context);
+}
+```
+
+Letting a model alternate reasoning with actions was the idea of the 2022 ReAct paper. Reading real results between thoughts reduced invented facts compared with reasoning alone. It also produced a new failure: the model “repetitively generates the previous thoughts and actions” and cannot get out <Cite id="react-2022" />. You still need a rule for that today.
+
+**Two costs grow with every step:**
+
+- **Errors.** If each step works 99% of the time and nothing corrects mistakes, 50 steps all work with probability 0.99⁵⁰ ≈ 61%. <Illustrative /> Manus reports about 50 tool calls for a typical task <Cite id="manus-context" />. The loop survives only because later steps can notice and repair earlier ones.
+- **Input.** Each call sends the whole history again. Start at 20,000 tokens, add 2,000 a step, and 50 steps send 3.45 million in total. <Illustrative /> The total grows with the square of the number of steps. Prompt caching makes it affordable (Lesson 3).
+
+### Reading why it stopped
+
+A loop that treats every stop as success will accept half an answer. Each reply carries a stop reason. These are the Claude API’s names <Cite id="stop-reasons" />; other providers have their own.
+
+<Compare title="What each stop reason asks of you">
+
+| Stop reason                     | What happened                                        | What the harness does                                |
+| ------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| `tool_use`                      | The model wants a tool                               | Check permission, run it, return the result          |
+| `end_turn`                      | The model ended its reply                            | Verify the work, then accept or send it back         |
+| `max_tokens`                    | The reply was cut off at your limit                  | Raise the limit or continue. Do not use the fragment |
+| `pause_turn`                    | A loop of tools on the provider’s side hit its limit | Send the content back to continue                    |
+| `refusal`                       | The model declined                                   | Record it, then use a fallback or a person           |
+| `model_context_window_exceeded` | The window is full                                   | Treat as cut off; make room (Lesson 3)               |
+
+</Compare>
+
+**“Finished” is a claim.** No more tool calls tells you only that the model chose to stop. In Anthropic’s long-running tests, a later session saw that progress had been made and declared the job done <Cite id="anthropic-long-running" />. Lesson 7 is about checking the claim.
+
+### Limits that end a run
+
+The Claude Agent SDK sets no limit on turns or spend by default, and calls a budget “a good default for production agents” <Cite id="agent-sdk-loop" />. Set four limits, in code:
+
+1. **Steps.** The easiest to explain. Set it from traces: a little above the longest successful runs.
+2. **Money or tokens.** Steps vary a lot in cost. Leave headroom: a budget is checked after a reply arrives, so a run can pass it by the cost of one reply <Cite id="agent-sdk-loop" />.
+3. **Time.** For the whole run, and a separate timeout for each tool. One hung command can hold a run open all night.
+4. **No progress.** The same call with the same arguments and the same result, three times; or several steps with no change in the files or the failing tests.
+
+Reaching a limit is a normal result. Return what was done, what is left and what was tried, and pass that to a person or a new run. If you throw the partial work away, you pay for it twice.
+
+### Recovering from a failed step
+
+The key question is **who can fix this failure?**
+
+<Compare title="Who should handle a failure?">
+
+|                    | The transport                             | The model                                         | A person or the caller                                   |
+| ------------------ | ----------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
+| Handles            | Rate limits, timeouts, overloaded servers | Bad arguments, a missing file, a failing test     | Expired credentials, a used-up budget, a denied action   |
+| How                | Wait, back off, retry the same request    | Return the error as the tool result; let it adapt | Stop, explain, keep the state                            |
+| Limit              | A few attempts                            | A few attempts at the same goal                   | None: do not retry                                       |
+| If you mix them up | The model spends steps on “try again”     | The run dies on a typing mistake                  | The run repeats a hopeless call until the budget is gone |
+
+</Compare>
+
+**The transport.** The Claude client libraries retry connection errors, timeouts and the statuses 408, 409, 429 and 500 or above. They wait as long as the server asks, or back off from 0.5 to 8 seconds <Cite id="claude-errors" />. The same status can hide two causes: a 429 may be a short rate limit, or a spending cap that “keeps failing until access resumes” <Cite id="claude-errors" />. Always cap retries.
+
+**The model.** Return tool failures with an error flag. The model may call the tool again, “so limit how many retries your loop allows” <Cite id="tool-errors" />. The text matters more than the flag. Compare `Error 400` with “`date` must look like 2026-04-03; you sent 3/4/26”.
+
+**Leave failures in the context.** Tidying them away feels cleaner, but as Manus puts it, “erasing failure removes evidence. And without evidence, the model can’t adapt” <Cite id="manus-context" />. When failures pile up, summarise them: “Tried A and B; both failed because C.”
+
+A refused action belongs here too. The Agent SDK returns a rejection as the tool’s result, and the model “typically attempts a different approach or reports that it couldn’t proceed” <Cite id="agent-sdk-loop" />. Give the reason, or it will look for another way to do the same thing.
+
+### Checkpoints and resuming
+
+Long runs get interrupted: a deploy, a crash, a full window. Anthropic’s research system found that restarting from the beginning was “expensive and frustrating for users”, so it resumes from where the agent was, with retries and “regular checkpoints” <Cite id="anthropic-multi-agent" />.
+
+Save two things. **The conversation** tells the model what it was doing. **The state of the world** is what is true: files, database rows, sent emails. After a crash they can disagree, because a tool may have run while its result was never saved.
+
+So on resume:
+
+1. Read the real state first. For code, that is the version history and the test results.
+2. Compare it with the last checkpoint.
+3. Give every action with side effects an <Term id="idempotency-key">idempotency key</Term> made from the run and the step, so a repeat has no second effect. This is the same tool as in the foundations course.
+
+For coding agents, version control is a ready-made checkpoint. Anthropic’s harness has the agent work on one feature at a time, commit with a clear message and update a progress file, so it can “revert bad code changes and recover working states” <Cite id="anthropic-long-running" />.
+
+### Order and parallel calls
+
+A model can ask for several tools at once. Run reads together, and writes one after another. That is what the Agent SDK does: read-only tools can run concurrently, while tools that change state run in sequence to avoid conflicts <Cite id="agent-sdk-loop" />. Return a result for every call, including those you skipped.
+
+### Failure modes
+
+- **The run that never ends.** Nothing is wrong enough to stop it. Anthropic’s early research agents spawned 50 subagents for simple questions, and searched the web “endlessly for nonexistent sources” <Cite id="anthropic-multi-agent" />. Limits in code, not in the prompt.
+- **Going round in circles.** Two fixes undo each other, forever. Compare states, not only calls: if the failing tests match those from four steps ago, stop.
+- **Retries multiplied by retries.** The client tries 3 times, the tool 3 times and the model 3 times: one broken service receives 27 calls. <Illustrative /> Retry at one layer, and let the others report.
+- **The cut-off answer that looks complete.** A truncated reply is parsed as if it were whole. Check the stop reason before the content.
+- **The action done twice.** The email was sent, the process died, and the resumed run sends it again.
+- **The swallowed error.** A tool returns an empty list when it failed to connect. The model concludes that there is no data. An empty result and a failure must look different.
+
+### When not to use it
+
+- **You know the steps.** Write them in code, and call the model inside the steps that need it. A fixed path has fewer ways to fail, and you can test it.
+- **One call is enough.** Classifying a message or summarising a page needs no tools and no loop.
+- **A step cannot be undone, and nobody is watching.** Put a person before that step (Lesson 6), or keep it out of the loop.
+
+If you do need a loop, start with one from an existing agent library. The happy path is twenty lines; the work is in limits, recovery and resuming.
+
+## Production scenario
+
+<Hypothetical />
+
+Every night, an agent sorts new support tickets. For each one it looks up the customer, writes a summary, posts it to the ticket and alerts the right team. A run usually takes 30 steps for each batch.
+
+On Saturday, the credential for the customer system expires. On Monday the team finds three things: a run that made 1,900 model calls, tickets with the same summary posted four times, and 60 tickets marked “No customer record found”.
+
+**What the trace showed:**
+
+- **1,900 calls.** The lookup returned “Request failed”. The model tried again, with small changes to the arguments. The no-progress rule compared exact arguments, so it never matched. There was no limit on steps or cost.
+- **Four copies.** The process ran out of memory three times and restarted from the beginning of the batch. Posting a summary had no key, so each restart posted again.
+- **False “no record”.** After a day of failures, a cache in front of the customer system began to answer with an empty list. The model believed it.
+
+**The fix, in order:**
+
+1. **Stop the harm.** Pause the job, remove the duplicates and reopen the 60 tickets.
+2. **Classify the failure.** An expired credential is not something a model can fix. The tool now returns “Not authorised: stop and report”, and the harness ends the run and alerts a person.
+3. **Set limits.** 60 steps for each batch, a spending cap, and 20 minutes. Stop after three failures of the same tool, whatever the arguments.
+4. **Tell empty from failed.** The tool returns either records or an error, never an empty list for both.
+5. **Checkpoint each ticket.** After a restart, begin at the first ticket without a posted summary, as read from the ticket system itself.
+6. **Make posting safe to repeat.** The key is the ticket number and the type of note. A second post replaces the first.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Step
+  Step --> Step: tool result added
+  Step --> Retry: short outage
+  Retry --> Step: worked
+  Retry --> HandOver: attempts used up
+  Step --> Verify: says it is finished
+  Verify --> Step: evidence says no
+  Verify --> Done: evidence says yes
+  Step --> HandOver: limit, no progress or not authorised
+  HandOver --> [*]: state saved, person told
+  Done --> [*]
+```
+
+**The trade-off to say aloud:** tight limits will stop some runs that would have finished, and a person has to pick those up. I accept that, because a stopped run costs minutes and an unlimited one costs a weekend. I raise a limit when traces show good runs reaching it, never because one run was close.

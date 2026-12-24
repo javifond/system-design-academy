@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, lessonPath, seed, submittedState } from './helpers';
 import { WRITTEN_SLUGS, skipUntilWritten } from './written';
 
 const SLUG = 'replication-and-sharding';
-const L5 = `/lessons/${SLUG}`;
+const L5 = lessonPath(SLUG);
 
 // Lesson 5 sits behind Lesson 4; skip the lock rather than submit every earlier quiz.
 // The real unlock from Lesson 4 to 5 is walked once, at the end of this file.
@@ -148,7 +148,7 @@ test.describe('at 375 px with reduced motion', () => {
 });
 
 test('the mock interview page lists the key-value store prompt', async ({ page }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await expect(page.locator('[data-mock="key-value-store"]')).toContainText(
     'A distributed key-value store',
   );
@@ -201,7 +201,7 @@ test('submitting Lesson 4’s quiz unlocks Lesson 5, without skip lock', async (
   await expect(page.locator('[data-lock-overlay]')).toBeVisible();
   await expect(page.locator('[data-lock-overlay]')).toContainText('Lesson 4');
 
-  await page.goto(`/lessons/${L4}`);
+  await page.goto(lessonPath(L4));
   await expect(page.locator('[data-lock-overlay]')).toBeHidden();
   await page.locator('#quiz').scrollIntoViewIfNeeded();
   await expect(page.locator('#quiz astro-island')).not.toHaveAttribute('ssr', /.*/);

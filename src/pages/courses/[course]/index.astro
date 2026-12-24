@@ -1,0 +1,39 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../components/layout/BaseLayout.astro';
+import { COURSES, type Course } from '../../../data/curriculum';
+import { mocksFor } from '../../../data/mocks';
+import Dashboard from '../../../islands/dashboard/Dashboard';
+
+export function getStaticPaths() {
+  return COURSES.map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+
+interface Props {
+  course: Course;
+}
+
+const { course } = Astro.props;
+
+const lessons = (await getCollection('lessons')).filter((entry) => course.lessons.some((l) => l.slug === entry.id));
+const writtenSlugs = lessons.map((lesson) => lesson.id);
+const milestones = Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson.data.milestone]));
+---
+
+<BaseLayout title={course.title} description={course.description} course={course.slug}>
+  <div class="mx-auto grid max-w-[56rem] gap-10">
+    <header class="grid gap-3">
+      <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{course.title}</h1>
+      <p class="max-w-[40rem] font-serif text-lg text-muted">
+        {course.weeks.length} weeks, {course.lessons.length} lessons. {course.description}
+      </p>
+    </header>
+    <Dashboard
+      client:load
+      course={course.slug}
+      writtenSlugs={writtenSlugs}
+      milestones={milestones}
+      hasMocks={mocksFor(course.slug).length > 0}
+    />
+  </div>
+</BaseLayout>

@@ -6,7 +6,7 @@ import { LLD_EXERCISES } from '../../data/lld-exercises';
 import LldExerciseIsland from '../../islands/lld/LldExercise';
 import { renderMarkdown } from '../../lib/markdown';
 import { CODE_THEMES } from '../../lib/code-themes';
-import { href } from '../../lib/url';
+import { lessonHref } from '../../lib/routes';
 
 interface Props {
   id: string;
@@ -45,7 +45,7 @@ const followUps = await Promise.all(
   ),
 );
 const themes = CODE_THEMES;
-const lessonUrl = href('/lessons/lld-and-case-studies');
+const lessonUrl = lessonHref('lld-and-case-studies');
 ---
 
 <!-- Only the prompt is prose; everything else opts out, so lists in the prompt keep their markers. -->

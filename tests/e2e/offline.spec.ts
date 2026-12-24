@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { lessonBySlug } from '../../src/data/curriculum';
 import { listFiles, writeServiceWorker } from '../../src/integrations/offline';
 import { precacheList } from '../../src/lib/offline-manifest';
-import { L1, submittedState } from './helpers';
+import { FOUNDATIONS, L1, lessonPath, submittedState } from './helpers';
 import { serveCopyOfDist, type StaticSite } from './static-site';
 
 /** A production build keeps no worker on 127.0.0.1 or localhost unless this flag is set. */
@@ -100,10 +100,10 @@ test('offline, unvisited pages open in every URL shape; search, a widget, flashc
   await site.stop();
 
   const shapes: [path: string, slug: string][] = [
-    [`/lessons/${L1}`, L1],
-    [`/lessons/${L1}/`, L1],
-    [`/lessons/${L1}/index.html`, L1],
-    [`/lessons/${L1}?from=offline#sources`, L1],
+    [lessonPath(L1), L1],
+    [`${lessonPath(L1)}/`, L1],
+    [`${lessonPath(L1)}/index.html`, L1],
+    [`${lessonPath(L1)}?from=offline#sources`, L1],
   ];
   for (const [path, slug] of shapes) {
     await page.goto(`${site.url}${path}`);
@@ -117,7 +117,7 @@ test('offline, unvisited pages open in every URL shape; search, a widget, flashc
   await expect(dialog.getByRole('option').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.goto(`${site.url}/lessons/${L1}`);
+  await page.goto(`${site.url}${lessonPath(L1)}`);
   const widget = page.locator('figure.lc');
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);
@@ -126,7 +126,7 @@ test('offline, unvisited pages open in every URL shape; search, a widget, flashc
 
   await page.goto(`${site.url}/flashcards`);
   await expect(page.getByRole('heading', { level: 1, name: 'Flashcards' })).toBeVisible();
-  await page.goto(`${site.url}/mock`);
+  await page.goto(`${site.url}${FOUNDATIONS}/mock`);
   await expect(page.locator('main h1').first()).toBeVisible();
   await expect(page.locator('[data-mock]').first()).toBeVisible();
 });
@@ -141,9 +141,9 @@ test('offline, a page that was never saved shows the offline page', async ({
   await context.setOffline(true);
   await site.stop();
 
-  await page.goto(`${site.url}/lessons/not-a-lesson`);
+  await page.goto(`${site.url}${FOUNDATIONS}/lessons/not-a-lesson`);
   await expect(page.getByRole('heading', { level: 1, name: 'You’re offline' })).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the dashboard' }).click();
+  await page.getByRole('link', { name: 'Back to the home page' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'System Design Academy' }),
   ).toBeVisible();
@@ -158,17 +158,17 @@ test('a new deploy prompts once; Reload to update serves it and deletes the old 
   const before = await savedFiles(page);
 
   await deploy(site, (dir) => {
-    const lesson = join(dir, `lessons/${L1}/index.html`);
+    const lesson = join(dir, `${lessonPath(L1).slice(1)}/index.html`);
     const html = readFileSync(lesson, 'utf8');
     writeFileSync(
       lesson,
       html.replace('</main>', '<p id="deploy-marker">Deployed again</p></main>'),
     );
-    rmSync(join(dir, 'mock'), { recursive: true });
+    rmSync(join(dir, FOUNDATIONS, 'mock'), { recursive: true });
     writeFileSync(join(dir, '_astro/added.js'), 'export {};\n');
   });
 
-  await page.goto(`${site.url}/lessons/${L1}`);
+  await page.goto(`${site.url}${lessonPath(L1)}`);
   await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
   await expect(prompt(page)).toHaveCount(1);
   // Until the learner says so, the saved version keeps serving.
@@ -183,7 +183,7 @@ test('a new deploy prompts once; Reload to update serves it and deletes the old 
   expect(after.names[0]).not.toBe(before.names[0]);
   expect(after.urls).toEqual(expectedFiles(site));
   expect(after.urls).toContain('/_astro/added.js');
-  expect(after.urls).not.toContain('/mock');
+  expect(after.urls).not.toContain(`${FOUNDATIONS}/mock`);
 });
 
 test('Later hides the prompt for the rest of the visit and leaves focus in the page', async ({
@@ -205,7 +205,7 @@ test('Later hides the prompt for the rest of the visit and leaves focus in the p
   await expect(later).toBeHidden();
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('main');
 
-  await page.goto(`${site.url}/cheatsheet`);
+  await page.goto(`${site.url}${FOUNDATIONS}/cheatsheet`);
   await expect
     .poll(() =>
       page.evaluate(async () =>
@@ -231,7 +231,7 @@ test('Later holds for that version only: a newer deploy prompts again', async ({
   await deploy(site, (dir) => {
     writeFileSync(join(dir, '_astro/added-again.js'), 'export {};\n');
   });
-  await page.goto(`${site.url}/cheatsheet`);
+  await page.goto(`${site.url}${FOUNDATIONS}/cheatsheet`);
   await expect(prompt(page)).toBeVisible({ timeout: 30_000 });
 });
 
@@ -250,7 +250,7 @@ test('an update accepted in another tab asks this one to reload, even after Late
   await page.getByRole('button', { name: 'Later' }).click();
 
   const other = await context.newPage();
-  await other.goto(`${site.url}/cheatsheet`);
+  await other.goto(`${site.url}${FOUNDATIONS}/cheatsheet`);
   await expect(prompt(other)).toBeVisible({ timeout: 30_000 });
   await other.getByRole('button', { name: 'Reload to update' }).click();
 

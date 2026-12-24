@@ -1,5 +1,5 @@
 ---
-import type { CurriculumLesson } from '../../data/curriculum';
+import { getCourse, type CurriculumLesson } from '../../data/curriculum';
 import type { LessonFrontmatter } from '../../data/schemas';
 import CheatSheet from '../lesson/CheatSheet.astro';
 import LessonHeader from '../lesson/LessonHeader.astro';
@@ -15,18 +15,20 @@ interface Props {
 }
 
 const { lesson, previous, data } = Astro.props;
+const course = getCourse(lesson.course);
 ---
 
-<BaseLayout title={lesson.title} description={data.summary} currentSlug={lesson.slug}>
+<BaseLayout title={lesson.title} description={data.summary} course={lesson.course} currentSlug={lesson.slug}>
   <div class="lesson-shell">
     {previous && <LockOverlay previous={previous} />}
     <article
       data-lesson-slug={lesson.slug}
       data-pagefind-body
-      data-pagefind-meta="type:Lesson"
+      data-pagefind-meta={`type:Lesson, course:${course.title}`}
       class="lesson-article"
     >
       <LessonHeader
+        course={lesson.course}
         slug={lesson.slug}
         title={lesson.title}
         summary={data.summary}
@@ -43,7 +45,7 @@ const { lesson, previous, data } = Astro.props;
       </section>
       <Sources sources={data.sources} />
     </article>
-    <PrevNext slug={lesson.slug} />
+    <PrevNext lesson={lesson} />
   </div>
 </BaseLayout>
 

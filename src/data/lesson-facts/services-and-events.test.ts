@@ -6,7 +6,7 @@ import { GLOSSARY } from '../glossary';
 // that replaces them.
 
 const LESSON = readFileSync(
-  new URL('../../content/lessons/08-services-and-events.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/08-services-and-events.mdx', import.meta.url),
   'utf8',
 );
 const section = (heading: string): string => {

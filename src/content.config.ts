@@ -5,9 +5,9 @@ import { LessonFrontmatterSchema } from './data/schemas';
 const lessons = defineCollection({
   loader: glob({
     base: './src/content/lessons',
-    pattern: '*.mdx',
-    // "01-request-path.mdx" → "request-path"
-    generateId: ({ entry }) => entry.replace(/\.mdx$/, '').replace(/^\d+-/, ''),
+    pattern: '*/*.mdx',
+    // "foundations/01-request-path.mdx" → "request-path"; slugs are unique across courses.
+    generateId: ({ entry }) => entry.replace(/^.*\//, '').replace(/^\d+-|\.mdx$/g, ''),
   }),
   schema: LessonFrontmatterSchema,
 });

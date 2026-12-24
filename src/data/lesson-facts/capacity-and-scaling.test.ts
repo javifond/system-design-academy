@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { EXAMPLE_PATH } from '../../widgets/availability-calculator/copy';
 
 const LESSON = readFileSync(
-  new URL('../../content/lessons/02-capacity-and-scaling.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/02-capacity-and-scaling.mdx', import.meta.url),
   'utf8',
 );
 

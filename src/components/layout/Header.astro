@@ -2,20 +2,22 @@
 import MobileNav from './MobileNav.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import SearchPalette from '../../islands/search/SearchPalette';
-import { NAV_LINKS } from './nav-links';
+import type { CourseSlug } from '../../data/curriculum';
+import { navLinks } from './nav-links';
 import { href } from '../../lib/url';
 
 interface Props {
+  course?: CourseSlug | undefined;
   currentSlug?: string | undefined;
 }
 
-const { currentSlug } = Astro.props;
+const { course, currentSlug } = Astro.props;
 const path = Astro.url.pathname;
 ---
 
 <header class="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur">
   <div class="mx-auto flex h-14 max-w-[90rem] items-center gap-2 px-3 sm:px-5">
-    <MobileNav currentSlug={currentSlug} />
+    <MobileNav course={course} currentSlug={currentSlug} />
     <a href={href('/')} class="mr-auto flex items-center gap-2 font-semibold tracking-tight">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M3 18h18" stroke="var(--line-1)" stroke-width="3" stroke-linecap="round"></path>
@@ -28,12 +30,12 @@ const path = Astro.url.pathname;
     <nav aria-label="Sections" class="hidden md:block">
       <ul class="flex items-center gap-1 text-sm">
         {
-          NAV_LINKS.slice(1).map((link) => (
+          navLinks(course).map((link) => (
             <li>
               <a
-                href={href(link.path)}
+                href={link.href}
                 class="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-fg aria-[current=page]:text-fg"
-                aria-current={path === href(link.path) ? 'page' : undefined}
+                aria-current={path === link.href ? 'page' : undefined}
               >
                 {link.label}
               </a>

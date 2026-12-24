@@ -1,9 +1,9 @@
 ---
 import BaseLayout from '../components/layout/BaseLayout.astro';
-import { lessonBySlug } from '../data/curriculum';
+import { getCourse, lessonBySlug } from '../data/curriculum';
 import { GLOSSARY } from '../data/glossary';
 import { renderMarkdown } from '../lib/markdown';
-import { href } from '../lib/url';
+import { lessonHref } from '../lib/routes';
 import { isWritten } from '../lib/written-lessons';
 
 const entries = await Promise.all(
@@ -39,12 +39,12 @@ const entries = await Promise.all(
               {lesson && (
                 <p class="mt-2 text-sm text-muted">
                   {isWritten(lesson.slug) ? (
-                    <a class="text-accent underline-offset-2 hover:underline" href={href(`/lessons/${lesson.slug}`)}>
-                      Taught in Lesson {lesson.number}: {lesson.title}
+                    <a class="text-accent underline-offset-2 hover:underline" href={lessonHref(lesson.slug)}>
+                      Taught in {getCourse(lesson.course).title}, Lesson {lesson.number}: {lesson.title}
                     </a>
                   ) : (
                     <span>
-                      Taught in Lesson {lesson.number}: {lesson.title} (coming in Week {lesson.week})
+                      Taught in {getCourse(lesson.course).title}, Lesson {lesson.number}: {lesson.title} (coming in Week {lesson.week})
                     </span>
                   )}
                 </p>

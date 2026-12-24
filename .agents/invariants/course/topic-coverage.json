@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "status": "active",
-  "must": "Every topic of the original 26 lessons has a section in the current course.",
+  "must": "Every topic of the original 26 lessons has a section in the System design foundations course.",
   "why": "The course was condensed on the promise that no interview or production topic is lost.",
   "applies": [
     {
       "paths": [
-        "src/content/lessons/**",
+        "src/content/lessons/foundations/**",
         "src/data/coverage.ts",
         "src/data/curriculum.ts",
         "archive/lessons-26/lessons/**"

@@ -1,0 +1,274 @@
+---
+summary: How to design tools that an agent picks and uses correctly, what MCP standardises, and when it earns its place.
+milestone: Design a small set of tools an agent uses correctly, and decide when MCP earns its place.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'A tool is an interface for a reader who has only its name, description and result. Write it as you would explain it to a new colleague.'
+    - 'Build tools around tasks, not endpoints. One tool that finishes a job beats three that must be chained.'
+    - 'Return what the next decision needs: names, not only codes; a page, not everything; and say when you cut something.'
+    - 'An error should say what was wrong, and what to do next.'
+    - 'Definitions cost tokens on every call, and similar names cause wrong choices. Load rare tools on demand.'
+    - 'MCP is a standard plug between AI applications and tools. It gives you reuse. It does not give you good tools, or trust.'
+  sayAloud: 'I start from the tasks, and build a few tools that each finish one. Names and descriptions say when to use a tool and when not to. Results are short, readable and honest about what was cut, and errors say what to do next. I use MCP when several applications need the same integration, or somebody else maintains it. If one agent calls one internal service, a plain function is enough. I treat a third-party server as code I am installing.'
+numbers:
+  - label: Tokens used by 58 tools from five MCP servers, before any work
+    value: 'About 55,000'
+    illustrative: false
+    sourceId: advanced-tools
+  - label: Fewer tokens when tools are found by search instead of loaded up front
+    value: '85%'
+    illustrative: false
+    sourceId: advanced-tools
+  - label: Claude Opus 4.5 on Anthropic’s MCP tests, before and after tool search
+    value: '79.5% to 88.1%'
+    illustrative: false
+    sourceId: advanced-tools
+  - label: Correct handling of complex parameters, before and after adding examples
+    value: '72% to 90%'
+    illustrative: false
+    sourceId: advanced-tools
+  - label: Largest tool response in Claude Code by default, September 2025
+    value: '25,000 tokens'
+    illustrative: false
+    sourceId: writing-tools
+  - label: Current MCP protocol version, December 2026
+    value: '2026-07-28'
+    illustrative: false
+    sourceId: mcp-versioning
+  - label: Integrations for 5 applications and 8 systems, without and with a shared protocol
+    value: '40, or 13'
+    illustrative: true
+sources:
+  - id: writing-tools
+    title: 'Writing effective tools for agents (September 2025)'
+    url: https://www.anthropic.com/engineering/writing-tools-for-agents
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: advanced-tools
+    title: 'Introducing advanced tool use on the Claude Developer Platform (November 2025)'
+    url: https://www.anthropic.com/engineering/advanced-tool-use
+    publisher: Anthropic Engineering (Bin Wu)
+    kind: eng-blog
+  - id: code-mcp
+    title: 'Code execution with MCP: building more efficient agents (November 2025)'
+    url: https://www.anthropic.com/engineering/code-execution-with-mcp
+    publisher: Anthropic Engineering (Adam Jones and Conor Kelly)
+    kind: eng-blog
+  - id: tool-use
+    title: 'How tool use works'
+    url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: mcp-spec
+    title: 'Model Context Protocol specification, version 2026-07-28'
+    url: https://modelcontextprotocol.io/specification/2026-07-28
+    publisher: Model Context Protocol
+    kind: spec
+  - id: mcp-architecture
+    title: 'Architecture overview'
+    url: https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture
+    publisher: Model Context Protocol documentation
+    kind: official-docs
+  - id: mcp-versioning
+    title: 'Versioning'
+    url: https://modelcontextprotocol.io/docs/2026-07-28/learn/versioning
+    publisher: Model Context Protocol documentation
+    kind: official-docs
+  - id: mcp-security
+    title: 'Security best practices'
+    url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+    publisher: Model Context Protocol documentation
+    kind: official-docs
+  - id: swe-agent
+    title: 'SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (2024)'
+    url: https://arxiv.org/abs/2405.15793
+    publisher: Yang, Jimenez, Wettig, Lieret, Yao, Narasimhan and Press
+    kind: paper
+related:
+  - context-management
+  - permissions-and-sandboxing
+  - agent-loop
+---
+
+## Real-life simile
+
+Think of a skilled carpenter on the first day in a new workshop. The skill is there. The tools and their labels are new.
+
+| In the workshop                                     | In the system                      | What it teaches you                                            |
+| --------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------- |
+| A label that says “for wet wood only”               | The tool’s description             | Say when to use it, and when not to                            |
+| Two drawers, both labelled “Screws”                 | Tools with similar names           | Even an expert opens the wrong one                             |
+| A jig that makes the whole joint                    | One tool for a complete task       | Fewer steps, fewer places to slip                              |
+| A saw that stops and shows “guard not closed”       | An error that says what to do      | The next move is obvious                                       |
+| A wall of 300 tools, of which today’s job needs six | Too many definitions in the window | Looking takes longer than cutting                              |
+| One standard socket for every power tool            | MCP                                | Any tool fits any bench. It does not make a tool sharp or safe |
+
+The standard socket is worth a lot. But nobody chooses a saw for its plug.
+
+## Deep dive
+
+### A tool is an interface for a model
+
+A tool has three parts that a model can see: its name, its description with the inputs it accepts, and what it returns. The model “never receives your implementation” <Cite id="tool-use" />. If something matters, it must be in one of those three.
+
+Anthropic describes a tool as a contract “between deterministic systems and non-deterministic agents” <Cite id="writing-tools" />. A program calls your API the way its author decided. A model may call it, call something else, or guess. So design for a reader who is capable and new: how would you describe this “to a new hire on your team” <Cite id="writing-tools" />?
+
+This is worth real effort. In the SWE-agent study from Lesson 1, better commands raised one model from 11% to 18% of tasks solved <Cite id="swe-agent" />. The model did not change.
+
+### Choosing which tools to build
+
+The common mistake is one tool for each API endpoint. Endpoints were cut for programs that can loop over a thousand rows for free. For a model, every row costs tokens and attention.
+
+Start from tasks. Anthropic’s examples <Cite id="writing-tools" />:
+
+- not `list_users`, `list_events` and `create_event`, but `schedule_event`;
+- not `read_logs`, but `search_logs`, which returns matching lines with a little around them;
+- not three lookups for a customer, but `get_customer_context`.
+
+Each one moves work from the model, where it is slow and uncertain, into code, where it is fast and tested.
+
+There is a limit in the other direction. A tool named `manage_customer` with an `action` field and 25 optional inputs is a whole API behind one door. **Give each tool one clear purpose, and few inputs that can contradict each other.**
+
+### Names, descriptions and inputs
+
+<Compare title="A weak input and a better one">
+
+| Part           | Weak                          | Better                                                                                                      |
+| -------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Name           | `notify`, `send_notification` | `email_customer`, `alert_on_call_team`                                                                      |
+| Description    | “Refunds an order.”           | “Refund a paid order that has shipped. For an order not yet shipped, use `cancel_order`. Cannot be undone.” |
+| Input name     | `user`                        | `customer_id`                                                                                               |
+| Input type     | Free text for a date          | A date in one fixed format, checked by code                                                                 |
+| Allowed values | “priority: string”            | A list: low, normal, urgent                                                                                 |
+
+</Compare>
+
+- **Say when not to use it,** and name the tool to use instead. Most wrong choices are between two tools that sound alike <Cite id="advanced-tools" />.
+- **Prefix by system:** `billing_`, `crm_`. It groups related tools and separates unrelated ones.
+- **Check inputs in code.** A description asks; a schema and a validation step enforce.
+- **Add examples when a schema is not enough.** A schema can say that a field is optional, not when to fill it in. In Anthropic’s tests, examples raised correct handling of complex parameters from 72% to 90% <Cite id="advanced-tools" />.
+
+### What to return
+
+The result is the part you control most, because it goes straight into the context.
+
+- **Only what the next decision needs.** Prefer names and readable values to internal codes. Anthropic found that replacing long random identifiers with meaningful names reduced invented values <Cite id="writing-tools" />. If a later call needs the identifier, include it as well.
+- **A page, not everything.** Use filters, ranges and a sensible default size. Claude Code limits a tool response to 25,000 tokens by default <Cite id="writing-tools" />.
+- **Say what you cut:** “Showing 20 of 1,340. Narrow by date, or ask for page 2.”
+- **Say what changed.** After a write, return the new state, so that the agent does not need another call to check.
+
+**Errors are instructions.** They arrive exactly when the model is choosing its next step.
+
+| The tool returns                                                                    | What the model does next                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `Error 422`                                                                         | Guesses, usually by sending almost the same call |
+| “`amount` is 5000, but the order total is 50.00. Amounts are in pounds, not pence.” | Corrects it, once                                |
+| “This order was already refunded on 3 March. Nothing was changed.”                  | Stops, and tells the customer                    |
+
+### The cost of having many tools
+
+Definitions are sent with every call. In one of Anthropic’s examples, five MCP servers with 58 tools used about 55,000 tokens before the conversation started <Cite id="advanced-tools" />. The larger cost is choice: more tools that look alike means more wrong picks.
+
+Three answers, in order:
+
+1. **Remove tools.** Look at traces from the last month. Some were never called.
+2. **Load on demand.** Give the model one search tool that finds the others. Anthropic measured 85% fewer tokens, and accuracy on its MCP tests rose from 79.5% to 88.1% for Claude Opus 4.5 <Cite id="advanced-tools" />. Keep the few everyday tools loaded.
+3. **Let the agent write code that calls tools.** Large intermediate results stay in the code’s memory, not in the window. In one example this cut 150,000 tokens to 2,000 <Cite id="code-mcp" />. You now have to run generated code safely, which is a real cost (Lesson 6).
+
+### What MCP standardises
+
+The <Term id="mcp">Model Context Protocol</Term> is an open protocol between AI applications and outside systems. Without one, 5 applications and 8 systems need up to 5 × 8 = 40 integrations. With one, each side implements the protocol once: 5 + 8 = 13. <Illustrative />
+
+The specification names three roles <Cite id="mcp-spec" />:
+
+- **Host:** the AI application, such as a coding agent or a chat application.
+- **Client:** the connector inside the host. There is one for each server <Cite id="mcp-architecture" />.
+- **Server:** the program that offers something.
+
+A server can offer **tools** (functions to call), **resources** (data to read) and **prompts** (templates for the user) <Cite id="mcp-spec" />. Messages use JSON-RPC 2.0. A local server talks over standard input and output; a remote one uses HTTP, where the documentation recommends OAuth for getting tokens <Cite id="mcp-architecture" />.
+
+```mermaid
+flowchart TB
+  subgraph Host[Host: your agent]
+    L[Agent loop] --> P{Permission check}
+    P --> F[Built-in functions]
+    P --> C1[MCP client]
+    P --> C2[MCP client]
+  end
+  C1 -->|local process| S1[Server: repository files]
+  C2 -->|HTTP + OAuth| S2[Server: ticket system]
+```
+
+**Check the version of anything you read about MCP.** Versions are dates, and the current one is 2026-07-28 <Cite id="mcp-versioning" />. In it the protocol is stateless: each request carries its own version and capabilities. Roots, sampling and protocol logging, which older articles teach as core features, are now deprecated <Cite id="mcp-architecture" />.
+
+MCP covers how data is exchanged. It “does not dictate how AI applications use LLMs or manage the provided context” <Cite id="mcp-architecture" />. The loop, the budget, the permissions and the checks are still yours.
+
+### Function, command line or MCP?
+
+<Compare title="Function vs command line vs MCP server">
+
+|                       | Function in the harness         | Command-line program                      | MCP server                                          |
+| --------------------- | ------------------------------- | ----------------------------------------- | --------------------------------------------------- |
+| Used by               | This agent                      | Any agent with a shell, and people        | Any application that supports MCP                   |
+| Definition cost       | Every call, if always loaded    | None, until the agent reads the help      | Every call, unless loaded on demand                 |
+| Access control        | Your code, on each argument     | Hard: a shell command can take many forms | By tool, in the host and in the server              |
+| Sign-in for each user | You build it                    | The user’s own login on that machine      | OAuth, for remote servers                           |
+| You must run          | Nothing extra                   | An installed program                      | A process or a service, with versions               |
+| Fits                  | One agent, one internal service | Developer tools that already exist        | Several applications, or a system another team owns |
+
+</Compare>
+
+### Trust and third-party servers
+
+Installing a server means running somebody’s code, and putting their text into your model’s context. The specification says that tools “represent arbitrary code execution”, and that descriptions of tool behaviour “should be considered untrusted, unless obtained from a trusted server” <Cite id="mcp-spec" />.
+
+- **A description is a prompt.** It can contain instructions, and a later update can change it. Pin the version, and review changes.
+- **“Read-only” is a claim** by the server. Enforce it with the credential you hand over.
+- **Do not pass tokens along.** A server must not accept a token that was not issued for it. The security guide explicitly forbids passing one through <Cite id="mcp-security" />.
+- **Connect what the task needs.** A tool that is not connected cannot be misused.
+
+### Failure modes
+
+- **The API in disguise.** Ninety endpoints become ninety tools. The agent chains five calls where one would do, and slips on the third.
+- **Twins.** `cancel_order` and `refund_order` have descriptions that differ by one word.
+- **The flood.** One call returns 80,000 tokens, and pushes out everything the agent had learned.
+- **The silent success.** The tool returns “OK” although nothing matched. The agent reports that it updated the record.
+- **The tool nobody tested with a model.** It passes unit tests, but the agent always gets the date format wrong. Test with real tasks, and read the traces.
+- **Hidden side effects.** `get_report` also emails the report. Names must not lie.
+
+### When not to use it
+
+- **No tool,** when the answer is already in the context, or when code can simply run the step before calling the model.
+- **No MCP,** for one agent and one internal function. You would add a process, a protocol and a version to manage, and reuse nothing.
+- **No new tool,** when a command-line program the model already knows does the job, and the sandbox contains it.
+- **No general “run any query” tool** on production data. It is flexible because it has no limits.
+
+## Production scenario
+
+<Hypothetical />
+
+A shop gives its support agent access to the order system by turning each of its 90 API endpoints into a tool, through an MCP server generated from the API description. In tests with ten questions it works. In the first week with customers:
+
+- 7% of cancellations are refunds of orders that had not shipped, so the customer gets the money and the parcel.
+- Simple questions take 14 calls.
+- Each conversation starts with 70,000 tokens of definitions.
+
+**What the traces showed:**
+
+- `orders_cancel` and `orders_refund` had one-line descriptions, copied from the API. Neither mentioned shipping.
+- To answer “Where is my parcel?” the agent called for the customer, the list of orders, the order, the shipment and the tracking events, and copied identifiers by hand between them.
+- 62 of the 90 tools were never used.
+- When a refund failed, the tool returned `Error 409`. The agent told the customer that it was done.
+
+**The fix, in order:**
+
+1. **Stop the harm.** Turn off `orders_refund`, and send refunds to people for now.
+2. **Start from tasks.** Read 200 conversations. Five tasks cover nearly all of them: find an order, track a parcel, cancel, refund and change an address.
+3. **Build five tools.** `support_order_status` takes an order number or an email address, and returns the order, the parcel and the next expected event in one reply.
+4. **Put the rule in code.** `support_cancel_or_refund` looks at the shipping state itself, and does the right one. The agent can no longer choose wrongly.
+5. **Write errors as next steps:** “Not refunded: the 30-day period ended on 2 May. Offer store credit, or hand over to a person.”
+6. **Test with a model.** 60 real questions run on every change to a tool, and check the final state of the order, not the wording of the answer.
+7. **Keep the MCP server,** now with five tools. The team’s chat assistant uses the same one.
+
+**The trade-off to say aloud:** five tools cannot answer everything that ninety could, and unusual requests now go to a person. I accept that, because a missing tool causes a handover, and a confusing one causes a wrong refund.

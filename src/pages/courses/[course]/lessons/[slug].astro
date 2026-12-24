@@ -1,31 +1,32 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
-import Callout from '../../components/content/Callout.astro';
-import Cite from '../../components/content/Cite.astro';
-import Compare from '../../components/content/Compare.astro';
-import Hypothetical from '../../components/content/Hypothetical.astro';
-import Illustrative from '../../components/content/Illustrative.astro';
-import Simplified from '../../components/content/Simplified.astro';
-import Term from '../../components/content/Term.astro';
-import Verify from '../../components/content/Verify.astro';
-import LessonLayout from '../../components/layout/LessonLayout.astro';
-import { LESSONS, lessonBySlug } from '../../data/curriculum';
-import { GLOSSARY } from '../../data/glossary';
-import { FLASHCARDS, QUIZZES } from '../../data/load';
-import Quiz from '../../islands/quiz/Quiz';
+import Callout from '../../../../components/content/Callout.astro';
+import Cite from '../../../../components/content/Cite.astro';
+import Compare from '../../../../components/content/Compare.astro';
+import Hypothetical from '../../../../components/content/Hypothetical.astro';
+import Illustrative from '../../../../components/content/Illustrative.astro';
+import Simplified from '../../../../components/content/Simplified.astro';
+import Term from '../../../../components/content/Term.astro';
+import Verify from '../../../../components/content/Verify.astro';
+import LessonLayout from '../../../../components/layout/LessonLayout.astro';
+import { getCourse, lessonBySlug } from '../../../../data/curriculum';
+import { GLOSSARY } from '../../../../data/glossary';
+import { FLASHCARDS, QUIZZES } from '../../../../data/load';
+import Quiz from '../../../../islands/quiz/Quiz';
 import {
   checkCurriculumAcronyms,
   checkIntegrity,
   countVerifyMarkers,
-} from '../../lib/content-integrity';
-import { renderQuiz } from '../../lib/render-quiz';
-import { href } from '../../lib/url';
-import { isWritten } from '../../lib/written-lessons';
+} from '../../../../lib/content-integrity';
+import { renderQuiz } from '../../../../lib/render-quiz';
+import { lessonHref } from '../../../../lib/routes';
+import { isWritten } from '../../../../lib/written-lessons';
 
 export async function getStaticPaths() {
   const entries = await getCollection('lessons');
   const lessons = entries.map((entry) => ({
     id: entry.id,
+    folder: /([^/]+)\/[^/]+$/.exec(entry.filePath ?? '')?.[1] ?? '',
     fileNumber: Number(/(\d+)-[^/]+\.mdx$/.exec(entry.filePath ?? '')?.[1] ?? Number.NaN),
     data: entry.data,
     body: entry.body ?? '',
@@ -47,7 +48,10 @@ export async function getStaticPaths() {
   for (const lesson of lessons) {
     console.warn(`⚠ verify: ${String(countVerifyMarkers(lesson.body))} in ${lesson.id}`);
   }
-  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+  return entries.map((entry) => ({
+    params: { course: lessonBySlug(entry.id)?.course, slug: entry.id },
+    props: { entry },
+  }));
 }
 
 interface Props {
@@ -59,13 +63,13 @@ const lesson = lessonBySlug(entry.id);
 const quizData = QUIZZES[entry.id];
 if (!lesson || !quizData) throw new Error(`Lesson ${entry.id}: missing curriculum entry or quiz.`);
 
-const index = LESSONS.findIndex((l) => l.slug === lesson.slug);
-const previous = LESSONS[index - 1];
-const nextLesson = LESSONS[index + 1];
+const { lessons } = getCourse(lesson.course);
+const previous = lessons[lesson.number - 2];
+const nextLesson = lessons[lesson.number];
 const next = nextLesson && {
   number: nextLesson.number,
   title: nextLesson.title,
-  href: isWritten(nextLesson.slug) ? href(`/lessons/${nextLesson.slug}`) : null,
+  href: isWritten(nextLesson.slug) ? lessonHref(nextLesson.slug) : null,
 };
 
 const quiz = await renderQuiz(quizData, `src/data/quizzes/${entry.id}.ts`);
@@ -82,7 +86,7 @@ const { Content } = await render(entry);
     client:visible={{ rootMargin: '600px' }}
     slug={lesson.slug}
     lessonTitle={lesson.title}
-    lessonUrl={href(`/lessons/${lesson.slug}`)}
+    lessonUrl={lessonHref(lesson.slug)}
     quiz={quiz}
     next={next}
   />

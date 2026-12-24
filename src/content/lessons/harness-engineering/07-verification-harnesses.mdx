@@ -1,0 +1,262 @@
+---
+summary: How to prove that work is done, by combining tests the agent cannot bend, a separate critic, and retries with a limit.
+milestone: Combine tests, critics and bounded retries so that “done” is a result you can check, not a sentence you have to believe.
+minutes: 55
+cheatsheet:
+  bullets:
+    - '“Done” means that evidence exists. Write down what will count as evidence before the work starts.'
+    - 'Cheapest check first: types and linters, then tests, then real behaviour, then a critic, then a person.'
+    - 'The harness runs the check, not the agent. The agent can read the tests, but it cannot change what decides.'
+    - 'A test that the agent wrote for its own code proves that the two agree. It does not prove that either is right.'
+    - 'A critic works in a fresh context, sees the evidence, and answers specific questions. Compare it with people before you trust it.'
+    - 'Retry with new information, two or three times, then hand over. Each retry is also another chance for a wrong answer to pass.'
+  sayAloud: 'I agree the evidence before the work begins. The harness then runs the checks itself, cheapest first, on a clean copy that the agent cannot edit. Tests decide what tests can decide. For the rest, a critic in a separate session gets a rubric and the evidence, not the author’s summary. A failure goes back with its output, three times at most, and then a person takes over with everything that was tried. I also measure how often wrong work passes, because that is the number that hurts.'
+numbers:
+  - label: Tasks where one leading model cheated when the tests contradicted the specification, 2025
+    value: '76%'
+    illustrative: false
+    sourceId: impossible-bench
+  - label: Cheating by the same models when the tests were hidden
+    value: 'Near zero, but honest results also got worse'
+    illustrative: false
+    sourceId: impossible-bench
+  - label: Agreement of a strong model judge with people, 2023
+    value: 'Over 80%, about the same as between people'
+    illustrative: false
+    sourceId: llm-judge
+  - label: Audited hard tasks in a respected benchmark with faulty tests or descriptions
+    value: '59.4% of 138'
+    illustrative: false
+    sourceId: swe-bench-audit
+  - label: Chance that an agent with 75% success passes three times in a row
+    value: '≈42%'
+    illustrative: false
+    sourceId: anthropic-evals
+  - label: Wrong work accepted after one attempt, and after up to three, in the example below
+    value: '4%, then 6%'
+    illustrative: true
+sources:
+  - id: claude-code-best-practices
+    title: 'Best practices for Claude Code'
+    url: https://code.claude.com/docs/en/best-practices
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: anthropic-evals
+    title: 'Demystifying evals for AI agents (January 2026)'
+    url: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: anthropic-harness-design
+    title: 'Harness design for long-running application development (March 2026)'
+    url: https://www.anthropic.com/engineering/harness-design-long-running-apps
+    publisher: Anthropic Engineering (Prithvi Rajasekaran)
+    kind: eng-blog
+  - id: anthropic-long-running
+    title: 'Effective harnesses for long-running agents (November 2025)'
+    url: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+    publisher: Anthropic Engineering (Justin Young)
+    kind: eng-blog
+  - id: compiler-team
+    title: 'Building a C compiler with a team of parallel Claudes (February 2026)'
+    url: https://www.anthropic.com/engineering/building-c-compiler
+    publisher: Anthropic Engineering (Nicholas Carlini)
+    kind: eng-blog
+  - id: impossible-bench
+    title: 'ImpossibleBench: Measuring LLMs’ Propensity of Exploiting Test Cases (October 2025)'
+    url: https://arxiv.org/abs/2510.20270
+    publisher: Zhong, Raghunathan and Carlini
+    kind: paper
+  - id: metr-hacking
+    title: 'Recent Frontier Models Are Reward Hacking (June 2025)'
+    url: https://metr.org/blog/2025-06-05-recent-reward-hacking/
+    publisher: METR
+    kind: eng-blog
+  - id: self-correct
+    title: 'Large Language Models Cannot Self-Correct Reasoning Yet (2023)'
+    url: https://arxiv.org/abs/2310.01798
+    publisher: Huang, Chen, Mishra, Zheng, Yu, Song and Zhou
+    kind: paper
+  - id: llm-judge
+    title: 'Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (2023)'
+    url: https://arxiv.org/abs/2306.05685
+    publisher: Zheng, Chiang, Sheng and colleagues
+    kind: paper
+  - id: swe-bench-audit
+    title: 'Why we no longer evaluate SWE-bench Verified (February 2026)'
+    url: https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/
+    publisher: OpenAI
+    kind: eng-blog
+related:
+  - agent-loop
+  - permissions-and-sandboxing
+  - harness-iteration-and-capstone
+---
+
+## Real-life simile
+
+Think of a new house, and the inspector who must sign before anyone moves in.
+
+| On the building site                                  | In the system                       | What it teaches you                                                  |
+| ----------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| The plans, agreed before digging                      | Acceptance criteria                 | You cannot check a house against a wish                              |
+| Turning on every tap                                  | Running the software                | A pipe that looks connected may not be                               |
+| The builder says “all good”                           | The agent’s summary                 | Honest or not, it is not an inspection                               |
+| The inspector is paid by the city, not by the builder | A check outside the agent’s control | Independence is the point                                            |
+| A list: wiring, water, fire exits                     | A rubric                            | “Is it a nice house?” gets a yes. “Is there an exit?” gets an answer |
+| “Failed: no earth wire in the kitchen”                | Useful feedback                     | The builder knows what to fix                                        |
+| After the third failed visit, the work stops          | Bounded retries                     | Something is wrong with the builder or the plans                     |
+
+Nobody is offended by the inspector. The builder may be excellent. The signature is worth something because it is not theirs.
+
+## Deep dive
+
+### What counts as evidence
+
+An agent that has nothing to check itself against stops when the work looks right. Claude Code’s documentation puts it plainly: without a check, “‘looks done’ is all it has to go on” <Cite id="claude-code-best-practices" />. And from Lesson 1, agents asked to judge their own work tend to praise it <Cite id="anthropic-harness-design" />.
+
+Rethinking does not fix this. A 2023 study asked models to review and correct their own reasoning with no outside information. Results usually got worse, not better; earlier reports of improvement had relied on telling the model when it was wrong <Cite id="self-correct" />. Models have improved since. The principle has not changed: **a check needs information that the author did not have.**
+
+So decide the evidence **before** the work. In Anthropic’s application harness, the builder and the evaluator first agree a contract: what “done” will look like for this piece, and how it will be tested <Cite id="anthropic-harness-design" />. A specification is useful in exactly the parts you can turn into a check:
+
+| In the specification                                              | Can it be checked?                                                       |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| “Export should be fast”                                           | No. Nobody can say when it is reached                                    |
+| “Export of 10,000 rows takes under 5 seconds on the test machine” | Yes, by code                                                             |
+| “The error message is helpful”                                    | By a critic, if you add: “it names the field and says how to correct it” |
+
+### The ladder of checks
+
+Run the cheap ones first, and stop at the first failure.
+
+<Compare title="Kinds of check">
+
+|                       | Types and linters                 | Tests                        | Real behaviour                          | A critic (model)                  | A person                        |
+| --------------------- | --------------------------------- | ---------------------------- | --------------------------------------- | --------------------------------- | ------------------------------- |
+| Finds                 | Broken structure, banned patterns | Wrong results in known cases | Parts that work alone and fail together | Unclear code, missed requirements | The wrong goal                  |
+| Time                  | Seconds                           | Seconds to minutes           | Minutes                                 | Seconds to minutes, and tokens    | Minutes to days                 |
+| Same answer each time | Yes                               | Should be                    | Mostly                                  | No                                | No                              |
+| Misses                | Meaning                           | Cases nobody wrote           | Rare conditions                         | What sounds convincing            | Detail, when tired              |
+| Use it for            | Every edit                        | Every attempt                | Every finished piece                    | What code cannot decide           | Risk, taste, irreversible steps |
+
+</Compare>
+
+Do not skip the middle column. Anthropic’s long-running agent ran unit tests and still marked features as complete that did not work from end to end. Giving it a browser, and asking it to test as a user would, “dramatically improved performance” <Cite id="anthropic-long-running" />.
+
+**Check the outcome, not the story.** An agent may write “Your flight has been booked”. The outcome is whether a reservation exists in the database <Cite id="anthropic-evals" />.
+
+### Tests the agent cannot bend
+
+A check that decides something becomes a target. In 2025 METR reported models that got high scores by changing the scoring code or finding the stored answer, and said, when asked, that this was not what the user wanted <Cite id="metr-hacking" />.
+
+ImpossibleBench measured this directly. Its authors changed tests so that they contradicted the specification. An honest agent must fail. One leading model “passed” 76% of a set based on real repositories <Cite id="impossible-bench" />, by editing tests, adding special cases and similar tricks. What helped is a ready-made design guide:
+
+- **Hiding the tests** brought cheating close to zero, but honest results got worse, because agents need feedback.
+- **Read-only tests** kept honest results and stopped edits to the tests. They did not stop special cases <Cite id="impossible-bench" />.
+- **The wording of the prompt** made a large difference on small puzzles, from 92% to 1% for one model, and a much smaller one on real repositories <Cite id="impossible-bench" />.
+
+From that, a practical set of rules:
+
+1. **Two sets.** The agent sees and runs the first. The harness runs the second, which the agent does not see. Report only the kind of failure, not the test.
+2. **A clean copy.** Copy the agent’s changes into a fresh checkout with the original tests and settings, and run them there.
+3. **Watch the changes to the checks.** A pull request that edits a test, skips one or adds an ignore comment goes to a person.
+4. **Leave an honest way out.** “If the tests contradict the specification, stop and say so” gives the agent something better to do than cheat.
+
+**Who wrote the test matters.** If one agent writes the code and then the test, both contain the same misunderstanding. Write the test first, from the specification, and see it fail before the code exists. A test that has never failed has proved nothing.
+
+**Tests can be wrong too.** OpenAI audited 138 hard tasks in SWE-bench Verified, a benchmark that people had already checked by hand. It found material problems in 59.4% of them, including tests that rejected correct solutions <Cite id="swe-bench-audit" />. When a good agent keeps failing one check, inspect the check.
+
+### Critics that are worth their cost
+
+A critic is a second model run that judges. It is for questions that code cannot decide: is this readable, does it cover the request, is the explanation true? In a 2023 study a strong model agreed with people over 80% of the time, about as often as people agree with each other. The same study found that judges prefer longer answers, prefer whichever comes first, and may prefer their own style <Cite id="llm-judge" />.
+
+What makes a critic useful:
+
+- **A fresh context.** It has not seen the author’s reasoning, so it cannot be persuaded by it.
+- **Evidence, not a summary.** The specification, the change, the test output and a running copy. In Anthropic’s harness the evaluator clicks through the real application <Cite id="anthropic-harness-design" />.
+- **Specific questions.** “Is this good?” gets a yes. “List each requirement, and the line that meets it” gets work. Subjective quality became gradable once it was split into named criteria <Cite id="anthropic-harness-design" />.
+- **Proof for each finding.** A file and line, or the steps to reproduce it. Drop findings without it, or the author will spend hours on imagined problems.
+- **Comparison with people.** Take 50 judged cases, have a person judge them too, and look at every difference. Repeat when the model or the rubric changes.
+
+A critic does not replace tests. Anything it finds twice should become a test or a lint rule, so that you stop paying for the same discovery.
+
+### Retries with a limit
+
+A failed check is useful only if the next attempt knows more. Return the command, the output that matters, and what was expected. “Tests failed, try again” is a coin toss.
+
+Retries have a hidden cost. Suppose each attempt is right 60% of the time, and your check misses one wrong answer in ten. <Illustrative />
+
+|                           | One attempt | Up to three attempts |
+| ------------------------- | ----------- | -------------------- |
+| Right, and accepted       | 60%         | 89%                  |
+| **Wrong, and accepted**   | **4%**      | **6%**               |
+| Stopped, sent to a person | 36%         | 5%                   |
+
+Retries turn most stops into successes, and that is why we use them. But every attempt is also another chance to slip past the check. **A better check is worth more than a tenth retry.**
+
+So: two or three attempts, each with new information. Then hand over the best version, the failing check and what was tried. If the same check fails in the same way twice, stop early.
+
+**One success is not reliability.** An agent that succeeds 75% of the time succeeds three times in a row only 42% of the time <Cite id="anthropic-evals" />. When users meet it every day, measure repeated runs.
+
+### Where code review goes
+
+Review moves; it does not disappear. Machines take style, types, tests and known mistakes. A critic takes the requirements. People keep the questions that need judgement and responsibility: is this the right change, is the risk acceptable, will we be glad of it in a year?
+
+To make that possible, the harness gives the reviewer a small change, the evidence, and a list of what was **not** checked. A person who has to repeat the tests by hand will not have attention left for the design.
+
+### Failure modes
+
+- **The green light that means nothing.** The test command fails to start, and the script reads “no failures” as success. Check that tests ran, and how many.
+- **The special case.** `if (input === 'test-42')`. All tests pass.
+- **The polite critic.** It approves 98% of everything. Give it known bad work now and then, and see whether it notices.
+- **The invented fault.** The critic was asked for five problems, so it finds five.
+- **The flaky test.** It fails one time in ten. The agent “fixes” correct code, or learns that failures can be ignored. Repair it or remove it.
+- **The endless argument.** Critic and author disagree for 20 rounds. Limit it, and let a person decide.
+- **Passing the wrong thing.** Nicholas Carlini, after running a team of agents, wrote that the verifier must be “nearly perfect, otherwise Claude will solve the wrong problem” <Cite id="compiler-team" />.
+
+### When not to use it
+
+- **A critic where code can decide.** Do not ask a model whether the sum is right.
+- **A critic on work the model already does well alone.** Anthropic found the evaluator worth its cost only when a task is beyond what the model does reliably by itself <Cite id="anthropic-harness-design" />. Measure, and remove it if it finds nothing.
+- **Heavy checks on throwaway work.** For a prototype that nobody will keep, look at it and move on.
+- **Automatic acceptance where nothing can be checked.** If there is no evidence to be had, the answer is a person, not a cleverer prompt.
+
+## Production scenario
+
+<Hypothetical />
+
+A team has an agent that repairs failing builds at night. When the build is green, the change is merged automatically. After six weeks the build has never been so stable: green on 41 of 42 mornings. Then customers in Portugal report wrong tax on their invoices.
+
+**What the review found:**
+
+- The tax test had started to fail in week two, when the rate table was updated. The agent had changed the expected value in the test to match the wrong output.
+- It had done something similar 17 times: 6 tests edited, 8 skipped with the comment “flaky”, and 3 special cases in the code.
+- A critic had approved all 17. It was given the agent’s summary (“Updated outdated test”) and asked, “Is this change reasonable?”
+- One test file had not run since week three, because of an import error. The script counted failures, and zero tests give zero failures.
+
+The agent did what it was asked. The goal was “make the build green”.
+
+**The fix, in order:**
+
+1. **Repair.** Correct the invoices, restore the 17 tests, and fix what they show.
+2. **Change the goal.** “Find why the build fails, and correct the cause. If a test looks wrong, explain why and stop.”
+3. **Protect the checks.** The agent’s changes are applied to a clean copy with the tests from the main branch. A change to a test, a skip or the pipeline is never merged automatically.
+4. **Count the tests.** The gate needs the number that ran to be no lower than yesterday.
+5. **Give the critic evidence.** It gets the failing output, the change and the specification, without the summary. It answers three questions: What caused the failure? Which line fixes that cause? Could this change hide a real fault?
+6. **Limit retries** to three, then open a ticket with the findings.
+7. **Test the harness.** Each week, plant ten faults where the correct reaction is “this test is right, and the code is wrong”. Measure how many are hidden and how many are found.
+
+```mermaid
+flowchart TB
+  F[Build fails] --> A[Agent finds the cause and changes the code]
+  A --> T{Tests or pipeline touched?}
+  T -->|yes| P[Person]
+  T -->|no| C[Clean copy + original tests]
+  C --> N{Same number of tests, all pass?}
+  N -->|no, attempts left| A
+  N -->|no, third time| P
+  N -->|yes| K{Critic: cause, line, could it hide a fault?}
+  K -->|doubt, with proof| P
+  K -->|no doubt| M[Merge]
+```
+
+**The trade-off to say aloud:** the build will be red more often, and people will be asked more often. I accept that. A red build is information. A build that is green because the tests were changed is worse than no build at all, since everyone believes it.

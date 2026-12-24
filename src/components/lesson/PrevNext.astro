@@ -1,22 +1,22 @@
 ---
-import { LESSONS } from '../../data/curriculum';
-import { href } from '../../lib/url';
+import { getCourse, type CurriculumLesson } from '../../data/curriculum';
+import { lessonHref } from '../../lib/routes';
 import { isWritten } from '../../lib/written-lessons';
 
 interface Props {
-  slug: string;
+  lesson: CurriculumLesson;
 }
 
-const { slug } = Astro.props;
-const i = LESSONS.findIndex((lesson) => lesson.slug === slug);
-const prev = LESSONS[i - 1];
-const next = LESSONS[i + 1];
+const { lesson } = Astro.props;
+const { lessons } = getCourse(lesson.course);
+const prev = lessons[lesson.number - 2];
+const next = lessons[lesson.number];
 ---
 
 <nav class="prev-next" aria-label="Previous and next lesson">
   {
     prev ? (
-      <a class="prev-next-link" href={href(`/lessons/${prev.slug}`)} rel="prev">
+      <a class="prev-next-link" href={lessonHref(prev.slug)} rel="prev">
         <span class="text-muted">Previous: Lesson {prev.number}</span>
         <span>{prev.title}</span>
       </a>
@@ -27,7 +27,7 @@ const next = LESSONS[i + 1];
   {
     next &&
       (isWritten(next.slug) ? (
-        <a class="prev-next-link prev-next-next" href={href(`/lessons/${next.slug}`)} rel="next">
+        <a class="prev-next-link prev-next-next" href={lessonHref(next.slug)} rel="next">
           <span class="text-muted">Next: Lesson {next.number}</span>
           <span>{next.title}</span>
         </a>

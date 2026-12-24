@@ -8,7 +8,7 @@ import quiz from '../quizzes/apis-and-realtime';
 // Facts an earlier version of this content once had wrong, or that appear in more than one place.
 
 const LESSON = readFileSync(
-  new URL('../../content/lessons/03-apis-and-realtime.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/03-apis-and-realtime.mdx', import.meta.url),
   'utf8',
 );
 const back = (cards: { id: string; back: string }[], id: string): string =>

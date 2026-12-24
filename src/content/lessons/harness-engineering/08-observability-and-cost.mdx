@@ -1,0 +1,289 @@
+---
+summary: How to trace a run so that you can explain it, and how to calculate, limit and lower what it costs in tokens and GPU time.
+milestone: Trace a run from request to result, explain what it cost in tokens or GPU time, and lower the cost of a finished task.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'One trace for each run, one span for each model call and tool call. Record sizes, cost, stop reason and versions, so that two runs can be compared.'
+    - 'Token cost has four prices: new input, cache writes, cache reads and output. In a long run, most tokens are re-read input.'
+    - 'Break the cache and the same run can cost ten times more. Alert on the cached share, not only on the bill.'
+    - 'On your own GPUs you pay for hours. Cost for each token = price of an hour ÷ tokens made in it, so idle time is the largest cost.'
+    - 'Measure the cost of a finished, accepted task. Include failed runs, and the time people spend on review.'
+    - 'Lower cost in this order: stop waste, keep the cache, send less, use a smaller model where tests show that it is enough.'
+  sayAloud: 'Each run gives me one trace, with a span for each model call and tool. From that I can say why it stopped, what filled the window and what it cost. I split tokens into new, cached and output, because their prices differ by up to a hundred times. My main number is cost for each accepted task, including failures and review. I set a limit on each run, alert on the cached share and the cost for each task, and change models only when an evaluation shows that quality holds.'
+numbers:
+  - label: Claude Sonnet 5.6, for each million tokens, December 2026
+    value: 'Input $2, cache write $2.50, cache read $0.10, output $10'
+    illustrative: false
+    sourceId: claude-pricing
+  - label: Average Claude Code cost in companies, for each developer on an active day
+    value: 'About $13, and under $30 for 90% of users'
+    illustrative: false
+    sourceId: claude-code-costs
+  - label: Tokens used compared with a chat, in Anthropic’s data, June 2025
+    value: 'Agents about 4×, multi-agent systems about 15×'
+    illustrative: false
+    sourceId: anthropic-multi-agent
+  - label: Discount for work that can wait up to 24 hours, on the Claude batch service
+    value: '50%'
+    illustrative: false
+    sourceId: claude-pricing
+  - label: One 50-step run with a working cache, and with a broken one
+    value: '$0.88, or $8.88'
+    illustrative: true
+  - label: A million output tokens on a $12-an-hour GPU server, busy or 20% busy
+    value: '$2.22, or $11.11'
+    illustrative: true
+sources:
+  - id: claude-pricing
+    title: 'Pricing'
+    url: https://platform.claude.com/docs/en/about-claude/pricing
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-caching
+    title: 'Prompt caching'
+    url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-code-costs
+    title: 'Manage costs effectively'
+    url: https://code.claude.com/docs/en/costs
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: claude-code-monitoring
+    title: 'Monitoring'
+    url: https://code.claude.com/docs/en/monitoring-usage
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: agent-sdk-loop
+    title: 'How the agent loop works'
+    url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+    publisher: Anthropic, Claude Agent SDK documentation
+    kind: official-docs
+  - id: otel-genai
+    title: 'OpenTelemetry GenAI semantic conventions (status: development)'
+    url: https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/README.md
+    publisher: OpenTelemetry
+    kind: spec
+  - id: anthropic-multi-agent
+    title: 'How we built our multi-agent research system (June 2025)'
+    url: https://www.anthropic.com/engineering/multi-agent-research-system
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: vllm-paper
+    title: 'Efficient Memory Management for Large Language Model Serving with PagedAttention (2023)'
+    url: https://arxiv.org/abs/2309.06180
+    publisher: Kwon, Li, Zhuang and colleagues
+    kind: paper
+  - id: vllm-metrics
+    title: 'Production metrics'
+    url: https://docs.vllm.ai/en/latest/usage/metrics/
+    publisher: vLLM documentation
+    kind: official-docs
+  - id: finops-ai
+    title: 'FinOps for AI overview'
+    url: https://www.finops.org/wg/finops-for-ai-overview/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-unit
+    title: 'Unit economics'
+    url: https://www.finops.org/framework/capabilities/unit-economics/
+    publisher: FinOps Foundation
+    kind: official-docs
+related:
+  - context-management
+  - agent-loop
+  - harness-iteration-and-capstone
+---
+
+## Real-life simile
+
+Think of a taxi company. The drivers are good, and at the end of the month the fuel bill has doubled.
+
+| In the taxi company                                 | In the system               | What it teaches you                     |
+| --------------------------------------------------- | --------------------------- | --------------------------------------- |
+| A log of each trip: route, stops, time and fuel     | A trace                     | You can explain one expensive trip      |
+| The monthly fuel bill                               | The provider’s invoice      | It says how much, and never why         |
+| The driver returns to the garage after every street | A broken cache              | The same trip, paid for again and again |
+| A meter with a limit                                | A budget for each run       | The surprise is small                   |
+| Fuel for each passenger who arrived                 | Cost for each accepted task | An empty taxi burns fuel too            |
+| A small car for short trips                         | A smaller model             | Only if everyone still arrives          |
+| Your own cars, paid for even when parked            | Your own GPUs               | An idle car is the most expensive one   |
+
+A manager with only the fuel bill will tell the drivers to drive less. A manager with the trip log will find the one who goes back to the garage.
+
+## Deep dive
+
+### What a trace must answer
+
+The questions are always the same: What did it do? Why did it stop? What did it see at step 23? What did that cost? Is today different from last week?
+
+A normal web request does the same thing each time. An agent does not. Anthropic’s research team could not say why users reported that agents missed “obvious information” until it added full tracing; then it could find the causes and fix them step by step <Cite id="anthropic-multi-agent" />.
+
+**The shape.** A trace is a tree of spans, each with a start, an end and attributes.
+
+```mermaid
+flowchart LR
+  R[Run: task 4410] --> M1[Model call 1]
+  R --> T1[Tool: search code]
+  R --> M2[Model call 2]
+  R --> T2[Tool: run tests]
+  R --> S[Subagent]
+  S --> M3[Model call]
+  S --> T3[Tool: read logs]
+  R --> V[Check: harness runs the tests]
+```
+
+| On each    | Record                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| Run        | Task, user or team, result, why it stopped, total cost, and versions: model, prompt, tools, harness    |
+| Model call | New input, cache writes, cache reads and output, in tokens; time; stop reason; how full the window was |
+| Tool call  | Name, arguments, size of the result, time, success or type of error, allowed or denied                 |
+| Check      | What was tested, the result, and which attempt it was                                                  |
+
+**Versions are the field people forget.** Without them you cannot tell whether Tuesday was worse because of the model, the prompt or the tasks.
+
+**Use shared names.** OpenTelemetry defines conventions for generative AI: model calls, agents, tools and token use. They have moved to a repository of their own and still have the status “development” <Cite id="otel-genai" />, so pin the version you adopt. Claude Code can export metrics for tokens, cost and permission decisions, and traces for each model request and tool call <Cite id="claude-code-monitoring" />.
+
+**Be careful with content.** Prompts and tool results contain customer data, and sometimes secrets. Record sizes and references always; record full text only where you need it, with secrets removed, access limited and a short retention. Claude Code follows this pattern: prompt text and tool details are off until you turn them on <Cite id="claude-code-monitoring" />.
+
+### Where the money goes in tokens
+
+Four prices, not one. For Claude Sonnet 5.6 in December 2026, for each million tokens <Cite id="claude-pricing" />:
+
+| Kind        | Price  | What it is in an agent                        |
+| ----------- | ------ | --------------------------------------------- |
+| New input   | $2.00  | Text the provider has not seen                |
+| Cache write | $2.50  | New text, stored for five minutes             |
+| Cache read  | $0.10  | Everything that was already there             |
+| Output      | $10.00 | What the model writes, including its thinking |
+
+Take the run from Lesson 2: 50 steps, starting at 20,000 tokens and growing by 2,000 a step. Of those 2,000, the model writes 500. The calls send 3.45 million tokens in total and write 25,000. <Illustrative />
+
+|             | Working cache                                | No cache                  | Cache on, but broken at every step |
+| ----------- | -------------------------------------------- | ------------------------- | ---------------------------------- |
+| Input       | 118,000 written + 3.332 million read = $0.63 | 3.45 million × $2 = $6.90 | 3.45 million × $2.50 = $8.63       |
+| Output      | $0.25                                        | $0.25                     | $0.25                              |
+| **The run** | **$0.88**                                    | **$7.15**                 | **$8.88**                          |
+
+Three lessons:
+
+- **97% of the input is text that the model has seen before.** The price of reading it again decides the cost of the run.
+- **A broken cache is worse than none.** You pay the higher write price at each step and never read. One changing line is enough. The documentation gives a timestamp as its example: put the cache marker after it, and you “never get a read” <Cite id="claude-caching" />.
+- **Growth beats price.** Halve what each step adds and the later steps shrink too. Trimming tool output often saves more than a cheaper model.
+
+More agents multiply everything. In Anthropic’s data, agents used about 4 times the tokens of a chat, and multi-agent systems about 15 times <Cite id="anthropic-multi-agent" />.
+
+### When you run your own GPUs
+
+With a provider you pay for tokens. With your own <Term id="gpu">GPUs</Term> you pay for hours, used or not.
+
+**Cost for each token = price of an hour ÷ tokens produced in that hour.**
+
+A server costs $12 an hour and produces 1,500 output tokens a second when full. That is 5.4 million an hour, or $2.22 for each million. If it is busy only 20% of the time, the same tokens cost $11.11. <Illustrative />
+
+What fills a GPU server is memory as much as computing. For each active request it holds the working state of all the tokens so far, called the <Term id="kv-cache">KV cache</Term>. The vLLM paper shows that how well this memory is managed decides how many requests can be processed together, and so the throughput. Better management gave 2 to 4 times the throughput of earlier systems at the same latency <Cite id="vllm-paper" />.
+
+Agents are hard on this memory. Contexts are long, and while a tool runs for a minute, the state either occupies memory or must be computed again. Watch these signals, which vLLM exports <Cite id="vllm-metrics" />:
+
+| Signal                                | If it is bad                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Share of KV cache memory in use       | Near 100%: requests wait or are pushed out. Shorten contexts, or add memory               |
+| Requests waiting                      | A queue grows: too little capacity, or bursts you could spread out                        |
+| Prefix cache hits ÷ queries           | Low: prompts do not start the same way, or one session’s requests reach different servers |
+| Requests pushed out and started again | You pay twice for the same work                                                           |
+
+<Compare title="Paying for tokens vs paying for GPUs">
+
+|                 | Provider, by token                  | Your own GPUs, by the hour                                       |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------- |
+| Idle time costs | Nothing                             | The full price                                                   |
+| You tune        | What you send, and the cache        | Also batching, memory, routing and scaling                       |
+| Main waste      | Repeated input at full price        | Empty hours                                                      |
+| People needed   | Few                                 | A team that runs it                                              |
+| Fits            | Changing load, the strongest models | Steady high load, a model that is good enough, strict data rules |
+
+</Compare>
+
+Compare them with your real load over a week, not with the peak, and include the people.
+
+### The number that matters
+
+The FinOps Foundation’s advice for AI is to “measure the use case, not the token”: track cost for each successful outcome, and report it as a range <Cite id="finops-ai" />. Unit economics means joining what you spend to the value it creates <Cite id="finops-unit" />.
+
+**Cost of an accepted task = (all runs + all review time) ÷ tasks accepted.**
+
+Take 100 tasks at $0.88. 60 are accepted. A person needs 12 minutes to review each result, at $60 an hour. <Illustrative />
+
+- Runs: 100 × $0.88 = $88.
+- Review: 100 × $12 = $1,200.
+- For each accepted task: $1,288 ÷ 60 = **$21.47**. Tokens are $1.47 of that.
+
+So a model that costs twice as much, and raises accepted tasks from 60 to 75, brings the cost **down**: (100 × $1.76 + $1,200) ÷ 75 = $18.35. The cheapest token is often not the cheapest result. And the largest saving here is evidence that makes review shorter (Lesson 7).
+
+Report the range as well as the average. A few runs that went round in circles can cost more than all the others together, and the average hides them.
+
+### Lowering the cost, in order
+
+1. **Stop waste.** Find runs that failed after the point where they could no longer succeed. Limits and early stops (Lesson 2) cost nothing in quality.
+2. **Repair the cache.** Stable text first, tools in a fixed order, no clock at the top (Lesson 3).
+3. **Send less.** Trim tool output, clear old results, and load rare tools on demand (Lessons 3 and 4).
+4. **Use a smaller model for some steps.** Sorting, extracting and summarising often need less. Decide with an evaluation, for each step.
+5. **Move what can wait.** Batch processing on the Claude platform costs half, for results within 24 hours <Cite id="claude-pricing" />.
+6. **Use fewer agents.** Ask whether the second one changes the result.
+
+The first three keep quality, and often improve it. The last three can lower it, so measure before and after.
+
+### Budgets and alerts
+
+- **A limit for each run, in code.** It is checked after each reply, so a run can pass it by one reply, plus whatever subagents spend before they stop <Cite id="agent-sdk-loop" />.
+- **A limit for each team and day,** at the provider. It catches what the first one misses.
+- **Owners.** Label every run with a team and a purpose. A cost without an owner is nobody’s problem.
+- **Alerts on causes.** The cached share fell under 80%. The cost of an accepted task rose by 30% in a week. Steps for each run doubled after a release. The invoice arrives weeks too late.
+- **A plan for when a limit is reached.** Finish the current step, save the state, and tell somebody. Do not simply cut off a payment in the middle.
+
+Use real prices for a first estimate, then measure. Claude Code’s documentation reports about $13 for each developer on an active day across companies, and advises starting with a small pilot group <Cite id="claude-code-costs" />.
+
+### Failure modes
+
+- **The bill nobody can explain.** There is a total for each month, and no labels.
+- **Optimising the wrong thing.** Weeks of work on the prompt, when 90% of the spend is one tool that returns whole files.
+- **The cheap model that costs more.** It needs three attempts and a longer review.
+- **The trace that leaks.** Full prompts, with customer data, are in a system that 300 people can read.
+- **Average blindness.** The average is stable. One run in 50 costs $90.
+- **The cost of watching.** Every token of every run is stored for ever. Keep all the numbers, and the full text of a sample and of every failure.
+
+### When not to use it
+
+- **No tracing platform for ten runs a day.** A structured log file and a script will do. Keep the same fields, so that you can move later.
+- **No own GPUs to “save money”** without a steady load. Work out the busy share first.
+- **No savings programme on a prototype.** Set a limit, and first find out whether the thing is useful.
+- **No model change without an evaluation.** You would see the saving at once, and the damage in a month.
+
+## Production scenario
+
+<Hypothetical />
+
+A company runs an agent on 400 tasks a day. It costs about $350 a day. On Friday, a new version goes out. On Monday, finance asks why the weekend cost more than $10,000.
+
+The dashboard says that all is well: 400 runs a day, the same success rate, the same number of steps, and normal response times. There is no error.
+
+**What the trace showed:**
+
+- Two runs of the same task, before and after Friday, were almost identical: 50 steps, 3.45 million input tokens.
+- The four kinds of token were not. Before: 97% cache reads. After: 100% cache writes.
+- The first difference in the prompt was in line 1. The release had added “Current time: 14:32:07” to the top of the system prompt, to fix a question about dates.
+- Each run went from $0.88 to $8.88. Over three days, 400 × 3 × $8 = $9,600 too much.
+
+Nobody had watched the cached share. The dashboard showed the total tokens, and those had not changed.
+
+**The fix, in order:**
+
+1. **Go back** to the version before Friday. The cost returns to normal within minutes.
+2. **Solve the date problem properly.** The date goes into the newest message, without the time, where it changes nothing before it.
+3. **Alert on the cause.** Cached share under 80% for 15 minutes calls the owner.
+4. **Add a test.** The harness builds the prompt twice, a minute apart, and fails the build if the first part differs.
+5. **Set the limits that were missing.** $3 for each run, and $700 a day for the team.
+6. **Release slowly.** A new version gets 5% of the tasks for a day, and the cost of an accepted task is compared before the rest follow.
+
+**The trade-off to say aloud:** a limit of $3 will stop a few long runs that would have succeeded, and slow releases delay every improvement by a day. I accept both. The error was one line, every normal signal was green, and only the split between kinds of token showed it.
