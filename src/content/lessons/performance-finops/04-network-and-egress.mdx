@@ -1,0 +1,472 @@
+---
+summary: Where each gigabyte travels, what every crossing costs, and how to send less and keep traffic close without losing the copies that protect you.
+milestone: Draw where each gigabyte travels, and remove the crossings you pay for.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Draw the map before you cut. Write the terabytes and the price on every arrow: internet, CDN, zone, region, NAT, endpoint.'
+    - 'Look for storage traffic that goes through a NAT gateway. A gateway endpoint for S3 or DynamoDB is free, and NAT is $0.045 a gigabyte.'
+    - 'Between zones, count both directions: $0.01 out and $0.01 in. The bill shows twice the gigabytes that you sent.'
+    - 'Send less before you compress harder: first the fields that nobody reads, then a low compression level, and the highest level only for files that are built once.'
+    - 'Ask what a cache miss costs. If the origin is free to read, a better hit ratio saves almost nothing.'
+    - 'Keep calls in their zone only when each zone has enough copies for its own callers. Leave replication alone.'
+  sayAloud: 'I draw the path of the data first, with terabytes and prices on every arrow, because the bill names the crossings and not their reasons. Then I take away crossings that serve nobody, such as storage traffic through a NAT gateway. Next I send less: fields that nobody reads, then cheap compression. Keeping calls inside a zone comes later, because it can overload one zone, and I never save on the copies that let us survive the loss of one. For each change I say what can break on the day we switch, and I check the usage lines of the next bill.'
+numbers:
+  - label: Data between two zones of one region, both directions together
+    value: '$0.02 a gigabyte'
+    illustrative: false
+    sourceId: ec2-pricing
+  - label: Data processed by a NAT gateway, before any transfer fee
+    value: '$0.045 a gigabyte'
+    illustrative: false
+    sourceId: vpc-pricing
+  - label: Data through a gateway endpoint to S3 or DynamoDB
+    value: '$0'
+    illustrative: false
+    sourceId: gateway-endpoints
+  - label: Fall in Grab’s traffic between zones, three months after consumers began to read from the nearest copy
+    value: '25%'
+    illustrative: false
+    sourceId: grab-kafka
+  - label: Size of a 127 KB JSON answer after gzip at level 6, in this lesson’s test
+    value: '14%'
+    illustrative: false
+sources:
+  - id: ec2-pricing
+    title: 'Amazon EC2 On-Demand Pricing: Data Transfer'
+    url: https://aws.amazon.com/ec2/pricing/on-demand/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: vpc-pricing
+    title: 'Amazon VPC Pricing'
+    url: https://aws.amazon.com/vpc/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: privatelink-pricing
+    title: 'AWS PrivateLink Pricing'
+    url: https://aws.amazon.com/privatelink/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudfront-pricing
+    title: 'Amazon CloudFront Pricing: Pay as you go'
+    url: https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: elb-pricing
+    title: 'Elastic Load Balancing Pricing'
+    url: https://aws.amazon.com/elasticloadbalancing/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-pricing
+    title: 'Amazon S3 Pricing'
+    url: https://aws.amazon.com/s3/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: gateway-endpoints
+    title: 'Gateway endpoints'
+    url: https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-gateway
+    title: 'Gateway endpoints for Amazon S3'
+    url: https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: usage-types
+    title: 'Understanding data transfer charges'
+    url: https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: flow-logs
+    title: 'Flow log records'
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: iam-keys
+    title: 'AWS global condition context keys'
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: iam-operators
+    title: 'IAM JSON policy elements: Condition operators'
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudfront-compress
+    title: 'Serve compressed files'
+    url: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/ServingCompressedFiles.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: alb-idle
+    title: 'Edit attributes for your Application Load Balancer'
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: node-zlib
+    title: 'Node.js 24: Zlib'
+    url: https://nodejs.org/docs/latest-v24.x/api/zlib.html
+    publisher: Node.js project
+    kind: official-docs
+  - id: node-http
+    title: 'Node.js 24: HTTP'
+    url: https://nodejs.org/docs/latest-v24.x/api/http.html
+    publisher: Node.js project
+    kind: official-docs
+  - id: cloudflare-zstd
+    title: 'New standards for a faster and more private Internet (2024)'
+    url: https://blog.cloudflare.com/new-standards/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: breach
+    title: 'The BREACH attack (2013)'
+    url: https://www.breachattack.com/
+    publisher: Angelo Prado, Neal Harris and Yoel Gluck
+    kind: eng-blog
+  - id: grab-payload
+    title: 'The art of sending less: reducing mobile API payloads without breaking clients (2026)'
+    url: https://engineering.grab.com/art-of-sending-less
+    publisher: Grab
+    kind: eng-blog
+  - id: grab-kafka
+    title: 'Zero traffic cost for Kafka consumers (2023)'
+    url: https://engineering.grab.com/zero-traffic-cost
+    publisher: Grab
+    kind: eng-blog
+  - id: aurora-pricing
+    title: 'Amazon Aurora pricing'
+    url: https://aws.amazon.com/rds/aurora/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: k8s-distribution
+    title: 'Virtual IPs and Service Proxies: Traffic distribution control'
+    url: https://kubernetes.io/docs/reference/networking/virtual-ips/
+    publisher: Kubernetes project
+    kind: official-docs
+  - id: k8s-topology
+    title: 'Topology Aware Routing'
+    url: https://kubernetes.io/docs/concepts/services-networking/topology-aware-routing/
+    publisher: Kubernetes project
+    kind: official-docs
+related:
+  - unit-economics
+  - database-cost
+  - compute-and-autoscaling
+  - request-path
+---
+
+## Real-life simile
+
+A furniture maker has workshops on three islands. A ferry runs between them, and it charges for each crate twice: once when it is loaded, and once when it is unloaded.
+
+There is also a forwarding agent at the harbour, who puts a new label on every crate that leaves the island. He charges by weight. The timber warehouse stands right behind the workshop, and one of its doors opens onto the yard. Nobody has ever opened that door. For years, every plank has gone out through the front gate, past the agent, and round the corner to the warehouse next door.
+
+| At the furniture maker                         | In the system                         | What it teaches you                                                   |
+| ---------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------- |
+| The ferry, paid on loading and on unloading    | Traffic between zones                 | One gigabyte is charged twice                                         |
+| The agent who relabels crates by weight        | A NAT gateway                         | He is paid even when the goods go next door                           |
+| The door to the yard, free and closed          | A gateway endpoint for object storage | The largest saving can be a route that nobody configured              |
+| Chairs packed flat                             | Compression                           | Air can be taken out. A solid block of oak stays as large as it is    |
+| A shop in town that keeps stock                | A CDN                                 | It saves trips to the workshop, and customers still pay the last mile |
+| The same spare parts kept on all three islands | Copies in several zones               | Those crossings are the reason why a fire does not end the business   |
+
+The owner had been asking for a cheaper ferry. **He had never asked which crates needed to travel.** A map with a weight on every line would have shown the door in an afternoon.
+
+## Deep dive
+
+### Draw the map, with a price on every arrow
+
+A cloud bill lists crossings: so many gigabytes between zones, so many through NAT. It does not say who sent them, or why. So draw the system with one arrow for each flow, and write two things on it: terabytes a month, and the price of a gigabyte.
+
+```mermaid
+flowchart TD
+  U[Pupils] <-->|"$0.05 to $0.09 out, $0 in"| L[Load balancer]
+  U <-->|"CDN price"| C[CDN]
+  C <-->|"$0 from S3"| S[(S3)]
+  L <-->|"$0"| A[Service in zone A]
+  A <-->|"$0.02 in total"| B[Service in zone B]
+  A <-->|"$0.045"| N[NAT gateway]
+  N <-->|"$0"| S
+  N <-->|"internet price"| P[Partner API]
+  A <-.->|"$0 with a gateway endpoint"| S
+  S -->|"$0.02"| R[(Second region)]
+```
+
+The general rule holds for most clouds: data coming in is free, data going out is dear, and what lies between depends on the boundary. <Term id="egress">Egress</Term> is the usual word for the part that leaves. Here is Amazon’s price list for its N. Virginia region in December 2026.
+
+<Compare title="What a gigabyte pays at each crossing, N. Virginia, December 2026">
+
+| Crossing                                    | Price of a gigabyte                                                                | Watch out for                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Internet to your region                     | $0                                                                                 | NAT still charges if the data comes back through it                     |
+| Your region to the internet                 | $0.09 for the first 10 TB, falling to $0.05 above 150 TB <Cite id="ec2-pricing" /> | The first 100 GB of a month are free                                    |
+| Amazon origin to its CDN                    | $0 <Cite id="cloudfront-pricing" />                                                | An origin in another cloud pays that cloud’s egress                     |
+| CDN to viewers in North America and Europe  | $0.085 at first, falling to $0.02 <Cite id="cloudfront-pricing" />                 | The first TB is free. Other continents cost more                        |
+| Between two zones                           | $0.01 out and $0.01 in <Cite id="ec2-pricing" />                                   | $0.02 for each gigabyte that you send                                   |
+| Inside a zone, over private addresses       | $0 <Cite id="ec2-pricing" />                                                       | Over a public address it costs $0.01 in each direction                  |
+| To another region                           | $0.02, or $0.01 to Ohio <Cite id="ec2-pricing" />                                  | The sending region pays                                                 |
+| Through a <Term id="nat">NAT gateway</Term> | $0.045, and $0.045 an hour <Cite id="vpc-pricing" />                               | Added to every other transfer fee                                       |
+| Gateway endpoint, for S3 and DynamoDB only  | $0 <Cite id="gateway-endpoints" />                                                 | You have to create it, and add it to each route table                   |
+| Interface endpoint, for most other services | $0.01, and $0.01 an hour in each zone <Cite id="privatelink-pricing" />            | It has a fixed cost, even with no traffic                               |
+| Through an application load balancer        | About $0.008, and $0.0225 an hour <Cite id="elb-pricing" />                        | One capacity unit is a gigabyte an hour, or 25 new connections a second |
+
+</Compare>
+
+Four traps hide in this table.
+
+1. **Between zones, everything is counted twice.** For each transfer, the bill has one line for the sender and one for the receiver, both called `DataTransfer-Regional-Bytes` <Cite id="usage-types" />. If you sent 10 TB, you will see 20 TB at $0.01. Do not multiply those 20 TB by $0.02.
+2. **NAT comes on top.** Sending a gigabyte to a partner on the internet costs $0.045 for NAT plus up to $0.09 for egress. Receiving one costs $0.045, although incoming data is “free”. If the machine sits in a different zone from the gateway, add $0.02.
+3. **The destination can be free while the path is not.** Data between a machine and S3 in the same region costs nothing. Amazon’s own price page adds the exception: if other services are in the path, “you will be charged their associated data processing costs” <Cite id="ec2-pricing" />.
+4. **Endpoints can cost more than they save.** An interface endpoint in three zones costs 3 × $0.01 × 720 hours = $21.60 a month before the first byte. It saves $0.035 a gigabyte compared with NAT, so it pays from about 620 GB a month. Twenty of them, created “for security” and hardly used, are $432 a month. That may be a fine reason, but it is not a saving.
+
+### Send less: first the fields, then the compression
+
+A gigabyte that is never sent pays at no crossing. It also arrives sooner. There are two ways to send less, and most teams begin with compression.
+
+We tested both on a JSON answer such as a school platform sends: an overview of 30 pupils with 12 lessons each, 127,162 bytes. Node 24.19 on one core of an Apple `M5 Pro`, the middle of many runs. The last column is a million such answers sent to the internet at $0.09 a gigabyte, plus the processor time at $0.04 an hour <Illustrative />.
+
+<Compare title="One JSON answer of 127 KB, compressed in eight ways">
+
+| Format and level | Bytes   | Share | Processor time | A million answers |
+| ---------------- | ------- | ----- | -------------- | ----------------- |
+| None             | 127,162 | 100%  | 0 ms           | $11.44            |
+| gzip 1           | 19,507  | 15.3% | 0.12 ms        | $1.76             |
+| gzip 6           | 17,518  | 13.8% | 0.32 ms        | $1.58             |
+| Zstandard 1      | 16,345  | 12.9% | 0.06 ms        | $1.47             |
+| Zstandard 3      | 17,274  | 13.6% | 0.07 ms        | $1.56             |
+| Zstandard 19     | 14,623  | 11.5% | 45 ms          | $1.82             |
+| Brotli 4         | 16,895  | 13.3% | 0.26 ms        | $1.52             |
+| Brotli 6         | 15,833  | 12.5% | 0.57 ms        | $1.43             |
+| Brotli 11        | 13,512  | 10.6% | 113 ms         | $2.47             |
+
+</Compare>
+
+- **Any compression at all is nearly the whole gain.** The step from nothing to gzip 6 saves $9.86. All the other steps together move cents.
+- **The highest levels lose money on answers that are built for each request.** Brotli 11 sends 23% less than gzip 6 and costs 113 ms of processor time, which every user also waits for. For a file that you build once and send a million times, the same 113 ms are nothing.
+- **Defaults differ.** In Node, `brotliCompress` without options uses quality 11. The documentation calls that level intended “for offline/build-time compression” <Cite id="node-zlib" />. Set the level yourself.
+- **Higher is not always smaller.** On this answer, Zstandard 1 beats Zstandard 3. Measure with your own data, because the ratio belongs to the data and not to the format.
+
+Cloudflare compared the three on a day of its own traffic in 2024, over billions of requests. Zstandard at level 3 reached a ratio of 2.86 to 1 in 0.848 ms on average, Brotli 3.08 to 1 in 1.544 ms, and gzip 2.56 to 1 in 0.872 ms <Cite id="cloudflare-zstd" />. So use Zstandard where both sides support it, such as between your own services. Node 24 still marks it as experimental <Cite id="node-zlib" />. Use gzip or a low Brotli level elsewhere.
+
+**Now the other way.** The same answer contains an ID for every record, two times that no screen shows, and the description of the course, repeated 360 times. Without them it has 51,308 bytes, and 4,647 after Brotli 4. That is **28% of the compressed original**, and no level comes close to it. The reason is in the content. Repeated text costs almost nothing after compression, and random IDs cannot be compressed at all: 360 of them carry more than 5 KB of pure chance. So look at what remains large _after_ compression.
+
+Grab reported in December 2026 what this takes in practice. Its restaurant menus were compressed with gzip already, but the same options were repeated under every dish. The server now sends each option once, and the app puts the old structure together again. Average response bytes fell by about 20% across its API gateway. The price was on the phone: at the 95th percentile, Android spent 105.9 ms more processor time on rebuilding the answer <Cite id="grab-payload" />.
+
+**What is not worth compressing:**
+
+- **Images, video, archives and fonts** in their usual formats are compressed already. We ran gzip over a gzip file, and 17,518 bytes became 17,546.
+- **Very small bodies.** A 95-byte progress update became 110 bytes with gzip. Amazon’s CDN compresses only objects between 1,000 and 10,000,000 bytes, and only if the answer has a `Content-Length` <Cite id="cloudfront-compress" />.
+- **Pages that contain a secret next to text from the request.** In 2013, researchers showed with an attack called `BREACH` that the compressed size can give such a secret away, one character at a time <Cite id="breach" />. Send the secret separately.
+
+### Connections: pay for the handshake once
+
+A new connection costs round trips, which foundations Lesson 1 counts. What does it cost in money? We measured a TLS 1.3 handshake with a small elliptic-curve certificate: 0.43 ms of processor time for both sides together, and 3.8 KB on the wire. For 400 million requests, with a new connection each time, that is 48 processor hours and 1.5 TB.
+
+The answer is **little money and much waiting.** Within a region, the handshakes cost a few dozen dollars at most. Across an ocean, they double or triple the time of a short call. Reuse connections for latency.
+
+Two settings decide whether reuse really happens.
+
+- **The idle time.** Since version 19, Node’s global HTTP agent keeps connections open, with a timeout of 5 seconds <Cite id="node-http" />. We sent six requests, 6 seconds apart, and it opened six connections. With 30 seconds in the agent and 60 in the server, a similar test needed one. Set both: the agent also obeys the time that the server announces, and a Node server announces 5 seconds. Quiet services therefore lose the benefit without any error.
+- **Who closes first.** Amazon’s load balancer keeps idle connections for 60 seconds, and advises that the application should wait longer than that. Otherwise the load balancer may send a request into a connection that has just been closed <Cite id="alb-idle" />. A Node server closes after 5 seconds by default, plus 1 second as a buffer <Cite id="node-http" />.
+
+```ts
+import { createServer, Agent } from 'node:http';
+
+// Behind a load balancer with 60 s of idle time: the server waits longer.
+createServer({ keepAliveTimeout: 75_000 }, handler).listen(8080);
+
+// One agent for each destination, created once and shared by all requests.
+const progress = new Agent({ keepAlive: true, maxSockets: 6, timeout: 30_000 });
+```
+
+**The size of the pool** follows from Little’s law, which foundations Lesson 2 teaches. At the peak, a service sends 600 requests a second that take 40 ms: 600 × 0.04 = 24 are open on average. Twice that leaves room for bursts: 48, or 6 in each of 8 pods. <Illustrative /> Without `maxSockets`, Node sets no limit <Cite id="node-http" />, and a slow destination then receives more connections exactly when it can bear fewer. Remember the multiplication too: 6 in each pod are 240 when autoscaling reaches 40 pods.
+
+### What a CDN hit is worth
+
+A CDN earns money in two ways. Its price for a gigabyte may be lower than the price from your region. And each hit is a request that your origin does not serve. The first does not depend on the hit ratio at all: viewers receive the same bytes, whether they were in the cache or not. Only the second does, so ask what a miss costs. Take 100 million requests a month, of 200 KB each. <Illustrative />
+
+<Compare title="What the origin costs at each hit ratio">
+
+| Hit ratio | Requests to the origin | Origin is S3 | Origin is your own service | Origin is in another cloud |
+| --------- | ---------------------- | ------------ | -------------------------- | -------------------------- |
+| 80%       | 20 million             | $8           | $1,600                     | $360                       |
+| 90%       | 10 million             | $4           | $800                       | $180                       |
+| 95%       | 5 million              | $2           | $400                       | $90                        |
+| 99%       | 1 million              | $0.40        | $80                        | $18                        |
+
+</Compare>
+
+S3 asks $0.0004 for 1,000 reads <Cite id="s3-pricing" />, and nothing for the transfer to Amazon’s CDN. “Your own service” uses the $0.08 for 1,000 requests from Lesson 1, and the last column counts only $0.09 a gigabyte of egress.
+
+- **For files in S3, the hit ratio is a question of speed.** A project that raises it from 90% to 99% saves $3.60 a month.
+- **For answers that a service calculates, it is worth real money**, if machines can then go away.
+- **Each step saves less than the one before.** From 80% to 90% you save $800, and from 95% to 99% you save $320. The rest of the way to 100% holds $80. Meanwhile, the price goes up: longer cache times mean older content, and a more careful way to remove it. Stop where the next step is worth less than one stale page.
+
+### Keep traffic in its zone
+
+With three zones and calls that go to any copy at random, two of three calls cross a boundary. Each terabyte of calls then costs 1,000 × ⅔ × $0.02 = $13.33. Kubernetes can prefer a copy in the caller’s own zone:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: progress
+spec:
+  selector:
+    app: progress
+  ports:
+    - port: 80
+      targetPort: 8080
+  trafficDistribution: PreferSameZone
+```
+
+The field `trafficDistribution` is stable since Kubernetes 1.33. It is the recommended way, and the annotation `service.kubernetes.io/topology-mode` is the older one <Cite id="k8s-topology" />. The value `PreferClose` is a deprecated alias of `PreferSameZone`. If a zone has no available copy, calls go to the whole cluster <Cite id="k8s-distribution" />.
+
+The risk is uneven load. The rule is applied “even if this means that some endpoints receive much more traffic than other endpoints” <Cite id="k8s-distribution" />. Suppose that half of the callers happen to run in zone A, and that each zone has a third of the copies:
+
+**Load on a zone’s copies = share of the callers × number of zones** = 50% × 3 = 1.5 times the average.
+
+If the copies are 60% busy on average, those in zone A are at 90%, and the others at 45%. An autoscaler that looks at the average sees 60% and does nothing. The documentation suggests spreading the pods evenly over the zones, or a separate Deployment for each zone, which can then scale by itself <Cite id="k8s-distribution" />.
+
+**Grab did this for its data streams.** It runs Kafka in three zones, with a copy of each partition in every one. By default, consumers read only from the leading copy, which is in another zone with a probability of 67%. All traffic between zones together, most of it from these reads, made up half of the total cost of the platform. After the change, consumers could read from the copy in their own zone. Three months later, traffic between zones was 25% lower, at a stable volume of data. The report also names the other side <Cite id="grab-kafka" />:
+
+- **Latency.** Up to 500 ms more from producer to consumer, because a follower has to receive the data first. The most urgent streams still read from the leader.
+- **Maintenance.** Before, a broker could be emptied by moving its leaders away. Now consumers still read from its followers, and are cut off when it stops. They need proper retries.
+- **Uneven load.** The position of the consumers decides how busy each broker is. A busy zone may need more brokers, while Grab found it undesirable to remove any from the others, since consumers can move there at any time.
+
+One kind of crossing stays, whatever it costs: **copies in another zone.** If you run a database or a queue on your own machines, each copy pays the $0.02, and that is the price of surviving the loss of a zone. Amazon’s managed databases do not charge for their own replication between zones <Cite id="aurora-pricing" />. Look at the price page before you count it.
+
+### What each fix does to latency, reliability and dollars
+
+<Compare title="Ways to spend less on transfer">
+
+| Change                                      | Latency                 | Reliability                                                  | Dollars                                                    |
+| ------------------------------------------- | ----------------------- | ------------------------------------------------------------ | ---------------------------------------------------------- |
+| Gateway endpoint for S3 or DynamoDB         | About the same          | One device less in the path; connections break at the switch | $0.045 a gigabyte less                                     |
+| Remove fields that nobody reads             | Better                  | An old client may still need one                             | Lower at every crossing                                    |
+| Compress at a low level                     | Better on slow networks | A little more processor use at the peak                      | Much lower for text: 86% fewer bytes in our test           |
+| Compress each answer at the highest level   | Worse                   | Worse: the processor becomes the limit                       | Can be higher than before                                  |
+| Longer cache times in the CDN               | Better                  | Better if the origin fails; old content lives longer         | Depends on what a miss costs                               |
+| Keep calls in their zone                    | A little better         | One zone can be overloaded                                   | Up to two thirds of the calls stop paying                  |
+| One NAT gateway instead of one in each zone | The same                | Losing its zone cuts off all zones                           | $65 a month less, and $0.02 a gigabyte more for the others |
+| Drop a copy in another zone                 | The same                | Worse, on the day that matters                               | $0.02 a gigabyte less                                      |
+
+</Compare>
+
+### What coding agents change here
+
+An agent that writes a new endpoint tends to return the whole record, because that is the shortest code and every test passes. Nobody notices the extra 40 KB until it is multiplied by 200 million. So give agents a check that they can fail: a test that fetches the main answers and compares their compressed size with a limit. Agents also write infrastructure from common examples, and there private subnets with a NAT gateway appear far more often than the endpoint that belongs beside it. Put the endpoint into the template that they start from.
+
+### Failure modes
+
+- **The missing side door.** Backups, images or logs go through NAT to storage in the same region. Everything works, so nobody looks.
+- **Compression switched off by accident.** A new proxy does not compress, and egress rises fivefold on a normal day. No error appears anywhere.
+- **A pool for each request.** The client is created inside the handler, so every request opens a connection. It works in every test.
+- **One zone does the work of two.** Same-zone routing goes live on a quiet day. On a busy one, the zone with most callers is overloaded beside two that are half empty.
+- **Saving on the safety copy.** Traffic between zones falls by 40%, because the replica now lives next to the primary.
+- **A policy that knew the old address.** The path changes, and the storage refuses requests from a source that it does not recognise.
+
+### When not to use it
+
+- **When transfer is 3% of the bill.** Draw the map once, take what is free, and go back to the larger lines.
+- **Same-zone routing with two or three copies.** There is no balance to keep. One copy for each zone means that any restart sends the whole zone elsewhere.
+- **Compression inside a zone, for its price.** Traffic there is free. Do it only if the network itself is the limit.
+- **Moving to one zone.** It ends all the fees between zones, together with the reason for having them. That is a decision about availability, and it needs the people who promised it.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools. Teachers upload videos, an `encoder` turns them into several sizes, and pupils watch them through a CDN. The platform runs in private subnets in three zones, with a NAT gateway in each. In November the line “internal transfer” is $14,000, up from $12,000 a year before. Nobody can say why.
+
+**1. What does the bill say?** An engineer groups the line by usage type, the name that Amazon gives to each kind of use:
+
+```text
+usage type                        quantity       price       amount
+DataTransfer-Regional-Bytes     640,000 GB      $0.010      $6,400
+NatGateway-Bytes                140,000 GB      $0.045      $6,300
+USE1-USW2-AWS-Out-Bytes          60,000 GB      $0.020      $1,200
+NatGateway-Hours                   2,160 h      $0.045         $97
+                                                            $13,997
+```
+
+That is the $14,000, before rounding. The first row shows the double counting: 320 TB went between zones, and each was charged on both sides. The second row is the surprise. The platform talks to a payment provider, an email service and an AI model. None of them needs 140 TB.
+
+**2. Who sends it?** The bill cannot tell. <Term id="vpc">VPC</Term> flow logs can, if they record the right fields. The default format shows only addresses. A custom format can add `flow-direction`, and `pkt-src-aws-service` and `pkt-dst-aws-service`, which name the Amazon service behind an address <Cite id="flow-logs" />. They switch this on for one day, for the network interfaces of the three gateways only:
+
+```sql
+SELECT
+  CASE WHEN 'S3' IN (pkt_src_aws_service, pkt_dst_aws_service)
+       THEN 'S3' ELSE 'elsewhere' END AS peer,
+  sum(bytes) / 1e9 AS gigabytes
+FROM nat_flow_logs
+WHERE flow_direction = 'ingress'  -- each byte enters and leaves the gateway: count it once
+GROUP BY 1
+ORDER BY 2 DESC;
+```
+
+```text
+peer         gigabytes
+S3               5,400
+elsewhere          900
+```
+
+Six of seven gigabytes are on their way to or from S3. The private addresses at the other end belong to the encoder’s nodes, and its settings show that its buckets are in the same region. Over the month that is 120 of the 140 TB. The encoder reads the original again for each size, and writes small pieces that it reads and joins later, so far more bytes travel than are kept in the end. The transfer to S3 is free, and the path costs 120,000 × $0.045 = **$5,400 a month.**
+
+**3. What is the fix?** A <Term id="vpc-endpoint">gateway endpoint</Term>. It is an entry in the route table that sends traffic for S3 to a private exit instead of the NAT gateway. It has no price for hours or for data <Cite id="gateway-endpoints" />. An interface endpoint would also work, for $0.01 a gigabyte: about $1,200 a month, where the other costs nothing.
+
+```text
+route table of each private subnet
+destination                   target             before    after
+10.0.0.0/16                   local                 x        x
+0.0.0.0/0                     nat-…                 x        x
+S3 prefix list (pl-…)         vpce-…                         x
+```
+
+The most specific route wins, so S3 traffic takes the new one and everything else stays <Cite id="gateway-endpoints" />. The application does not change.
+
+**4. What can break?** The documentation lists two effects that are easy to miss <Cite id="s3-gateway" />.
+
+- **Open connections are cut.** The switch “disconnects open TCP connections”, and Amazon advises against critical tasks running at that moment. An encoder in the middle of a large upload would fail.
+- **The source address changes.** S3 now sees private addresses instead of the public ones of the gateways. A condition on `aws:SourceIp` can no longer be used for this traffic.
+
+The second one would have hurt. The bucket with the original uploads denies every download that does not come from the three gateway addresses. For a request through an endpoint, `aws:SourceIp` is not even present <Cite id="iam-keys" />, and a “not equal” test on a missing key counts as true <Cite id="iam-operators" />. The rule would have locked out the encoder. So they first extend it, to deny only what comes from neither the old addresses nor the new endpoint:
+
+```json
+{
+  "Effect": "Deny",
+  "Principal": "*",
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::school-videos/originals/*",
+  "Condition": {
+    "NotIpAddress": { "aws:SourceIp": ["192.0.2.10", "192.0.2.11", "192.0.2.12"] },
+    "StringNotEquals": { "aws:SourceVpce": "vpce-1a2b3c4d" }
+  }
+}
+```
+
+**5. The rollout,** in this order:
+
+1. Create the endpoint without any route table. Nothing changes yet, and its ID is now known.
+2. Extend the bucket policies, and search the permissions of all roles for `aws:SourceIp`. Check that the security groups allow outgoing traffic to S3.
+3. On a Saturday, let the encoders in **one zone** finish their jobs and take no new ones. Add the endpoint to that zone’s route table, and start them again.
+4. Watch for an hour: refused requests from S3, failed jobs, and the bytes through that zone’s NAT gateway, which should fall at once.
+5. Do the other two zones in the following week. The way back is to take the route table out again, which also cuts connections, so it needs the same pause.
+
+|                                        | Before      | After      | Saved               |
+| -------------------------------------- | ----------- | ---------- | ------------------- |
+| Through NAT                            | 140 TB      | 20 TB      | 120 TB              |
+| NAT, data processed                    | $6,300      | $900       | $5,400              |
+| Between zones                          | $6,400      | $6,400     |                     |
+| NAT hours, second region               | $1,300      | $1,300     |                     |
+| **Internal transfer**                  | **$14,000** | **$8,600** | **39% of the line** |
+| The whole bill, with this change alone | $240,000    | $234,600   | 2.25% of the bill   |
+
+The work took two days, about $1,200. It has paid for itself after a week.
+
+**What it takes away.** Little, and that is rare. Buckets can no longer be protected with a list of public addresses, so the endpoint’s ID is now part of the security rules and has to survive a rebuild of the network. The endpoint also works only for S3 in the same region, from inside this network <Cite id="s3-gateway" />. And there is one more place to look when S3 refuses a request.
+
+**Why not the 320 TB between zones?** That line is larger now, $6,400. But part of it may be there on purpose, such as the copies of a queue that the team runs itself. (Aurora does not charge for its own replication.) The rest are calls between services, and keeping them in their zone depends on how many copies each zone has. Lesson 5 changes exactly those numbers. So the team first settles how many copies run, and then decides about their routes. Until then it writes the ceiling down: less than $6,400, with a risk attached.
+
+**And the largest flow of all?** The CDN delivers 760 TB of video for $38,000, with its requests and the firewall in front of it, and that stays as it is. The files are compressed already, and a better hit ratio does not change what viewers receive. Only a lower bitrate or a newer format would, and that changes what pupils see. It is a product decision, and Lesson 9 takes it up.
+
+**The trade-off to say aloud:** I took the crossing that served nobody, and I left the one that might be keeping us alive. I could have reported a bigger number by routing calls inside their zones this month. I would rather do that when I know that each zone can carry its own load, because the first busy Monday would test it for me.

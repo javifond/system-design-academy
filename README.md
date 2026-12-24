@@ -2,7 +2,8 @@
 
 A static study site of three-week, nine-lesson courses, with quizzes, flashcards, mock interviews
 and cheatsheets: system design foundations (for HLD and LLD interviews), harness engineering,
-application security, testing and deployment, and debugging and observability.
+application security, testing and deployment, debugging and observability, and performance and cloud
+FinOps.
 Each course lives at `/courses/<course>/`; the glossary and flashcards are shared. Built with Astro, React islands and
 Pagefind. Progress stays in the browser (`localStorage`); after the first visit the whole site
 works offline.

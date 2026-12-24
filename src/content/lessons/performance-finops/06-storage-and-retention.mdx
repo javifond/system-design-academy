@@ -1,0 +1,504 @@
+---
+summary: What it costs to keep, move, read and delete data, when a cheaper storage class pays back, and how to price a new log line or label before it ships.
+milestone: Decide what to keep, where and for how long, with the fees of moving it included.
+minutes: 60
+cheatsheet:
+  bullets:
+    - 'Split the storage line into four: keeping, requests, reading back and moving out. A cheaper class lowers the first and raises the others.'
+    - 'Divide the terabytes by the number of objects before you move anything. The fee is for each object, and the saving for each gigabyte.'
+    - 'Look for what no listing shows: old versions, unfinished uploads, snapshots, disks without a machine.'
+    - 'Every kind of data has an owner, a reason and an end date. Data without a reason is a cost and a risk.'
+    - 'Delete in steps: list, hide, wait, expire. Know the last day on which you can still go back.'
+    - 'Logs are paid for on arrival. Calls × bytes × price belongs in the pull request, before the line ships.'
+  sayAloud: 'I first ask whether we still need the data, because deleting is free and moving is not. For what stays, I look at the size of the objects and how often somebody reads them. Large files that nobody opens move to a cheaper class and pay back in hours. Millions of small files can take months, or never pay back. I list what will be deleted before I delete it, and I say how long we can still undo it. For logs I cut what comes in, not how long we keep it, because arrival is the expensive part.'
+numbers:
+  - label: Canva’s one-off cost to move about 80 billion objects, and its saving each month (reported in 2023)
+    value: 'over $1.6 million, and about $300,000'
+    illustrative: false
+    sourceId: canva
+  - label: A gigabyte for a month in S3 Standard and in S3 Glacier Instant Retrieval (December 2026)
+    value: '$0.021 to $0.023, and $0.004'
+    illustrative: false
+    sourceId: s3-pricing
+  - label: Smallest object that a lifecycle rule moves by default, since September 2024
+    value: '128 KB'
+    illustrative: false
+    sourceId: s3-transitions
+  - label: Payback of a move from S3 Standard to Glacier Instant Retrieval, for 500 MB and for 200 KB objects
+    value: 'under 2 hours, and 5.6 months'
+    illustrative: false
+  - label: Object storage in this lesson’s scenario, before and after
+    value: '$23,000 and $13,220 a month'
+    illustrative: true
+sources:
+  - id: s3-pricing
+    title: 'Amazon S3 pricing'
+    url: https://aws.amazon.com/s3/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-classes
+    title: 'Understanding and managing Amazon S3 storage classes'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-glacier
+    title: 'Understanding S3 Glacier storage classes for long-term data storage'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/glacier-storage-classes.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-transitions
+    title: 'Transitioning objects using Amazon S3 Lifecycle'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-intelligent
+    title: 'How S3 Intelligent-Tiering works'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: canva
+    title: 'How Canva saves millions annually in Amazon S3 costs (2023)'
+    url: https://www.canva.dev/blog/engineering/optimising-s3-savings/
+    publisher: Canva
+    kind: eng-blog
+  - id: s3-versioning
+    title: 'How S3 Versioning works'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-delete-markers
+    title: 'Working with delete markers'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeleteMarker.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-multipart
+    title: 'Uploading and copying objects using multipart upload in Amazon S3'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-lens
+    title: 'Amazon S3 Storage Lens metrics glossary'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage_lens_metrics_glossary.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ebs-snapshots
+    title: 'Delete an Amazon EBS snapshot'
+    url: https://docs.aws.amazon.com/ebs/latest/userguide/ebs-deleting-snapshot.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ebs-pricing
+    title: 'Amazon EBS pricing'
+    url: https://aws.amazon.com/ebs/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: ebs-modify
+    title: 'Modify an Amazon EBS volume using Elastic Volumes operations'
+    url: https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: gdpr
+    title: 'Regulation (EU) 2016/679 (General Data Protection Regulation), Article 5'
+    url: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679
+    publisher: European Union
+    kind: spec
+  - id: s3-inventory
+    title: 'Cataloging and analyzing your data with S3 Inventory'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-expire
+    title: 'Expiring objects'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-lifecycle-api
+    title: 'AWS CLI reference: put-bucket-lifecycle-configuration'
+    url: https://docs.aws.amazon.com/cli/latest/reference/s3api/put-bucket-lifecycle-configuration.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-analysis
+    title: 'Amazon S3 analytics: Storage Class Analysis'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/analytics-storage-class.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudwatch-pricing
+    title: 'Amazon CloudWatch pricing'
+    url: https://aws.amazon.com/cloudwatch/pricing/
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudwatch-retention
+    title: 'Working with log groups and log streams'
+    url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html
+    publisher: Amazon Web Services
+    kind: official-docs
+related:
+  - unit-economics
+  - database-cost
+  - network-and-egress
+  - telemetry-pipelines
+---
+
+## Real-life simile
+
+A family rents a storage room in the city. It is dry, close and expensive. A company outside the city offers space for a fifth of the price. The contract has four more lines: a fee for each box that they collect, a small box counts as a medium one, at least three months of rent for each box, and a fee to bring one back.
+
+The piano is an easy decision. The 4,000 envelopes with receipts are not. Each envelope counts as a box, and the collection alone costs more than years of rent. Behind them stand eleven copies of the same photo album, one for each time that somebody corrected a caption.
+
+| In the storage room                                | In the system                                   | What it teaches you                                                      |
+| -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| Rent for the space                                 | Storage by the gigabyte and month               | It is the part that everybody compares                                   |
+| The fee for each box collected                     | A transition request for each object            | It counts objects, and not their size                                    |
+| A small box counts as a medium one                 | Minimum billable size                           | Many small things are dear to keep in a cheap place                      |
+| Three months of rent at least                      | Minimum storage time                            | Things that you will soon throw away should not move first               |
+| The fee to bring a box back                        | Retrieval, by the gigabyte                      | “Cheap” is a bet that you will not need it                               |
+| Eleven copies of one album                         | Old versions of an object                       | Nobody decided to keep them. Nobody decided anything                     |
+| A daily newspaper, paid on delivery and then piled | Logs, which are charged mostly when they arrive | Throwing the pile away sooner saves little. Cancelling it saves the most |
+
+The family first threw away the albums and half of the receipts. **What they did not own any more needed no room, no fee and no decision about where to put it.**
+
+## Deep dive
+
+### A storage bill has four parts
+
+| Part                | You pay for                              | It grows with                         |
+| ------------------- | ---------------------------------------- | ------------------------------------- |
+| Keeping             | Gigabytes × time                         | Everything that you never deleted     |
+| Writing and listing | Requests                                 | The number of objects, not their size |
+| Reading back        | Requests, and in cheap classes gigabytes | Use                                   |
+| Moving out          | Gigabytes that leave the region or cloud | Use. Lesson 4 teaches this part       |
+
+A <Term id="storage-class">storage class</Term> is a price list for these parts. The cheaper it is to keep an object, the dearer it is to move or read it. So “which class is cheapest?” has no answer until you know two numbers: **how large the objects are, and how often somebody reads them.**
+
+Here are Amazon’s classes as an example. All prices in this lesson are for Northern Virginia (`us-east-1`), in dollars, in December 2026.
+
+<Compare title="S3 storage classes as price lists">
+
+| Class                      | Keep 1 GB for a month                | Move 1,000 objects in | Read 1 GB                 | Minimum time | Minimum size       |
+| -------------------------- | ------------------------------------ | --------------------- | ------------------------- | ------------ | ------------------ |
+| Standard                   | $0.023, falling to $0.021            | –                     | No fee                    | None         | None               |
+| Intelligent-Tiering        | As Standard, then $0.0125 and $0.004 | $0.01                 | No fee                    | None         | None               |
+| Standard-Infrequent Access | $0.0125                              | $0.01                 | $0.01                     | 30 days      | 128 KB             |
+| Glacier Instant Retrieval  | $0.004                               | $0.02                 | $0.03                     | 90 days      | 128 KB             |
+| Glacier Flexible Retrieval | $0.0036                              | $0.03                 | $0.01, or nothing in bulk | 90 days      | Adds 40 KB to each |
+| Glacier Deep Archive       | $0.00099                             | $0.05                 | $0.02                     | 180 days     | Adds 40 KB to each |
+
+</Compare>
+
+Prices are from the price page <Cite id="s3-pricing" />, and the minimums also from the user guide <Cite id="s3-classes" />. The first 50 TB in Standard cost $0.023 a gigabyte, the next 450 TB $0.022, and everything above $0.021. (Amazon counts a terabyte as 1,024 GB. This lesson uses 1,000.) The last two classes show the price of the standard speed. Bulk is cheaper and slower, and Flexible Retrieval also has an expedited speed that is dearer.
+
+Four traps are in that table:
+
+- **Minimum time.** Delete an object early, and you pay for the rest of the period. A backup that lives for 14 days costs 14 days in Standard. In Glacier Instant Retrieval it costs 90: 3 × $0.004 = $0.012 a gigabyte, against about $0.010.
+- **Minimum size.** An object of 20 KB is billed as 128 KB, 6.4 times its size.
+- **The fee for reading.** In Glacier Instant Retrieval, reading a gigabyte once costs as much as keeping it for 7.5 months. Each `GET` request also costs 25 times as much as in Standard.
+- **Time.** Data in the last two classes is archived. You first ask for a copy, and wait from minutes to 12 hours in Flexible Retrieval, and 9 to 48 hours in Deep Archive <Cite id="s3-glacier" />.
+
+### When does a move pay back?
+
+**Payback = fee to move ÷ (saving on keeping − extra cost of reading).**
+
+The fee depends on the number of objects, and the saving on the gigabytes. So take the same terabyte in different sizes, and move it from Standard ($0.022) to Glacier Instant Retrieval ($0.004):
+
+<Compare title="Moving 1 TB to Glacier Instant Retrieval">
+
+| Average object | Objects in 1 TB | Fee to move | Saved on keeping, a month | Pays back, if nobody reads | Extra cost of reading it all once |
+| -------------- | --------------- | ----------- | ------------------------- | -------------------------- | --------------------------------- |
+| 500 MB         | 2,000           | $0.04       | $18.00                    | **Under 2 hours**          | $30                               |
+| 1 MB           | 1 million       | $20         | $18.00                    | **1.1 months**             | $40                               |
+| 200 KB         | 5 million       | $100        | $18.00                    | **5.6 months**             | $78                               |
+| 128 KB         | 7.8 million     | $156        | $18.00                    | **8.7 months**             | $105                              |
+| 20 KB          | 50 million      | $1,000      | −$3.60                    | **Never**                  | –                                 |
+
+</Compare>
+
+The last row is worse than slow. Billed as 128 KB each, the small files cost more in the cheap class than before.
+
+The last column is the second half of the decision. If each 200 KB file is read more than about once in four months, the move loses money every month, for ever.
+
+```ts
+/** Months until a move from S3 Standard to Glacier Instant Retrieval has paid for itself. */
+function paybackMonths(objectKb: number, readsAMonth = 0): number {
+  const gb = objectKb / 1e6;
+  const billedGb = Math.max(objectKb, 128) / 1e6;
+  const saved = gb * 0.022 - billedGb * 0.004;
+  const reading = readsAMonth * (gb * 0.03 + (0.01 - 0.0004) / 1000);
+  const net = saved - reading;
+  return net > 0 ? 0.02 / 1000 / net : Infinity;
+}
+
+paybackMonths(200); // 5.6
+paybackMonths(200, 0.1); // 9.8: one file in ten is read each month
+paybackMonths(200, 0.25); // Infinity
+```
+
+A <Term id="lifecycle-rule">lifecycle rule</Term> does the move by itself, after a number of days. Since September 2024 it leaves objects below 128 KB where they are, unless you add a size filter. Rules written earlier keep their old behaviour until somebody edits them <Cite id="s3-transitions" />. **The default protects you from files below 128 KB. It does not protect you from 500 million files of 200 KB.**
+
+### Intelligent-Tiering: paying somebody to watch
+
+What if you do not know how often the data is read? In Intelligent-Tiering, Amazon watches each object. After 30 days without access it moves to a cheaper tier, and after 90 days to one at the price of Glacier Instant Retrieval. When somebody reads it, it moves back, without a retrieval fee. Objects below 128 KB are not watched and stay at the full price <Cite id="s3-intelligent" />.
+
+The price is $0.0025 a month for every 1,000 objects <Cite id="s3-pricing" />. Again the size decides. 400 TB in 800,000 large files cost $2 a month to watch. 100 TB in 500 million small files cost $1,250 a month, out of the $1,800 that the cheapest tier could save at best.
+
+So it fits large objects whose use you cannot predict. If you know that nobody reads them, a plain rule is cheaper. If all of them are read every week, nothing ever moves down.
+
+### What Canva did
+
+Canva reported in 2023 that it kept more than 230,000 TB in S3, in over 300 billion objects. Most user content is opened soon after it is made, and seldom later. When Glacier Instant Retrieval appeared, moving everything would have cost over $6 million in requests alone <Cite id="canva" />.
+
+So the team did the sum above for each average object size, and combined it with real access patterns. They started with buckets where the average object was 400 KB or more, because those would pay back within six months. Two days of lifecycle rules moved nearly 80 billion objects. The one-off cost was over $1.6 million, and the saving is roughly $300,000 a month <Cite id="canva" />. Divide the two: a little over five months.
+
+Two details are easy to miss. Much of that data was already in Infrequent Access, at $0.0125, so the saving on each gigabyte was smaller than in our table. And in the bucket that they show, the 90% of the data in that class still received 30 to 40% of the bytes read <Cite id="canva" />. “Old” did not mean “never read”. They looked before they moved.
+
+### What nobody sees
+
+A normal listing of a bucket shows the current objects. You pay for more than that.
+
+<Compare title="Storage that no listing shows">
+
+| What                    | How it appears                                                                          | How to find it                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Old versions            | With versioning on, each overwrite keeps the whole previous object                      | “Noncurrent version bytes” in S3 Storage Lens, a free metric         |
+| Delete markers          | A delete in such a bucket only hides the object and leaves a marker                     | List the versions. A marker costs almost nothing. What it hides does |
+| Unfinished uploads      | A large upload in parts that broke off. The parts stay until it is completed or stopped | “Incomplete multipart upload bytes”, also free                       |
+| Snapshots of disks      | A nightly job without an end date                                                       | List them by age and by the disk that they came from                 |
+| Disks without a machine | The machine went, and its disk stayed                                                   | List the volumes with the status “available”                         |
+| Disks that are too big  | Sized for a guess, and rarely looked at again                                           | Compare the size of the volume with what the file system uses        |
+
+</Compare>
+
+The first three are documented under versioning, delete markers and multipart uploads <Cite id="s3-versioning" /> <Cite id="s3-delete-markers" /> <Cite id="s3-multipart" />, and the metrics in the glossary of Storage Lens <Cite id="s3-lens" />.
+
+**A version is a whole copy, not a difference.** Three versions of a 1 GB file are billed as 3 GB.
+
+**Snapshots work the other way.** Each one stores only the blocks that changed, and later ones refer to earlier ones. So deleting a snapshot “might not reduce your organization’s data storage costs” <Cite id="ebs-snapshots" />. At $0.05 a gigabyte, work out what is unique before you promise a saving.
+
+**Most disks are billed for the size that you asked for.** On Amazon, a 500 GB `gp3` disk in <Term id="ebs">EBS</Term> costs $40 a month, whether it holds 500 GB or 30, and whether a machine uses it or not. The newer `gp3a` and `io2a` types charge for the data that is stored, and `gp3a` charges for all of its speed, where `gp3` includes a basic amount <Cite id="ebs-pricing" />. A disk can grow, but it cannot shrink <Cite id="ebs-modify" />. To make it smaller, you create a new one and copy the data. So start small.
+
+### Retention is a decision, and it needs an owner
+
+Without a decision, everything is kept for ever. That is also a decision, but nobody made it. Write one row for each kind of data. <Illustrative />
+
+| Data               | Who decides   | Why we keep it                    | Until                          |
+| ------------------ | ------------- | --------------------------------- | ------------------------------ |
+| Support chats      | Support team  | A complaint can come back         | 12 months                      |
+| Original uploads   | Media team    | A new video format needs them     | The teacher deletes the lesson |
+| Old versions       | Platform team | Somebody deletes by mistake       | 30 days                        |
+| Invoices           | Finance       | Tax law                           | As long as the law says        |
+| Logs for debugging | Each team     | Faults are found within two weeks | 30 days                        |
+
+**Keeping less can be a duty.** Under the European Union’s <Term id="gdpr">GDPR</Term>, personal data may be kept in a form that identifies people “for no longer than is necessary for the purposes” it is processed for <Cite id="gdpr" />. It is safer too: nobody can steal what you no longer have.
+
+**Some things you must keep.** Tax records, contracts, data that a court has asked for, and audit logs. An engineer does not decide these periods alone. Lesson 9 of the application security course explains why an audit log lives in a locked store. A cost round must not touch it.
+
+The question for the owner is not “may we delete this?”. Everybody says no to that. Ask: “What would you do with it in March, and is that worth $3,000 a month?”
+
+```mermaid
+flowchart TD
+  A[One kind of data] --> B{Does anybody<br/>need it, or a law?}
+  B -->|no| C[List, hide, wait, expire]
+  B -->|yes| D{Do we know how<br/>often it is read?}
+  D -->|no| E[Measure for 30 days]
+  E --> D
+  D -->|yes| F{Does the move pay back<br/>before the data ends?}
+  F -->|no| G[Leave it in Standard]
+  F -->|yes| H[Move it with a rule]
+```
+
+### Delete safely
+
+Deleting is the best saving in this lesson. The requests are free <Cite id="s3-pricing" />. It is also the only saving here that cannot be undone. So take it in steps:
+
+1. **List.** S3 Inventory writes a list of the objects, and of all versions if you ask for them, for each day or week <Cite id="s3-inventory" />. Add up the size by prefix and age. The owner agrees to a number, not to an idea.
+2. **Hide.** Check first that versioning is on. Without it, a delete is final. With it, a delete leaves a marker, and removing the marker brings the object back. If something breaks, you will hear about it while it can still be repaired.
+3. **Wait.** 30 days cover most monthly jobs, but not a yearly report. Ask which jobs run once a year.
+4. **Expire** the old versions with a rule. From here, they “can’t be recovered” <Cite id="s3-expire" />.
+5. **Check** the bytes and the bill.
+
+Three properties of lifecycle rules surprise people. A new rule also applies to the objects that are already there. A bucket policy that forbids deleting does not stop it <Cite id="s3-expire" />. And sending a configuration replaces the whole previous one, so the rules that you leave out are gone <Cite id="s3-lifecycle-api" />. Keep the full file in the repository, and try a new rule on one prefix first.
+
+### Telemetry, seen only as a bill
+
+Lesson 5 of the debugging and observability course covers sampling, pipelines and what makes telemetry grow. Here is only the price. One terabyte of logs in CloudWatch, in the Standard class <Cite id="cloudwatch-pricing" />:
+
+| Part              | The sum                                            | Dollars |
+| ----------------- | -------------------------------------------------- | ------- |
+| Taking it in      | 1,000 GB × $0.50, once                             | $500    |
+| Storing it        | About 200 GB after compression × $0.03, each month | $6      |
+| Searching it once | 1,000 GB × $0.005                                  | $5      |
+
+The compression to a fifth comes from one of Amazon’s own price examples. A note on the same page counts with 15%, and your data will differ again. If you take in 1 TB each month and cut the time from 90 days to 30, you save $12 a month. If you take in half as much, you save $250 before storage. **For a service with prices like these, look at what arrives. For a store that you run yourself, look at the disks.** Still set an end date: by default, CloudWatch keeps logs indefinitely <Cite id="cloudwatch-retention" />.
+
+**Predict the bill before the change ships.** You need three numbers, and you have all of them on the day of the review:
+
+```ts
+/** Dollars a month for a log line. Price: CloudWatch Logs, Standard class. */
+const logLine = (callsAMonth: number, bytes: number, share = 1): number =>
+  ((callsAMonth * share * bytes) / 1e9) * 0.5;
+
+/** CloudWatch custom metrics: the first 10,000 cost $0.30 each, the next 240,000 $0.10. */
+const metrics = (series: number): number =>
+  Math.min(series, 10_000) * 0.3 + Math.max(series - 10_000, 0) * 0.1;
+
+logLine(250e6, 400); // 50: a short line, once for each request
+logLine(250e6, 36_000); // 4500: the same line with the whole object in it
+logLine(250e6, 36_000, 0.01); // 45: the same, for one request in a hundred
+metrics(4 * 3); // 3.6: four routes, three results
+metrics(4 * 3 * 3_000); // 5600: somebody adds the school as a label
+```
+
+The label is the worst case, in which every school uses every route. Lesson 3 of the observability course explains why it multiplies. Measure the bytes on a real event with `Buffer.byteLength(JSON.stringify(event))`, and not by looking at it. Then put the sum where the reviewer reads:
+
+```text
+Telemetry added by this change
+  log line    progress.saved, once for each request
+  how often   250 million a month (dashboard, November)
+  size        400 bytes (measured on a real event)
+  cost        250,000,000 × 400 ÷ 1e9 = 100 GB × $0.50 = $50 a month
+  ends        kept for 30 days; the line itself goes on 15 January (owner: Ana)
+```
+
+### What each choice takes away
+
+<Compare title="Storage choices, by latency, reliability and dollars">
+
+| Choice                            | Latency                            | Reliability                                              | Dollars                                            |
+| --------------------------------- | ---------------------------------- | -------------------------------------------------------- | -------------------------------------------------- |
+| Expire old versions after 30 days | The same                           | A mistake found on day 31 is final                       | Lower at once, with no fee                         |
+| Glacier Instant Retrieval         | Milliseconds, as Infrequent Access | Designed for 99.9% availability, and Standard for 99.99% | A fee for each object, then for each gigabyte read |
+| Glacier Deep Archive              | 9 to 48 hours                      | A restore has to be asked for, and practised             | Lowest to keep, highest to move                    |
+| Intelligent-Tiering               | Milliseconds                       | Designed for 99.9%                                       | A fee for each object, every month                 |
+| Do not take the log in            | None                               | The next investigation cannot ask that question          | The largest part of the telemetry bill             |
+| Leave everything as it is         | None                               | More to steal, and more to search in an incident         | Grows every month                                  |
+
+</Compare>
+
+### What coding agents change here
+
+An agent writes a lifecycle rule in seconds, and it will look right. What it does not know is the average object size, or that a report reads the data every January. Ask for the payback sum and the list of what will go, before the rule. Do not give an agent the right to delete versions or to change lifecycle rules in production: both destroy the way back. Agents also log generously, often the whole object. So the sum above belongs in the instructions of the repository, as a check for each new line.
+
+### Failure modes
+
+- **The cheap class that is read every month.** Storage falls by $700, and reading rises by $1,100, on another line of the bill. <Illustrative />
+- **Deleted, and still paid for.** Somebody removes 50 TB from a bucket with versioning. The objects are hidden, and the bill does not move.
+- **The rule that erased the others.** A script sends one new rule, and the clean-up of unfinished uploads disappears.
+- **The archive in an emergency.** Backups were moved to Deep Archive. The restore plan says one hour, and the first file arrives the next day.
+- **The request to be forgotten.** A pupil’s file is deleted, and four old versions of it stay for years.
+- **Cutting the days.** The team halves the time that logs are kept, loses its history, and saves almost nothing.
+- **An average that hides two groups.** 90 million thumbnails and 10,000 films have an average of 1 MB. Look at each prefix.
+
+### When not to use it
+
+- **For a few terabytes.** 1 TB in Standard costs $23 a month. An hour of discussion costs more.
+- **When you do not know who reads the data.** Measure first, or use Intelligent-Tiering for large objects.
+- **For data that will be deleted soon.** Compare the payback with the time that the data has left, and not with zero.
+- **On the only copy of something.** Look at the backup before you look at the price.
+- **On anything under a legal hold, or in the audit log.** Those periods are not yours to shorten.
+- **During an incident.** Logs that look useless today may explain last night.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools with 1.2 million pupils. Teachers upload lessons, an encoder turns them into smaller videos, and pupils hand in their work. The bill is $240,000 a month. Object storage is $23,000 of it, up from $18,000 a year ago, and telemetry $20,000. An engineer gets six working days for both.
+
+**1. What is in the bucket?** Storage Lens and one inventory with all versions give the first real list:
+
+```text
+                         size       files         average    read in November
+original uploads         400 TB     800,000       500 MB     on the first day; later, 300 files
+encoded video            350 TB                              all day, through the CDN
+old versions             150 TB                              never
+pupils’ work             100 TB     500 million   200 KB     nobody knows
+total                  1,000 TB
+```
+
+**2. The old versions.** When a teacher replaces a video, or the encoder runs again, the previous files stay as old versions. Nobody planned to keep them for ever. Versioning was switched on after an accident three years ago, and no rule was added. The team reads the support tickets: three restores in a year, all asked for within two weeks. The product owner agrees to 30 days, which is also what the help page promises. The 30 days begin when a version is replaced or deleted, and not when it was uploaded. In an inventory, that moment is the date of the next newer version. Counted in this way, 140 TB are older, all of them uploads and encoded videos. 10 TB stay as the way back. Old versions of pupils’ work are few, and nobody has agreed to anything about them. They stay.
+
+**3. The original uploads.** They are needed only if a lesson has to be encoded again. 800,000 files × $0.02 ÷ 1,000 = **$16 to move 400 TB.** Reading back the 300 files of November would have cost $4.50.
+
+The configuration, with the rule against unfinished uploads added:
+
+```json
+{
+  "Rules": [
+    {
+      "ID": "originals-to-instant-retrieval",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "originals/" },
+      "Transitions": [{ "Days": 1, "StorageClass": "GLACIER_IR" }]
+    },
+    {
+      "ID": "old-originals-30-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "originals/" },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 30 },
+      "Expiration": { "ExpiredObjectDeleteMarker": true }
+    },
+    {
+      "ID": "old-encoded-30-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "encoded/" },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 30 },
+      "Expiration": { "ExpiredObjectDeleteMarker": true }
+    },
+    {
+      "ID": "unfinished-uploads-7-days",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    }
+  ]
+}
+```
+
+The first rule waits one day, because encoding is finished within hours. A video that its teacher deletes in the first week still pays for 90 days, which is less than a cent. The next two also remove delete markers that no longer hide anything. The fields follow the documented format <Cite id="s3-lifecycle-api" />. The team ran the rule for `encoded/` alone for a week, compared the result with the inventory, and then added the one for `originals/`.
+
+```text
+                                   November          after
+S3 Standard                        1,000 TB         460 TB
+  first 50 TB    at $23 a TB         $1,150         $1,150
+  next 450 TB    at $22              $9,900         $9,020   (410 TB)
+  the rest       at $21             $10,500             $0
+Glacier Instant  at $4                   $0         $1,600   (400 TB)
+requests                             $1,450         $1,450
+total                               $23,000        $13,220
+```
+
+Deleting brings $2,940 of this, and moving $6,840. The move paid for its fee within two hours. With three days of work, about $1,800, the whole change pays back in about six days. <Illustrative />
+
+**4. The pupils’ work: they wait.** 100 TB look like the next step. The sum says something else. 500 million files × $0.02 ÷ 1,000 = **$10,000**, for a saving of 100 TB × $18 = $1,800 a month:
+
+| Files read again each month | Saved a month, after reading | Pays back after |
+| --------------------------- | ---------------------------- | --------------- |
+| None                        | $1,800                       | 5.6 months      |
+| 10%                         | $1,020                       | 9.8 months      |
+| 25%                         | −$150                        | Never           |
+
+Nobody knows which row is true. There is also a better question: how long do schools need this work at all? If half of the files are from past school years and can go, that costs nothing, saves $1,100 a month, and halves the fee for the rest. So the team switches on Storage Class Analysis, which shows access by age <Cite id="s3-analysis" /> and costs about $50 a month for this many objects. It asks the product owner for a retention period, and sets a date for the decision: 31 January. Moving first and deleting later would pay the fee for files that are about to go.
+
+**5. Telemetry.** 26 TB of logs arrive in a month, at $0.50 a gigabyte. Sorted by event name, two groups stand out:
+
+- **9 TB: one debug line in `progress`.** It writes the pupil’s complete state, 36 KB, for each of 250 million requests. That is **$4,500 a month for a line that somebody added in September to find one fault.** It also copies pupils’ data into a system where more people can read it.
+- **1 TB: successful health checks.** the 600 copies of `progress` and `lessons`, one check each, every 5 seconds, are 311 million records of about 3.2 KB.
+
+The debug line goes. The health checks are dropped in the service, before they are sent, and **a check that fails is still written.** 10 TB × $500 = $5,000. Shortening the retention instead would have saved almost nothing, because the money is spent when the data arrives.
+
+<Compare title="Both lines, before and after">
+
+|                | Before  | After   | Saved                      | Share of the $240,000 |
+| -------------- | ------- | ------- | -------------------------- | --------------------- |
+| Object storage | $23,000 | $13,220 | $9,780: 42.5% of the line  | 4.1%                  |
+| Telemetry      | $20,000 | $15,000 | $5,000: 25% of the line    | 2.1%                  |
+| Together       | $43,000 | $28,220 | $14,780: 34% of both lines | 6.2%                  |
+
+</Compare>
+
+**What it takes away.**
+
+- **The way back ends after 30 days.** A teacher who misses a deleted video in week six cannot have it again.
+- **Encoding again is dearer.** One lesson costs a cent or two more. The whole library costs 400,000 GB × $0.03 = **$12,000**, once. If the platform ever changes its video format, that amount belongs in the plan.
+- **No record of a healthy check.** Nobody can see later that a check became slower week by week before it failed.
+
+**So that it stays this way:** the repository now asks for the telemetry sum in each pull request, and a weekly job reports noncurrent bytes and terabytes for each prefix. The debug line would have been stopped by a multiplication that takes one minute.
+
+**The trade-off to say aloud:** I chose 30 days from three support tickets. That is thin evidence for a step that cannot be undone, and if one school loses a year of lessons, $2,940 a month will look small. I accept it because the promise to teachers was 30 days already. If the product owner wants 90, I would pay for the extra versions and still move the originals.

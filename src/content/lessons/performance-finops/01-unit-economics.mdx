@@ -1,0 +1,341 @@
+---
+summary: What one request and one customer cost, how to tell growth from waste, and how to work out the most that a fix can save before anybody starts it.
+milestone: Work out what one request costs, and the most that a fix can save, before you start it.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Divide before you worry. Spending per customer says whether the business grew or the waste did.'
+    - 'Split each line of the bill into price × use. Then ask which of the two moved.'
+    - 'Work out the ceiling first: share of the total × share that the fix removes. If the ceiling is low, stop.'
+    - 'Freed is not saved. The bill falls only when a machine, a disk or a contract goes away.'
+    - 'Compare the monthly saving with what the work costs. A fix that pays back in four years is a hobby.'
+    - 'Write down what each saving takes away: spare capacity, a copy, history or somebody’s time.'
+  sayAloud: 'I start with the unit, not with the total. If spending per customer is falling, a rising bill may be good news. Then I take the lines one by one, and split each into price and use. For each idea I work out the ceiling before I write code: how large is this part, and how much of it can the fix remove? I compare that with the cost of the work, and I say what we give up. Then I change one thing, measure it the same way as before, and check that the bill really fell.'
+numbers:
+  - label: Share of instructions that were housekeeping in production runs, in Amdahl’s 1967 paper
+    value: '40%'
+    illustrative: false
+    sourceId: amdahl
+  - label: The most that a part with 5% of the time can give, however fast it becomes
+    value: '1.05 times as fast'
+    illustrative: false
+  - label: Cost of 1,000 API requests in this lesson’s scenario
+    value: '$0.125'
+    illustrative: true
+  - label: Average and marginal cost of a school in this lesson’s scenario
+    value: '$80.00 and $45.67 a month'
+    illustrative: true
+sources:
+  - id: finops-definition
+    title: 'FinOps Framework Overview (2026)'
+    url: https://www.finops.org/framework/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-principles
+    title: 'FinOps Principles'
+    url: https://www.finops.org/framework/principles/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: finops-unit
+    title: 'Capability: Unit Economics'
+    url: https://www.finops.org/framework/capabilities/unit-economics/
+    publisher: FinOps Foundation
+    kind: official-docs
+  - id: amdahl
+    title: 'Validity of the Single Processor Approach to Achieving Large Scale Computing Capabilities (1967)'
+    url: https://doi.org/10.1145/1465482.1465560
+    publisher: Gene Amdahl, IBM
+    kind: paper
+  - id: gregg-methods
+    title: 'Performance Analysis Methodology'
+    url: https://www.brendangregg.com/methodology.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: frugal-laws
+    title: 'The Laws of Frugal Architecture'
+    url: https://thefrugalarchitect.com/laws/
+    publisher: Werner Vogels, Amazon
+    kind: eng-blog
+related:
+  - application-profiling
+  - performance-cost-audit
+  - capacity-and-scaling
+  - observability-and-cost
+---
+
+## Real-life simile
+
+A bakery’s costs rose by a fifth in a year. The owner is alarmed, and a supplier has an answer ready: a new mixer that kneads twice as fast.
+
+Before buying it, the owner takes a pencil. The bakery also sells a quarter more loaves than last year, so a loaf costs a little _less_ than it did. Kneading takes 6 minutes of the 60 that a batch needs. And the gas bill has tripled, because somebody leaves the second oven on all night.
+
+| In the bakery                                          | In the system                                             | What it teaches you                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------- |
+| The total for the year                                 | The cloud bill                                            | It rises when things go well, and also when they go badly            |
+| The cost of one loaf                                   | Unit cost: one request, one customer                      | It tells the two apart                                               |
+| Flour for one more loaf, without the rent              | Marginal cost                                             | It says whether one more customer pays                               |
+| A mixer that is twice as fast, for 6 minutes of 60     | Improving a part that is 10% of the total                 | The batch takes 57 minutes instead of 60, whatever the brochure says |
+| The second oven, hot and empty at night                | Test environments that nobody uses                        | The largest saving is often work that need not happen at all         |
+| The baker who now finishes early, and is paid the same | A processor that is less busy on a machine you still rent | Effort was saved, and money was not                                  |
+
+The owner bought a timer for the oven. **The mixer was the more interesting purchase. It was also the wrong one, and one division was enough to see it.**
+
+## Deep dive
+
+### Is the bill too high?
+
+The total cannot answer that. A bill of $240,000 is fine for one company and fatal for another. <Term id="finops">FinOps</Term> is the practice of asking better questions about it. The FinOps Foundation, which maintains the common framework, says that it “maximizes the business value of technology” <Cite id="finops-definition" />. That is not the same as spending less. One of its principles asks for “conscious trade-off decisions among cost, quality, and speed” <Cite id="finops-principles" />.
+
+The better question starts with a division:
+
+**<Term id="unit-cost">Unit cost</Term> = spending ÷ something that the business counts.**
+
+Here is the bill of a school video platform, for the same month in two years. <Illustrative />
+
+|                      | Last November | This November | Change  |
+| -------------------- | ------------- | ------------- | ------- |
+| The bill             | $200,000      | $240,000      | +20%    |
+| Schools              | 2,400         | 3,000         | +25%    |
+| **Cost of a school** | **$83.33**    | **$80.00**    | **−4%** |
+
+The bill grew more slowly than the business. The Foundation puts it this way: rising costs are “not always negative if proportionally more business value is being delivered” <Cite id="finops-unit" />.
+
+Two kinds of unit are useful, and you need both <Cite id="finops-unit" />:
+
+- **Business units:** a customer, an order, a lesson watched. Finance and product understand them. They say whether something is wrong.
+- **Resource units:** a gigabyte stored, 1,000 requests, a million tokens. Engineers control them. They say where to look.
+
+Choose a unit that moves with the work. “Cost for each employee” falls when you hire people, and tells you nothing about the system.
+
+### Price × use: which one moved?
+
+An average for the whole bill can hide a line that went wrong. So divide each line, and then split it in two:
+
+**A line of the bill = price of a unit × number of units used.**
+
+<Compare title="Three lines of the bill, for each school">
+
+| Line              | Last November | This November | For each school | What moved                                  |
+| ----------------- | ------------- | ------------- | --------------- | ------------------------------------------- |
+| Video delivery    | $40,000       | $38,000       | $16.67 → $12.67 | The price: a new contract                   |
+| AI feedback       | $12,000       | $24,000       | $5.00 → $8.00   | The use: 125 essays in each school, now 200 |
+| Test environments | $5,000        | $15,000       | $2.08 → $5.00   | The use, and no school is behind it         |
+
+</Compare>
+
+The second and third lines both rose sharply, and they are opposites. An essay costs $0.04 in both years. Teachers simply use the feature more, which may be the reason why schools stay. The third line has tripled although no customer asked for anything.
+
+**“Which one moved?” is the first question in any bill shock.** If the price moved, look at contracts, regions and settings. If the use moved, ask who uses it, and since when.
+
+### What does one request cost?
+
+Start roughly, and improve it when a decision depends on it. The platform serves 400 million API requests a month from services that cost $50,000: <Illustrative />
+
+$50,000 ÷ 400 million × 1,000 = **$0.125 for 1,000 requests.**
+
+That is an average over cheap and expensive ones. For one service you need its share. Share out the cost by whatever runs out first on those machines, usually processor time or memory. If `progress` uses 40% of the processor time, and answers 250 million of the requests:
+
+$50,000 × 40% ÷ 250 million × 1,000 = **$0.08 for 1,000 requests.**
+
+Three rules keep the number honest:
+
+- **Say what is in it.** Are the database, the logs and the support contract included? Either choice is fine. Changing it silently is not.
+- **Keep the definition for a year.** A trend from a rough number is worth more than an exact number that is calculated differently each month. The Foundation finds a trend over time more useful than comparing unlike products <Cite id="finops-unit" />.
+- **Count the unit while you build.** You can add up last month’s bill at any time. You cannot count last month’s requests if nobody recorded them.
+
+### Average cost and marginal cost
+
+The next question comes from the sales team: a group of 200 schools wants to join, and offers $55 a month for each. The average cost of a school is $80. Do we lose $25 on each of them?
+
+No. Part of the bill does not move when a school joins. **<Term id="marginal-cost">Marginal cost</Term>** is what one more unit adds.
+
+| Grows with each school                                                                                                     | Hardly moves                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Video delivery $38,000, AI feedback $24,000, object storage $23,000, telemetry $20,000, encoding $18,000, transfer $14,000 | Services $50,000, database $30,000, test environments $15,000, support and other $8,000 |
+| **$137,000 ÷ 3,000 = $45.67**                                                                                              | **$103,000**                                                                            |
+
+At $55, each new school adds about $9 a month. <Illustrative /> Before you say yes, know where this sum breaks:
+
+- **Fixed costs move in steps.** 200 schools fit on the present database. 2,000 do not, and the next size costs thousands more at once. The services will also need more machines at some point.
+- **Somebody has to pay the $103,000.** If all 3,000 schools paid $55, that would be $165,000, and the bill is $240,000. A price near the marginal cost works for a few, on top of others who pay for the rest.
+- **Fixed does not mean necessary.** It means that growth will not dilute the waste quickly. The third item in that column will come up again.
+
+A quiet month shows you which costs are really fixed. In August the platform has hardly any traffic. Whatever is still on the bill then is what you pay for being ready.
+
+### Amdahl’s law: the ceiling on a fix
+
+In 1967 Gene Amdahl argued about computers with many processors. In the programs that he had data on, 40% of the instructions were housekeeping, which ran one after another. So more processors for the rest could never help beyond a limit. The effort spent on parallel processing “is wasted unless it is accompanied by achievements in sequential processing rates of very nearly the same magnitude” <Cite id="amdahl" />.
+
+The paper has no formula. The one that carries his name came later, and it applies to anything with parts:
+
+**Speed-up of the whole = 1 ÷ ((1 − p) + p ÷ s)**
+
+Here _p_ is the share of the total that you improve, and _s_ is how many times faster it becomes.
+
+| The part takes   | Twice as fast | 10 times as fast | Infinitely fast |
+| ---------------- | ------------- | ---------------- | --------------- |
+| 5% of the total  | 1.03          | 1.05             | **1.05**        |
+| 30% of the total | 1.18          | 1.37             | **1.43**        |
+| 60% of the total | 1.43          | 2.17             | **2.50**        |
+| 95% of the total | 1.90          | 6.90             | **20.00**       |
+
+Read the last column first. It is the ceiling, and you know it before you write any code: **1 ÷ (1 − p)**. Making a 60% part twice as fast beats making a 5% part vanish.
+
+The page where a teacher plans the week takes 800 ms: <Illustrative />
+
+```text
+load the class          140 ms   ┐
+load the results        230 ms   ├ one after another: 520 ms, 65%
+load the open tasks     150 ms   ┘
+build the page           96 ms   12%
+everything else         184 ms   23%
+```
+
+A new template library is “three times as fast”. The page would take 736 ms, 8% less. The three loads do not need each other’s answers. Start them together, and they take as long as the slowest: 230 ms. The page takes 510 ms, 36% less, with no new library.
+
+### The same law, in dollars
+
+Money has parts too, and one more step at the end.
+
+**Saving = the bill × share of the line × share that the fix removes × share that really leaves the bill.**
+
+```ts
+/** The most a fix can save each month, in dollars. Every share is between 0 and 1. */
+function ceiling(bill: number, lineShare: number, removed: number, realised = 1): number {
+  return bill * lineShare * removed * realised;
+}
+
+ceiling(240_000, 0.1, 0.5); // 12000: halving a line that is 10% of the bill saves 5%
+ceiling(240_000, 0.1, 0.5, 0); // 0: the machines are half empty now, and still rented
+```
+
+The last factor is the one that surprises engineers. **Freed is not saved.** You make a function twice as fast, and the processor graph falls beautifully. But you rent machines, not work. The bill changes only when something is given back: a node, a disk, a larger database, a contract. For services that scale with load, that can happen by itself. For a database on one machine, it takes a decision and a restart.
+
+Freed capacity is not worthless. It can mean lower latency, or a purchase that you can put off. Just do not call it a saving.
+
+### Does the fix pay back?
+
+People cost money too. Take $12,000 as the full cost of an engineer for a month. <Illustrative />
+
+**Payback in months = cost of the work ÷ saving each month.**
+
+| Idea                                         | Ceiling a month | Work                       | Pays back in                               |
+| -------------------------------------------- | --------------- | -------------------------- | ------------------------------------------ |
+| Rewrite `accounts` to use half the processor | $2,000          | 8 engineer-months, $96,000 | 48 months                                  |
+| Load the three parts of the page together    | About $0        | 1 day, $600                | Never, in money. Teachers wait 290 ms less |
+| Delete forgotten test environments           | $9,000          | 1 day, $600                | 2 days                                     |
+
+The second row is there on purpose. It saves nothing, and it may still be the best day of the month. Performance has a value of its own: write down the latency that you gain, and do not invent dollars for it.
+
+Add upkeep to the cost. A cache that saves $500 a month and wakes somebody twice a year is not free.
+
+### Measure, change one thing, measure again
+
+Brendan Gregg, who has written much of what the industry uses for performance analysis, also lists methods to avoid. In the **streetlight** method, people use the tools that they know, and look for obvious problems. In the **random change** method, they change a setting and keep it if the number improves <Cite id="gregg-methods" />. Both feel like work.
+
+```mermaid
+flowchart LR
+  Q[Which unit is dear or slow?] --> B[Baseline<br/>time and dollars]
+  B --> P[Measure the parts]
+  P --> C{Is the ceiling<br/>worth the work?}
+  C -->|no| P
+  C -->|yes| F[Change one thing]
+  F --> V[Same measurement,<br/>same load]
+  V --> R[Give the capacity back]
+  R --> I[Check the next bill]
+```
+
+Two steps are often skipped. **The baseline:** without it, you will argue later about whether anything improved. Note the load as well, because a Tuesday in a school week and a Sunday are different systems. **The next bill:** a graph that shows less use is a forecast. The invoice is the result.
+
+### Faster, cheaper, safer: do they agree?
+
+Sometimes. Werner Vogels, the chief technology officer of Amazon, describes cost, resilience and performance as “often at tension with each other” <Cite id="frugal-laws" />. The exceptions are worth finding first.
+
+<Compare title="What common changes do to latency, reliability and dollars">
+
+| Change                               | Latency                            | Reliability                                | Dollars                          |
+| ------------------------------------ | ---------------------------------- | ------------------------------------------ | -------------------------------- |
+| Do less work: fewer calls, less data | Better                             | Better: more room for a peak               | Lower, if capacity is given back |
+| Switch off what nobody uses          | The same                           | The same                                   | Lower                            |
+| Add a cache                          | Better for hits                    | Worse if the system cannot live without it | Lower or higher: count both      |
+| Run machines fuller                  | Worse at the peak, as queues grow  | Worse: less room when one fails            | Lower                            |
+| Remove a copy in another zone        | The same, until the day it matters | Worse                                      | Lower                            |
+| Buy more spare capacity              | Better at the peak                 | Better                                     | Higher                           |
+| Do it later, in a batch              | Worse for that task                | Better: the peak is flatter                | Often lower                      |
+
+</Compare>
+
+Work from the top. The first two rows cost you nothing that you will miss. The rows in the middle are real purchases, and a target decides how much of each to buy: the <Term id="slo">SLO</Term>. If the promise is a p99 below 500 ms and you deliver 180 ms, you may have bought more than anybody asked for. If you are at 490 ms, the saving in row four is not available.
+
+### What coding agents change here
+
+Agents make change cheaper, and that moves both sides of the sum. A rewrite that took eight engineer-months may take two, so some ideas pay back that did not before. The ceiling has not moved: a perfect rewrite of a 2% part still saves 2%. Review and risk have not shrunk as much as typing has.
+
+Agents also create resources: a branch, a preview environment, a test database, each in seconds and each with nobody who remembers it. So give everything that an agent can create an owner and an end date, at the moment when it is created.
+
+### Failure modes
+
+- **The cut that is a percentage.** Every team must save 10%. The careful team removes a safety margin, and the wasteful one removes a tenth of its waste.
+- **The interesting fix.** The team rewrites the service that annoys it. Nobody asked what share of the bill it has.
+- **Percentages without a base.** “We made it 80% cheaper” is true, for a line of $300.
+- **Freed and forgotten.** The processor use halved in March. The machines were still there in September.
+- **The average customer.** The average school costs $80. Three of them cost $900, and are on a flat price.
+- **Saving the cloud, spending the people.** Two engineers spend a quarter on $400 a month.
+- **The unit that flatters.** Cost for each request falls, because a new version of the app sends three times as many.
+
+### When not to use it
+
+- **Before anybody uses the product.** Set a limit on the bill and find out whether people want it. Unit cost for eleven users is noise.
+- **When users are suffering now.** In an incident, buy capacity and do the sums tomorrow.
+- **For a bill smaller than the discussion.** An hour with six people costs more than many cloud lines do in a year.
+- **To decide whether something should be secure or legal.** Backups and audit logs have a cost and no unit that they improve. They belong in the fixed column, on purpose.
+- **To judge people.** If a unit cost becomes a personal target, the definition will change before the cost does.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools, and 50 engineers build it. Teachers upload lessons, pupils watch them and hand in work, and an AI model writes first feedback on essays. In December the finance director writes: “The cloud bill was $200,000 last November and $240,000 this November. Please bring it down by $24,000 a month.”
+
+There is already a proposal. The `accounts` service is old and slow, and a team wants to rewrite it in a faster language. The tests look good: it would need half the processor time.
+
+An engineer asks for one afternoon first.
+
+**1. Is it waste or growth?** Both. The cost of a school fell from $83.33 to $80.00. The answer to finance starts there, because it changes the question from “who lost control?” to “which lines are out of step?”
+
+**2. What is the ceiling of the rewrite?** Services cost $50,000. `accounts` uses 8% of their processor time, so its share is $4,000. Half of that is **$2,000 a month: 0.8% of the bill.** The work is estimated at eight engineer-months, or $96,000. It would pay for itself in four years, if every freed processor were given back.
+
+**3. Which line grew without a customer behind it?** They divide each line by the number of schools, and sort by growth. Test environments are at the top: $2.08 for each school last year, and $5.00 now. A line that no school uses should not grow with schools at all.
+
+**4. Price or use?** Each preview environment costs $200 a month, as before. The number has changed:
+
+```text
+                                November last year     this November
+preview environments running                    25                75
+  with an open pull request                     21                30
+  pull request merged or closed                  4                45
+cost                                        $5,000           $15,000
+```
+
+The cause is easy to find once somebody looks. Coding agents open many more branches than people did, and each branch gets a full copy of the system. The job that deletes a copy runs when a pull request is merged. Agents often try three versions and close two. Nothing was listening for “closed”.
+
+**What they changed,** in one day:
+
+1. The clean-up runs when a pull request is merged **or closed**.
+2. Each environment has an owner and an end date from the start: three days after its last use. Opening it again takes four minutes.
+3. A daily job compares what runs with the list of open pull requests, and reports the difference. If the clean-up breaks again, a number says so.
+
+|                   | Before   | After    | Saved                   |
+| ----------------- | -------- | -------- | ----------------------- |
+| Environments      | 75       | 30       | 45 × $200               |
+| Test environments | $15,000  | $6,000   | $9,000: 60% of the line |
+| The whole bill    | $240,000 | $231,000 | 3.75% of the bill       |
+| Cost of a school  | $80.00   | $77.00   | $3.00                   |
+
+**What it takes away.** A reviewer who comes back after a long weekend waits four minutes. That is the whole price.
+
+**What about the AI line?** It doubled, and it looks like the obvious target. But the cost of an essay did not change, and the use did. That is a success with a bill attached, so the question for it is different: can the same feedback cost less than $0.04? Lesson 7 answers it.
+
+**The reply to finance:** “$9,000 a month is gone from January. The bill grew more slowly than the number of schools. We have a list for the other $15,000, with what each item risks, and we will bring it in the order of what it returns. We are not starting the rewrite.” The next eight lessons work through that list.
+
+**The trade-off to say aloud:** I turned down a project that would have made a service twice as fast, and I might be wrong about it. If `accounts` were failing, or stopped us from shipping, there could be good reasons to replace it. Saving money is not one of them, and I would rather hear the real reason than fund it from an invented one.

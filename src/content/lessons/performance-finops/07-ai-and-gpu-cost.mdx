@@ -1,0 +1,411 @@
+---
+summary: What a good answer from a model costs, four levers that lower it and the order to pull them in, and what decides the bill when the GPU is your own.
+milestone: Choose model, cache, batch and hardware by the cost of a good answer.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Price the good answer: tokens and checking for all answers, divided by the share that people accept.'
+    - 'Pull the levers in order: fewer tokens, cache the shared start, route by difficulty, batch what can wait.'
+    - 'A five-minute cache pays from the first read, a one-hour cache from the second. Log the share of calls that hit.'
+    - 'Routing pays while the share passed on stays under 1 − (small model + check) ÷ strong model. Count the poor answers that the check lets through.'
+    - 'Name the latency before you fix it: a shorter prompt or a cache starts the answer sooner, and only a shorter answer or faster tokens finish it sooner.'
+    - 'On your own GPUs, find the highest load that still meets the target. 100% in nvidia-smi does not show it.'
+  sayAloud: 'I start with the cost of a good answer, so the checking and the rejected answers are in the number. Then I take the levers in order. I send less and ask for less, I cache the start that all calls share, and I move whatever nobody is waiting for into a batch. A smaller model comes with a check, and I include the price of the check and its mistakes before I call it cheaper. For our own GPUs I compare the busy share over a real week with the token price. And whatever we change, people read a sample before and after.'
+numbers:
+  - label: Claude Sonnet 5.6, for each million tokens, December 2026
+    value: 'Input $2, five-minute cache write $2.50, cache read $0.10, output $10'
+    illustrative: false
+    sourceId: claude-pricing
+  - label: Shortest prompt that Claude Sonnet 5.6 can cache
+    value: '512 tokens'
+    illustrative: false
+    sourceId: claude-caching
+  - label: Share of calls in a Claude batch that typically find the cache
+    value: '30% to 98%'
+    illustrative: false
+    sourceId: claude-batch
+  - label: Feedback on one essay in this lesson’s scenario, before, cached and in a batch
+    value: '$0.040, $0.028 and $0.020'
+    illustrative: true
+sources:
+  - id: claude-pricing
+    title: 'Pricing'
+    url: https://platform.claude.com/docs/en/about-claude/pricing
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-caching
+    title: 'Prompt caching'
+    url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-batch
+    title: 'Batch processing'
+    url: https://platform.claude.com/docs/en/build-with-claude/batch-processing
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-thinking
+    title: 'Thinking'
+    url: https://platform.claude.com/docs/en/build-with-claude/thinking
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-effort
+    title: 'Effort'
+    url: https://platform.claude.com/docs/en/build-with-claude/effort
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-cost
+    title: 'Optimizing for cost and intelligence'
+    url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-latency
+    title: 'Reducing latency'
+    url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: vllm-paper
+    title: 'Efficient Memory Management for Large Language Model Serving with PagedAttention (2023)'
+    url: https://arxiv.org/abs/2309.06180
+    publisher: Kwon et al., SOSP 2023
+    kind: paper
+  - id: vllm-tuning
+    title: 'Optimization and Tuning'
+    url: https://docs.vllm.ai/en/latest/configuration/optimization/
+    publisher: vLLM project
+    kind: official-docs
+  - id: orca
+    title: 'Orca: A Distributed Serving System for Transformer-Based Generative Models (2022)'
+    url: https://www.usenix.org/conference/osdi22/presentation/yu
+    publisher: Yu et al., OSDI 2022
+    kind: paper
+  - id: gptq
+    title: 'GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers (2022)'
+    url: https://arxiv.org/abs/2210.17323
+    publisher: Frantar et al., ICLR 2023
+    kind: paper
+  - id: int8
+    title: 'LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale (2022)'
+    url: https://arxiv.org/abs/2208.07339
+    publisher: Dettmers et al., NeurIPS 2022
+    kind: paper
+  - id: nvidia-smi
+    title: 'nvidia-smi documentation'
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    publisher: NVIDIA
+    kind: official-docs
+  - id: nvidia-dcgm
+    title: 'Data Center GPU Manager: Feature Overview'
+    url: https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html
+    publisher: NVIDIA
+    kind: official-docs
+related:
+  - unit-economics
+  - compute-and-autoscaling
+  - observability-and-cost
+  - harness-iteration-and-capstone
+---
+
+## Real-life simile
+
+A tailor’s shop shortens trousers and mends coats. Wages are the largest cost, so the owner gives every job to the apprentice, who earns a fifth of what the master earns.
+
+The wage for each garment falls at once. Then the garments start to come back. The master now inspects every hem, which takes nearly as long as sewing it, and sews one in three again.
+
+| In the shop                                                  | In the system                          | What it teaches you                                          |
+| ------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------ |
+| A garment that the customer keeps                            | A good answer                          | Divide the costs by these, and not by garments sewn          |
+| House rules on the wall, and not read aloud for each garment | A prompt cache                         | It pays only if the same rules are needed again soon         |
+| A lower price for trousers that can wait until tomorrow      | A batch                                | The customer gives up time, and the quality is the same      |
+| The apprentice sews, and the master inspects                 | Routing to a small model, with a check | The inspection has a price, and misses some bad hems         |
+| Space on the workbench                                       | Memory on a GPU                        | It limits how many garments can be in progress               |
+| The lamp over the bench is on all day                        | “GPU utilisation: 100%”                | Somebody is working. It does not say how many hands are idle |
+
+The owner goes back to the start. The rules go on the wall, and jobs that can wait are sewn in the quiet hours. The apprentice gets only the jobs that can be inspected at a glance. **The cheapest hour of work was never the cheapest hem.**
+
+## Deep dive
+
+This lesson is about AI inside a _product_: one request from a user, one answer from a model. Harness engineering Lesson 8 covers agents that run for many steps, and explains the four token prices and the <Term id="kv-cache">KV cache</Term>.
+
+### What does a good answer cost?
+
+The price list tells you what an answer costs. Users need a _good_ one.
+
+**Cost of a good answer = (tokens × price + checking) ÷ share accepted.**
+
+Two models write replies that a person reads for 30 seconds before they are sent. At $30 an hour, that is $0.25 a reply. A rejected reply is generated and read again. <Illustrative />
+
+|                          | Small model | Strong model |
+| ------------------------ | ----------- | ------------ |
+| Tokens for one reply     | $0.002      | $0.040       |
+| Checking                 | $0.250      | $0.250       |
+| Accepted                 | 80%         | 95%          |
+| **One good reply costs** | **$0.315**  | **$0.305**   |
+
+The tokens of the strong model cost 20 times as much, and its good reply is cheaper. If nobody checks, the sum looks different, and the poor replies become a cost for the user that no bill shows. So write down two things before you change anything: what “accepted” means, and who decides. Harness engineering Lesson 9 shows how to build the set of examples that you need for this.
+
+### Lever 1: send less, and ask for less
+
+Every token that you do not send is free, for all models and in all conditions. It comes first because the other levers then work on a smaller bill.
+
+Look at the output before the input. On Claude Sonnet 5.6, an output token costs five times as much as an input token: $10 against $2 for a million, in December 2026 <Cite id="claude-pricing" />. An answer that is 600 tokens shorter saves as much as a prompt that is 3,000 tokens shorter.
+
+- **Ask for the shape that you will show.** Anthropic’s guide advises limits in sentences or paragraphs, because models work with tokens and not with words <Cite id="claude-latency" />.
+- **Do not cut with `max_tokens`.** It is a hard stop, “perhaps mid-sentence or mid-word” <Cite id="claude-latency" />. Use it as a safety limit.
+- **Count the thinking.** Thinking is billed as output, “whether or not you see it” <Cite id="claude-thinking" />. The effort setting controls it. At `low`, Claude Sonnet 5.6 “uses fewer tokens but checks its work less” <Cite id="claude-effort" />, so this one needs a test.
+- **Send only what changes the answer.** Three examples may do as well as ten. Try it on your set.
+
+### Lever 2: cache the shared start
+
+Product prompts have a pattern that helps you: long instructions that are the same for everyone, then a short piece from this user. A provider can keep its work on the shared start. The order rules are in harness engineering Lesson 3. Here we ask when it pays.
+
+For Claude Sonnet 5.6 the start must have at least 512 tokens. Below the minimum, nothing is cached **and no error appears** <Cite id="claude-caching" />. An entry lives for five minutes, or for one hour at a higher write price, and each use renews it without charge <Cite id="claude-caching" />.
+
+The price of storing is paid once, and the reads pay it back <Cite id="claude-pricing" />:
+
+|                                  | Five minutes     | One hour         |
+| -------------------------------- | ---------------- | ---------------- |
+| Write, against normal input      | 1.25 times       | 2 times          |
+| Read, on Claude Sonnet 5.6       | 0.05 times       | 0.05 times       |
+| Extra cost of the write          | 0.25             | 1.00             |
+| Each read saves                  | 0.95             | 0.95             |
+| **Reads needed within the time** | 0.26, so **one** | 1.05, so **two** |
+
+If every call writes or reads, there is a more useful form for a dashboard: **the share of calls that must hit.** It is 21% for five minutes and 51% for one hour. Below that, the cache costs more than it saves.
+
+One detail matters when users arrive together. An entry can be read “only after the first response starts” <Cite id="claude-caching" />. If 80 pupils press the button in the same second, all 80 pay for a write. A request with `max_tokens: 0`, sent shortly before the rush, fills the cache without producing an answer <Cite id="claude-caching" />.
+
+The whole sum fits in one function:
+
+```ts
+const PRICE = { input: 2, write: 2.5, read: 0.1, output: 10 }; // dollars for a million tokens
+
+type Call = { shared: number; own: number; output: number }; // tokens
+
+/** The cost of one call in dollars. `hit` is the share of calls that find the shared start. */
+function callCost(call: Call, hit: number, batch = false): number {
+  const start = call.shared * (hit * PRICE.read + (1 - hit) * PRICE.write);
+  const dollars = (start + call.own * PRICE.input + call.output * PRICE.output) / 1_000_000;
+  return batch ? dollars / 2 : dollars;
+}
+
+const plain = { shared: 0, own: 8_000, output: 2_400 };
+const cached = { shared: 6_500, own: 1_500, output: 2_400 };
+
+callCost(plain, 0); // 0.04
+callCost(cached, 1); // 0.02765
+callCost(cached, 0); // 0.04325: a cache that nobody hits costs 8% more than none
+callCost(plain, 0, true); // 0.02
+```
+
+In the second call, output is 87% of the cost. When the input is cached, the next saving is in lever 1 again.
+
+### Lever 3: route by difficulty
+
+Many requests are easy. <Term id="model-routing">Model routing</Term> sends each one to a small model first, checks the answer, and passes on what fails.
+
+**Cost of a request = small model + check + share passed on × strong model.**
+
+Routing is cheaper than the strong model alone while
+
+**share passed on < 1 − (small model + check) ÷ strong model.**
+
+Take $0.002 for the small model, $0.012 for the check and $0.028 for the strong one. <Illustrative /> The break-even is 1 − 0.014 ÷ 0.028 = **50%**. The check costs six times as much as the answer that it checks. That is normal when a strong model has to read the whole text again to judge it. A check in code, such as “is this a valid date from the document?”, costs almost nothing. **So routing fits work that is cheap to verify.** For work where only an expert can tell, it often does not pay.
+
+The check is also wrong sometimes, in two ways:
+
+- **It passes a poor answer.** The user gets it. This does not appear on the bill.
+- **It rejects a good answer.** You pay three times: small model, check, strong model.
+
+Measure both on answers that people have judged. A request that is passed on also waits for two models, one after the other.
+
+There is a simpler form with one model: try with low effort, and repeat the failures with high effort. Anthropic measured this on coding tasks that have tests, and reports about 40% lower cost than using high effort for everything, at the same pass rate. It names the condition as well: “a checker that passes bad work lets those failures through” <Cite id="claude-cost" />.
+
+### Lever 4: batch what can wait
+
+Ask of each call: is a person waiting for this? If not, use <Term id="batch-inference">batch inference</Term>. On the Claude platform, a batch halves the price of input and output <Cite id="claude-pricing" />. In return you give up the time of delivery. Most batches finish within an hour, but the promise is 24 hours, and requests that are not processed by then expire <Cite id="claude-batch" />. Expired requests are not billed, and they are also not done. Plan what happens to them.
+
+The two discounts can be combined, but hits in a batch are “best-effort”: typically between 30% and 98% <Cite id="claude-batch" />. Compare that with the break-even shares above. At 30%, a five-minute cache still pays, and a one-hour cache loses money. Run one night and read the usage numbers before you promise the saving.
+
+```mermaid
+flowchart TD
+  A[A request] --> B{Is a person<br/>waiting?}
+  B -->|no| C[Batch: half price]
+  B -->|yes| D{Same long start as<br/>calls before it?}
+  D -->|yes| E[Cache the start]
+  D -->|no| F{Is the answer<br/>cheap to verify?}
+  E --> F
+  F -->|yes| G[Small model, check,<br/>pass on failures]
+  F -->|no| H[Strong model,<br/>shorter answer]
+```
+
+### Which wait does the user feel?
+
+A streamed answer has two speeds. **<Term id="ttft">Time to first token</Term>** is the wait before anything appears. **Time between tokens** decides how fast the text flows after that.
+
+**Total time = time to first token + output tokens × time between tokens.**
+
+With 1.5 s, 2,400 tokens and 60 tokens a second, the answer is complete after 41.5 s. <Illustrative /> Removing the first 1.5 s would hardly change the total, but a user who reads along feels mostly that part. A user who needs the finished text gains 10 s from an answer that is 600 tokens shorter.
+
+<Compare title="What each lever does to latency, reliability and dollars">
+
+| Lever                | First token                  | Rest of the answer           | Reliability and quality                        | Dollars                            |
+| -------------------- | ---------------------------- | ---------------------------- | ---------------------------------------------- | ---------------------------------- |
+| Shorter prompt       | Sooner                       | The same                     | Test it: an example may have been needed       | Lower                              |
+| Shorter answer       | The same                     | Finished sooner              | Test it: an explanation may be missing         | Lower: output is the dear part     |
+| Cache                | Sooner, if the start is long | The same                     | The same answers                               | Lower above the break-even         |
+| Smaller model        | Usually sooner               | Usually faster               | Worse on hard cases                            | Lower, if few answers are rejected |
+| Routing with a check | Later: the check comes first | Two models for some requests | One more part that can fail                    | Lower below the break-even         |
+| Batch                | Hours                        | Hours                        | No fixed time; needs a plan for what is late   | Half                               |
+| Streaming            | Seen as soon as it exists    | The same                     | A poor start is visible before you can stop it | The same                           |
+
+</Compare>
+
+### Your own GPU: what fills up first?
+
+The rest of this section is for a model that you run yourself. Memory usually fills first. It holds two things: the weights, which never change, and the KV cache, which grows with each token of each active request.
+
+The vLLM paper gives the numbers for a model with 13 billion parameters on a card with 40 GB. The weights take about 65% of the memory, and close to 30% is left for the KV cache. One token needs 800 KB of it, so one request of 2,048 tokens can need 1.6 GB <Cite id="vllm-paper" />. That leaves room for about **seven** such requests at once. Newer models are often designed to need less for each token, but the question is the same: how many requests fit?
+
+Computing power is the second limit, and the two phases of a request use it differently <Cite id="vllm-paper" />:
+
+- **Reading the prompt** works on all its tokens in parallel. It is limited by computing.
+- **Writing the answer** goes one token at a time. It is limited by how fast the weights can be read from memory, and leaves much of the processor idle.
+
+That idle part is why requests are processed together. One pass over the weights then serves all of them.
+
+### Continuous batching, and its curve
+
+The simple way is to collect some requests, run them together and return them together. But answers have different lengths. Put answers of 100, 200, 300 and 2,400 tokens in one group. The group runs for 2,400 steps, and only 31% of its places do useful work. The answer with 100 tokens was ready long ago, and its user still waits.
+
+The Orca paper described the solution in 2022: decide again after every step, and not after every group. Finished requests leave, and waiting ones join <Cite id="orca" />. This is <Term id="continuous-batching">continuous batching</Term>. For a very large model, the authors measured 36.9 times the throughput of the system that they compared with, at the same latency <Cite id="orca" />. If your server already works this way, that gain is behind you.
+
+What remains is a choice: how many requests at once? This is a load test of one server at $12 an hour. <Illustrative />
+
+<Compare title="One server under rising load">
+
+| Requests at once | Tokens a second, all users | First token | Between tokens | A million tokens cost |
+| ---------------- | -------------------------- | ----------- | -------------- | --------------------- |
+| 8                | 400                        | 0.3 s       | 20 ms          | $8.33                 |
+| 32               | 1,100                      | 0.6 s       | 29 ms          | $3.03                 |
+| **64**           | **1,500**                  | **1.2 s**   | **43 ms**      | **$2.22**             |
+| 128              | 1,600                      | 9.0 s       | 80 ms          | $2.08                 |
+
+</Compare>
+
+The first steps are nearly free: more users share the same machine. The last step doubles the users and adds 7% more tokens, and everybody waits. The vLLM authors saw the same shape: latency first rises slowly, “but then suddenly explodes” when the queue starts to grow <Cite id="vllm-paper" />.
+
+**Read the table from the target.** If the <Term id="slo">SLO</Term> says that the first token comes within 2 s, run at 64. A night job has no such target, and can run at 128. When memory is full, vLLM pushes requests out and computes them again later <Cite id="vllm-tuning" />, so watch that counter in the test.
+
+### Fewer bits: quantisation
+
+A weight is usually stored in 16 bits. <Term id="quantisation">Quantisation</Term> stores it in 8 or 4. It does up to three things:
+
+1. **Less memory for the weights.** With 13 billion parameters, 26 GB become 6.5 GB at 4 bits.
+2. **Room for more requests.** On the 40 GB card above, the freed memory raises the seven requests to about 19. This can be worth more than the first effect.
+3. **Sometimes more speed.** An 8-bit method from 2022 halved the memory, and its authors measured inference that was slightly _slower_ than with 16 bits <Cite id="int8" />. The authors of a method for 3 and 4 bits measured about 3.25 times the speed, one request at a time, with the small version on one card and the 16-bit version spread over five <Cite id="gptq" />. Bits alone do not tell you. Measure your model on your card.
+
+The price is precision. Papers report small losses on general benchmarks, and those benchmarks are not your task. An average can stay the same while the model gets worse at the names, numbers or languages that your users need. So put the smaller version through the same set of examples as any other new model.
+
+### Why 100% busy can mean half empty
+
+`nvidia-smi` prints a utilisation, and many dashboards copy it. Nvidia’s definition is: “Percent of time over the past sample period during which one or more kernels was executing on the GPU” <Cite id="nvidia-smi" />. A kernel is one program on the card. If one small kernel always runs, the number is 100%, even when most of the card has nothing to do. It answers “was it on?”, like the lamp in the tailor’s shop.
+
+Better questions, in this order:
+
+- **Tokens a second, against the best result of your own load test** that still met the target. This is the number that you can turn into dollars.
+- **Requests running and waiting, and the KV cache in use.** Harness engineering Lesson 8 explains these signals.
+- **How much of the chip is active.** Nvidia’s data centre tools report the share of the card’s processors that have work. Nvidia calls 0.8 or more “necessary, but not sufficient” for effective use, and says that less than 0.5 “likely indicates ineffective GPU usage” <Cite id="nvidia-dcgm" />.
+
+### When does renting by the token win?
+
+A provider charges nothing for a quiet hour. Your own GPU charges for all of them. So compare at your real load, and not at full load:
+
+**Busy share at which both cost the same = cost of a token when full ÷ what you pay for a token now.**
+
+Take the school platform of this course. 300,000 essays a month are written in class, and cost about $8,500 through a provider with caching. That is $11.80 for each million output tokens, input included. The server above costs $2.22 when it is full. The break-even is 2.22 ÷ 11.80 = 19%. <Illustrative /> The real share is higher: the load test counts only output, and our prompts are more than three times as long as the answers. Before a decision, repeat it with real essays.
+
+That looks like an easy win for the server. Then look at the clock. The essays arrive in 160 rushes a month, when lessons end: 1,875 essays, or 4.5 million tokens. To answer them all within five minutes takes 15,000 tokens a second, which is **ten servers**. If they run only in the 160 school hours of a month, they cost $19,200 and are busy 8% of the time. Running all month, they cost $87,600.
+
+The total was small, and the peak was not. Renting by the token wins when load is uneven, when it is low, or when only the strongest models are good enough. Your own GPUs win with steady work, and with a model that passes your test. A queue of night jobs can fill the quiet hours and change the answer. And add the people who will run it. Lesson 5 covers how to buy machines once you have decided.
+
+### What coding agents change here
+
+An agent that builds an AI feature tends to choose what works in the first test: a strong model, a long prompt with every example it could find, and a direct call for each item, also in a nightly job. All of that is reasonable for a prototype. Ask in review for four facts: tokens in and out for one call, calls a month, whether anybody waits, and which test shows the quality. Agents also help with the slow part. They can run a set of examples against three models and return a table. People still have to judge the examples.
+
+### Failure modes
+
+- **The cheap model with an expensive check.** The saving on the first call is paid out again on the second.
+- **The cache that never started.** The shared part is under the minimum. No error, no hits, and nobody reads the usage fields.
+- **One user’s name at the top.** The start differs for every user, so each call pays for a write.
+- **The night job without a morning plan.** The batch is late once, and 15,000 pupils find nothing.
+- **Quality that falls slowly.** Nobody has read an answer since the launch. The first sign is that people stop using the feature.
+- **The load test with equal requests.** Every test prompt has 500 tokens. Real ones have 200 or 9,000, and memory runs out.
+- **The quantised model that passed a public benchmark,** and fails on the fractions in a maths essay.
+
+### When not to use it
+
+- **Before you know that people want the feature.** Use one good model, set a spending limit, and learn.
+- **When tokens are a small part of the cost.** If a nurse checks each answer for two minutes, make the checking faster.
+- **Routing, when only an expert can see a mistake.** You would be saving where you cannot measure.
+- **A batch, when time is the value.** Fraud found tomorrow morning is a report, and the money is gone.
+- **Your own GPUs, for one feature with a daily peak.** Do the sum for the peak before you ask for a quote.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools. An AI model writes first feedback on essays, and teachers use it more each month: 600,000 essays in November, against 300,000 a year before. The line on the bill has doubled to $24,000. An essay still costs $0.04. Lesson 1 of this course left the team with a question: can the same feedback cost less?
+
+**1. Where do the tokens go?** The usage log gives an average call: <Illustrative />
+
+```text
+                                        tokens    price a million      cost
+instructions, marking guide, examples    6,500          $2.00       $0.0130
+the pupil's essay and the task           1,500          $2.00       $0.0030
+feedback, with thinking                  2,400         $10.00       $0.0240
+one essay                               10,400                      $0.0400
+```
+
+The first row is the same text 600,000 times.
+
+**2. Who is waiting?** They sort the essays by hour, and find two different uses in one feature.
+
+- **Half are written in class.** The pupil reads the feedback and improves the text in the same lesson. A few minutes are acceptable. An hour is useless.
+- **Half are homework,** handed in between 16:00 and 22:00. The teacher opens them the next morning. Until now, the platform paid for an answer within a minute that hardly anybody read before 07:00.
+
+**3. What about a smaller model?** This was the first proposal, because the price list looks so clear. At $0.10 and $0.50 for a million tokens, Claude Haiku 5.5 <Cite id="claude-pricing" /> would do an essay for $0.002. They ran a trial, with a stronger model as the check. <Illustrative />
+
+```text
+an essay after caching and batching                 $0.0242
+small model + check         $0.002 + $0.012       = $0.0140
+half of them in a batch     $0.0140 × 0.75        = $0.0105
+passed on: 35%              0.35 × $0.0242        = $0.0085
+an essay with routing                               $0.0190
+saving a month              600,000 essays        = about $3,100
+```
+
+The break-even was 57% passed on, so 35% did save money. Then teachers read 1,200 answers of each kind without knowing which was which. Of the strong model’s answers, 2% were poor. Of the small model’s answers that the check had passed, 4% were. Two points more on 390,000 essays are 7,800 pieces of poor feedback. At three minutes each, teachers would spend 390 hours a month on corrections. At $30 an hour that is $11,700, to save the platform $3,100. **They postponed routing** until there is a cheaper and better check.
+
+**What they changed,** in two weeks of one engineer’s time. At $6,000, that is paid back in 19 days:
+
+1. **The shared part comes first, and is cached** for essays from class. The pupil’s year and the task had been at the top, and moved below the examples.
+2. **Homework goes into a batch** every hour until 22:00. At 05:00 a job cancels what is not finished and sends it directly. If that happened to a whole night of 15,000 essays, it would cost about $115 more.
+3. **Two numbers are on the dashboard:** the share of calls that hit the cache, and the essays that are still open at 05:00.
+
+|                             | Before   | After                          | Saved                     |
+| --------------------------- | -------- | ------------------------------ | ------------------------- |
+| In class: 300,000, cached   | $12,000  | $8,295 + $203 for cache writes | $3,502                    |
+| Homework: 300,000, in batch | $12,000  | $6,000                         | $6,000                    |
+| **AI feedback**             | $24,000  | $14,500, rounded               | $9,500: 39.6% of the line |
+| The whole bill              | $240,000 | $230,500                       | 4.0% of the bill          |
+| One essay                   | $0.040   | $0.024                         | $0.016                    |
+
+The $203 come from about 13,000 calls that wrote to the cache. In each of the 160 rushes, some 80 pupils press the button before the first answer has begun.
+
+**Is the feedback still as good?** A cache does not change the answer <Cite id="claude-caching" />, and the batch uses the same model. But the team had moved parts of the prompt, and that can change it. So teachers judged 400 essays twice, with the old and the new prompt, in mixed order. They accepted 392 and 391. <Illustrative /> That rules out a large fall, and it cannot rule out a small one. A teacher now reads 100 answers a week, and the share that is accepted stands beside the cost.
+
+**What it takes away.** A pupil who hands in at 17:00 no longer gets feedback the same evening. Some used it to improve the text before bed. The platform asked the schools first. In the week before exams, homework goes the direct way again, for $0.008 more an essay. The team also has a night job to look after, which it did not have before.
+
+**What is left.** The homework batch does not use the cache yet. At the hit rates that Anthropic reports, a five-minute cache would save between $215 and $1,806 more a month. The team did not promise that range to finance. It will measure one week, and then decide.
+
+**The trade-off to say aloud:** we made evening feedback slower for everybody who hands in homework, because most of them did not read it before the morning. For the few who did, it is worse, and I would rather say so than hide it in an average. We kept the stronger model, although the smaller one costs a twentieth. The saving would have appeared on our bill, and the work on the teachers’ evenings.

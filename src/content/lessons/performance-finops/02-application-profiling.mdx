@@ -1,0 +1,458 @@
+---
+summary: How to tell waiting from working, read a flame graph, find a leak or a costly pause, prove a fix, and give back the machines that it frees.
+milestone: Tell waiting from working, and name the function, leak or pause to fix.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'First ask: working or waiting? Processor time for each request = cores in use × 1,000 ÷ requests a second. Compare it with the duration.'
+    - 'In a flame graph, read width. Look for a wide top, and then for a wide box lower down that should not be there at all.'
+    - 'Watch the largest delay of the event loop, not only a percentile. One long callback makes everybody wait.'
+    - 'Compare two heap snapshots, taken after a warm-up. What grew by as much as the traffic is the leak.'
+    - 'Before you cut memory, look at the time spent on garbage collection. Less spare memory costs more processor time.'
+    - 'Measure a fix after the warm-up, in several fresh processes, in pairs. Then lower the number of machines.'
+  sayAloud: 'I start with one division: how much processor time does a request use, and how long does it take? If it mostly waits, I follow the calls. If it mostly works, I take a profile under real load and read the flame graph by width. I look for a wide top, and for a wide box that has no reason to be there. I check the event loop and the garbage collector before I blame the code. Then I change one thing, measure it warm and more than once, and lower the number of machines, because the bill does not read flame graphs.'
+numbers:
+  - label: The longest that Go let pass between two garbage collections, in Discord’s report
+    value: '2 minutes'
+    illustrative: false
+    sourceId: discord
+  - label: Memory needed for a heap snapshot in Node.js
+    value: 'about twice the heap'
+    illustrative: false
+    sourceId: node-v8
+  - label: Comparisons of Java programs that common benchmark habits got wrong or overstated
+    value: 'up to 16%'
+    illustrative: false
+    sourceId: georges
+  - label: Processor time of one program with 70 MB and with 600 MB allowed for old objects, on one laptop
+    value: '5.3 s and 1.4 s'
+    illustrative: false
+sources:
+  - id: gregg-offcpu
+    title: 'Off-CPU Analysis'
+    url: https://www.brendangregg.com/offcpuanalysis.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: gregg-flame
+    title: 'Flame Graphs'
+    url: https://www.brendangregg.com/flamegraphs.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: gregg-cpu-flame
+    title: 'CPU Flame Graphs'
+    url: https://www.brendangregg.com/FlameGraphs/cpuflamegraphs.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: gregg-diff
+    title: 'Differential Flame Graphs (2014)'
+    url: https://www.brendangregg.com/blog/2014-11-09/differential-flame-graphs.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: gregg-bench
+    title: 'Active Benchmarking'
+    url: https://www.brendangregg.com/activebenchmarking.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: node-cli
+    title: 'Node.js 24: Command-line API'
+    url: https://nodejs.org/docs/latest-v24.x/api/cli.html
+    publisher: Node.js
+    kind: official-docs
+  - id: vscode-profile
+    title: 'Performance Profiling JavaScript'
+    url: https://code.visualstudio.com/docs/nodejs/profiling
+    publisher: Microsoft
+    kind: official-docs
+  - id: node-block
+    title: 'Don’t Block the Event Loop (or the Worker Pool)'
+    url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+    publisher: Node.js
+    kind: official-docs
+  - id: node-perf
+    title: 'Node.js 24: Performance measurement APIs'
+    url: https://nodejs.org/docs/latest-v24.x/api/perf_hooks.html
+    publisher: Node.js
+    kind: official-docs
+  - id: node-workers
+    title: 'Node.js 24: Worker threads'
+    url: https://nodejs.org/docs/latest-v24.x/api/worker_threads.html
+    publisher: Node.js
+    kind: official-docs
+  - id: node-snapshot
+    title: 'Using Heap Snapshot'
+    url: https://nodejs.org/en/learn/diagnostics/memory/using-heap-snapshot
+    publisher: Node.js
+    kind: official-docs
+  - id: node-v8
+    title: 'Node.js 24: V8'
+    url: https://nodejs.org/docs/latest-v24.x/api/v8.html
+    publisher: Node.js
+    kind: official-docs
+  - id: v8-trash
+    title: 'Trash talk: the Orinoco garbage collector (2019)'
+    url: https://v8.dev/blog/trash-talk
+    publisher: V8
+    kind: eng-blog
+  - id: go-gc
+    title: 'A Guide to the Go Garbage Collector'
+    url: https://go.dev/doc/gc-guide
+    publisher: Go
+    kind: official-docs
+  - id: discord
+    title: 'Why Discord is switching from Go to Rust (2020)'
+    url: https://discord.com/blog/why-discord-is-switching-from-go-to-rust
+    publisher: Discord
+    kind: eng-blog
+  - id: georges
+    title: 'Statistically Rigorous Java Performance Evaluation (2007)'
+    url: https://dri.es/files/oopsla07-georges.pdf
+    publisher: Georges, Buytaert and Eeckhout, Ghent University
+    kind: paper
+  - id: ajv-manage
+    title: 'Ajv: Managing schemas'
+    url: https://ajv.js.org/guide/managing-schemas.html
+    publisher: Ajv
+    kind: official-docs
+  - id: ajv-start
+    title: 'Ajv: Getting started'
+    url: https://ajv.js.org/guide/getting-started.html
+    publisher: Ajv
+    kind: official-docs
+  - id: k8s-nodes
+    title: 'Kubernetes: Node autoscaling'
+    url: https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/
+    publisher: Kubernetes
+    kind: official-docs
+related:
+  - unit-economics
+  - compute-and-autoscaling
+  - observability-signals
+  - distributed-tracing
+---
+
+## Real-life simile
+
+A bicycle workshop has one mechanic and a queue. Repairs take three days. The owner wants to hire a faster mechanic, and a friend suggests something cheaper: take a photograph of the workbench every ten minutes, for a week.
+
+| In the workshop                                                     | In the system                           | What it teaches you                                                |
+| ------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------ |
+| A bicycle that waits two days for a part                            | Off-CPU time                            | A faster mechanic does not make the parcel arrive                  |
+| The photographs, sorted by what is in the mechanic’s hands          | A flame graph                           | The largest pile is where the time goes, whatever anybody believes |
+| Nine customers with a small question, during a one-hour wheel build | A blocked event loop                    | The short jobs pay for the long one                                |
+| Repaired bicycles that nobody collects                              | A memory leak                           | Each one is small, and one day the door does not open              |
+| A small bench that must be cleared after every job                  | Garbage collection with too little room | Space costs rent, and saves work                                   |
+
+In almost a third of the photographs, the mechanic is assembling the same measuring stand from its parts. He builds it for each wheel, and takes it apart afterwards. Nobody had told him to leave it standing, and nobody had complained, because it only takes some minutes.
+
+**Now the stand stays on the bench, and the mechanic has a third of the day free. The workshop still pays for the whole day, until somebody changes the hours.**
+
+## Deep dive
+
+### Is it working or waiting?
+
+Brendan Gregg, who invented the flame graph, sorts performance problems into two types <Cite id="gregg-offcpu" />:
+
+- **On-CPU:** the program is running on a processor.
+- **Off-CPU:** the program is waiting, for a disk, a network, a lock or a timer.
+
+A cure for one does nothing for the other. So find out which you have, before you open any other tool. For a script, the shell tells you. `real` is the time on the clock and `user` is processor time:
+
+```text
+$ time node compute.js     real 5.3 s   user 5.2 s   working
+$ time node call-api.js    real 1.0 s   user 0.0 s   waiting
+```
+
+For a service, two numbers from your dashboard are enough:
+
+**Processor time for each request = cores in use × 1,000 ÷ requests a second.**
+
+A service uses 0.4 of a core for 50 requests a second. That is 8 ms for each. If a request takes 120 ms, 112 ms of it is waiting. The best code in the world saves 8 ms there. <Illustrative />
+
+| Processor time, compared with the duration | What it is                                                      | Where to look next                                                          |
+| ------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Nearly the same                            | Working                                                         | A flame graph                                                               |
+| Much less, and the processor is quiet      | Waiting for somebody else                                       | A trace (observability course, Lesson 4), and often the database (Lesson 3) |
+| Much less, and the processor is busy       | Waiting for its own turn, behind other requests on this machine | The event loop, below, or a processor limit on the container (Lesson 5)     |
+
+The usual profile sees only the first row. It samples what runs, so a program that waits leaves no mark on it.
+
+### What helps each kind
+
+Work that is limited by the processor is called CPU-bound. Work that is limited by waiting is <Term id="io-bound">I/O-bound</Term>. Here are four tasks of each kind. (All measurements in this lesson come from one Apple laptop, with Node.js 24.19 and Ajv 8.20. Take them as an example: your numbers will differ.) A calculation takes about 0.85 seconds, and a wait takes 0.3.
+
+| Four tasks                          | Calculations | Waits |
+| ----------------------------------- | ------------ | ----- |
+| One after another                   | 3.4 s        | 1.2 s |
+| Started together with `Promise.all` | 3.4 s        | 0.3 s |
+| In four worker threads              | 0.9 s        | 0.3 s |
+
+`Promise.all` does nothing for the calculations: four promises still share one thread. Worker threads do nothing more for the waits. The Node.js documentation agrees: workers are “useful for performing CPU-intensive JavaScript operations”, and “do not help much with I/O-intensive work” <Cite id="node-workers" />.
+
+Notice what the workers did _not_ do. The four calculations used as much processor time as before, on four cores instead of one. **Threads buy time, not money.** Only less work makes both smaller.
+
+### Reading a flame graph
+
+What a profile is, and how to run one in production all the time, is in the observability course, Lesson 1. To take one on your own machine, start Node.js with a flag:
+
+```sh
+node --cpu-prof --cpu-prof-dir=profiles server.ts
+```
+
+V8 then notes what is running once every 1,000 microseconds, and writes a file before the process exits <Cite id="node-cli" />. It must exit normally. In our test, a process that was stopped by `SIGTERM` without a handler wrote nothing. Visual Studio Code can open the file <Cite id="vscode-profile" />.
+
+A <Term id="flame-graph">flame graph</Term> draws all samples at once. This one is from a small version of the `progress` service in our scenario: 100 requests a second for 20 seconds. Percentages are shares of the time when the processor was busy.
+
+```text
+                     |byStart|
+|244 small           |mergeSegments 55%                    |
+|functions           |summarisePupil 60%                       |
+|buildValidator 29%  |summariseClass 62%                        |
+|handleReport 92%                                               |other|
+```
+
+Each box is a function, standing on the one that called it. Read it like this:
+
+1. **Width is the share of the samples.** It is the only size that matters. Height shows how deep the calls go, and a tall thin tower costs nothing.
+2. **Left to right is not time.** The order is alphabetical <Cite id="gregg-flame" />. Some tools do show time: the flame view of Visual Studio Code is chronological until you switch it to “left-heavy” <Cite id="vscode-profile" />.
+3. **The top edge is what was running.** Everything beneath is ancestry <Cite id="gregg-flame" />. Gregg scans from the top down for plateaus: a wide, flat top is one function that uses much time itself.
+4. **Wide does not mean slow.** A function may be wide because each call is expensive, or because it is called often. The graph does not show the number of calls <Cite id="gregg-cpu-flame" />.
+
+There is one clear plateau here: `mergeSegments`, with `byStart` on top of it. It adds up which seconds of a lesson each pupil has watched. That is what the service is for.
+
+The fault is on the left, and it has no plateau. Compare two ways of counting. **Self time** is spent in a function’s own code. **Total time** includes everything that it calls.
+
+| Function         | Self time | Total time |
+| ---------------- | --------- | ---------- |
+| `mergeSegments`  | 45%       | 55%        |
+| `byStart`        | 12%       | 12%        |
+| `addNames`       | 7%        | 7%         |
+| `buildValidator` | 0%        | **29%**    |
+
+A list that is sorted by self time puts `addNames` third, a function deep inside a library that nobody on the team has heard of. `buildValidator` is not on the list at all, because it hands all its work to 244 small functions. In the picture it is a third as wide as the whole request.
+
+So ask a flame graph two questions. Which top is wide? **And which wide box lower down should not be there at all?** The first finds slow code. The second finds needless work, and that is usually the larger prize.
+
+One warning about small boxes: V8 sometimes copies a function into its caller, and then its box is missing. A quarter of our `buildValidator` samples stood directly on `handleReport`. The picture above puts them back together.
+
+**Two profiles are better than one.** A differential flame graph draws the second profile and colours each box by its change: red for growth, blue for less <Cite id="gregg-diff" />. Take both under the same load, or let the tool scale one to the other. Otherwise a busy day turns everything red. Code that has vanished has no box in the second profile, so look at the pair the other way round as well.
+
+### One thread, everybody’s turn
+
+A Node.js process runs all JavaScript callbacks on one thread, the <Term id="event-loop">event loop</Term>. While it works for one client, “it cannot handle requests from any other clients” <Cite id="node-block" />.
+
+We sent a request every 5 ms for one second, 200 in all. Along the way, one callback computed for 200 ms. **36 of the 200 requests waited more than 20 ms, and the worst waited 200 ms.** Their own work took almost nothing. Their traces would show a gap, with no span in it.
+
+Node.js can measure this:
+
+```ts
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+
+const delay = monitorEventLoopDelay(); // one sample every 10 ms
+delay.enable();
+setInterval(() => {
+  report('event_loop_delay_max_ms', delay.max / 1e6); // the values are in nanoseconds
+  delay.reset();
+}, 10_000).unref();
+```
+
+Two traps, both from that test. First, the process showed about 10 ms even while it was idle, because the timer’s own interval is included. Second, the p99 of the delay was 12 ms, although 18% of the requests had suffered. A blocked loop takes no samples, so 200 ms of trouble leaves a single large value. **Watch the maximum.** Node.js 24.19 added an option that samples once for each turn of the loop; its numbers cannot be compared with the default ones <Cite id="node-perf" />.
+
+When a callback is too long, there are three cures, in this order:
+
+- **Do less.** Set a limit on the size of the input. `JSON.parse` on a large body blocks like any other code.
+- **Cut it into pieces,** and let others have a turn in between, for example with `setImmediate`.
+- **Move it to a worker thread.** Data is copied on the way: 200,000 small objects took about 60 ms. Keep a pool of workers. Starting one for each task may cost more than it brings <Cite id="node-workers" />.
+
+### Finding a leak
+
+With a garbage collector, a <Term id="memory-leak">memory leak</Term> is a reference that somebody forgot: a cache without a limit, a listener that is never removed. Memory after each full collection climbs, and never comes back to its old level. The restart that “fixes” it every few days is a symptom.
+
+A single snapshot of the <Term id="heap">heap</Term> shows what is large. Two snapshots show what _grows_ <Cite id="node-snapshot" />:
+
+1. Start the process and use the suspected function for a while, so that caches fill.
+2. Take the first snapshot, with `v8.writeHeapSnapshot()`.
+3. Send a known number of requests, say 10,000.
+4. Take the second. In Chrome’s DevTools, compare it with the first, and look for large positive changes.
+
+In our small example, step 3 left exactly 10,000 more `Session` objects. A number that matches the number of requests is as good as a signature. Select one of the objects, and DevTools shows who still refers to it. Here it was a `Map` from which nothing was ever deleted. With a limit of 500 entries, the same comparison showed no growth.
+
+Be careful in production. A snapshot stops the event loop, and needs memory of about twice the heap <Cite id="node-v8" />. For a heap of 260 MB, our laptop stopped for 5 seconds. First take the copy out of the load balancer.
+
+### Garbage collection: spare memory saves processor time
+
+V8 divides the heap by age, because most objects die young <Cite id="v8-trash" />:
+
+- **The young generation** is small and is collected often. V8 copies what is still in use, and the rest is free at once. The cost follows the _survivors_, so short-lived objects are cheap.
+- **The old generation** holds what survived two collections. A full collection must follow every reference from the start, so its cost follows the amount of _live_ data. Much of this work runs on other threads, which keeps the pauses shorter.
+
+A full collection therefore costs about the same, whether it frees much or little. What you can change is how often it happens. That depends on the spare room: the memory between the live data and the limit. The guide to Go’s collector puts it in one rule: double the memory overhead, and the processor time for <Term id="gc">GC</Term> roughly halves <Cite id="go-gc" />. V8 has other details and the same trade.
+
+We ran one program with 56 MB of live data and different limits (`--max-old-space-size`). It did the same work each time:
+
+| Limit for old objects | Full collections | Processor time | Time on the clock |
+| --------------------- | ---------------- | -------------- | ----------------- |
+| 70 MB                 | 326              | 5.3 s          | 1.5 s             |
+| 100 MB                | 132              | 2.5 s          | 0.9 s             |
+| 300 MB                | 80               | 1.7 s          | 0.8 s             |
+| 600 MB                | 58               | 1.4 s          | 0.7 s             |
+
+From 70 to 100 MB, 30 MB of memory saved more than half of the processor time. The step from 300 to 600 MB allows ten times as much, and saved 0.3 seconds. **Spare memory is a purchase. The first part is a bargain, and the last part is waste.** The clock hides most of this, since other threads do the collecting. The bill counts them all.
+
+So look at both sides before you “right-size” a container. As use approaches the limit, V8 spends more and more time on collection <Cite id="node-cli" />, and a smaller container can cost more.
+
+### Discord: when the pause was the problem
+
+In 2020 Discord described a service that remembers which messages each user has read <Cite id="discord" />. It was written in Go, and fast, except for a jump in latency and processor use about every two minutes.
+
+The code created little garbage. But Go forced a collection at least every two minutes, and each one had to scan a very large cache, whose entries were all alive.
+
+What the team tried first is the useful part:
+
+1. **They tuned how often the collector runs.** Nothing changed. The service allocated too slowly to start a collection earlier.
+2. **They made the cache smaller.** The jumps shrank, because there was less to scan. The p99 rose, because more reads went to the database. They found an acceptable size, and left it for quite some time.
+3. **They rewrote the service in Rust,** which has no garbage collector. The jumps were gone. After some tuning, latency, processor use and memory were all better. Then they could make the cache larger, to 8 million entries.
+
+Two details belong to the story. It was Go 1.9.2; they also tried 1.8 and 1.10. It says nothing about Go today. And in a footnote, the author says that you should not “rewrite everything in rust just because”. The service was small and self-contained, the cause was known, and the cheap cures had been tried.
+
+### Did the fix work?
+
+A benchmark can lie in both directions. The first call of our request handler took 34 ms, and the eighth about 8. After a thousand calls it settled near 5.6. Whoever measures the first calls measures the compiler, because V8 compiles code while it runs.
+
+A study of Java benchmarks in 2007 found that common habits were misleading in up to 16% of comparisons, and sometimes named the wrong winner. The authors expect many of these points to hold for other languages with such a runtime <Cite id="georges" />. For a Node.js service, that means:
+
+- **Throw away the warm-up,** if your service runs for days. Keep it if you study a function that starts for each request.
+- **Use several fresh processes.** V8 may optimise the same code differently next time. A thousand rounds in one process are still one process.
+- **Measure in pairs:** before, after, before, after. Then a laptop that gets warm disturbs both sides.
+- **Show the spread.** If the ranges overlap, say “no difference found”.
+
+Here are five pairs for the repaired service, in processor time for each request:
+
+```text
+before   6.64  6.58  6.63  6.84  6.67 ms    median 6.64
+after    4.74  4.75  4.44  4.64  4.86 ms    median 4.74
+```
+
+The ranges are far apart. The median fell by 29%, and the box in the flame graph was 29% wide. When the two disagree, find out why before you announce anything. Gregg’s advice is to profile _while_ the benchmark runs, because most often it does not test what it claims to test <Cite id="gregg-bench" />.
+
+### What each cure costs
+
+<Compare title="Cures for a slow or expensive program">
+
+| Cure                                       | Latency                          | Reliability                                  | Dollars                                      |
+| ------------------------------------------ | -------------------------------- | -------------------------------------------- | -------------------------------------------- |
+| Do the work once, not for each request     | Better                           | Better: more room at the peak                | Lower, once machines go                      |
+| Start independent calls together           | Better                           | Worse, if the other side is near its limit   | The same                                     |
+| Move a long calculation to a worker thread | Better for everybody else        | Better: one request no longer stops the rest | The same or higher: it needs a free core     |
+| Give the collector more memory             | Better, with fewer collections   | Better: further from the limit               | Memory up, processor down: work out both     |
+| Make a cache smaller                       | Shorter collections, more misses | Worse, if the database is already busy       | Memory down, database up                     |
+| Rewrite in a language without a collector  | Better, if pauses were the cause | Worse for a while: new code, new mistakes    | Lower use, against months of work (Lesson 1) |
+
+</Compare>
+
+### Then give the capacity back
+
+Lesson 1 said it: freed is not saved. For a service on Kubernetes, three things must follow the fix.
+
+- **Fewer copies.** An autoscaler that watches processor use removes copies by itself, but never below the minimum that somebody once set.
+- **Fewer nodes.** A tool that removes nodes looks at what the containers _ask for_, “and not real resource usage” <Cite id="k8s-nodes" />. A container that uses less and asks for the same frees nothing. Lesson 5 is about that.
+- **A look at the bill,** two weeks later.
+
+### What coding agents change here
+
+An agent reads the code, and does not see the load. Asked to “make this faster”, it will improve what looks slow, such as a loop that runs twice a day. So give it the evidence: the table of self and total time, the command that measures, and the number to beat. Ask for the five pairs in the pull request.
+
+The reverse also happens. Agents add small, correct-looking code that runs on each request: a parser that is built again, a cache without a limit. It passes every test, because tests check results. A reviewer’s question catches most of it: “How often does this line run?”
+
+### Failure modes
+
+- **Optimising the wait away.** The team halves the processor time of a service that waits 95% of the time. No user notices.
+- **The profile of a quiet morning.** It shows start-up and health checks. Profile under the load that hurts.
+- **A faster function, a full event loop.** The average improves, and the p99 stays, since one long callback sets it.
+- **The bigger heap as a cure for a leak.** Doubling the limit doubles the days until the crash.
+- **A worker for each request.** Under load, the process starts hundreds of threads, and spends its time on them.
+- **The proud percentage.** “Validation is 200 times as fast” is true, for a step with 1% of the time.
+- **Green graphs.** With autoscaling, processor use stays at its target whatever the code does. Waste appears as more machines, and not as a busier one.
+
+### When not to use it
+
+- **When the program waits.** Use a trace.
+- **When the service costs little and meets its target.** Work out the ceiling first (Lesson 1).
+- **When you know the cause.** A query that runs 300 times for one page needs no flame graph.
+- **During an incident, if a rollback is possible.** Go back first. Keep a profile of the bad version for later.
+
+## Production scenario
+
+<Hypothetical />
+
+A video-lesson platform serves 3,000 schools. While pupils watch, the player reports which seconds they have seen, and the service `progress` keeps the result. The services cost $50,000 a month, and `progress` causes 40% of that: $20,000. Nobody has complained about it. An engineer looks at it only because it is the largest.
+
+**1. Working or waiting?** In the busiest minute, when lessons begin in most schools at once, 460 copies use 276 cores for 5,520 requests a second:
+
+276 × 1,000 ÷ 5,520 = **50 ms of processor time for each request.** <Illustrative />
+
+A request takes 60 ms, so it works for most of that time. A flame graph is the right tool.
+
+**2. What does the graph show?** The same shape as the one in the deep dive. The plateau is `mergeSegments`, as everybody expected. Next to it stands `buildValidator`, **30% wide.** It should be a thin line, because the rules for a report are nearly the same for each request.
+
+**3. What is the ceiling?** 30% of $20,000 is **$6,000 a month,** if every freed machine goes.
+
+**4. Why is it there?** In April, somebody asked for one more rule: a position in the video must not lie after its end. The limit depends on the lesson, so a coding agent built the rules inside the request handler:
+
+```ts
+// Before: runs for each request
+function isValid(report: Report, lesson: Lesson): boolean {
+  const ajv = new Ajv();
+  addFormats(ajv);
+  return ajv.compile(reportSchema(lesson.seconds))(report);
+}
+```
+
+The validator, Ajv, turns the rules into JavaScript code. Its documentation calls that step “relatively slow” <Cite id="ajv-start" />, and says that each schema should be compiled only once <Cite id="ajv-manage" />. The change was reviewed, and all tests passed.
+
+**5. Why did nobody notice for eight months?**
+
+- **The users could not.** 15 ms more, with a target of 300 ms.
+- **The processor graph could not.** The autoscaler holds it at 60%. The waste became 138 more copies, in a spring when traffic grew anyway.
+- **The list of slow functions could not.** Sorted by self time, the first library function had 7%.
+- **Nobody watched the unit.** Processor time for each request went from 35 to 50 ms on one day in April. That number was on no dashboard.
+
+**6. The fix.** The rules are compiled once, when the process starts. The one rule that varies becomes one line of code:
+
+```ts
+// After: compiled once
+const ajv = new Ajv();
+addFormats(ajv);
+const hasValidShape = ajv.compile(reportSchema(MAX_SECONDS)); // the longest lesson allowed
+
+function isValid(report: Report, lesson: Lesson): boolean {
+  return (
+    hasValidShape(report) && report.segments.every((s) => Math.max(s.from, s.to) <= lesson.seconds)
+  );
+}
+```
+
+They measure five pairs on a test machine, and then run one repaired copy in production for a day. It needs 35 ms for each request, and its neighbours need 50.
+
+**7. And the bill? Nothing.** Two weeks after the release, the graph looks wonderful and the line is still at $50,000. In May, after a bad exam week, somebody had set the minimum number of copies to 460. The autoscaler was not allowed to go lower.
+
+They lower the minimum to 322, which is 460 × 42 ÷ 60. 138 copies disappear, 10 nodes become empty, and the cluster removes them. A node costs about $610 a month, and holds 14 copies of `progress`.
+
+|                                     | Before  | Fix released | Minimum lowered |
+| ----------------------------------- | ------- | ------------ | --------------- |
+| Processor time for each request     | 50 ms   | 35 ms        | 35 ms           |
+| Copies of `progress`                | 460     | 460          | 322             |
+| Processor use in the busiest minute | 60%     | 42%          | 60%             |
+| Nodes, all services                 | 82      | 82           | 72              |
+| **Services line**                   | $50,000 | **$50,000**  | **$44,000**     |
+
+**$6,000 a month: 12% of the services line, and 2.5% of the whole bill of $240,000.** The work took three days, about $1,800, and pays for itself in nine days. Copies still do not go down at night. Lesson 5 comes back to that.
+
+**What it takes away.**
+
+- The rules now live in two places, the schema and one line of code. The first version of the fix checked only `to`, and would have let a wrong `from` through. A test now covers both.
+- All requests share one validator. Ajv overwrites its list of errors on each call <Cite id="ajv-start" />, so code that reports an error must copy the list at once.
+- For two weeks, the service was only 42% busy. That spare room is gone again, on purpose.
+
+**What stays.** Each release now reports the processor time for each request. If it rises by more than 10%, the author gets a message with two flame graphs, before and after.
+
+**The trade-off to say aloud:** I spent three days on a service that met its target, and the users will never notice. It was right because the ceiling was $6,000 a month, and I knew that before I started. I left `mergeSegments` alone, although it is the widest box. It does what we sell, and a cleverer version would need weeks and new tests. I would do that work for a latency problem, and we do not have one.
