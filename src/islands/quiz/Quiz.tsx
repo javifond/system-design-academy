@@ -100,12 +100,12 @@ export default function Quiz({ slug, lessonTitle, lessonUrl, quiz, next }: Props
   if (submitted) {
     const grade = gradeQ1(quiz, submitted.answers.q1);
     return (
-      <div className="grid gap-8" data-quiz-state="submitted">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8" data-quiz-state="submitted">
         <h3 ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold focus:outline-none">
           Your results
         </h3>
 
-        <section aria-labelledby={`${id}-q1`} className="grid gap-3">
+        <section aria-labelledby={`${id}-q1`} className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <h4 id={`${id}-q1`} className="font-semibold">
             Q1 · Trade-offs
           </h4>
@@ -113,7 +113,7 @@ export default function Quiz({ slug, lessonTitle, lessonUrl, quiz, next }: Props
           <p className={grade.correct ? 'text-success font-semibold' : 'text-danger font-semibold'}>
             {grade.correct ? 'Correct' : `Not quite: the answer is ${grade.correctId}`}
           </p>
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {quiz.q1.options.map((option) => {
               const chosen = option.id === submitted.answers.q1;
               return (
@@ -208,7 +208,7 @@ export default function Quiz({ slug, lessonTitle, lessonUrl, quiz, next }: Props
   const missing = missingAnswers(answers);
   return (
     <form
-      className="grid gap-8"
+      className="grid grid-cols-[minmax(0,1fr)] gap-8"
       data-quiz-state="answering"
       onSubmit={(event) => {
         event.preventDefault();
@@ -220,7 +220,10 @@ export default function Quiz({ slug, lessonTitle, lessonUrl, quiz, next }: Props
         are saved as you type.
       </p>
 
-      <fieldset className="grid gap-3" aria-describedby={`${id}-q1-prompt`}>
+      <fieldset
+        className="grid grid-cols-[minmax(0,1fr)] gap-3"
+        aria-describedby={`${id}-q1-prompt`}
+      >
         <legend className="mb-1 font-semibold">Q1 · Trade-offs</legend>
         <div
           id={`${id}-q1-prompt`}
@@ -297,7 +300,7 @@ function OpenQuestion(props: {
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <h4 id={`${props.id}-label`} className="font-semibold">
         {props.label}
       </h4>
@@ -337,7 +340,7 @@ function OpenResult(props: {
   const { earned, total } = rubricScore(props.rubric, props.checked);
   const checked = new Set(props.checked);
   return (
-    <section className="grid gap-3">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <h4 className="font-semibold">{props.label}</h4>
       <Html html={props.promptHtml} className="prose prose-sda max-w-none font-serif" />
       <div className="border-border rounded-md border p-3">
@@ -348,7 +351,7 @@ function OpenResult(props: {
         <p className="text-muted mb-1 text-sm font-medium">Model answer</p>
         <Html html={props.modelHtml} className="prose prose-sda prose-sm max-w-none font-serif" />
       </div>
-      <fieldset className="grid gap-2">
+      <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <legend className="mb-1 text-sm font-medium">
           Rubric: tick what your answer covered{' '}
           <span className="text-muted" data-rubric-score>
