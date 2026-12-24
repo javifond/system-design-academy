@@ -1,0 +1,303 @@
+---
+summary: What a harness is, how it differs from the prompt and the context, and how to tell which of the three has failed when an agent goes wrong.
+milestone: Say whether a failure belongs to the prompt, the context or the harness, and put the fix where it will hold.
+minutes: 45
+cheatsheet:
+  bullets:
+    - 'The prompt is what you ask. The context is everything the model can see at that step. The harness is the code around the model: it runs the loop, supplies tools and context, limits actions and checks results.'
+    - 'Prompt and context change what the model is likely to do. Harness code can decide what is allowed, and what counts as done.'
+    - 'Diagnose from the trace. Was the request clear? Did the model see the facts it needed? If both are yes, ask what let the wrong step through.'
+    - 'Six parts to check: agent loop, context management, tools, memory, permissions, verification. Traces and cost limits run through all six.'
+    - 'If a rule can tolerate exceptions, write it down for the model. If it cannot, enforce it in code.'
+    - 'Every part of a harness assumes something the model cannot do alone. Start small, add a part when a failure asks for it, and test whether old parts still earn their cost.'
+  sayAloud: 'When an agent fails, I read the trace before I touch the prompt. If the request was unclear, I fix the prompt. If the model never saw a fact it needed, I fix the context. If it had both and a bad step still got through, I fix the harness: a tool, a permission or a check. Anything that must never happen goes in code, because an instruction only makes it less likely.'
+numbers:
+  - label: SWE-bench Lite tasks solved in 2024 by one model with only a shell
+    value: '11.00%'
+    illustrative: false
+    sourceId: swe-agent
+  - label: The same model with SWE-agent’s purpose-built interface
+    value: '18.00%'
+    illustrative: false
+    sourceId: swe-agent
+  - label: SWE-agent with the syntax check removed from its edit tool
+    value: '15.0%'
+    illustrative: false
+    sourceId: swe-agent
+  - label: Anthropic’s game-maker test, one agent alone
+    value: '20 minutes, $9'
+    illustrative: false
+    sourceId: anthropic-harness-design
+  - label: The same request with a full harness
+    value: '6 hours, $200'
+    illustrative: false
+    sourceId: anthropic-harness-design
+  - label: OpenAI’s agent-written product after five months
+    value: 'About a million lines and 1,500 merged pull requests'
+    illustrative: false
+    sourceId: openai-harness
+  - label: Length of the instruction file in that repository
+    value: 'About 100 lines'
+    illustrative: false
+    sourceId: openai-harness
+  - label: Times in a row a Claude Code stop hook can block, by default, with no tool call in between
+    value: '8, then the turn ends'
+    illustrative: false
+    sourceId: claude-code-best-practices
+  - label: Chance that 20 changes all follow a rule that is followed 95% of the time
+    value: '≈36%'
+    illustrative: true
+sources:
+  - id: claude-code-how
+    title: 'How Claude Code works'
+    url: https://code.claude.com/docs/en/how-claude-code-works
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: claude-code-best-practices
+    title: 'Best practices for Claude Code'
+    url: https://code.claude.com/docs/en/best-practices
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: claude-code-hooks
+    title: 'Automate actions with hooks'
+    url: https://code.claude.com/docs/en/hooks-guide
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: anthropic-context
+    title: 'Effective context engineering for AI agents (September 2025)'
+    url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: anthropic-long-running
+    title: 'Effective harnesses for long-running agents (November 2025)'
+    url: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+    publisher: Anthropic Engineering (Justin Young)
+    kind: eng-blog
+  - id: anthropic-harness-design
+    title: 'Harness design for long-running application development (March 2026)'
+    url: https://www.anthropic.com/engineering/harness-design-long-running-apps
+    publisher: Anthropic Engineering (Prithvi Rajasekaran)
+    kind: eng-blog
+  - id: anthropic-agents
+    title: 'Building effective agents (December 2024)'
+    url: https://www.anthropic.com/engineering/building-effective-agents
+    publisher: Anthropic Engineering (Erik S. and Barry Zhang)
+    kind: eng-blog
+  - id: openai-harness
+    title: 'Harness engineering: leveraging Codex in an agent-first world (February 2026)'
+    url: https://openai.com/index/harness-engineering/
+    publisher: OpenAI (Ryan Lopopolo)
+    kind: eng-blog
+  - id: swe-agent
+    title: 'SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (2024)'
+    url: https://arxiv.org/abs/2405.15793
+    publisher: Yang, Jimenez, Wettig, Lieret, Yao, Narasimhan and Press
+    kind: paper
+related:
+  - agent-loop
+  - context-management
+  - verification-harnesses
+---
+
+## Real-life simile
+
+Think of a skilled surgeon walking into an operating theatre.
+
+| In the theatre                                      | In the system               | What it teaches you                                                    |
+| --------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------- |
+| The surgeon                                         | The model                   | Skill matters, but it is only one part of a safe operation             |
+| “Repair the left knee”                              | The prompt                  | A vague request can be carried out perfectly and still be wrong        |
+| The patient’s notes and scans on the screen         | The context                 | The surgeon can only act on what is in the room                        |
+| Instruments laid out, each with one purpose         | Tools                       | A poor instrument makes good hands clumsy                              |
+| A locked drug cabinet that needs a second signature | Permissions and human gates | The dangerous step does not depend on anyone remembering to be careful |
+| Counting the swabs before closing                   | Verification                | “I think I got them all” is not accepted; the count is                 |
+| Monitors, and a record of every step                | Traces and cost data        | Afterwards, you can see what happened and when                         |
+
+When a swab is left behind, a good hospital does not tell surgeons to try harder. It adds a count that must match before anyone closes. The count is part of the theatre, not part of the surgeon.
+
+## Deep dive
+
+### What a harness is
+
+Start with the agent. Anthropic’s short definition is <Term id="llm">LLMs</Term> “autonomously using tools in a loop” <Cite id="anthropic-context" />. The model only produces text, including requests to use a tool. Something else has to run the tool, return the result, decide what the model sees next and decide when to stop.
+
+That something is the <Term id="harness">harness</Term>. Claude Code’s documentation calls itself “the layer around the model that provides the tools and manages the context the model sees”, and says this layer “is what the term agentic harness refers to” <Cite id="claude-code-how" />.
+
+So **agent = model + harness**. You rarely control the model beyond choosing it. The harness is ordinary software, and you can design, test and version it like any other.
+
+The term is young and has no agreed standard. OpenAI’s 2026 article put “harness engineering” in its title without defining it, and described the work as “designing environments, feedback loops, and control systems” <Cite id="openai-harness" />. In this course, **harness engineering means designing the software around a model so that good work is easy, bad steps are contained, and “done” is proven.**
+
+### Three layers
+
+**The prompt** is the instruction: the goal, the limits and what a good result looks like. Anthropic describes prompt engineering as “methods for writing and organizing LLM instructions for optimal outcomes” <Cite id="anthropic-context" />.
+
+**The context** is everything in the <Term id="context-window">context window</Term> at one step: instructions, files, tool results and earlier messages. Context engineering is choosing “the smallest possible set of high-signal tokens that maximize the likelihood of some desired outcome” <Cite id="anthropic-context" />. More is not better: as the window fills, the model’s ability to recall what is in it falls, an effect called context rot <Cite id="anthropic-context" />.
+
+**The harness** is the code that runs around both. It assembles the context, so the layers are nested, not side by side.
+
+<Compare title="Prompt vs context vs harness">
+
+|                     | Prompt                            | Context                                        | Harness                                               |
+| ------------------- | --------------------------------- | ---------------------------------------------- | ----------------------------------------------------- |
+| Question it answers | What do I want?                   | What does the model know right now?            | What can happen, and what counts as done?             |
+| You change          | Words                             | What is retrieved, kept, summarised or dropped | Code and configuration: loop, tools, limits, checks   |
+| Typical failure     | Does the wrong task well          | Fills a gap with a guess, or uses an old fact  | A bad step runs, or unfinished work is accepted       |
+| Sign in the trace   | The request has two fair readings | The fact is missing, stale or buried           | The facts were there, and nothing stopped the mistake |
+| What it gives you   | Better odds                       | Better odds                                    | A guarantee, for the rules you can check in code      |
+| What it cannot do   | Supply facts or enforce a rule    | Enforce a rule                                 | Rescue a goal that nobody stated clearly              |
+
+</Compare>
+
+### Asking is not enforcing
+
+This is the most useful distinction in the course.
+
+An instruction, wherever you write it, is input to a model that may weigh it differently each time. Claude Code’s documentation says it directly: its instruction file `CLAUDE.md` “is for guidelines, and Claude is allowed to decide a guideline doesn’t apply” <Cite id="claude-code-best-practices" />. A hook is code that the harness runs at a fixed point. It gives “deterministic control: certain actions always happen rather than relying on the LLM to choose to run them” <Cite id="claude-code-hooks" />.
+
+“Almost always” is worse than it sounds. Suppose an agent follows a rule 95% of the time, and each change is independent. The chance that 20 changes all comply is 0.95²⁰ ≈ 36%. <Illustrative />
+
+So sort your rules:
+
+- **Exceptions are acceptable:** “prefer small functions”. Write it down for the model.
+- **Exceptions are not acceptable:** “never push to the main branch”. Deny it in code.
+
+Enforced does not mean perfect. A check covers only what it checks, and a hook can have its own limits: Claude Code overrides a hook that blocks stopping eight times in a row with no tool call in between, unless you raise that number <Cite id="claude-code-best-practices" />. Know where your gate gives way, and put a second one behind it.
+
+### Six parts of one system
+
+This course splits a harness into six parts. **The split is a teaching model, not an industry standard;** other authors draw the lines elsewhere.
+
+```mermaid
+flowchart TB
+  T[Task and specification] --> C[2. Context management]
+  M[4. Memory] --> C
+  C --> L[1. Agent loop: the model picks a step]
+  L -->|tool call| P{5. Allowed?}
+  P -->|no: explain why| L
+  P -->|yes| X[3. Tools act]
+  X -->|result| C
+  L -->|says it is finished| V{6. Verified?}
+  V -->|no: send the evidence back| C
+  V -->|yes| D[Done, or a person reviews]
+```
+
+1. **Agent loop** (Lesson 2). Runs step after step, recovers from errors, and stops for a reason you chose.
+2. **Context management** (Lesson 3). Decides what enters the window, and what is summarised or dropped.
+3. **Tools and <Term id="mcp">MCP</Term>** (Lesson 4). The actions on offer, and how clearly each reports success or failure.
+4. **Memory** (Lesson 5). What survives when a session ends.
+5. **Permissions and sandboxes** (Lesson 6). What a wrong step can damage, and when a person must agree.
+6. **Verification** (Lesson 7). The evidence needed before “finished” is believed.
+
+Traces and cost limits (Lesson 8) run through all six: without a trace you cannot tell which part failed.
+
+They depend on each other. Verification needs a tool that can run the tests. The tool needs a sandbox where running them is safe. A failed test helps only if its output reaches the context. **A missing part often shows up as a fault somewhere else.**
+
+You already own much of this. Existing engineering practice slots in:
+
+| You already have        | In a harness it becomes                                                           |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| A specification         | The goal and acceptance criteria, stored where the agent can read them            |
+| Tests and linters       | Checks that the harness runs itself, with failures sent back to the agent         |
+| Code review             | A second reader, human or model, that did not write the change                    |
+| Logs and metrics        | A trace of every step, and signals the agent can query                            |
+| A cloud budget (FinOps) | A limit on steps, time and tokens for each task, and a cost for each finished one |
+
+### Does the harness really matter?
+
+Three pieces of evidence, each with a limit.
+
+**Same model, different interface.** The SWE-agent paper studied the agent-computer interface (<Term id="aci">ACI</Term>): the commands an agent gets, and what it sees back. On SWE-bench Lite, 300 real bug fixes, a model with only a shell solved 11.00%. With purpose-built commands to search, view and edit, the same model solved 18.00% <Cite id="swe-agent" />. One detail did a lot of that work: the edit command ran a linter, threw away invalid edits and asked the agent to try again. Without it, the score fell to 15.0% <Cite id="swe-agent" />. _The limit:_ these are 2024 models. Trust the comparison, not the level.
+
+**Same request, with and without a harness.** An Anthropic engineer asked for a retro game maker twice. One agent alone took 20 minutes and $9. A harness with a planner, a builder and an evaluator took 6 hours and $200, and the author found the difference in quality “immediately apparent” <Cite id="anthropic-harness-design" />. _The limit:_ one task, judged by the person who built the harness.
+
+**A whole product.** An OpenAI team, three engineers at first, built an internal product with no hand-written code: about a million lines and 1,500 merged pull requests in five months <Cite id="openai-harness" />. When something failed, “the fix was almost never ‘try harder’”. They asked “what capability is missing”, and how to make it “legible and enforceable for the agent” <Cite id="openai-harness" />. _The limit:_ the authors say that part of what they saw depends on their repository and tooling, and should not be assumed to carry over without similar investment <Cite id="openai-harness" />.
+
+### Which layer failed?
+
+Read the trace, find the **first** wrong step, and ask in this order:
+
+1. **Was the request clear?** Give its text to a colleague who knows nothing else. If they could fairly do what the agent did, fix the **prompt**.
+2. **Did the model see what it needed, at that step?** Look at the actual input, not at what exists in your wiki. If the fact was missing, stale or buried under noise, fix the **context**.
+3. **It had both. What let the mistake through?** Fix the **harness**: the tool, the permission or the check.
+
+Then ask a fourth question, whatever the answer so far: **what happens if this comes back?** If the cost is high, add an enforced check as well. One failure can have its cause in one layer and its guard in another.
+
+| What you saw                                                                      | First wrong step                                       | Layer   | Fix                                                            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------ | ------- | -------------------------------------------------------------- |
+| Asked to “make search faster”, it added a cache, and new items stopped appearing  | It read “faster” as “at any cost”                      | Prompt  | State the limit: new items must show at once                   |
+| It wrote its tests with a library you do not use                                  | Nothing in the window showed how this repository tests | Context | Supply one good test file as the example                       |
+| It pushed to the main branch, though its instructions said to open a pull request | It saw the rule and broke it                           | Harness | Refuse the push, and return the reason                         |
+| It reported success after a test command had failed to start                      | Nothing compared the claim with the result             | Harness | Run the tests outside the agent’s control, and use that result |
+
+### Failure modes
+
+- **The prompt spiral.** Every incident adds a line in capitals. The file grows, each rule gets less attention, and nobody dares delete one. OpenAI’s team tried one big instruction file and concluded that “too much guidance becomes non-guidance”. They replaced it with about 100 lines that point to other documents <Cite id="openai-harness" />.
+- **Victory declared early.** On long tasks, Anthropic saw a later session “look around, see that progress had been made, and declare the job done”. The answer was a feature list that every session reads, with a feature marked as passing only after testing <Cite id="anthropic-long-running" />.
+- **The author marks their own work.** Asked to evaluate what they made, agents “tend to respond by confidently praising the work”. Separating the agent that does the work from the one that judges it “proves to be a strong lever” <Cite id="anthropic-harness-design" />. Give the judge evidence, not only a summary.
+- **A gate the agent can move.** If it can edit the test, the script or the pipeline settings, a green result proves little. Keep the check out of its reach.
+- **Knowledge that lives in chat.** A decision made in a thread does not exist for an agent that cannot read the thread. Put it in the repository.
+- **Scaffolding that outlives its reason.** “Every component in a harness encodes an assumption about what the model can’t do on its own”, and those assumptions “can quickly go stale as models improve” <Cite id="anthropic-harness-design" />. The same author later dropped a context-reset step because a newer model no longer needed it. Remove one part at a time, and measure.
+
+### When not to use it
+
+You always have some harness, even if it is one API call with a timeout. The question is how much to build. Anthropic’s advice is to look for “the simplest solution possible”, which “might mean not building agentic systems at all” <Cite id="anthropic-agents" />.
+
+- **The steps are known in advance.** Write a workflow: code decides the path, and the model fills in single steps. It is cheaper and easier to test than an agent that chooses its own path.
+- **A person checks every result anyway,** and a mistake is cheap. A clear prompt and good context are enough.
+- **You cannot say what “done” means.** No gate can check a goal you have not defined. Write the acceptance criteria first.
+- **The model already does it reliably alone.** An evaluator is “worth the cost when the task sits beyond what the current model does reliably solo” <Cite id="anthropic-harness-design" />. Below that line, it adds only time and money.
+
+An existing harness, such as a coding agent with hooks and permissions, is usually a better start than your own loop. Configure first; build when you can name what is missing.
+
+## Production scenario
+
+<Hypothetical />
+
+A payments team gives small tickets to a coding agent. One says: “Round refunds to the smallest unit of each currency. Add tests.” The agent edits the code and reports: “Done. All tests pass.” The reviewer skims the change and merges it.
+
+Two days later, refunds in Japanese yen are wrong. Yen amounts have no decimal places, and the new code assumed two. Nobody had run the refund tests.
+
+**What the team tried first.** They edited the prompt, three times:
+
+1. “Always run the tests.”
+2. “This is critical: never say that tests pass unless you ran them.”
+3. “You are a meticulous senior payments engineer who always verifies…”
+
+It helped. Before, 10 of 40 changes a month skipped the refund tests; after the third version, 2 of 40 did. For a colour change that would be fine. For refunds, two unverified changes a month is an incident waiting for a date.
+
+**What the trace showed:**
+
+- **Prompt: not the cause.** The ticket asked for tests from the start.
+- **Harness, tools:** the test command failed to start, because this run’s sandbox had come up without its database. The agent read the error, moved on, and wrote its summary from the code alone. No wording could have made the tests run that day.
+- **Harness, verification:** nothing compared “all tests pass” with a test result. The claim was the only evidence.
+- **Context:** the table of currency decimals lived in a wiki the agent could not read, so it guessed two.
+
+**The fix, in order:**
+
+1. **Contain it.** Pause agent changes to refunds, find the wrong refunds and correct them.
+2. **Make the check possible.** Start every sandbox with a disposable database, refuse to begin without it, and give the agent one command that runs the refund tests.
+3. **Gate “done”.** When the agent says it has finished, the harness runs that command itself. A failure goes back with its output. After three failed attempts the run stops, and a person takes over.
+4. **Gate the merge.** The <Term id="ci">CI</Term> pipeline runs the same tests on a clean copy, and nothing merges without them. The agent cannot edit the pipeline.
+5. **Supply the fact.** Move the currency table into the repository beside the refund code, with a yen test that fails on the old version.
+6. **Shorten the prompt.** Delete all three additions. Keep the goal and the acceptance criteria.
+7. **Keep a person** on every change that moves money. Reviewers now see the test result, not only the agent’s summary.
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant H as Harness
+  participant S as Sandbox
+  participant R as Reviewer
+  A->>H: Finished
+  H->>S: Run the refund tests
+  S-->>H: Failed, yen case
+  H-->>A: Not done, here is the output
+  A->>S: Fix the rounding
+  A->>H: Finished
+  H->>S: Run the refund tests
+  S-->>H: Passed
+  H->>R: Change + test result + trace
+  R->>R: Approve or reject
+```
+
+**The trade-off to say aloud:** the gate makes every run slower, and each retry costs tokens. It also proves only what the tests cover, which is why the yen case and the human reviewer both stay. In return, “done” is a result we can check, not a sentence we have to believe.
