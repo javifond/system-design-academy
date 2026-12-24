@@ -1,0 +1,438 @@
+---
+summary: How to rebuild an incident from evidence, hold a review without blame, find several contributing causes, and leave with a few guardrails that you can test.
+milestone: Rebuild a timeline from evidence, and turn it into guardrails that you can test.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Agree before the incident what calls for a review, and include near misses.'
+    - 'Every line of the timeline has a time, one time zone and a source. What somebody concluded goes in a column of its own.'
+    - 'Mark when the harm began, and when you noticed. The gap between the two is a finding.'
+    - 'Replace “should have” with “what did the screen show?”. If a colleague would have done the same, you have found a fault in the system.'
+    - 'Write three lists: what made it possible, what made it worse, what made it hard to see.'
+    - 'Three to five actions, each with an owner, a date and a test that fails today.'
+  sayAloud: 'I start with evidence and not with a cause. I put releases, settings, alerts, metrics and chat on one timeline, in one time zone, each line with its source, and I mark when the harm began and when we noticed. Then I ask the people what they saw and what they expected, because whatever they did made sense to them. I look for several contributing causes and not for one. I leave with three to five changes to the system, each with an owner, a date and a test. A reminder to be careful is not one of them.'
+numbers:
+  - label: Pairs of decisions that differed only in the result, where the lucky one and the unlucky one got the better mark (1988)
+    value: '44.3% and 9.3%'
+    illustrative: false
+    sourceId: outcome-bias
+  - label: Outages at Google triggered by a binary push and by a configuration push, 2010 to 2017
+    value: '37% and 31%'
+    illustrative: false
+    sourceId: sre-analysis
+  - label: Machines taken away, and first pages, in an incident that Google published
+    value: '16:38 and around 17:10'
+    illustrative: false
+    sourceId: sre-workbook-postmortem
+  - label: Part of a 60-minute review that Etsy’s guide spends on the timeline
+    value: '35 to 40 minutes'
+    illustrative: false
+    sourceId: etsy-guide
+  - label: Time without anybody noticing, and time to stop it, in this lesson’s scenario
+    value: '5 h 19 min, and 18 min'
+    illustrative: true
+sources:
+  - id: sre-postmortem
+    title: 'Site Reliability Engineering, chapter 15: Postmortem Culture: Learning from Failure (2016)'
+    url: https://sre.google/sre-book/postmortem-culture/
+    publisher: Google (John Lunney and Sue Lueder)
+    kind: eng-blog
+  - id: sre-example
+    title: 'Site Reliability Engineering, appendix D: Example Postmortem (2016)'
+    url: https://sre.google/sre-book/example-postmortem/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-workbook-postmortem
+    title: 'The Site Reliability Workbook, chapter 10: Postmortem Culture: Learning from Failure (2018)'
+    url: https://sre.google/workbook/postmortem-culture/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-analysis
+    title: 'The Site Reliability Workbook, appendix C: Results of Postmortem Analysis (2018)'
+    url: https://sre.google/workbook/postmortem-analysis/
+    publisher: Google
+    kind: eng-blog
+  - id: etsy-guide
+    title: 'Debriefing Facilitation Guide (2016)'
+    url: https://github.com/etsy/DebriefingFacilitationGuide
+    publisher: Etsy
+    kind: eng-blog
+  - id: infinite-hows
+    title: 'The Infinite Hows (or, the Dangers Of The Five Whys) (2014)'
+    url: https://www.kitchensoap.com/2014/11/14/the-infinite-hows-or-the-dangers-of-the-five-whys/
+    publisher: John Allspaw
+    kind: eng-blog
+  - id: cook
+    title: 'How Complex Systems Fail (1998, revised 2000)'
+    url: https://how.complexsystems.fail/
+    publisher: Richard Cook, University of Chicago
+    kind: paper
+  - id: outcome-bias
+    title: 'Outcome Bias in Decision Evaluation (1988)'
+    url: https://bear.warrington.ufl.edu/brenner/mar7588/Papers/baron-hershey-jpsp1988.pdf
+    publisher: Jonathan Baron and John Hershey, University of Pennsylvania
+    kind: paper
+  - id: action-hierarchy
+    title: 'Patient Safety Essentials Toolkit: Action Hierarchy (2019)'
+    url: https://www.health.mn.gov/facilities/patientsafety/adverseevents/toolkit/docs/safetytoolkit_actionhierarchy.pdf
+    publisher: Institute for Healthcare Improvement
+    kind: official-docs
+  - id: gitlab-2017
+    title: 'Postmortem of database outage of January 31 (2017)'
+    url: https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/
+    publisher: GitLab
+    kind: eng-blog
+related:
+  - production-debugging
+  - observability-driven-development
+  - monitoring-and-incident-response
+  - delivery-metrics
+---
+
+## Real-life simile
+
+On Sunday evening, a man falls on the stairs of a block of flats. He was carrying his shopping. The first report has one line: “He did not look where he was going.” The first remedy is a sign: “Mind the step.”
+
+The caretaker is not satisfied, and spends an hour on the stairs.
+
+| On the stairs                                                          | In a review                      | What it teaches you                                  |
+| ---------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
+| “He did not look”                                                      | “Human error”                    | It is true of everybody who falls, so it says little |
+| The lamp has been broken since Thursday. The floor was washed at 18:00 | Contributing causes              | Neither alone would have been enough                 |
+| The top step is two centimetres higher than the others                 | A weakness that was always there | It waited for years for a dark, wet evening          |
+| Three neighbours stumbled there this month, and told nobody            | Near misses                      | The warning was free, and nobody collected it        |
+| The clock in the hall is ten minutes fast                              | Clocks that disagree             | Check the clock before you order the events          |
+| A sign, or a level step and a lamp that lights itself                  | A weak action, or a strong one   | One needs everybody to remember. The other does not  |
+
+The sign would have been up by Monday, and the next person would have fallen past it.
+
+## Deep dive
+
+### When to write one
+
+A <Term id="postmortem">postmortem</Term>, or review, is a written record of an incident: what happened, whom it hurt, which causes contributed, and what will change. **Decide in advance what calls for one,** because afterwards everybody has a reason why this one does not count.
+
+Google’s book gives common triggers, and says that the criteria should be defined before an incident occurs <Cite id="sre-postmortem" />:
+
+- Users noticed it, beyond a certain threshold.
+- Data was lost, of any kind.
+- The engineer on call had to step in, for example with a rollback.
+- It took longer than a set time to resolve.
+- Monitoring failed, which usually means that a person found it.
+
+A lost part of the error budget can be a trigger too: see “DORA metrics and release governance” in the testing and deployment course.
+
+**If a customer told you, write a review, even if the harm was small.** Your telemetry has a hole, and you know where.
+
+**Near misses** belong here as well. The last defence held, or luck did: the backup turned out to be broken on a day when nobody needed it. The causes are the same as in the real thing, nobody was hurt, and people talk freely. Richard Cook, a doctor who studied accidents, observed that reviews nearly always find a history of earlier “proto-accidents” <Cite id="cook" />.
+
+**Write soon.** Google’s workbook compares two versions of one review. The bad one appeared four months after the incident, the good one after four days <Cite id="sre-workbook-postmortem" />. Chat is deleted, detailed telemetry expires (Lesson 5), and memory fills its own gaps.
+
+### Build the timeline from evidence
+
+Start here, and not with the cause. Whoever starts with a cause will collect the events that fit it.
+
+<Compare title="Where the evidence is, and what it cannot tell you">
+
+| Source                                  | It is good for                         | Be careful, because                          |
+| --------------------------------------- | -------------------------------------- | -------------------------------------------- |
+| Releases, flags, settings, data imports | What changed, and when                 | The list often holds only releases           |
+| Metrics                                 | When the harm began, how large it was  | A point can stand for a whole minute         |
+| Events and logs                         | Who was affected, in which version     | Each server writes the time of its own clock |
+| Traces                                  | The order of steps inside one request  | The one that you want may not have been kept |
+| Alerts                                  | When a person could have known         | An alert waits before it fires               |
+| Chat, tickets, calls                    | What people believed, and when         | Exports may use another time zone            |
+| The people                              | What they saw, expected and considered | They know the ending now                     |
+
+</Compare>
+
+Six rules make it trustworthy:
+
+1. **One time zone, named at the top.** Universal time (UTC) is a common choice. Google’s example says “all times UTC” <Cite id="sre-example" />. Local time is fine if everybody shares it.
+2. **Every line has a source.** A link, a query or a name. A line without one is a rumour.
+3. **Facts apart from interpretation.** Etsy’s guide separates objective data, which can be observed or counted, from the opinions, judgements and assumptions that come out in the discussion <Cite id="etsy-guide" />. You need both, but in different columns.
+4. **Begin with the harm, and not with the alert.** In an incident that Google published, machines were taken away at 16:38, and the pages started at around 17:10 <Cite id="sre-workbook-postmortem" />. A timeline that begins with the page hides those 32 minutes.
+5. **Write down the gaps.** “14:20 to 18:22: no record of anything” is a finding.
+6. **Expect clocks to disagree.** If a complaint arrives before its cause, a clock is wrong. Do not move a line to save the story. Find one clock that saw both events, such as the server that received them, and note the difference.
+
+Compare two lines about the same moment: <Illustrative />
+
+| Time  | Fact                                                          | Source         | Interpretation                    |
+| ----- | ------------------------------------------------------------- | -------------- | --------------------------------- |
+| 18:40 | On-call ignored the problem                                   |                |                                   |
+| 18:39 | On-call closed ticket 4471 with the note “single wrong label” | Ticket history | On-call: “We see these every day” |
+
+The first is a verdict. The second can be checked, and it raises a question: how many do you see?
+
+Then measure the gaps between five moments. Each gap asks for a different repair.
+
+```mermaid
+flowchart LR
+  A[Harm begins] -->|"what would have told us?"| B[We notice]
+  B -->|"what did we have to look for?"| C[We know enough to act]
+  C -->|"how fast can we go back?"| D[No new harm]
+  D -->|"how do we find and repair it?"| E[Old harm repaired]
+```
+
+Do this for one incident at a time. “Security monitoring and incident response”, in the application security course, says why averages of such times mislead.
+
+### Blameless: what it means, and what it does not
+
+A <Term id="blameless">blameless review</Term> assumes that everybody “had good intentions and did the right thing with the information they had” <Cite id="sre-postmortem" />. The reason is less kindness than **facts**. Only the person who typed the command knows what the screen showed, what they expected and what they nearly did instead. If the truth can cost them something, you get a shorter version. Google’s workbook says it directly: people who fear public shame “may be motivated to cover up facts” that you need <Cite id="sre-workbook-postmortem" />.
+
+It does **not** mean:
+
+- **Vague.** “A mistake was made in the system” helps nobody. Say exactly what was done, with a role, “the engineer on call”, and not a name. GitLab’s working notes in 2017 contained the name of an engineer, who had no objection. GitLab still decided to remove names in future, because others may feel differently <Cite id="gitlab-2017" />.
+- **Without responsibility.** The people involved give a full account, the review says plainly which design or test was not good enough, and the actions have owners. That is more than an apology.
+- **For everything.** A method from hospitals leaves out criminal or deliberately unsafe acts, and gives them to another process <Cite id="action-hierarchy" />. Decide early which one you are in.
+
+### Two tricks of the mind
+
+**Hindsight bias: it looks as if it was obvious.** In 1975, Baruch Fischhoff told people how a story had ended. Then he asked how likely that ending would seem to others, who did not know it. Their figures were higher than those of people who really did not know <Cite id="outcome-bias" />. Cook applies this to accidents: knowing the result makes it seem that the warning signs should have been more visible “than was actually the case” <Cite id="cook" />.
+
+**Outcome bias: a bad result makes the decision look bad.** In 1988, Jonathan Baron and John Hershey asked 20 students to judge medical decisions. In one, a doctor goes ahead with an operation that kills 8% of patients. The students read it twice, with the same facts. Once the patient lived, and once he died. They were told to judge the thinking. In 44.3% of such pairs, the decision that ended well got the better mark. The opposite happened in 9.3% <Cite id="outcome-bias" />. Of the eight who were asked afterwards, seven said that the result should not count. Their marks showed the bias too.
+
+So knowing better does not protect you. A habit helps more: **cross out “should have”, “failed to” and “carelessly”.** They describe an event that did not happen, in place of the one that did. Then ask two questions: how often did the same action end well? And would a colleague, with the same screen, have done the same?
+
+### Questions that work
+
+Choose somebody to lead who was not involved. Speak first, and alone, with the person who expects to be blamed. In the meeting, walk along the timeline together. Etsy’s guide gives this 35 to 40 minutes of a 60-minute meeting, and holds back all ideas for repairs until it is finished <Cite id="etsy-guide" />.
+
+The guide’s central advice is to ask “how” instead of “why” <Cite id="etsy-guide" />. “Why did you…” sounds like a charge, and people answer with a defence.
+
+| Instead of                                | Ask                                             | You learn                                 |
+| ----------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
+| Why did you not check the file?           | What did the command show you when it finished? | What the tool hides                       |
+| Who approved this?                        | How does a change like this usually go?         | The real process, and not the written one |
+| Why did it take so long to call for help? | What made you decide to call at that moment?    | What makes calling hard                   |
+
+When somebody says “obviously”, ask the room if it was.
+
+### Several causes, not one
+
+Cook’s short paper says that a single “root cause” does not exist: each contributor is “necessarily insufficient in itself”, and only together are they enough <Cite id="cook" />. **If five things had to come together, you have five places to break the chain.**
+
+The best-known method for finding a cause is **five whys**: ask “why?” until you reach the bottom. It is quick, and better than stopping at the first answer. But it follows one path, and you choose where that starts and ends. John Allspaw, whose ideas shaped Etsy’s guide, says that it “locks you into a causal chain”, and that “why?” slides easily towards “who?” <Cite id="infinite-hows" />.
+
+GitLab’s review of 2017 shows it in public. The wrong database directory was deleted by accident, and the backups did not work. **The company needed two chains of whys, and they ended in different places** <Cite id="gitlab-2017" />. “Why was the site down?” ended with a troll who had reported an employee for abuse, so that the employee was scheduled for deletion, which added load. “Why did it take so long to restore?” ended with backups that nobody owned. Both are true. Neither is _the_ cause. With only the first question, a team would improve the abuse form, and still have no backup.
+
+So use three lists of <Term id="contributing-cause">contributing causes</Term>:
+
+1. **What made it possible?** The conditions without which it could not have happened.
+2. **What made it worse?** Whatever widened the damage, or slowed the repair.
+3. **What made it hard to see?** Whatever kept people from knowing.
+
+The third is easy to forget, and it is the one that this whole course is about.
+
+Add two short lists. **What went well** shows which defences to keep. **Where we got lucky** has its own heading in Google’s template, and its authors say that it is really for near misses <Cite id="sre-example" />. Each piece of luck is a missing guardrail.
+
+### Actions: change the system, not the memory
+
+Hospitals have ranked their remedies for years. The Institute for Healthcare Improvement asks one question: how much does this depend on people remembering? <Cite id="action-hierarchy" /> The levels and the hospital column are theirs. The software column is mine.
+
+<Compare title="From weak to strong">
+
+| Level        | In a hospital                                     | In software                                                                  | It fails when                                 |
+| ------------ | ------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
+| Weaker       | Training, a new policy, a warning, a double check | “Be more careful”, a wiki page, a second approval, a warning in the output   | People are tired, new, or in a hurry          |
+| Intermediate | A checklist, fewer distractions, a software alert | A short runbook, an alert with a tested threshold, a limit with an exception | It gets long, or it is ignored                |
+| Stronger     | A plug that fits only the right socket            | The tool refuses the input, a test blocks the merge, the step is automatic   | Somebody removes it, so write down its reason |
+
+</Compare>
+
+A short checklist helps with a rare and difficult task. Line 41 of a long one is a memory test. The Institute accepts weak actions as a temporary measure, until a stronger one is ready <Cite id="action-hierarchy" />.
+
+Every action needs four things:
+
+- **A change to the system,** in words that can be checked. Google’s workbook criticises “improve” and “make better”, because nobody can say when they are done <Cite id="sre-workbook-postmortem" />.
+- **One owner,** who agreed.
+- **A date.**
+- **A test that fails today.** If you cannot describe what would go red without this action, it is a wish.
+
+**Choose three to five.** This number is a judgement, and not a finding. From a list of twenty, people pick the easy ones. Every safeguard is also a new part that can fail, and Cook warns that remedies usually make a system more tightly connected and more complex <Cite id="cook" />. Write down what you rejected, and why. And do not decide in the meeting: Etsy’s guide leaves about two working days between the ideas and the decision <Cite id="etsy-guide" />.
+
+May a review end with no action? The sources disagree. Google calls such a postmortem “ineffective” <Cite id="sre-workbook-postmortem" />. Etsy says that actions are not a requirement, because the goal is to learn <Cite id="etsy-guide" />. My rule: if users were hurt, change at least one thing.
+
+### After the meeting
+
+**Follow up where the work lives.** Put the actions in the normal backlog, with a label. Look at the open ones once a month. An action that has been late twice is either done now or closed openly: “We accept this risk, signed by the person who owns it.”
+
+**When nobody has time,** write half a page: the timeline, the three lists and one strong action. Finish that action before the next feature. If even that is impossible, tell the person who sets the priorities what it means: “The same thing can happen tomorrow.”
+
+**Share it.** Google’s workbook asks for a review to be open to the whole company by default <Cite id="sre-workbook-postmortem" />. Remove customer data first. If personal data or a crime is involved, ask the lawyers first.
+
+**Read many together.** Once a quarter, put the last ten side by side and count the contributing causes. One review tells you about one evening. Ten tell you about your system. In a sample of thousands at Google, from 2010 to 2017, a new binary triggered 37% of the outages, and a new configuration 31% <Cite id="sre-analysis" />. Yours will differ. But do your settings get half the care that your code gets?
+
+### What coding agents change here
+
+An agent is a good clerk for this work. It can read the chat, the release list and ten thousand events, convert the time zones and offer a draft with a link on each line.
+
+It is also a hindsight machine. It has read the ending, and it writes smooth stories. It writes “because” where the evidence says only “then”. So ask it for the facts and the gaps, and forbid the causes: “List events with a source. Write `unknown` where there is none.” A person opens the sources, talks to the people, chooses the causes and signs the actions.
+
+If an agent made the change that failed, the review stays the same. “The agent made a mistake” is the new “human error”. Ask what it was shown, what it was allowed to do, and which check let it through.
+
+### The course in one picture
+
+One question from each lesson, and what the answer leaves for the review:
+
+<Compare title="Eight lessons, one review">
+
+| Lesson | Its question                                            | What the review gets from it           |
+| ------ | ------------------------------------------------------- | -------------------------------------- |
+| 1      | Which question could we not answer?                     | The first gap to close                 |
+| 2      | Does each event say who, which version, which decision? | Rows that can be grouped by any field  |
+| 3      | Does the number show what users feel?                   | The minute when the harm began         |
+| 4      | Can we follow one request through every service?        | Who decided, and who only passed it on |
+| 5      | What did we throw away?                                 | The honest limit of the evidence       |
+| 6      | Who was woken, by what, and how late?                   | The gap between harm and notice        |
+| 7      | How did we halve the search, and stop the harm?         | The steps that worked, and the detours |
+| 8      | Which evidence was planned with the change?             | A guardrail that ships with the code   |
+
+</Compare>
+
+**The capstone.** Take one service that you know. Answer without looking anything up, and then check. Each “no” is a candidate for your next improvement.
+
+1. Which question about this service can we not answer today?
+2. A customer sends one order number. How many minutes until I have its whole story?
+3. Which share of users could suffer while our p99 stays flat?
+4. Where does a trace stop, and which service is after that point?
+5. If a failure happened to 1 request in 5,000 last night, did we keep an example?
+6. What was the last alert that woke somebody, and what did they do about it?
+7. How do we go back: the code, a flag, a setting, and a table of data?
+8. How would we notice that our last change does the wrong thing without an error?
+9. What did our last three reviews change, and which test would go red without it?
+
+### Failure modes
+
+- **The hunt for the culprit.** The review ends with a name and a training course. The trap stays open for the next person.
+- **The timeline that starts with the alert.** The longest part of the incident is missing, and nobody notices that it is.
+- **Twenty actions.** The easy ones are done, and the important one is number 14.
+- **The guardrail without a test.** Somebody removes it a year later, because it seemed to do nothing.
+
+### When not to use it
+
+- **During the incident.** Stop the harm first. Take notes, and ask “how?” tomorrow.
+- **For a small failure that you understand.** Three lines in the ticket and the missing test are enough.
+- **To judge a person.** Once a review is used in somebody’s yearly assessment, you have read your last honest one.
+- **As a ceremony.** If the last five changed nothing, do not hold a sixth. Finish one old action.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service has 60 engineers and 40 depots. Web shops book parcels through its API. `booking` asks `routing` for the destination depot and prints it on the label. In the evening, from 18:00, the depots sort by that label. `tracking` shows customers where their parcel is. All numbers are made up. <Illustrative />
+
+On Wednesday, thousands of parcels for the west of the country were sent to Depot 1, on the other side of it. On Thursday morning, this draft goes round:
+
+> **Root cause:** human error. Nadia loaded an incomplete postcode table and did not check it.
+>
+> **Timeline:** 19:31 problem reported. 19:49 fixed.
+>
+> **Actions:** Nadia will be more careful. Remind everybody to check their files. Add a line to the import checklist.
+
+It sounds reasonable, and would not stop the next one. Ravi, from another team, leads the review. He asks four questions, and says before each what the answer would rule out.
+
+**1. The bookings: when did it really begin?** If the first wrong label is from about 19:30, the draft’s 18 minutes are the whole story. He counts the bookings for Depot 1 per minute. It normally gets 5% of about 500 bookings a minute. From 14:13 it gets 9.5%. **The harm began more than five hours before the first line of the draft.** The jump is sudden, so something changed at that minute.
+
+**2. The dashboards: could anybody have seen it?** Errors in `routing`: 0.01%, as always. Response time: the same. The share of labels for each depot: not recorded. So nobody overlooked a peak. There was none. When `routing` does not know a postcode, it answers with Depot 1. After an earlier incident (Lesson 2) it had refused such bookings, but then shops could not send anything to a new street. Depot 1 is a valid answer, and leaves one line at level `DEBUG`, which production does not keep.
+
+**3. The scans: in which order did it happen?** A shop complained at 18:24 about a parcel on its way to the wrong depot. But the scan that sent it there is stamped 18:36. So either this is another fault, or a clock is wrong. `tracking` also stores when each scan arrived, and it arrived at 18:22. The scanners of Depot 12 were 14 minutes fast. For them, Ravi uses the time of arrival, and says so.
+
+**4. The people: what did it look like?** Ravi talks to Nadia alone, first.
+
+- _What did the command show you?_ “It said `done`.”
+- _How does this usually go?_ Four people load tables, about twice a month. The planning team always sent the complete table. This month it had a new tool, which exports only the rows that changed. Nobody had told `routing`.
+- _What told you that it was fine?_ “I watched the dashboard for a few minutes. No errors.”
+
+He asks the other three what they would have done. Two say the same as Nadia. The third knew that the command replaces the whole region. It had happened to her last year, in the test environment, and she had told nobody, since nothing broke. **That was the near miss.**
+
+Then he asks Tomas, who was on call, about the ticket that he closed. “I opened `tracking`. It had every scan, and the label did say Depot 1. We get about 80 wrong labels a day, and the depots correct them by hand.” With 400,000 parcels a day, that is 0.02%. In hindsight, it was the first sign. At 18:39 it looked like number 81.
+
+<Compare title="Wednesday, rebuilt (local time)">
+
+| Time  | Fact                                                                                       | Source                      | Interpretation, and by whom                       |
+| ----- | ------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------------- |
+| 14:05 | Planning asks for a new table for the region West. The file has 310 rows                   | Ticket                      | The engineer: “I took it for the full table”      |
+| 14:12 | `routing` loads it. West had 1,240 postcodes, and now has 310                              | `routing` log, nightly copy | **The harm begins**                               |
+| 14:13 | First booking that gets Depot 1 for a western postcode                                     | Bookings                    |                                                   |
+| 14:20 | The engineer closes the ticket                                                             | Ticket                      | “No errors on the dashboard”                      |
+|       | **Gap.** No alert, log line or metric about this for four hours                            |                             |                                                   |
+| 18:22 | Depot 12 scans a western parcel for Depot 1. The scanner says 18:36                        | `tracking`, time of arrival | The scanners were 14 minutes fast. Reason unknown |
+| 18:24 | A shop reports that parcel                                                                 | Ticket                      | First sign                                        |
+| 18:39 | On-call closes the ticket                                                                  | Ticket                      | “One of the usual wrong labels”                   |
+| 19:31 | The supervisor of Depot 12 phones: the cage for Depot 1 is full, two hours early           | On-call’s notes             | **We notice**                                     |
+| 19:38 | The list of releases is empty for today. On-call asks in chat who changed routes           | Chat                        | Imports are not on that list                      |
+| 19:41 | The engineer, at home, answers: “I loaded West at 14:12”                                   | Chat                        | **We know enough to act**                         |
+| 19:49 | Last night’s copy of the table is back. New labels are right                               | `routing` log               | **No new harm**                                   |
+| 23:00 | Of about 7,600 wrong labels, 4,200 are corrected. 3,400 parcels are on the road to Depot 1 | Query, depot reports        | They arrive a day late                            |
+
+</Compare>
+
+**Now the draft looks different.** The wrong table was live for 5 hours and 37 minutes. People needed 18 minutes of that. For the other 5 hours and 19 minutes, 95% of the time, the system was wrong and said nothing. Faster people would hardly have helped.
+
+- **What made it possible.** The command replaces a whole region, and does not say so. Two teams had different ideas of what “the file” means. The import had no check, although a release has twenty.
+- **What made it worse.** The wrong depot is printed on paper, so a correct table repairs nothing that is already printed. There was no command to go back, only a nightly copy.
+- **What made it hard to see.** An unknown postcode gets a normal answer, and the dashboards count only errors. The symptom appeared in `tracking`, which was healthy. Imports are not on the list of changes.
+- **What went well.** On-call asked the right question within seven minutes. The nightly copy worked at the first attempt.
+- **Where they were lucky.** The supervisor knew what a normal evening looks like. Nadia read her messages at home. And nobody had loaded another table since the last copy.
+
+The meeting ends with eleven ideas. Two days later, four are left:
+
+| Action                                                                                                                | Level        | Owner, date       | Test                                                                        |
+| --------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------- | --------------------------------------------------------------------------- |
+| The import refuses a file that drops postcodes, unless you announce how many                                          | Stronger     | Nadia, one week   | Load Wednesday’s file: refused                                              |
+| Going back to the previous table is one command                                                                       | Stronger     | Leo, two weeks    | A colleague who has never done it needs less than two minutes               |
+| Each booking event says if the depot was found or assumed. An alert fires if more than 1% are assumed for ten minutes | Intermediate | Tomas, two weeks  | Book 100 parcels with an unknown postcode in the test environment: it fires |
+| Imports appear in the list of changes, like releases                                                                  | Intermediate | Mina, three weeks | Load a table, and find it there within a minute                             |
+
+They rejected two popular ideas and wrote down why. **A second approval for each import:** the colleague would have seen the same 310 rows and the same `done`. **No default depot at all:** about 80 parcels a day go to new streets that no table knows yet, and a parcel that needs a new label is better than a shop that cannot book.
+
+The first action is a few lines of TypeScript:
+
+```ts
+export type Route = { postcode: string; depot: number };
+
+/** Refuses a file that drops postcodes, unless the caller states how many. */
+export function planImport(current: Route[], file: Route[], remove = 0): Route[] {
+  const kept = new Set(file.map((route) => route.postcode));
+  const lost = current.filter((route) => !kept.has(route.postcode)).length;
+  if (lost !== remove) {
+    throw new Error(
+      `The file drops ${lost} of ${current.length} postcodes, and you announced ${remove}. Nothing was changed.`,
+    );
+  }
+  return file;
+}
+```
+
+And the incident itself becomes a test:
+
+```ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { planImport } from './plan-import.ts';
+
+const table = Array.from({ length: 1240 }, (_, i) => ({ postcode: `W${i}`, depot: 7 }));
+
+test('refuses the file from the incident: 310 rows for 1,240 postcodes', () => {
+  assert.throws(() => planImport(table, table.slice(0, 310)), /drops 930 of 1240/);
+});
+
+test('accepts a complete table with changed depots', () => {
+  const moved = table.map((route) => ({ ...route, depot: 9 }));
+  assert.equal(planImport(table, moved).length, 1240);
+});
+
+test('accepts a removal only when its size is announced', () => {
+  assert.equal(planImport(table, table.slice(3), 3).length, 1237);
+  assert.throws(() => planImport(table, table.slice(3)), /drops 3 of 1240/);
+});
+```
+
+They run it first against the old behaviour, which accepts every file. Two of the three tests fail, as they should. With the check, all three pass. **Until you have seen the test fail, you do not know that it guards anything.**
+
+**Would it have helped?** The import would have stopped at 14:12, with no wrong label. Suppose that the check has a hole. Then the alert would have fired at about 14:24, after some 270 wrong labels and more than three hours before the first parcel was sorted. The review marks this as a guess, because that day did not happen.
+
+Five weeks later, another engineer loads a file from the same new tool. The command answers: “The file drops 612 of 655 postcodes, and you announced 0. Nothing was changed.” Planning sends the complete table within the hour. Ravi adds one line to the review: “It worked.”
+
+**The trade-off to say aloud:** this took five people most of a day, for parcels that came one day late, and the import is now a little more annoying. Whoever really wants to remove 40 postcodes has to count them first. I accept both. What I would not accept is eleven actions. I would rather finish four, each with a test, and say openly that we left seven.

@@ -1,0 +1,473 @@
+---
+summary: Which metric type to choose, what a percentile from buckets really says, how labels multiply the cost, and how to write an SLO as a query you can trust.
+milestone: Choose the metric type, labels and buckets that make a p99 and an SLO true.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Counter for what happened, gauge for how things stand, histogram for how long or how big. Read the rate of a counter, never its value.'
+    - 'A percentile from a histogram is a guess inside one bucket. The counts at the boundaries are exact.'
+    - 'Never average percentiles. Add up the buckets of all servers and minutes first, then estimate once.'
+    - 'A flat p99 that sits exactly on the highest boundary means “off the scale”, not “stable”.'
+    - 'Before you add a label, multiply: the values of every label, the buckets and the servers. If you cannot list the values today, it belongs in an event.'
+    - 'SLO as a query: good events divided by valid events, with a bucket boundary exactly at the threshold.'
+  sayAloud: 'I start from the question, and choose the metric for it. For latency I use a histogram, because its buckets can be added over all servers and all minutes, and percentiles cannot. I put a boundary exactly at the limit of the SLO, so the share of good requests is counted and not guessed. I keep labels to short lists that I know in advance, because each combination is a series of its own. And I say what the number hides: a p99 does not tell me who waits, or how long the last 1% waits.'
+numbers:
+  - label: Label combinations for each metric, in the guideline of Prometheus
+    value: 'Below 10. Above 100, look for another way'
+    illustrative: false
+    sourceId: prom-instrumentation
+  - label: Range that Grafana chooses for a rate
+    value: 'At least 4 times the scrape interval'
+    illustrative: false
+    sourceId: grafana-rate
+  - label: Label combinations for each metric before OpenTelemetry’s default limit
+    value: '2,000'
+    illustrative: false
+    sourceId: otel-metrics-sdk
+  - label: Error of OpenTelemetry’s default exponential histogram, from 1 ms to 100 s
+    value: 'Less than 5%, with 160 buckets'
+    illustrative: false
+    sourceId: otel-metrics-sdk
+  - label: Slow lookups in this lesson’s scenario
+    value: '1.12% of all, and 70% in one depot'
+    illustrative: true
+sources:
+  - id: prom-types
+    title: 'Metric types'
+    url: https://prometheus.io/docs/concepts/metric_types/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prom-functions
+    title: 'Query functions: rate and histogram_quantile'
+    url: https://prometheus.io/docs/prometheus/latest/querying/functions/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prom-histograms
+    title: 'Histograms and summaries'
+    url: https://prometheus.io/docs/practices/histograms/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prom-instrumentation
+    title: 'Instrumentation'
+    url: https://prometheus.io/docs/practices/instrumentation/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prom-naming
+    title: 'Metric and label naming'
+    url: https://prometheus.io/docs/practices/naming/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prom-native
+    title: 'Native histograms'
+    url: https://prometheus.io/docs/specs/native_histograms/
+    publisher: Prometheus
+    kind: spec
+  - id: prom-config
+    title: 'Configuration'
+    url: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prom-migration
+    title: 'Prometheus 3.0 migration guide'
+    url: https://prometheus.io/docs/prometheus/latest/migration/
+    publisher: Prometheus
+    kind: official-docs
+  - id: grafana-rate
+    title: 'Prometheus template variables: the rate interval'
+    url: https://grafana.com/docs/grafana/latest/datasources/prometheus/template-variables/
+    publisher: Grafana Labs
+    kind: official-docs
+  - id: otel-data-model
+    title: 'Metrics data model: ExponentialHistogram'
+    url: https://opentelemetry.io/docs/specs/otel/metrics/data-model/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-metrics-sdk
+    title: 'Metrics SDK: aggregations and cardinality limits'
+    url: https://opentelemetry.io/docs/specs/otel/metrics/sdk/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-prometheus
+    title: 'Prometheus and OpenMetrics compatibility'
+    url: https://opentelemetry.io/docs/specs/otel/compatibility/prometheus_and_openmetrics/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-http-metrics
+    title: 'Semantic conventions for HTTP metrics'
+    url: https://opentelemetry.io/docs/specs/semconv/http/http-metrics/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: red-method
+    title: 'The RED Method: How to Instrument Your Services (2018)'
+    url: https://grafana.com/blog/the-red-method-how-to-instrument-your-services/
+    publisher: Grafana Labs, on a talk by Tom Wilkie
+    kind: eng-blog
+  - id: use-method
+    title: 'The USE Method'
+    url: https://www.brendangregg.com/usemethod.html
+    publisher: Brendan Gregg
+    kind: eng-blog
+  - id: sre-slo
+    title: 'Site Reliability Engineering, chapter 4: Service Level Objectives (2016)'
+    url: https://sre.google/sre-book/service-level-objectives/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-workbook-slos
+    title: 'The Site Reliability Workbook, chapter 2: Implementing SLOs (2018)'
+    url: https://sre.google/workbook/implementing-slos/
+    publisher: Google
+    kind: eng-blog
+related:
+  - observability-signals
+  - actionable-alerting
+  - telemetry-pipelines
+  - capacity-and-scaling
+---
+
+## Real-life simile
+
+A farm sells eggs. Nobody writes down the weight of each egg. Instead, a sorting machine drops every egg into one of a few trays, by weight, and counts them.
+
+A bakery wants a promise: “99 of 100 eggs weigh at least 55 grams.”
+
+| On the farm                                                 | In the system                    | What it teaches you                                                          |
+| ----------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| The counter at the barn door: eggs since it was switched on | A counter                        | The total says little. How fast it grows says a lot                          |
+| The eggs in the cold room now                               | A gauge                          | You know this moment, and not the empty shelf at noon                        |
+| The trays, each with a count                                | A histogram                      | You keep the shape, and lose the single egg                                  |
+| Trays that change at 50 and 60 grams                        | Bucket boundaries                | How many eggs are above 55? The machine cannot say                           |
+| Two barns, each with its own “99% weigh at least …”         | Percentiles from two servers     | The middle of the two figures is true for neither barn, and not for the farm |
+| A separate set of trays for each hen                        | A label with thousands of values | The floor is full of trays, and most are empty                               |
+
+The farmer does not need a better scale. **They need a tray that changes at exactly 55 grams**, and they need to add up the trays of both barns before they calculate anything.
+
+## Deep dive
+
+### Three types, and what each one loses
+
+A metric is a small summary, taken many times. Prometheus, the open-source system whose query language this course uses, visits each server at a fixed interval and reads its current numbers. That visit is a **scrape**. Each metric name with one set of label values is one <Term id="time-series">time series</Term>.
+
+<Compare title="Which metric type to choose">
+
+|                 | Counter                                                   | Gauge                                        | Histogram                                                     |
+| --------------- | --------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------- |
+| It holds        | How often something happened since the process started    | How something stands at this moment          | How many values fell into each range, and their sum           |
+| It moves        | Up, or back to zero at a restart                          | Up and down                                  | Up, in each bucket                                            |
+| Example         | Requests, errors, bytes sent                              | Requests in progress, queue length, memory   | How long a request took, how big an answer was                |
+| You read        | Its rate                                                  | Its value, or its highest value in a period  | Shares and percentiles, after adding up servers               |
+| It loses        | Which event, and the exact moment                         | Everything between two scrapes               | The exact value: you know the bucket, not the number          |
+| Usual mistake   | Showing the total, which only says how old the process is | Using it for durations: you see the last one | Boundaries that do not fit the values                         |
+| Series for each | One for each set of labels                                | One for each set of labels                   | One for each bucket, plus the sum and the count, for each set |
+
+</Compare>
+
+Prometheus gives a simple test: “if the value can go down, it is a gauge” <Cite id="prom-instrumentation" />. And ask one more question: **do you care about the total of what happened, or about now?** A queue that is full for ten seconds between two scrapes never appears in a gauge.
+
+There is a fourth type, the **summary**. It calculates percentiles inside each process. They are precise, but they cannot be combined over several servers. You will see why below.
+
+### Rates: how to read a counter
+
+A counter that says 4,812,077 tells you nothing. `rate()` gives the increase for each second, averaged over a range that you choose:
+
+```promql
+sum by (job) (rate(http_requests_total[5m]))
+```
+
+Three things decide whether that number is right.
+
+**1. Restarts.** Here is a counter, read once a minute, from a process that restarted in the middle: 160, 220, 20, 80, 140. The last value is lower than the first. `rate()` sees the fall from 220 to 20, takes it for a restart from zero, and counts 60 + 20 + 60 + 60 = 200 <Cite id="prom-functions" />. What happened between the last scrape and the crash is lost. No query brings it back.
+
+**2. The order.** Take the rate of each server first, and then the sum. If you add the counters first, one restart is hidden in the total, and `rate()` can no longer correct it <Cite id="prom-functions" />.
+
+**3. The range.** A rate needs at least two samples. Prometheus scrapes once a minute unless you configure it <Cite id="prom-config" />, so a range of `[1m]` usually holds one sample, and the graph stays empty. If the range holds only two, one missed scrape makes a gap. Grafana’s automatic range therefore covers at least four times the scrape interval <Cite id="grafana-rate" />. A longer range is calmer, and hides short peaks.
+
+One detail surprises people. `rate()` stretches the result to the ends of the range, so an increase can be a number like 249.7, although nobody sends 0.7 requests <Cite id="prom-functions" />.
+
+### A percentile is a guess inside a bucket
+
+A classic histogram in Prometheus is a set of counters. Each one counts the values up to its boundary, and the boundary is in a label called `le`, for “less or equal”. Here are 1,000 requests: <Illustrative />
+
+| `le`   | Requests up to here | New in this bucket |
+| ------ | ------------------- | ------------------ |
+| `0.1`  | 800                 | 800                |
+| `0.5`  | 970                 | 170                |
+| `2.5`  | 1,000               | 30                 |
+| `+Inf` | 1,000               | 0                  |
+
+What is the p99? It is the request with rank 990. It is one of the 30 between 0.5 and 2.5 seconds, and that is all we know. `histogram_quantile` assumes that the values are spread evenly over the bucket, and draws a straight line <Cite id="prom-functions" />:
+
+```text
+p99 = 0.5 + (2.5 − 0.5) × (990 − 970) ÷ 30 = 1.83 s
+```
+
+Now suppose that all 30 took between 0.6 and 0.7 seconds. The dashboard says 1.83, which is wrong by more than a second. Nothing on the graph warns you. Add a boundary at 0.75, and the same requests give:
+
+```text
+p99 = 0.5 + (0.75 − 0.5) × (990 − 970) ÷ 30 = 0.67 s
+```
+
+**The error can be as large as the bucket is wide** <Cite id="prom-histograms" />. So put boundaries close together where your decision is, and far apart elsewhere.
+
+**The last bucket has no upper end.** If the percentile falls there, Prometheus returns the highest boundary that has a number <Cite id="prom-functions" />. With a highest boundary of 1 second, a p99 of 1 second and a p99 of 40 seconds look the same: a calm, flat line at 1.
+
+**Two things are exact.** The first is each count at a boundary: 970 of 1,000 requests took 500 ms or less, and that is no estimate. The second is the average, because the histogram also keeps the sum of all values. Both will matter in the scenario.
+
+### Why you cannot average percentiles
+
+Two servers answer the same kind of request. On server A, every request takes 100 ms. On server B, every request takes 900 ms. <Illustrative />
+
+|                              | B gets 100 of 2,000 requests | B gets 10 of 1,910 requests |
+| ---------------------------- | ---------------------------- | --------------------------- |
+| p99 of A                     | 100 ms                       | 100 ms                      |
+| p99 of B                     | 900 ms                       | 900 ms                      |
+| Average of the two           | 500 ms                       | 500 ms                      |
+| Share of slow requests       | 5%                           | 0.5%                        |
+| **True p99 of all requests** | **900 ms**                   | **100 ms**                  |
+
+The average is the same in both columns, and it is wrong in both. No request took 500 ms. A percentile does not say how many requests it stands for. The documentation of Prometheus calls the result “statistically nonsensical” <Cite id="prom-histograms" />.
+
+The same is true for time. The average of 60 values, one p99 for each minute, is not the p99 of the hour: a minute at night with 20 requests would weigh as much as a minute with 20,000.
+
+Counts, however, can be added. So **add up the buckets, and estimate once, at the end:**
+
+```mermaid
+flowchart LR
+  A[Server A<br/>buckets] --> S[Sum of each bucket]
+  B[Server B<br/>buckets] --> S
+  S --> E[One estimate<br/>true for all, within a bucket]
+  A --> PA[p99 of A] --> M[Average]
+  B --> PB[p99 of B] --> M
+  M --> X[A number that<br/>describes nobody]
+```
+
+```promql
+# Wrong: one percentile for each server, then the average
+avg(histogram_quantile(0.99, sum by (instance, le) (rate(http_request_duration_seconds_bucket[5m]))))
+
+# Right: add up the buckets of all servers, then one percentile
+histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+```
+
+This works only if all servers use the same boundaries.
+
+### Native histograms: buckets that you do not choose
+
+Choosing boundaries in advance is the weak point. In newer histograms, the boundaries grow by a fixed factor, so the error is a small percentage at 5 ms and at 50 s. Empty buckets cost almost nothing, and the whole histogram is one series <Cite id="prom-histograms" />.
+
+The names and the state, in December 2026:
+
+- **Prometheus** calls them **native histograms**. They have been stable since version 3.8, but you still have to turn on scraping them, with `scrape_native_histograms` <Cite id="prom-native" />. The documentation recommends them where the client library supports them, and names Go and Java <Cite id="prom-types" />.
+- **OpenTelemetry** calls them **exponential histograms**, and that part of its data model is stable <Cite id="otel-data-model" />. With the default of 160 buckets, it promises less than 5% relative error for values from 1 ms to 100 s <Cite id="otel-metrics-sdk" />. Its specification also says how they become native histograms in Prometheus <Cite id="otel-prometheus" />. For a TypeScript service, this is the way to get them.
+
+The query becomes shorter, because there is no `le` label:
+
+```promql
+histogram_quantile(0.99, sum(rate(http_request_duration_seconds[5m])))
+```
+
+They do not make an SLO exact. A limit of 300 ms will usually lie inside a bucket, and Prometheus estimates again, although with a much smaller error. In return, you can change the limit later without touching the code <Cite id="prom-histograms" />. If a contract depends on one fixed limit, a classic histogram with a boundary there still counts exactly.
+
+### Labels: a multiplication
+
+A label splits a metric, so that you can ask “for which route?”. Its price is easy to calculate and easy to forget: **every combination of values is a series of its own.** The number of combinations is the <Term id="cardinality">cardinality</Term>.
+
+Take the request duration of `booking`. OpenTelemetry suggests 14 boundaries for it <Cite id="otel-http-metrics" />. With the last bucket, the sum and the count, that makes 17 series for each combination. <Illustrative />
+
+| Labels                                          | The multiplication | Series    |
+| ----------------------------------------------- | ------------------ | --------- |
+| 5 routes, 4 status codes                        | 5 × 4 × 17         | 340       |
+| The same, on 6 copies of the service            | 340 × 6            | 2,040     |
+| Somebody adds the customer ID, with 4,000 shops | 2,040 × 4,000      | 8,160,000 |
+
+The last row is the worst case, because not every shop uses every route. But it grows with every new customer. And each release adds a new set for a while, because new copies have new names.
+
+What does Prometheus itself advise? As a general guideline, “try to keep the cardinality of your metrics below 10”. If a metric is over 100 or could grow that large, look at other solutions <Cite id="prom-instrumentation" />. It names user IDs and email addresses as values that do not belong in a label <Cite id="prom-naming" />. A list of 40 known depots on one important metric can be a good decision. A list that your customers make longer is not.
+
+**What happens when it goes wrong?** It depends on which limit comes first, and each one hurts in its own way:
+
+- **No limit.** Each series costs memory, processor time, disk and network <Cite id="prom-instrumentation" />. Queries get slow, and in the end the monitoring can fall over. All teams lose it then, and not only the one that added the label.
+- **A limit in Prometheus.** With `sample_limit`, a scrape that is too big is treated as failed, all of it <Cite id="prom-config" />. You lose every metric of that process.
+- **A limit in OpenTelemetry.** By the default of its specification, a metric stops at 2,000 combinations. Later ones are added to a single series with the attribute `otel.metric.overflow` <Cite id="otel-metrics-sdk" />. The total stays right, but a graph for a new customer shows nothing.
+
+A test for each new label: **can you write down all its values today?** Route, status and region pass. Customer, parcel number, address and error text do not. Those belong in an event, as in Lesson 2, where such a field costs a few bytes.
+
+Watch for hidden ones too: a label `path` with `/parcels/839201` in it is a parcel number. Use the pattern of the route, `/parcels/:id`.
+
+### RED for services, USE for resources
+
+Lesson 1 gave four numbers to start with. Two checklists take you further.
+
+|                    | RED                                                              | USE                                                               |
+| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Made for           | A service that answers requests                                  | A resource that can run out                                       |
+| The three          | Rate, errors, duration                                           | Utilisation, saturation, errors                                   |
+| By                 | Tom Wilkie, as Grafana reported in 2018 <Cite id="red-method" /> | Brendan Gregg <Cite id="use-method" />                            |
+| It asks            | Are the callers served well?                                     | Is something full, or is work waiting for it?                     |
+| Example            | `pricing`: 75 a second, 0.1% fail, p99 40 ms                     | Connection pool: 20 of 20 in use, 35 requests waiting, 2 timeouts |
+| Usual metric types | Two counters and a histogram                                     | Gauges for use and queue, a counter for errors                    |
+| It misses          | Why                                                              | Whether any user noticed                                          |
+
+Use RED to find the service, and USE to find what is full in it. Measure RED **on both sides of a call**: the caller’s figure includes the network and the queue, and the difference between the two is a finding.
+
+For USE, do not stop at utilisation. Gregg describes a customer whose tools never showed more than 80% processor use, while requests suffered. The tool showed averages over five minutes, and the processor was at 100% for seconds at a time <Cite id="use-method" />. **Saturation, the length of the queue, shows what an average of utilisation hides.**
+
+### From an SLO to a query
+
+As a reminder: the SLI is what you measure, the SLO is the target for it, and what the target still allows is the <Term id="error-budget">error budget</Term>. “Capacity, availability and scaling” in the foundations course teaches these, and how to choose the target. Here we do the part that comes next: making the number true.
+
+Google recommends one form for every SLI: **the number of good events divided by the total number of events** <Cite id="sre-workbook-slos" />. Suppose the promise is “99% of bookings succeed within 500 ms, over 28 days”:
+
+```promql
+  sum(rate(http_request_duration_seconds_bucket{job="booking", route="/bookings", code!~"5..", le="0.5"}[28d]))
+/
+  sum(rate(http_request_duration_seconds_count{job="booking", route="/bookings"}[28d]))
+```
+
+No percentile appears. “The p99 is at most 500 ms” and “at least 99% took 500 ms or less” are the same promise, but the second one is counted. Four decisions make it honest.
+
+**1. A boundary exactly at the limit.** `le="0.5"` must exist. If it does not, the query returns nothing. If only some servers have it, for example in the middle of a release, you get a wrong number without a warning <Cite id="prom-histograms" />. Since Prometheus 3, a whole number is stored as `le="1.0"`, and a query for `le="1"` finds nothing <Cite id="prom-migration" />.
+
+**2. What is good?** Fast **and** correct. Without the condition on the status, an error that comes back in 5 ms counts as a good booking, and an outage can improve the figure.
+
+**3. What is valid?** Leave out what says nothing about your service, such as health checks and your own load tests. The difficult part is the status codes from 400 to 499. Google’s example counts only those from 500 up as failures <Cite id="sre-workbook-slos" />. That is a good start, with two exceptions to think about: a `429` that you send because you are full, and a sudden wave of `400` after your own release. Write the decision beside the query.
+
+**4. Where do you measure?** Each place misses something <Cite id="sre-workbook-slos" />:
+
+| Measured at            | It misses                                                        |
+| ---------------------- | ---------------------------------------------------------------- |
+| The service itself     | Requests that never reach it, and time spent before it           |
+| The load balancer      | The user’s network and the browser                               |
+| A probe from outside   | Problems of only some users                                      |
+| The browser or the app | Little, but you must build the way to collect it, and keep it up |
+
+Google’s first book warns that without a measurement at the client you “can miss a range of problems that affect users but don’t affect server-side metrics” <Cite id="sre-slo" />. Still, start with the load balancer if you have one, since the numbers are often there already.
+
+**Then look at who is inside the total.** One SLO for everybody weighs each request equally, so a site with half a per cent of the traffic can fail completely while the target of 99% is met. For the few splits that matter, calculate the same ratio by region or by site. How to alert on this number is the subject of Lesson 6.
+
+### What a p99 cannot show
+
+- **Who.** The slowest 1% may be spread over everybody, or it may be all requests of one customer.
+- **How bad.** Half of the last 1% may take 2 seconds, or 2 minutes. The p99 is where the bad part begins, not how it goes on.
+- **Few requests.** With 50 requests in the range, the p99 is simply about the slowest one. The graph jumps, and means little.
+- **People.** It counts requests. Somebody who sends 200 of them meets the slowest 1% about twice.
+- **What did not finish.** A request is measured when it ends. One that hangs is in no bucket yet. A gauge of the requests in progress shows it.
+
+### What coding agents change here
+
+An agent writes instrumentation that looks right, and three of its habits deserve a check. It adds the label that answers your question now, such as `customer_id`, because the cost is not visible in the code. It accepts the default boundaries. And it writes an average of percentiles, because many dashboards contain one. No normal test fails.
+
+So write one that does. Send requests for 1,000 different customers in a test, read the metrics page, and assert the number of series. Assert that a boundary exists at the limit of the SLO. Lesson 8 shows how to test telemetry.
+
+### Failure modes
+
+- **The average of the percentiles.** A graph shows one line “p99, all servers”, made with `avg`. One bad server among 40 hardly moves it.
+- **The ceiling.** The p99 lies exactly on the highest boundary, and everybody reads it as stable.
+- **Boundaries for the wrong unit.** OpenTelemetry’s general default runs from 0 and 5 up to 10,000 <Cite id="otel-metrics-sdk" />, which suits milliseconds. The convention for HTTP durations is seconds, with its own boundaries from 0.005 to 10 <Cite id="otel-http-metrics" />. Record seconds with the general default, and every normal request falls between 0 and 5.
+- **The label without an end.** Somebody puts the customer, the full path or the error text in a label, and the monitoring dies in the week when it is needed.
+- **The error that has no series yet.** A counter that first appears with its first error starts at 1, and `rate()` sees no increase. Export it with 0 from the start <Cite id="prom-instrumentation" />.
+- **A gauge as a duration.** It shows the last request before each scrape, and hides all others.
+- **An SLO query that returns nothing.** The boundary was removed, and an empty graph looks calm.
+
+### When not to use it
+
+- **To find one customer or one parcel.** That is a question for events and traces.
+- **For invoices and reports.** A metric is estimated, and loses a little at each restart. Count in the database.
+- **When there are few events.** For a job that runs once a night, no histogram helps. Record when it last succeeded, and how long it took.
+- **SLOs for every internal service.** Begin with two or three things that users do.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service has 40 depots. In the evening, a worker scans each parcel before it goes on a belt. The scanner asks the `tracking` service for the lane, and `tracking` asks the `routing` service over gRPC. In all depots together, that is 20 lookups a second. The team has promised that 99% of them take 500 ms or less.
+
+On Wednesday at 19:30, the manager of depot 31 calls: “The scanners stop for seconds, on most parcels. It is the third evening. Our last lorry leaves 25 minutes late.” The on-call engineer opens the dashboard of `tracking`:
+
+| Lane lookups    | Last week | Now    |
+| --------------- | --------- | ------ |
+| Lookups/second  | 20        | 20     |
+| Errors          | 0%        | 0%     |
+| Average         | 70 ms     | 103 ms |
+| p99, all depots | 190 ms    | 210 ms |
+
+The average is higher, but far below 500 ms, and so is the p99. The easy conclusion is a bad wireless network in depot 31.
+
+**1. Is this p99 true?** They open the query behind the graph:
+
+```promql
+avg(histogram_quantile(0.99, sum by (depot, le) (rate(lane_lookup_duration_seconds_bucket[5m]))))
+```
+
+It is an average of 40 percentiles. If the correct p99 is also near 200 ms, then the problem is before `tracking`, and the network is a good guess. They add up the buckets instead, over a whole hour, because 1% of 20 lookups a second is a small number:
+
+```promql
+histogram_quantile(0.99, sum by (le) (rate(lane_lookup_duration_seconds_bucket[1h])))
+```
+
+The answer is 1,000 ms, as a perfectly flat line. The highest boundary of this histogram is 1 second. So more than 1% of the lookups take longer than a second, and nobody knows how much longer. That rules out the wireless network as the whole story: `tracking` measures after the request has arrived.
+
+The arithmetic of the green dashboard is now clear. In 39 depots the p99 is 190 ms. In one it is off the scale, and is reported as 1,000. The average is (39 × 190 + 1,000) ÷ 40 = 210 ms. <Illustrative />
+
+**2. Is it every depot, and how long do they wait?** A share above a boundary is exact, so they use that:
+
+```promql
+1 - (
+    sum by (depot) (rate(lane_lookup_duration_seconds_bucket{le="0.5"}[1h]))
+  /
+    sum by (depot) (rate(lane_lookup_duration_seconds_count[1h]))
+)
+```
+
+In 39 depots, 0% are slow. In depot 31, it is 70%. That rules out a general problem: a full server, a slow database or a bad release would hurt every depot. Depot 31 has 1.6% of all lookups, so its slow ones are 1.12% of the total. That is just enough to push the true p99 off the scale.
+
+The buckets cannot say how slow, but the sum can. For depot 31, the sum divided by the count is 2.12 seconds. Three in ten lookups are fast, at about 70 ms, so the slow ones take about 3 seconds each. That fits the call from the depot: at eight sorting stations, in five hours, two extra seconds for each parcel make about 25 minutes.
+
+**3. Is the time in `tracking`, or behind it?** The dashboard of `routing` is green as well. But it shows one p99 for all its methods, and the lane lookups are only 20 of its 200 calls a second. The slow ones are 0.11% of everything that it does. They split the p99 by method, always summing the buckets first:
+
+| `routing`, by method | Calls a second | p99      |
+| -------------------- | -------------- | -------- |
+| `GetRoute`           | 180            | 62 ms    |
+| `GetLane`            | 20             | 1,400 ms |
+
+The slow calls take about 3 seconds, and yet the p99 says 1,400 ms. Only 1.12% of the lane lookups are slow, so the p99 just touches the fastest of them. Still, `routing` itself takes the time. That rules out `tracking` and the network between them.
+
+**4. Is `routing` busy, or is it waiting?** This is the USE question. The processor is at 22%, as last week, and no pool has a queue. So nothing is full, and it waits for something outside. They look at the counters for work that should be rare, and one stands out:
+
+```promql
+sum by (depot) (increase(routing_plan_calculations_total[1h]))
+```
+
+`routing` keeps a plan of the lanes for each depot. It calculates each plan once a night, and asks an outside map service for driving times, which takes about 3 seconds. That makes 40 calculations a day. Since Monday evening there have been about 800 **an hour**, all for depot 31.
+
+**5. Why is that plan calculated again and again?** Metrics cannot say. One event from `routing` can: `plan.valid_until` is `2025-12-31`. On Monday, a planner changed the lanes of depot 31 and typed last year in the end date. `routing` saw a plan that had expired, calculated a new one, gave it the same end date, and threw it away again. Only parcels that go on to another depot, three in ten, do not need the local plan.
+
+**What they did:**
+
+1. **19:55.** They corrected the date. The next plan was kept, and the lookups took 70 ms again.
+2. **The check.** `routing` refuses a plan whose end date is in the past, and says so to the planner. If a plan expires, it uses the old one and calculates the new one in the background.
+3. **The graph.** It adds up the buckets first. They searched the other dashboards for the same `avg`.
+4. **The buckets.** Three more boundaries, up to 10 seconds, show how bad “slow” is:
+
+   ```ts
+   import { Histogram } from 'prom-client';
+
+   export const laneLookup = new Histogram({
+     name: 'lane_lookup_duration_seconds',
+     help: 'Time to answer one request for a sorting lane',
+     labelNames: ['depot', 'outcome'],
+     buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+   });
+   ```
+
+5. **The SLO, by depot.** In total, 98.88% of the lookups were good, just below the target of 99%. In depot 31 it was 30%. A table now lists every depot below the target:
+
+   ```promql
+     sum by (depot) (rate(lane_lookup_duration_seconds_bucket{outcome="ok", le="0.5"}[1h]))
+   /
+     sum by (depot) (rate(lane_lookup_duration_seconds_count[1h]))
+   < 0.99
+   ```
+
+**What did it cost?** With 40 depots, two outcomes and six copies of `tracking`, the three new boundaries raise the metric from 3,840 to 5,280 series. <Illustrative /> Somebody proposed the shop as a label too. With 4,000 shops in place of 40 depots, that would be 528,000 series for one metric. The shop stayed in the events.
+
+**The trade-off to say aloud:** I keep the depot as a label, although 40 values are more than the guideline suggests. The list is short, we build perhaps one depot a year, and a depot can stop working on its own. I would not do the same for shops, because our success makes that list longer. And I accept that this metric will tell me which depot and since when, and never why. For the reason I needed one event.

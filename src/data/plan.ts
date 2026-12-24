@@ -145,6 +145,39 @@ const TESTING_DEPLOYMENT: TaskDraft[] = [
   { id: 'd3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
 ];
 
+const OBSERVABILITY: TaskDraft[] = [
+  {
+    id: 'o1-events',
+    week: 1,
+    day: 6,
+    link: { lesson: 'structured-logging' },
+    title:
+      'In one service of your own, turn the log lines of one request into a single structured event, and add one histogram for its duration',
+  },
+  { id: 'o1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'o1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'o2-trace-and-alert',
+    week: 2,
+    day: 6,
+    link: { lesson: 'distributed-tracing' },
+    title:
+      'Follow one request through a queue in a single trace, then replace one alert about a cause with one about what users notice',
+  },
+  { id: 'o2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'o2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'o3-planted-fault',
+    week: 3,
+    day: 6,
+    link: { lesson: 'production-debugging' },
+    title:
+      'Ask somebody to plant a fault in a test environment. Find it, write down each hypothesis and check, then write the review',
+  },
+  { id: 'o3-say-aloud', week: 3, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'o3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
+];
+
 /** Three lessons a week, on days 1, 3 and 5; the days between are for practice and review. */
 const lessonDay = (index: number): number => 2 * index + 1;
 
@@ -154,6 +187,7 @@ export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse([
   ...HARNESS_ENGINEERING.map((task) => ({ ...task, course: 'harness-engineering' })),
   ...APPLICATION_SECURITY.map((task) => ({ ...task, course: 'application-security' })),
   ...TESTING_DEPLOYMENT.map((task) => ({ ...task, course: 'testing-deployment' })),
+  ...OBSERVABILITY.map((task) => ({ ...task, course: 'observability' })),
 ]);
 
 /** Each week's lessons in curriculum order, then its practice tasks. */

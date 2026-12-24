@@ -103,9 +103,9 @@ export const FlashcardSchema = z.object({
 export const PlanTaskSchema = z.object({
   /**
    * The course's letter (m: foundations, h: harness engineering, s: application security,
-   * d: testing and deployment), the week, then a name.
+   * d: testing and deployment, o: debugging and observability), the week, then a name.
    */
-  id: z.string().regex(/^[mhsd][1-3]-[a-z0-9-]+$/),
+  id: z.string().regex(/^[mhsdo][1-3]-[a-z0-9-]+$/),
   course: z.enum(COURSE_SLUGS),
   week: z.number().int().min(1).max(3),
   /** Day of the week, 1–7; lessons take days 1, 3 and 5. */

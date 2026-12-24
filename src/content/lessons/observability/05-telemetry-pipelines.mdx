@@ -1,0 +1,579 @@
+---
+summary: Where telemetry can be lost, how head and tail sampling choose what survives, how to count correctly afterwards, and what each saving hides.
+milestone: Decide what to keep, sample, clean or drop, and what each choice will hide.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Make the metrics from every request first, then sample. A count of sampled rows is wrong.'
+    - 'An empty search in sampled data rules out nothing. Multiply the failures by the sample rate before you believe it.'
+    - 'Head sampling cannot prefer failures. Tail sampling can, if all spans of a trace reach the same Collector.'
+    - 'Every queue has a limit, and a counter for what it drops. Telemetry may lose data. It may not stop the service.'
+    - 'Before you cut, list the ten largest fields and series. Drop what nobody reads before you sample what somebody needs.'
+    - 'Watch the pipeline from outside it, with a heartbeat that must arrive. Never sample audit logs.'
+  sayAloud: 'I decide in a fixed order. First I make metrics from all requests. Then I drop what nobody reads, such as health checks and forgotten debug lines. Then I sample traces at the end: every failure, every slow one, and a small share of the normal ones. For each saving I write down which question we can no longer answer. The pipeline has limits everywhere, so that it loses data before it slows the service, and something outside it tells me when it does.'
+numbers:
+  - label: Finished spans that OpenTelemetry’s batching processor holds in a service before it drops more
+    value: '2,048 by default'
+    illustrative: false
+    sourceId: otel-sdk
+  - label: Traces that the tail sampling processor holds, and how long it waits
+    value: '50,000 traces and 30 s by default'
+    illustrative: false
+    sourceId: tail-sampling
+  - label: Time after which an exporter in the Collector stops retrying
+    value: '300 s by default'
+    illustrative: false
+    sourceId: exporter-helper
+  - label: How long Prometheus keeps samples if you set nothing
+    value: '15 days'
+    illustrative: false
+    sourceId: prometheus-storage
+  - label: Chance that a 1% sample kept none of the 71 failures in this lesson’s scenario
+    value: '49%'
+    illustrative: true
+sources:
+  - id: collector-architecture
+    title: 'Architecture of the Collector'
+    url: https://opentelemetry.io/docs/collector/architecture/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: collector-gateway
+    title: 'Gateway deployment pattern'
+    url: https://opentelemetry.io/docs/collector/deploy/gateway/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: collector-scaling
+    title: 'Scaling the Collector'
+    url: https://opentelemetry.io/docs/collector/scaling/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: collector-resiliency
+    title: 'Resiliency'
+    url: https://opentelemetry.io/docs/collector/resiliency/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: collector-internal
+    title: 'Internal telemetry'
+    url: https://opentelemetry.io/docs/collector/internal-telemetry/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: exporter-helper
+    title: 'Exporter helper: queue, batches and retries'
+    url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: batch-deprecation
+    title: 'Deprecating the Collector Batch Processor (2026)'
+    url: https://opentelemetry.io/blog/2026/collector-batching-migration/
+    publisher: OpenTelemetry
+    kind: eng-blog
+  - id: memory-limiter
+    title: 'Memory limiter processor'
+    url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: tail-sampling
+    title: 'Tail sampling processor'
+    url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/tailsamplingprocessor/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: load-balancing
+    title: 'Load balancing exporter'
+    url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/loadbalancingexporter/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: redaction
+    title: 'Redaction processor'
+    url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/redactionprocessor/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: filter-processor
+    title: 'Filter processor'
+    url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/filterprocessor/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: span-metrics
+    title: 'Span metrics connector'
+    url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/connector/spanmetricsconnector/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: otel-sampling
+    title: 'Sampling'
+    url: https://opentelemetry.io/docs/concepts/sampling/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: otel-sdk
+    title: 'Tracing SDK: samplers and the batching processor'
+    url: https://opentelemetry.io/docs/specs/otel/trace/sdk/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-probability
+    title: 'TraceState: probability sampling'
+    url: https://opentelemetry.io/docs/specs/otel/trace/tracestate-probability-sampling/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-performance
+    title: 'Performance and blocking of the OpenTelemetry API'
+    url: https://opentelemetry.io/docs/specs/otel/performance/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: dapper
+    title: 'Dapper, a Large-Scale Distributed Systems Tracing Infrastructure (2010)'
+    url: https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/
+    publisher: Benjamin Sigelman and colleagues, Google
+    kind: paper
+  - id: scuba
+    title: 'Scuba: Diving into Data at Facebook (2013)'
+    url: https://research.facebook.com/publications/scuba-diving-into-data-at-facebook/
+    publisher: Lior Abraham and colleagues, Facebook
+    kind: paper
+  - id: ftc-hashing
+    title: 'Does Hashing Make Data “Anonymous”? (2012)'
+    url: https://www.ftc.gov/policy/advocacy-research/tech-at-ftc/2012/04/does-hashing-make-data-anonymous
+    publisher: Ed Felten, Federal Trade Commission
+    kind: official-docs
+  - id: prometheus-storage
+    title: 'Storage'
+    url: https://prometheus.io/docs/prometheus/latest/storage/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prometheus-api
+    title: 'HTTP API: TSDB stats'
+    url: https://prometheus.io/docs/prometheus/latest/querying/api/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prometheus-config
+    title: 'Configuration: metric relabelling'
+    url: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+    publisher: Prometheus
+    kind: official-docs
+  - id: cloudwatch-logs
+    title: 'What is Amazon CloudWatch Logs?'
+    url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/WhatIsCloudWatchLogs.html
+    publisher: AWS
+    kind: official-docs
+  - id: cloudwatch-pricing
+    title: 'Amazon CloudWatch pricing'
+    url: https://aws.amazon.com/cloudwatch/pricing/
+    publisher: AWS
+    kind: official-docs
+  - id: roblox-outage
+    title: 'Roblox Return to Service 10/28-10/31 2021 (2022)'
+    url: https://about.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021
+    publisher: Roblox
+    kind: eng-blog
+related:
+  - observability-signals
+  - distributed-tracing
+  - structured-logging
+  - monitoring-and-incident-response
+---
+
+## Real-life simile
+
+A bakery prints a receipt for every sale, 1,000 a day. The box under the counter is full, so the owner tells the staff to keep fewer.
+
+One assistant keeps every hundredth receipt, and throws the others away as they are printed. On Friday a customer says that she paid twice on Tuesday. Her receipt is not there. The assistant looks through the box and says: “I see no double payments this week.”
+
+| In the bakery                                                   | In the system                | What it teaches you                                                       |
+| --------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| Every hundredth receipt, chosen as it is printed                | Head sampling                | Cheap. The choice is made before anybody knows whether something is wrong |
+| A tray where receipts wait until the customer has left          | Tail sampling                | You can keep the ones with a complaint. The tray needs space              |
+| The counter inside the till                                     | Metrics made before sampling | It knows how many sales there were. The box does not                      |
+| “1 of 100” written on each receipt that is kept                 | A weight                     | Without it, ten receipts look like ten sales                              |
+| Blacking out card numbers before the box goes to the accountant | Removing fields on the way   | Useful, but the till should not have printed them                         |
+| A full tray, so receipts fall on the floor                      | A queue that has overflowed  | Nobody notices, unless somebody counts them                               |
+
+The sentence “I see no double payments” was true, and worthless. **What you throw away decides what an empty search means.**
+
+## Deep dive
+
+### The way of a record, and where it can be lost
+
+A span or a log entry passes through several places before somebody can find it, and each can lose it.
+
+```mermaid
+flowchart TD
+  S[Service<br/>queue in memory] --> A[Collector on the same machine]
+  A --> G[Central Collectors<br/>clean, count, sample]
+  G --> D[(Storage)]
+  S -.->|queue full, or crash| X[Lost]
+  A -.->|memory limit| X
+  G -.->|queue full, retries used up,<br/>trace pushed out too early| X
+```
+
+<Compare title="Where a record can be lost">
+
+| Place                      | How a record is lost                                                                                         | What tells you                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| In the service             | Finished spans wait in a queue. When 2,048 are waiting, the default, more are dropped <Cite id="otel-sdk" /> | Fewer spans than requests                                          |
+| At the door of a Collector | Its memory limit is reached, it refuses, and the sender gives up <Cite id="memory-limiter" />                | `otelcol_receiver_refused_spans`                                   |
+| Before the storage         | The queue of the exporter is full <Cite id="exporter-helper" />                                              | `otelcol_exporter_enqueue_failed_spans`                            |
+| At the storage             | It does not answer. After 300 seconds, the default, the Collector stops trying <Cite id="exporter-helper" /> | `otelcol_exporter_send_failed_spans`                               |
+| In the tail sampler        | Too many traces wait, and the oldest is pushed out before its decision <Cite id="tail-sampling" />           | `otelcol_processor_tail_sampling_sampling_trace_dropped_too_early` |
+
+</Compare>
+
+Nobody chose these losses. Sampling, cleaning and dropping are losses that you choose. **Make the first kind visible, and the second kind deliberate.**
+
+### The Collector
+
+The <Term id="collector">OpenTelemetry Collector</Term> is a separate program between your services and your storage. A **pipeline** in it has three kinds of part <Cite id="collector-architecture" />:
+
+- **Receivers** take data in, usually over <Term id="otlp">OTLP</Term>.
+- **Processors** change it or drop it, in the order in which you list them.
+- **Exporters** send it on. Each exporter gets a copy.
+
+A fourth part, the **connector**, ends one pipeline and starts another. It can make metrics from spans.
+
+Why not send directly from the service to the storage? Because then every new sampling rule is a release of every service. A Collector can stand in two places:
+
+|             | Near each service                                                      | Central                                                                              |
+| ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Name        | Agent (it has nothing to do with coding agents)                        | Gateway                                                                              |
+| Good for    | Taking data off the service’s hands quickly, adding the machine’s name | One place for rules and passwords, tail sampling                                     |
+| Bad for     | Any decision that needs the whole trace                                | It is “one more thing to maintain and that can fail” <Cite id="collector-gateway" /> |
+| If it fails | One machine goes dark                                                  | Everything goes dark                                                                 |
+
+Many teams use both.
+
+### Telemetry must never stop the service
+
+The storage for traces is down. What should the services do? Go on working. OpenTelemetry’s specification puts it first: “Library should not block end user application by default”, and beside it: “Library should not consume unbounded memory resource” <Cite id="otel-performance" />. If you may not wait and may not store without limit, one thing is left: **you must drop.**
+
+So every step needs limits:
+
+1. **Batches.** Many records in one request compress better and need fewer connections. For years, a processor called `batch` did this. **It has been deprecated since November 2026**, and its removal is planned for May 2027. Batches now belong to the exporter’s own queue <Cite id="batch-deprecation" />. Many examples on the web still use the old form, and so may a coding agent.
+2. **A queue with a limit.** The default is 1,000 requests, of any size. When it is full, new data is typically dropped <Cite id="exporter-helper" />. Count it in spans instead, and do the sum: 500,000 spans at 2,000 a second is 250 seconds of failed storage. <Illustrative /> A restart empties a queue in memory, but not one on disk <Cite id="collector-resiliency" />.
+3. **Retries that end.** Old telemetry is worth less than the new telemetry that waits behind it.
+4. **A memory limit.** The `memory_limiter` begins to refuse data at a soft limit, which is the hard limit minus an allowance for a sudden peak. It belongs first in the pipeline, so that the sender hears the refusal and can try again <Cite id="memory-limiter" />.
+
+**The exception is the audit log.** Its entries are never sampled, and never share a queue that may drop. “Security monitoring and incident response”, in the application security course, shows how to store them.
+
+### Head sampling: decide at the start
+
+With <Term id="head-sampling">head sampling</Term>, the first service decides whether a trace is recorded, and the decision travels with the request.
+
+If each service threw its own dice instead, at 10% each, a trace through four services would be complete once in 10,000 times. So the choice is made from the trace ID, which everybody has. OpenTelemetry’s specification for this, still in development, uses the last 7 bytes <Cite id="otel-probability" />:
+
+```ts
+// Everybody who sees the same trace ID gets the same answer.
+const keep = (traceId: string, share: number) =>
+  BigInt('0x' + traceId.slice(-14)) >= BigInt((1 - share) * 2 ** 56);
+```
+
+This is **consistent**: a trace that is kept at 1% is also kept at 10%. The IDs must be random. In real code, use the sampler of your library, and set it to respect the parent’s decision. The older ratio sampler never had an exact algorithm in the specification, so two languages may disagree about the same ID <Cite id="otel-sdk" />.
+
+Head sampling is cheap, because what is not kept is hardly recorded. The price is that nobody knows yet how the request will end. **It keeps failures at the same rate as everything else.** At 1%:
+
+| Failures that happened | Failures kept, on average | Chance that none was kept |
+| ---------------------- | ------------------------- | ------------------------- |
+| 20                     | 0.2                       | 82%                       |
+| 100                    | 1                         | 37%                       |
+| 300                    | 3                         | 5%                        |
+| 1,000                  | 10                        | 0.004%                    |
+
+The last column is 0.99 multiplied by itself, once for each failure. **With a 1% sample, you need about 300 failures of one kind to be 95% sure of seeing even one.**
+
+Whether that is bad depends on traffic. Google found 1 trace in 1,024 enough for its very busy services, because a pattern that appears once there “will surface thousands of times”. The same paper says that services with lower volume, “perhaps dozens rather than tens of thousands of requests per second”, can afford to trace every request <Cite id="dapper" />. **Do not give a quiet service the sample rate of a loud one.**
+
+### Tail sampling: decide at the end
+
+With <Term id="tail-sampling">tail sampling</Term>, all spans are recorded and sent. A Collector holds them for a while, looks at the whole trace, and then decides. Three things make it harder than it sounds.
+
+**It needs memory, and the sum is short.** The processor waits 30 seconds and holds 50,000 traces by default <Cite id="tail-sampling" />. Take 2,000 new traces a second, with 20 spans of 1 KB each. <Illustrative />
+
+- Waiting traces: 2,000 × 30 = **60,000**. That is more than 50,000.
+- So a trace is pushed out after 25 seconds, five seconds before its decision. The failures go too.
+- The memory for 60,000 traces: 60,000 × 20 × 1 KB = **1.2 GB**, before any overhead.
+
+**All spans of a trace must reach the same Collector.** With three gateways behind an ordinary load balancer, each sees a part of the trace. One sees the failure and keeps its part. The others may throw theirs away <Cite id="collector-scaling" />. The documentation recommends two layers: the first only distributes, by trace ID, and the second decides <Cite id="tail-sampling" />. When you add or remove a gateway, some IDs move to another one <Cite id="load-balancing" />, so expect a few broken traces at that moment.
+
+**“The end” is a guess.** The processor cannot know that a trace is complete. It only knows that it has waited. A step that runs an hour later, after a queue, comes too late to change the decision. By default the processor has forgotten the trace by then, and decides about the late part on its own <Cite id="tail-sampling" />. So you may keep half a trace.
+
+<Compare title="Head and tail sampling">
+
+|                      | Head sampling                              | Tail sampling                                         |
+| -------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| Decides              | In the first service, before the work      | In a Collector, after a wait                          |
+| Knows                | What the request looks like at its start   | Status, duration, all fields of all spans             |
+| Keeps rare failures  | Only by luck                               | Yes, if they are marked as failures                   |
+| Cost in the service  | Nearly nothing for what is not kept        | Every request is recorded and sent                    |
+| Cost in the pipeline | None                                       | Memory for all waiting traces, a second layer         |
+| Choose it when       | Traffic is huge, and failures are frequent | A single failure matters, and somebody can operate it |
+
+</Compare>
+
+**Tail sampling also hides something.** A trace is “failed” only if a span has the status `ERROR`. A `200` with the wrong price in it looks normal to the sampler. If you keep 2% of the normal ones, 98 of 100 wrong prices are gone.
+
+### Count first, then sample
+
+You keep every failure and 1 in 100 of the rest. What is the error rate?
+
+```ts
+type Kept = { ms: number; failed: boolean; weight: number };
+
+// 100,000 requests: 1,000 failed after 3 seconds, the others took 100 ms.
+// The pipeline kept every failure, and 1 in 100 of the others.
+const kept: Kept[] = [
+  ...Array<Kept>(1_000).fill({ ms: 3_000, failed: true, weight: 1 }),
+  ...Array<Kept>(990).fill({ ms: 100, failed: false, weight: 100 }),
+];
+
+function summary(weightOf: (t: Kept) => number) {
+  const add = (value: (t: Kept) => number) =>
+    kept.reduce((sum, t) => sum + weightOf(t) * value(t), 0);
+  const requests = add(() => 1);
+  return {
+    requests,
+    failed: add((t) => (t.failed ? 1 : 0)) / requests,
+    averageMs: Math.round(add((t) => t.ms) / requests),
+  };
+}
+
+console.log(summary(() => 1)); // counts the rows
+console.log(summary((t) => t.weight)); // counts what they stand for
+```
+
+```text
+{ requests: 1990, failed: 0.5025125628140703, averageMs: 1557 }
+{ requests: 100000, failed: 0.01, averageMs: 129 }
+```
+
+The first line says that half of all requests failed. That is nonsense. To keep every failure is right for finding causes, and it makes every average wrong.
+
+**The weight repairs it.** A record that was kept with a probability of 1 in 100 stands for 100. Facebook’s Scuba stored the sample rate of each row, and showed both the raw count and the corrected one <Cite id="scuba" />. OpenTelemetry calls the weight an **adjusted count** <Cite id="otel-probability" />. But in version 0.167 of the Collector, the tail sampler writes it down only if you turn on an option that is still marked as alpha <Cite id="tail-sampling" />. By default, it is lost.
+
+So there is a better rule: **make the metrics before you sample.** A counter in the service sees every request. If your metrics are made from spans, the connector that counts them <Cite id="span-metrics" /> must stand in front of the sampler. Then the graph is true, and the sample only provides examples.
+
+### A configuration to read
+
+The gateway protects itself, drops, cleans, counts, samples and sends, in this order. Version 0.167 was current in December 2026. Not all of its parts are finished: the tail sampler was marked as beta <Cite id="tail-sampling" />, and the filter <Cite id="filter-processor" /> and the span metrics connector <Cite id="span-metrics" /> as alpha. Read the release notes before each upgrade.
+
+```yaml
+# Collector 0.167.0, image otel/opentelemetry-collector-contrib
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter: # refuses new data before the process runs out of memory
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  filter/health: # these traces have one span, so nothing is left without a parent
+    trace_conditions:
+      - span.attributes["http.route"] == "/healthz"
+  redaction: # the safety net
+    allow_all_keys: true
+    blocked_key_patterns: ['.*password.*', '.*authorization.*']
+    blocked_values: ['[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}']
+  tail_sampling:
+    decision_wait: 30s
+    num_traces: 100000
+    policies: # one yes is enough to keep the trace
+      - name: failures
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: slow
+        type: latency
+        latency: { threshold_ms: 2000 }
+      - name: bookings
+        type: string_attribute
+        string_attribute: { key: http.route, values: [/bookings] }
+      - name: rest
+        type: probabilistic
+        probabilistic: { sampling_percentage: 2 }
+
+connectors:
+  span_metrics:
+  forward:
+
+exporters:
+  otlp_http/metrics:
+    endpoint: http://prometheus.telemetry:9090/api/v1/otlp # its OTLP receiver must be on
+  otlp_grpc/traces:
+    endpoint: traces.telemetry:4317
+    sending_queue:
+      sizer: items
+      queue_size: 500000 # spans, not requests
+      batch:
+        enabled: true
+
+service:
+  telemetry:
+    metrics:
+      readers: # the default address is only reachable from the same host
+        - pull:
+            exporter:
+              prometheus: { host: 0.0.0.0, port: 8888 }
+  pipelines:
+    traces/in:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/health, redaction]
+      exporters: [span_metrics, forward] # counted here, before anything is sampled
+    traces/keep:
+      receivers: [forward]
+      processors: [tail_sampling]
+      exporters: [otlp_grpc/traces]
+    metrics:
+      receivers: [span_metrics]
+      exporters: [otlp_http/metrics]
+```
+
+In front of it stands the layer that sends each trace to one gateway:
+
+```yaml
+# The layer in front. Collector 0.167.0, same image
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  load_balancing:
+    routing_key: traceID
+    protocol:
+      otlp:
+        tls:
+          insecure: true # only inside a network that is encrypted already
+    resolver:
+      dns:
+        hostname: sampler-headless.telemetry
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [load_balancing]
+```
+
+Two details are easy to miss. Each gateway counts only the traces that it receives, so add up their metrics in the query. And `bookings` is kept in full, because it is quiet and valuable.
+
+### Clean on the way, as a safety net
+
+Lesson 2 has the first line: do not record personal data at all. The pipeline is the second, for the field that somebody adds by mistake on a Friday. The redaction processor can work in two directions. A list of **blocked** patterns finds what you thought of. A list of **allowed** keys removes everything else, and so fails safely <Cite id="redaction" />. But it also removes each new field, until somebody adds it to the list.
+
+Its documentation calls it “one layer of your data protection”. For traces it is beta, and for logs and metrics alpha. The data has already left the service, and a person’s name has no pattern that you could search for.
+
+**A hash is not anonymous.** Lesson 2 shows why: all possible telephone numbers can be tried. The United States’ Federal Trade Commission says the same of its nine-digit social security numbers: a laptop can hash them all “in less time than it takes you to get a cup of coffee” <Cite id="ftc-hashing" />. Even with a secret key, the same person still gets the same value. That is useful for joining records, and it is why they are not anonymous.
+
+### What drives the bill
+
+| Signal  | It grows with           | Look first for                                               |
+| ------- | ----------------------- | ------------------------------------------------------------ |
+| Metrics | The number of series    | One label with thousands of values, metrics that nobody uses |
+| Logs    | Entries × size          | Forgotten `DEBUG` lines, one long field in every event       |
+| Traces  | Requests × spans × size | Health checks, loops with one span for each turn             |
+
+Read how your supplier counts, because the same data costs differently. CloudWatch, for example, treats each combination of dimensions as its own custom metric. For metrics that arrive through OpenTelemetry, it charges by the gigabyte, with no separate charge for the number of series <Cite id="cloudwatch-pricing" />.
+
+**Find the expensive field before you sample.** This query reads about 1% of the table in PostgreSQL, keeps the last day of it, and multiplies by 100:
+
+```sql
+SELECT service, field.key,
+       round(sum(octet_length(field.value::text)) * 100 / 1e9, 1) AS gb_a_day
+FROM events TABLESAMPLE SYSTEM (1), jsonb_each(fields) AS field
+WHERE time > now() - interval '1 day'
+GROUP BY service, field.key
+ORDER BY gb_a_day DESC
+LIMIT 10;
+```
+
+For metrics, Prometheus lists the names with the most series, and the labels with the most values, at `/api/v1/status/tsdb` <Cite id="prometheus-api" />. Compare the names with those in your dashboards and alerts. What nobody uses can be dropped just before it is stored, with `metric_relabel_configs` <Cite id="prometheus-config" />.
+
+**Give each team a budget.** Put the team on every record, and show each one its gigabytes and series every week. A central team can see that a field is large. Only its owner knows whether it is needed.
+
+**Then keep in steps.** For example: all events for 7 days, the traces of failures for 30, and metrics in coarser steps for 13 months, so that you can compare December with December. <Illustrative /> Choose the periods yourself, because the defaults differ widely. Prometheus deletes after 15 days <Cite id="prometheus-storage" />. CloudWatch keeps logs for ever, unless you say otherwise <Cite id="cloudwatch-logs" />, and so also the personal data that slipped in.
+
+<Compare title="What each choice saves, and what it hides">
+
+| Choice                               | It saves                                | It hides                                                        |
+| ------------------------------------ | --------------------------------------- | --------------------------------------------------------------- |
+| Drop a kind of record: health checks | Records that nobody reads               | A health check that fails now and then                          |
+| Drop one long field                  | Often the most, with the least harm     | Every future question about that field                          |
+| Keep fewer days                      | Storage. Not the cost of taking data in | Faults that are noticed late, and last month’s “normal”         |
+| Head sampling                        | Work in the service, network, storage   | Rare failures, and quiet customers                              |
+| Tail sampling                        | Storage                                 | Wrong results with a good status, and the normal case in detail |
+| Only metrics, no events              | Nearly everything                       | Who, and why                                                    |
+
+</Compare>
+
+### Watch the pipeline, from outside
+
+A pipeline that loses data looks like a quiet evening. Three things reveal the difference:
+
+- **Its own counters**, from the first table. Compare what arrived with what was sent. You know what you dropped on purpose.
+- **A heartbeat.** Every minute, a job sends one trace that must be kept, and then searches for it in the storage. OpenTelemetry’s documentation says why the counters are not enough: “A running Collector does not prove that telemetry is being delivered” <Cite id="collector-internal" />. The alert is on the missing answer.
+- **A second way.** The Collector’s own metrics must not travel through the Collector that they describe.
+
+The same holds for the whole system. In October 2021, Roblox had an outage of 73 hours, caused by trouble in Consul, a system that many of its services needed. Its report says that critical monitoring systems “relied on affected systems, such as Consul”, and that this “severely hampered the triage process”. Its telemetry no longer depends on the systems that it is meant to watch <Cite id="roblox-outage" />. Ask of each part: if production loses its cluster, its DNS or its sign-in, can we still open the dashboard?
+
+### What coding agents change here
+
+An agent that is asked to “cut the telemetry bill” will probably reach for the sample rate, because it is one line. Ask for a table instead: what each step saves, and which question it closes. An agent that investigates searches for failed traces, finds none, and reports that there were none. **Put the sample rate where it reads:** in the tool’s answer, beside every result. In review, look at the size of new events too.
+
+### Failure modes
+
+- **An empty search is read as good news.** Nobody multiplied by the sample rate.
+- **Graphs made after the sampler.** On the day of the change, traffic falls to a hundredth, and somebody multiplies the axis by 100. The rare errors do not come back.
+- **The tail sampler fails at the peak.** Its limit was right for an average hour.
+- **The safety net becomes the plan.** Developers log addresses, because “the Collector removes them”.
+
+### When not to use it
+
+- **Little data.** OpenTelemetry says that you might want to avoid sampling with only tens of small traces a second <Cite id="otel-sampling" />. Keep everything, for fewer days.
+- **Audit logs, invoices, anything that must be complete.** Never sample them, and do not send them down a path that may drop.
+- **Tail sampling without somebody to run it.** Until then, combine good metrics with an event for every failure.
+- **A Collector for one small service.** The library can send batches itself.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service lets web shops book parcels through its API. The `booking` service asks `pricing` for a price and `routing` for the right depot. There are 400,000 bookings a day.
+
+On Monday the platform team cuts the bill for telemetry. All services now keep 1 trace in 100, chosen at the start. Events follow the same rule: an event is stored only if its trace is. The volume falls by 99%. The graphs are made from stored traces, so they fall as well, and somebody multiplies them by 100. A daily list of failed bookings, by service and error, is empty on Tuesday and on Wednesday.
+
+On Thursday at 09:20 a shop calls: 12 of its parcels cannot be booked, and each attempt returns a `500`.
+
+**1. The metric of `booking`: does it see failures?** If yes, it says since when. It shows none all week. But the shop has an error message on the screen. So the question changes: _what is this graph made of?_ Of stored traces. It cannot clear anybody.
+
+**2. A count that does not pass through the pipeline.** The load balancer in front of `booking` counts its answers itself. No `500` there would mean that the shop’s request fails before it arrives. There are 71, the first on Tuesday at 14:11. Before that, one or two in a normal week. So the fault is real, and it has a beginning.
+
+**3. The stored traces: which step failed?** The search for failed bookings since Tuesday returns nothing. The engineer does the sum: 71 failures at 1% make 0.7 traces on average, and the chance of none at all is 0.99 to the power of 71, which is 49%. **An empty result was as likely as a coin showing heads.** It rules out nothing. The events are missing for the same reason.
+
+**4. One trace, made on purpose.** The samplers respect the decision of the caller. So the engineer books a test parcel to one of the addresses from inside the network, with the flag in the `traceparent` header that says “record this”. If it works, the address is not the cause. If it fails, the trace shows where:
+
+```text
+booking   POST /bookings                        61 ms   500
+├─ pricing   gRPC GetPrice                      14 ms   OK
+└─ routing   gRPC FindDepot                     22 ms   INTERNAL
+   └─ routing   SELECT depots for postcode       6 ms   2 rows
+```
+
+The fault is not in `booking`, which shows it, but in `routing`. The database answered with **two** depots, and the code expected one. At 14:05 on Tuesday, `routing` had been released. A coding agent had replaced “take the nearest” with a function that raises an error when two depots are equally near. That is true for one valley. The tests had no such address.
+
+At 10:05 the old version is back. The search took 45 minutes. The fault had been there for 43 hours before anybody looked. With all traces, Wednesday’s list would have shown about 16 failures, all with the same new error in `routing`.
+
+**Then they looked at the bill,** which nobody had done on Monday. <Illustrative />
+
+| Traces of                  | A day     | Spans in each | At 1 KB a span |
+| -------------------------- | --------- | ------------- | -------------- |
+| Tracking pages             | 2,000,000 | 5             | 10.0 GB        |
+| Scans                      | 2,400,000 | 4             | 9.6 GB         |
+| Bookings                   | 400,000   | 12            | 4.8 GB         |
+| Health checks, 20 a second | 1,728,000 | 1             | 1.7 GB         |
+
+Bookings are 18% of the volume, and they matter most. The new rules are the configuration above:
+
+1. **Metrics are made from all requests,** in front of the sampler.
+2. **Health checks are dropped.** Every booking is kept, and so is every failed or slow trace. Of the rest, 2%. That is 5.2 GB a day, and a little more for the failures: 80% less than before, not 99%.
+3. **Failed requests always leave an event,** whatever happens to their trace.
+4. **A test that must fail.** Once an hour, a test shop books an impossible address. Its trace has to be in the storage five minutes later, or somebody is told.
+5. **Every saved search shows its rate:** “0 found, 1 in 50 kept”.
+
+**The trade-off to say aloud:** I pay for a fifth of the old volume, and for Collectors that need memory and care, so that no marked failure is thrown away. I still lose something: if a page is wrong but fast, and says `200`, 49 of 50 examples are gone. I accept that for tracking pages. I would not accept it for bookings.

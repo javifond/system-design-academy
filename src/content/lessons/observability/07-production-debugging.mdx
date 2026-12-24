@@ -1,0 +1,407 @@
+---
+summary: How to stop the harm before you know the cause, state the problem in one line, and find the fault with checks that each remove half of the possible places.
+milestone: Halve the search space with each check, and stop the harm before you know the cause.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Stop the harm first. You need to know where the fault is, and not yet why. Save the evidence of one bad copy on the way.'
+    - 'Write one line: what is wrong, for whom, since when, and what is not affected.'
+    - 'Before each check, write what you expect to see. If every result fits your idea, it is not a check.'
+    - 'Choose the check that removes the most suspects for the least time and risk, and not the one that would prove you right.'
+    - 'Note every change with its time, also the ones that did nothing. Only one person changes the system.'
+    - 'The cause is proven when you can turn the fault on and off. Until then, call it a hypothesis.'
+  sayAloud: 'I do two jobs, in this order. First I stop the harm with something that I can undo: turn back a release, switch off a flag, move traffic away. I keep one bad copy and its logs aside. Then I search. I say in one line what is wrong, for whom, since when and what still works, and I list what changed. For each idea I write down what I should see if it is right, and I pick the check that rules out the most. I write down every result. I call the cause proven when I can turn the fault on and off. And I ask for help early.'
+numbers:
+  - label: Checks that Git needs for 675 suspect commits
+    value: 'About 10'
+    illustrative: false
+    sourceId: git-bisect
+  - label: Length of Roblox’s outage in October 2021
+    value: '73 hours'
+    illustrative: false
+    sourceId: roblox-2021
+  - label: Cloudflare on 18 November 2025, from the first customer errors to the end of the main impact
+    value: '11:28 to 14:30 UTC, 3 hours 2 minutes'
+    illustrative: false
+    sourceId: cloudflare-2025
+  - label: Tries without a failure, before “I cannot see it” is 95% safe for a fault in 1 of 20 requests
+    value: '59'
+    illustrative: true
+sources:
+  - id: sre-troubleshooting
+    title: 'Site Reliability Engineering, chapter 12: Effective Troubleshooting (2016)'
+    url: https://sre.google/sre-book/effective-troubleshooting/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-emergency
+    title: 'Site Reliability Engineering, chapter 13: Emergency Response (2016)'
+    url: https://sre.google/sre-book/emergency-response/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-incidents
+    title: 'Site Reliability Engineering, chapter 14: Managing Incidents (2016)'
+    url: https://sre.google/sre-book/managing-incidents/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-workbook-incidents
+    title: 'The Site Reliability Workbook, chapter 9: Incident Response (2018)'
+    url: https://sre.google/workbook/incident-response/
+    publisher: Google, with a case study by PagerDuty
+    kind: eng-blog
+  - id: git-bisect
+    title: 'git-bisect documentation'
+    url: https://git-scm.com/docs/git-bisect
+    publisher: Git
+    kind: official-docs
+  - id: cloudflare-2025
+    title: 'Cloudflare outage on November 18, 2025'
+    url: https://blog.cloudflare.com/18-november-2025-outage/
+    publisher: Cloudflare
+    kind: eng-blog
+  - id: roblox-2021
+    title: 'Roblox Return to Service 10/28 to 10/31 2021 (2022)'
+    url: https://about.roblox.com/newsroom/2022/01/roblox-return-to-service-10-28-10-31-2021
+    publisher: Roblox
+    kind: eng-blog
+  - id: k8s-replicaset
+    title: 'ReplicaSet: isolating Pods from a ReplicaSet'
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: node-heap
+    title: 'V8: heap snapshots'
+    url: https://nodejs.org/api/v8.html
+    publisher: Node.js
+    kind: official-docs
+related:
+  - observability-signals
+  - incident-reviews
+  - feature-flags
+  - monitoring-and-incident-response
+---
+
+## Real-life simile
+
+It is evening, and the main switch of a house trips. Everything is dark. You push it up, and it trips again. The house has eight circuits, each with its own small switch.
+
+You do not take the walls apart. First you run a cable from the neighbour to the freezer. Then you switch off all eight circuits, and begin.
+
+| In the house                                             | In the system                          | What it teaches you                                               |
+| -------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------- |
+| The cable to the freezer                                 | Turning back a release, moving traffic | Stop the damage before you look for the fault                     |
+| Circuits 1 to 4 on: the light stays                      | A check that clears half of the system | A good result is as useful as a bad one                           |
+| 5 and 6 on as well: dark. Then 5 without 6: light        | The next two checks                    | Three checks for eight circuits. Trying each one could take eight |
+| “Who plugged something in at six o’clock?”               | The list of changes                    | A system that worked yesterday was changed by something           |
+| The heater alone is fine, the kettle alone too, not both | Two changes that fail only together    | Testing one at a time can clear both, wrongly                     |
+| Your brother resets switches while you test              | Everybody typing at once               | You no longer know what a result means                            |
+
+After three checks you know that it is circuit 6, the kitchen. You leave it off, and the rest has light. **You still do not know which appliance is broken, and for tonight you do not need to.**
+
+## Deep dive
+
+### Stop the harm before you know the cause
+
+In a major outage, the first instinct is to find the cause as quickly as possible. Google’s book on reliability says: “Ignore that instinct!” The task is to “make the system work as well as it can under the circumstances” <Cite id="sre-troubleshooting" />. This is <Term id="mitigation">mitigation</Term>.
+
+For that, “you only need to know the location of the root cause” <Cite id="sre-workbook-incidents" />. _Where_ is enough. _Why_ can wait.
+
+| Action                           | Fits when                       | What it costs, or hides                             |
+| -------------------------------- | ------------------------------- | --------------------------------------------------- |
+| Turn back the last release       | The start matches the release   | The running evidence. It cannot undo written data   |
+| Switch off a flag                | One feature hurts               | Little, if somebody has tested the “off” side       |
+| Move traffic away                | One region or one server is bad | The rest must carry the load                        |
+| Take one bad copy out of traffic | A few copies are bad            | A little capacity                                   |
+| Restart everything               | Nothing else is left            | All evidence in memory. It often returns in an hour |
+
+Prefer what you can undo. If data is being damaged, freezing the whole system may be better <Cite id="sre-troubleshooting" />. The testing and deployment course shows how to build these switches.
+
+### Keep the evidence while you do it
+
+A rollback deletes the place where the fault still lives. So spend two minutes first, and not twenty.
+
+On Kubernetes you can take a pod out of service by changing its label. The documentation names debugging as a reason, and the pod is replaced automatically <Cite id="k8s-replicaset" />.
+
+```sh
+pod=routing-7c9f4d5b8-x2x8q
+kubectl logs "$pod" --timestamps > "$pod.log"
+kubectl get pod "$pod" -o yaml > "$pod.yaml"
+# The Service and the ReplicaSet both select app=routing.
+kubectl label pod "$pod" app=routing-aside --overwrite
+```
+
+Now one bad copy is alive, and gets no new connections. Open ones may stay open, and gRPC keeps a connection for a long time, so watch the copy’s request count until it is zero. Take a profile first. A copy of the memory comes last: in Node.js, a heap snapshot blocks the program, and needs about twice the memory of the heap <Cite id="node-heap" />. If the program is blocked for too long, its liveness probe fails and Kubernetes restarts the container. If memory runs out, the process is killed. Both destroy the evidence. Such a file can contain passwords and customer data, so store it like a secret.
+
+### Say the problem in one line
+
+“Bookings are broken” is not something that you can investigate. A useful line has four parts: **what is wrong, for whom, since when, and what is not affected.**
+
+> Since 18:40, about 1 booking in 6 fails after 2 seconds, for shops of every size and country. Price quotes and the tracking page are not affected.
+
+People forget the fourth part, and it does the most work. Quotes work, so `pricing` and the way into the system are probably healthy. All countries fail, so it is not one customer’s network. Two halves are gone before the first query.
+
+### What changed?
+
+Google’s engineers observe that a working system tends to go on working until something acts on it, “such as a configuration change or a shift in the type of load served” <Cite id="sre-troubleshooting" />. So make a list, wider than the releases:
+
+- releases, flags, settings, permissions and network rules;
+- the data: a new large customer, a table that grew, a file with new content;
+- the traffic: more of it, or a different kind;
+- things with a date: certificates, tokens, a job at a fixed hour;
+- other companies, whose releases are not in your list.
+
+**Look further back than the first error.** Roblox had an outage of 73 hours in October 2021. One contributing cause was a feature that was switched on for one more service the day before. The system had worked well with it for a day, so “it wasn’t initially clear” why that should be the reason <Cite id="roblox-2021" />. A change can wait for its load, its hour or its full rollout.
+
+### Hypothesis, prediction, check, result
+
+Troubleshooting is the scientific method with a clock. You look, think of a cause, test it, and repeat <Cite id="sre-troubleshooting" />. The step that people skip is the prediction. **Before you look, write what you will see if the idea is right, and what if it is wrong.** If both look the same, choose another check.
+
+“The database is having problems” cannot be proved wrong, because any graph fits. “New connections from server 7 to the map database fail, and those from server 6 work” can be.
+
+Here are the notes for the line above, from a parcel service. `booking` calls `routing`, which has 12 copies. <Hypothetical />
+
+<Compare title="The notes, line by line">
+
+| Time  | Hypothesis, or action                                                    | Prediction                              | Check                  | Result                                                 |
+| ----- | ------------------------------------------------------------------------ | --------------------------------------- | ---------------------- | ------------------------------------------------------ |
+| 18:50 | _Action:_ pause the rollout of `booking`                                 |                                         |                        | Still 1 in 6                                           |
+| 18:52 | The new version of `booking` is bad                                      | Only the new version fails              | Failures by version    | 17% on the new, 16% on the old. **Out**                |
+| 18:55 | `routing` is slow as a whole                                             | All 12 copies are slow                  | Its calls, by copy     | 10 are normal, 2 never answer. **Out**, now two copies |
+| 18:57 | _Action:_ two copies out of traffic, their connections closed, both kept |                                         |                        | Failures stop at 18:58                                 |
+| 19:05 | The two share a server                                                   | Same server, and nobody else on it      | List copies by server  | Both on server 7, alone. **Kept**                      |
+| 19:10 | Server 7 cannot reach the map database                                   | Fails from 7, works from 6              | Connect from both      | As predicted. **Kept**                                 |
+| 19:16 | The network rule from 18:38 blocks server 7                              | Without the rule it works, with it, not | Remove it, put it back | As predicted, twice. **Proven**                        |
+
+</Compare>
+
+Two wrong ideas cost five minutes, and made the search smaller. The harm stopped at 18:58, eighteen minutes before the cause was known. And 1 failure in 6 was a clue from the start: it is 2 copies in 12.
+
+Notes stop you from testing the same thing twice, and they tell the next person what is already excluded.
+
+### Which check comes first?
+
+If one check can clear half of the suspects, the numbers are on your side. This is <Term id="bisection">bisection</Term>.
+
+| Suspects | One after another, at worst | Halving |
+| -------- | --------------------------- | ------- |
+| 8        | 8                           | 3       |
+| 100      | 100                         | 7       |
+| 1,000    | 1,000                       | 10      |
+
+Suspects are not equally likely, so halve the _probability_, and not the number of boxes. If you believe at 50% that it is the last release, testing that alone is a perfect half.
+
+Then weigh the price. Google’s advice is to start with the likely causes, and to consider the risk of the test itself <Cite id="sre-troubleshooting" />. A query of ten seconds that removes a third is better than a rollback of 15 minutes that removes half. Checks that only read can run side by side.
+
+### Five ways to cut in half
+
+<Compare title="Where to cut, and what each cut can tell you">
+
+| Cut by   | The question                         | A clear answer removes                  | It misleads when                               |
+| -------- | ------------------------------------ | --------------------------------------- | ---------------------------------------------- |
+| Layer    | Is the request still good halfway?   | Everything before, or after, that point | A service judges itself, and leaves out queues |
+| Time     | When was the last good minute?       | All changes after the start             | The change needed hours to take effect         |
+| Version  | Do old and new differ, side by side? | The code, or all the rest               | The old version ran at a quieter hour          |
+| Flag     | Do users with and without it differ? | The feature, or all the others          | The flag is on for one kind of customer only   |
+| Customer | What do the bad ones share?          | Code that is the same for everybody     | You see only those who complained              |
+
+</Compare>
+
+**Version and flag are the sharpest, if both sides run at the same time.** Then the hour and the load are equal, and only one thing differs. If all copies already have the new version, bring the old one back for a small share of the traffic and compare. That is a canary in reverse.
+
+To bisect _releases_ in production, do the same with the version in the middle. Four checks are enough for 12 releases. First ask whether the old code can read today’s data.
+
+### Bisect a history of commits
+
+Once you know that release 41 was good and release 42 is bad, Git can do the rest at your desk. Its documentation shows 675 commits, and “roughly 10 steps” <Cite id="git-bisect" />.
+
+You give it a script. The exit code is the answer: `0` is good, `1` to `127` is bad, and **`125` means that this one cannot be tested**, so Git skips it <Cite id="git-bisect" />. Here a price is wrong: 2.4 kg should cost 690 cents.
+
+```sh
+#!/bin/sh
+# ~/check.sh
+npm run build >/dev/null 2>&1 || exit 125   # does not build: skip it
+node ~/repro.mjs
+```
+
+```js
+// ~/repro.mjs
+try {
+  const { priceInCents } = await import(`${process.cwd()}/dist/price.js`);
+  const price = priceInCents(2.4);
+  console.log(`2.4 kg costs ${price}`);
+  process.exitCode = price === 690 ? 0 : 1;
+} catch {
+  process.exitCode = 125; // it did not run, so it says nothing about the price
+}
+```
+
+We made a repository with 100 commits between the two releases, and broke the build in five of them, right in the middle. This is the output, shortened and with the skipped commit marked, from Git 2.54, Node.js 24 and TypeScript 7.1:
+
+```text
+$ git bisect start v42 v41 --
+$ git bisect run ~/check.sh
+[89a0d68] Change 50                             (skipped: exit code 125)
+[0619de7] Change 91     2.4 kg costs 610
+[3c2854b] Change 46     2.4 kg costs 690
+[18d5ec7] Change 68     2.4 kg costs 690
+[0eb724f] Change 80     2.4 kg costs 610
+[75a887e] Change 74     2.4 kg costs 610
+[d3f259f] Tidy up the weight steps   2.4 kg costs 610
+[4a9e0ba] Change 69     2.4 kg costs 690
+[c05fae2] Change 70     2.4 kg costs 690
+d3f259fd3f9ec10240577ab6a09a6ab4ceb57f74 is the first bad commit
+```
+
+Nine checks, one of them skipped. The commit had replaced `Math.ceil` with `Math.round`.
+
+- **Test the script first,** on the good release and on the bad one. In our first run the compiler was not installed. Every build failed, every commit was skipped, and Git listed all 100 as possible.
+- **Test for this fault, not for “no error”.** Node.js ends with code `1` after any uncaught error. Without the `catch`, a commit that breaks for another reason counts as bad, and the search goes the wrong way.
+
+Keep both files outside the repository, as the documentation advises <Cite id="git-bisect" />. If a skipped commit lies next to the guilty one, Git cannot say which of them it was.
+
+### Several changes at once
+
+Four things changed in one hour, and users are suffering. If all four can be undone, turn them all back. It is the fastest way to stop the harm. But **the harm is gone, and so is your best evidence.** The cause is one of the four, or a pair. You do not know which, and somebody will want to release them again.
+
+A mitigation that works is not an explanation. Google tells the story of a Google Home release in 2017 that fetched a file far too often. Mitigation, such as a higher limit, stopped the harm on three separate occasions. The harm came back until the team found the cause <Cite id="sre-workbook-incidents" />.
+
+So after the harm has stopped, bring the changes back, one at a time, for a small share of the traffic, while you watch the signal that failed.
+
+**Changes that need each other** break this method. Take two flags:
+
+| Flag A | Flag B | Bookings |
+| ------ | ------ | -------- |
+| off    | off    | Work     |
+| on     | off    | Work     |
+| off    | on     | Work     |
+| on     | on     | **Fail** |
+
+Test each alone, and both look innocent. Start from the failing state and remove A, and A looks like _the_ cause. Remove B instead, and it is B. So test in both directions: does adding it to a healthy system break it, **and** does removing it from a broken system repair it? If only the second is true, look for a partner.
+
+One of Google’s own global failures needed a new feature together with a rare configuration keyword. An earlier test release had not used that combination <Cite id="sre-emergency" />.
+
+### Coincidence, correlation and proof
+
+In any large system, something else happened at 18:40 too. Google’s book warns that with more metrics, some events will match others “purely by coincidence” <Cite id="sre-troubleshooting" />. Ask:
+
+- **Does the shape match, and not only the start?** If the job runs for ten minutes and the errors last for an hour, something else must keep them alive.
+- **Does the size match?** A flag for 2% of the users cannot directly fail 30% of the requests.
+- **Is there a common parent?** Slow queries and slow bookings may both come from a full disk.
+
+**Proof is a switch.** Turn the suspected cause off, and the fault goes. Turn it on, somewhere safe, and the fault returns. If you cannot do this, write “probable” in your notes.
+
+### One change at a time, and when to break the rule
+
+If you change two things and the errors stop, you do not know why. If they get worse, you do not know what to undo. So: one person changes the system, one change at a time, each with a time, a reason and a way back.
+
+Speed can justify breaking the rule, if all three of these are true: the harm is great, each step takes long, and each action can be undone. Then turn back several things together, or prepare two repairs at once. You pay later, with a harder search.
+
+### Faults that come and go
+
+Look for the pattern first.
+
+| What you see                     | Look for                                                           |
+| -------------------------------- | ------------------------------------------------------------------ |
+| A steady share, such as 1 in 6   | A share of the copies, partitions or addresses                     |
+| Every five minutes, or each hour | A job, a refresh, a cache that expires                             |
+| Only at the peak                 | Something that fills up: a pool, a queue, a limit                  |
+| Good and bad results alternate   | Two sources that differ, for example during a half-finished change |
+
+Be careful with “it works now”. If 1 request in 20 fails, 20 good tries in a row happen by luck in 36% of cases. You need 59 for the chance to fall below 5%. <Illustrative />
+
+In a bisection, **one false “good” sends you to the wrong half**, and no later step will tell you. So use 135 tries for each step, where luck is below 0.1%. Or add load, or a delay, until the fault appears each time.
+
+### Under pressure
+
+Pressure makes people narrow. These traps are typical:
+
+| Trap              | How it sounds                     | What helps                                                   |
+| ----------------- | --------------------------------- | ------------------------------------------------------------ |
+| The first idea    | “It must be the database”         | Write three hypotheses before you test one                   |
+| The last incident | “It is the same as in May”        | Name what would be different this time, and check that       |
+| Tunnel vision     | “One more setting, then it works” | A timer. After 15 minutes without news, step back            |
+| Everybody types   | “I only restarted it”             | One pair of hands, and no change without a line in the notes |
+
+Google’s name for the last one is “freelancing”. In its example, a colleague with the best of intentions deploys a change without telling anybody, and it takes down the servers that were left <Cite id="sre-incidents" />. The last lesson of the application security course says who leads and who types.
+
+**Ask for help early.** “If you feel overwhelmed, pull in more people” <Cite id="sre-emergency" />. One of Google’s teams declares an incident when a problem is unsolved “even after an hour’s concentrated analysis” <Cite id="sre-incidents" />. In a long incident of its own, PagerDuty changed the engineers every four hours. They got some rest, and it “brought new ideas into the response team” <Cite id="sre-workbook-incidents" />.
+
+A handover takes five lines: the problem in one line, what is switched off or changed right now, what is excluded and by which check, the best open idea, and the next check. The new person repeats them.
+
+### When to stop looking
+
+The harm is over, and the cause is not known. Compare the price of another day of searching with the price of a second outage. Stop when you have a safe way round it, **and** an alert that would notice its return, **and** the data that was missing this time will be recorded next time. Write down what is still unknown.
+
+Roblox did this in the middle of its outage. Some leaders of a cluster were slow, and nobody could say why. The team made “the pragmatic decision to work around the problem”, and kept those servers from leading. The cause was found days later, with players back in the game <Cite id="roblox-2021" />.
+
+### What coding agents change here
+
+An agent can list ten hypotheses and run ten read-only checks while you open one graph. But it can fall for its first idea too, and find support for it. So ask for the notes table, with the prediction written before the check, and ask which result would prove it wrong. Writing the script for `git bisect` suits an agent well, since you can test it on two known commits. Changing production is not. Lesson 8 goes further.
+
+### Failure modes
+
+- **The cause before the cure.** Ten people discuss, and the old version is one command away.
+- **The check without a prediction.** You look at 30 graphs, and three look strange. They always do.
+- **Two faults, one search.** The method assumes one answer. If a cut gives “both halves are bad”, believe it. Split the incident.
+
+### When not to use it
+
+- **An alert with a runbook that works.** Follow it. The method is for what the runbook does not cover.
+- **You can see the fault.** If the error message names a missing file, look for the file before you draw a tree of hypotheses.
+- **Someone is inside your system.** An intruder reacts to what you do, so containment follows other rules. See the application security course.
+
+## Production scenario
+
+This is a real outage, told only from the company’s own report <Cite id="cloudflare-2025" />. Cloudflare stands between visitors and the sites of its customers. On 18 November 2025, much of that traffic failed. All times are UTC. The text of the report puts the start at 11:20, and its timeline puts the first customer errors at 11:28. This lesson uses the timeline.
+
+| Time  | What the report says                                                                            |
+| ----- | ----------------------------------------------------------------------------------------------- |
+| 11:05 | A change of permissions is deployed to a database                                               |
+| 11:28 | The first errors on customer traffic                                                            |
+| 11:32 | People begin to investigate. The first symptom appears to be a slow storage service, Workers KV |
+| 13:05 | Workers KV and Access, the login product, bypass the current proxy. **The impact is reduced**   |
+| 13:37 | The team is confident that a configuration file for bot detection is the trigger                |
+| 14:24 | No new files are created or sent. An old version of the file is tested, and works               |
+| 14:30 | A correct file is everywhere. **The main impact is over**                                       |
+| 17:06 | All services work again                                                                         |
+
+**What was wrong?** Error pages with `5xx` codes, normally rare on this network. At first, attention went to Workers KV. The team limited accounts and moved traffic to bring it back to normal. But Workers KV was only where the fault could be seen. It depends on the core proxy, and the proxy was failing.
+
+**What was the first hypothesis?** An attack. The report gives three reasons:
+
+1. **The errors came and went.** The whole system recovered, and then failed again. The report calls that “very unusual behavior for an internal error”.
+2. **The status page went down as well.** It is hosted elsewhere and does not depend on Cloudflare. Some of the team believed that an attacker might be aiming at both. It “turned out to be a coincidence”.
+3. **The recent past.** There had been a series of very large attacks, and in the chat people were concerned that this was the next one.
+
+A fault that comes and goes, a coincidence, and the last incident: three traps from this lesson, all at once. None of these thoughts was foolish.
+
+**What was really happening?** The fault was several systems away from the symptom.
+
+```mermaid
+flowchart TD
+  P[11:05 Database permissions change<br/>rolled out in steps] --> Q[A query returns columns twice<br/>it never named the database]
+  Q --> F[The file for bot detection<br/>doubles in size]
+  F -->|new file every 5 minutes| X[Core proxy<br/>limit of 200 features, exceeded]
+  X --> E[Error pages for customers]
+  X --> K[Workers KV and Access fail<br/>the first symptom seen]
+```
+
+A query built the file every five minutes. Only a part of the database had the new permissions. If the query ran there, the file was bad, and otherwise it was good. Either way it was sent to the whole network within a short time. So good and bad files took turns, until every part of the database had the change and the errors stayed.
+
+**Which check separates the two ideas?** The report does not say which observation convinced the team. The next table is ours, and it is easy to write afterwards.
+
+| Question                                 | If it is an attack                    | If it is our own bad file                               | What the report shows                                                         |
+| ---------------------------------------- | ------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Metrics: do the errors have a rhythm?    | They follow the volume of requests    | They change when a new file arrives                     | A new file every five minutes, good or bad                                    |
+| Metrics, by proxy version: do both fail? | Both should suffer                    | They can differ, because they read the file differently | The new version gave errors. The old one gave none, but every bot score was 0 |
+| Logs of the proxy: what does it say?     | Too many connections, or no resources | A fault in one module                                   | The program stopped on an error that nobody handled, after the limit          |
+| Changes: what moved in the hour before?  | Nothing of ours has to                | Something did                                           | A database change, 23 minutes before the first errors                         |
+
+The second row is the sharpest cut: two versions at the same time. The last row is easy to miss: who expects database permissions to stop a proxy?
+
+**How was the harm stopped?** In steps, and the first came before the answer. At 13:05, 32 minutes before the report speaks of confidence in the trigger, Workers KV and Access went back to an older version of the proxy. That version had the problem too, but with less impact. Then they stopped the creation of new files, tested an old one, sent it everywhere, and forced a restart of the core proxy. The order matters: a good file alone could have been replaced five minutes later by a bad one.
+
+**And then a second wave.** After 14:30, waiting users tried to log in to the dashboard at once. It was hard to reach from 14:40 to 15:30, until the team added capacity. Recovery brings its own load.
+
+**What they said they would change:** treat their own configuration files with the same suspicion as input from users, add more global switches to turn features off, stop error reports from using up the resources of a system, and review how each module of the proxy fails. The third has a reason. During the outage, their debugging tools used so much processor time that responses became slower.
+
+**The trade-off to say aloud:** I would act on Workers KV before I understood the fault, because customers were failing and the bypass could be undone. The price is that such a step can hide the pattern that leads to the cause, so I write down the time of each action. And I would keep “attack” on the list, but only as one of three ideas, each with a check that could remove it.

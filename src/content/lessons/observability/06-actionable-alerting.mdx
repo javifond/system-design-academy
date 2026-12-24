@@ -1,0 +1,551 @@
+---
+summary: How to wake a person only when users are hurt, with burn-rate alerts that notice an outage in a minute, a check for missing data, and a runbook for each page.
+milestone: Write alerts that wake a person only for user harm, each with a runbook.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Page if users are hurt now, or certainly will be before morning, and a person can act. Ticket if it can wait. Otherwise: nothing.'
+    - 'Alert on symptoms. A cause earns an alert only if the harm is certain and still ahead, like a certificate that expires.'
+    - 'For 99.9%: page at burn rate 14.4 (1 hour and 5 minutes) or 6 (6 hours and 30 minutes). Ticket at 1 (3 days and 6 hours).'
+    - 'No data is not good news. Alert on a missing metric and on missing traffic, and let something outside watch the alerting system.'
+    - 'No page without a runbook, a test that makes it fire, and a last tested date.'
+    - 'Look at every page once a week. If nobody had to act, repair the alert, demote it or delete it.'
+  sayAloud: 'I page on what users feel, not on what machines do. I measure how fast the error budget is used, over a long window so that a short problem wakes nobody, and over a short window so that the page stops after the repair. Slow burning becomes a ticket. A few causes also get an alert, when the harm is certain and still ahead. I treat missing data as a problem, because a rule that finds nothing never fires. Every page has a runbook and a test, and each week we delete the ones that needed no action.'
+numbers:
+  - label: Page for a 99.9% objective, over 1 hour and 5 minutes
+    value: 'Burn rate 14.4, with 2% of the 30-day budget gone'
+    illustrative: false
+    sourceId: workbook-alerting
+  - label: Page for a 99.9% objective, over 6 hours and 30 minutes
+    value: 'Burn rate 6, with 5% of the budget gone'
+    illustrative: false
+    sourceId: workbook-alerting
+  - label: Ticket for a 99.9% objective, over 3 days and 6 hours
+    value: 'Burn rate 1, with 10% of the budget gone'
+    illustrative: false
+    sourceId: workbook-alerting
+  - label: Most incidents that Google’s SRE teams accept in a 12-hour shift
+    value: '2, because each takes 6 hours on average with its follow-up'
+    illustrative: false
+    sourceId: sre-oncall
+  - label: Alerts in this lesson’s scenario before a customer called
+    value: '70 in 140 minutes, and none about users'
+    illustrative: true
+sources:
+  - id: workbook-alerting
+    title: 'The Site Reliability Workbook, chapter 5: Alerting on SLOs (2018)'
+    url: https://sre.google/workbook/alerting-on-slos/
+    publisher: Google
+    kind: eng-blog
+  - id: workbook-oncall
+    title: 'The Site Reliability Workbook, chapter 8: On-Call (2018)'
+    url: https://sre.google/workbook/on-call/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-monitoring
+    title: 'Site Reliability Engineering, chapter 6: Monitoring Distributed Systems (2016)'
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-oncall
+    title: 'Site Reliability Engineering, chapter 11: Being On-Call (2016)'
+    url: https://sre.google/sre-book/being-on-call/
+    publisher: Google
+    kind: eng-blog
+  - id: ewaschuk
+    title: 'My Philosophy on Alerting'
+    url: https://docs.google.com/document/d/199PqyG3UsyXlwieHaqbGiWVa8eMWi8zzAn0YfcApr8Q/edit
+    publisher: Rob Ewaschuk, about his work at Google
+    kind: eng-blog
+  - id: prometheus-alerting
+    title: 'Alerting: what to alert on'
+    url: https://prometheus.io/docs/practices/alerting/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prometheus-rules
+    title: 'Alerting rules'
+    url: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prometheus-functions
+    title: 'Query functions: absent and predict_linear'
+    url: https://prometheus.io/docs/prometheus/latest/querying/functions/
+    publisher: Prometheus
+    kind: official-docs
+  - id: prometheus-tests
+    title: 'Unit testing for rules'
+    url: https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/
+    publisher: Prometheus
+    kind: official-docs
+  - id: alertmanager
+    title: 'Alertmanager: grouping, inhibition and silences'
+    url: https://prometheus.io/docs/alerting/latest/alertmanager/
+    publisher: Prometheus
+    kind: official-docs
+  - id: alertmanager-config
+    title: 'Alertmanager configuration'
+    url: https://prometheus.io/docs/alerting/latest/configuration/
+    publisher: Prometheus
+    kind: official-docs
+  - id: alertmanager-api
+    title: 'Alertmanager API, version 2: the definition of a silence'
+    url: https://github.com/prometheus/alertmanager/blob/main/api/v2/openapi.yaml
+    publisher: Prometheus
+    kind: spec
+  - id: watchdog
+    title: 'Runbook for the Watchdog alert'
+    url: https://runbooks.prometheus-operator.dev/runbooks/general/watchdog/
+    publisher: Prometheus Operator
+    kind: official-docs
+related:
+  - capacity-and-scaling
+  - metrics-and-slos
+  - monitoring-and-incident-response
+  - delivery-metrics
+---
+
+## Real-life simile
+
+A small hotel has a night porter. The manager sleeps upstairs, and has written one page for the porter: when to wake me.
+
+| In the hotel                                                  | In the system                   | What it teaches you                                            |
+| ------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------- |
+| “Guests have no hot water”: wake me                           | A page for a symptom            | People are hurt now, and somebody can act                      |
+| “The boiler shows a low number”: do not                       | A cause without a symptom       | Perhaps the guests feel nothing                                |
+| “The oil will be gone at five”: wake me                       | A cause with certain harm ahead | Nobody is cold yet, but at seven it will be too late           |
+| “A bulb is out in the corridor”: write it in the book         | A ticket                        | Somebody must act, and morning is soon enough                  |
+| Forty guests ring about one burst pipe                        | Grouping                        | One problem is one call, not forty                             |
+| Beside each line: what to do first, and the plumber’s number  | A runbook                       | A person who was asleep a minute ago needs short sentences     |
+| The porter sends a message each hour. If none comes, I get up | A heartbeat                     | Silence can mean that all is well, or that the porter fell ill |
+
+A former porter woke the manager for everything, to be safe. After two weeks, the manager put the phone in a drawer. **Too many calls and no calls end the same way: nobody comes.**
+
+## Deep dive
+
+### Page, ticket or nothing
+
+A **page** is a message that tries to get one person’s attention now, at any hour. A **ticket** waits in a queue for working hours. Google’s workbook says that these two are “the only valid ways to get a human to take action” <Cite id="workbook-alerting" />. A message in a chat channel is neither. It asks nobody in particular, so nobody answers.
+
+<Compare title="Page, ticket or nothing">
+
+|               | Page                                                                      | Ticket                                        | Nothing                                          |
+| ------------- | ------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
+| The test      | Users are hurt now, or certainly will be before morning. A person can act | A person must act, and morning is soon enough | Nobody would do anything, or a program can do it |
+| Example       | 5% of bookings fail                                                       | A disk will be full in four days              | A processor at 85%, a copy that restarted once   |
+| Where it goes | The phone of the person on call                                           | A queue with an owner, read every day         | A graph, or an automatic repair                  |
+| It costs      | Sleep, and trust in the next page                                         | Minutes of a working day                      | Some storage                                     |
+| Usual mistake | “To be safe”                                                              | Nobody owns the queue                         | Kept as an email, “just for information”         |
+
+</Compare>
+
+Rob Ewaschuk wrote down his rules after seven years on call. One is a further test: every page should “require intelligence to deal with” <Cite id="ewaschuk" />. If the answer is always the same command, let a program run it.
+
+### Symptoms, and the few causes that deserve an alert
+
+A **symptom** is what users notice: bookings fail, pages are slow, the data is old. A **cause** is a possible reason: a full pool, a busy processor, a dead database copy. Alert on the first. There are three reasons <Cite id="ewaschuk" />:
+
+- **You need the symptom anyway,** because it can have reasons that nobody has thought of.
+- **With both, you get two messages** for one problem.
+- **The cause does not always hurt.** One of five copies is down, and the other four do the work.
+
+Prometheus’s own guide agrees: “Aim to have as few alerts as possible” <Cite id="prometheus-alerting" />.
+
+Measure the symptom as near to the user as you can. A <Term id="symptom-alert">symptom-based alert</Term> at the load balancer also counts requests that never reached your service.
+
+Some causes still deserve an alert, because no symptom comes before it is too late. The harm must be **certain, and still ahead**:
+
+| The cause                  | Ticket when                                             | Page when                                     |
+| -------------------------- | ------------------------------------------------------- | --------------------------------------------- |
+| A certificate that expires | The automatic renewal is ten days late <Illustrative /> | Two days are left <Illustrative />            |
+| A disk or quota that fills | Over 90%, and full within four days                     | Over 80%, and full within four hours          |
+| A queue that will overflow | It has grown for a day                                  | It reaches its limit, and drops work, tonight |
+
+The numbers for the disk are Ewaschuk’s examples <Cite id="ewaschuk" />. In Prometheus, `predict_linear()` draws a straight line through the last hours and says where it will be <Cite id="prometheus-functions" />. “80% full” is a state, and may be fine for a year. “Full in four hours” is a deadline.
+
+Keep all the other causes as graphs, and link the page to them. They help you to find the fault.
+
+### Why a simple limit is poor
+
+Take a service with an objective of 99.9% over 30 days. What an SLO and an error budget are is taught in “Capacity, availability and scaling” in the foundations course, and Lesson 3 turns an objective into a query. The first rule that people write is one of these two. The workbook works out what each does <Cite id="workbook-alerting" />:
+
+- **“Alert if more than 0.1% fail over 10 minutes.”** It is fast. But ten such minutes use only 0.02% of the monthly budget. You could get 144 alerts a day, ignore every one, and still meet the objective.
+- **“… and only if it lasts for an hour.”** That is `for: 1h` in Prometheus. It is quieter, and it treats a total outage like a tiny one. Both wait an hour, and after an hour of total outage, 140% of the budget is gone. One good minute also starts the clock again. Total failure for 5 minutes out of every 10 never reaches a waiting time of 10 minutes.
+
+A waiting time asks **how long**. The useful question is **how much harm**.
+
+### Burn rate: how fast is the budget going?
+
+The <Term id="burn-rate">burn rate</Term> compares the failures that you have with the failures that you may have. At 99.9%, you may fail 0.1%. If 1% fails, the burn rate is 10, and a budget for 30 days lasts 3. If everything fails it is 1,000, and the budget lasts 43 minutes <Cite id="workbook-alerting" />.
+
+An alert then needs two numbers: a window, and a limit for the burn rate in it. Together they fix **how much budget is gone** when the alert fires, whatever the size of the outage:
+
+```text
+budget gone   = burn rate limit × window ÷ period
+                14.4 × 1 h ÷ 720 h                = 2%
+
+time to alert = allowed failures ÷ real failures × window × burn rate limit
+  all fail      0.1% ÷ 100% × 1 h × 14.4          = 52 seconds
+  1% fail       0.1% ÷ 1%   × 1 h × 14.4          = 86 minutes, so the hour never gets there
+  1% fail       0.1% ÷ 1%   × 6 h × 6             = 3 hours 36 minutes
+```
+
+The third line shows why one alert is not enough. At 1%, the burn rate is 10, which is always below 14.4, and the budget is gone in three days without a sound. So you combine a fast alert with slower ones:
+
+| Requests that fail | Burn rate | What fires                  | After      | Budget gone |
+| ------------------ | --------- | --------------------------- | ---------- | ----------- |
+| 100%               | 1,000     | Page, from the 1 h rule     | 52 s       | 2%          |
+| 10%                | 100       | Page, from the 1 h rule     | 8 min 38 s | 2%          |
+| 2%                 | 20        | Page, from the 1 h rule     | 43 min     | 2%          |
+| 1%                 | 10        | Page, from the 6 h rule     | 3 h 36 min | 5%          |
+| 0.2%               | 2         | Ticket, from the 3-day rule | 36 h       | 10%         |
+
+The worse the outage, the sooner the page. The table assumes steady traffic and a healthy time before the fault.
+
+**52 seconds is not the whole time.** It is when the condition becomes true. Then the rule has to be calculated, Alertmanager waits 30 seconds by default to collect related alerts <Cite id="alertmanager-config" />, and the person needs time. Google names 5 minutes as a typical response time for services that users see <Cite id="sre-oncall" />. In a total outage, each minute costs 2.3% of the budget. So about 15% is gone before anybody has touched anything. If that is too much, a faster alert will not help. You need an automatic rollback.
+
+### Two windows for each alert
+
+This is the set that the workbook recommends as a start for 99.9% <Cite id="workbook-alerting" />:
+
+| Severity | Long window | Short window | Burn rate | Budget gone |
+| -------- | ----------- | ------------ | --------- | ----------- |
+| Page     | 1 hour      | 5 minutes    | 14.4      | 2%          |
+| Page     | 6 hours     | 30 minutes   | 6         | 5%          |
+| Ticket   | 3 days      | 6 hours      | 1         | 10%         |
+
+An alert fires only if **both** windows are over the limit.
+
+- **The long window says that it matters.** Enough budget has gone.
+- **The short window says that it is still happening.** After a repair, the last hour stays bad for up to an hour. Without a short window, the page would go on ringing at somebody who has already solved the problem. With it, that condition ends about five minutes after the errors stop.
+
+One detail surprises people. After ten minutes of total outage, the six-hour rule is over its limit as well, because ten bad minutes in 360 are 2.8%, and its limit is 0.6%. Its short window is 30 minutes. So after a big outage, the page ends after about half an hour, and not after five minutes.
+
+### The complete rule
+
+The metric comes from the load balancer, which puts the name of the service in a label. The first five rules calculate the shares, and the alerts only compare them.
+
+```yaml
+groups:
+  - name: booking-slo
+    interval: 1m
+    rules:
+      # The share of failed requests, over five windows.
+      - record: service:request_errors:ratio_rate5m
+        expr: |
+          sum by (service) (rate(http_requests_total{code=~"5.."}[5m]))
+            / sum by (service) (rate(http_requests_total[5m]))
+      - record: service:request_errors:ratio_rate30m
+        expr: |
+          sum by (service) (rate(http_requests_total{code=~"5.."}[30m]))
+            / sum by (service) (rate(http_requests_total[30m]))
+      - record: service:request_errors:ratio_rate1h
+        expr: |
+          sum by (service) (rate(http_requests_total{code=~"5.."}[1h]))
+            / sum by (service) (rate(http_requests_total[1h]))
+      - record: service:request_errors:ratio_rate6h
+        expr: |
+          sum by (service) (rate(http_requests_total{code=~"5.."}[6h]))
+            / sum by (service) (rate(http_requests_total[6h]))
+      - record: service:request_errors:ratio_rate3d
+        expr: |
+          sum by (service) (rate(http_requests_total{code=~"5.."}[3d]))
+            / sum by (service) (rate(http_requests_total[3d]))
+
+      # 0.001 is the error budget of a 99.9% objective.
+      - alert: BookingBudgetBurningFast
+        expr: |
+          (
+            service:request_errors:ratio_rate1h{service="booking"} > 14.4 * 0.001
+            and
+            service:request_errors:ratio_rate5m{service="booking"} > 14.4 * 0.001
+          )
+          or
+          (
+            service:request_errors:ratio_rate6h{service="booking"} > 6 * 0.001
+            and
+            service:request_errors:ratio_rate30m{service="booking"} > 6 * 0.001
+          )
+        labels:
+          severity: page
+        annotations:
+          summary: Shops cannot book parcels
+          runbook_url: https://runbooks.example.com/booking-errors
+
+      - alert: BookingBudgetBurningSlowly
+        expr: |
+          service:request_errors:ratio_rate3d{service="booking"} > 1 * 0.001
+          and
+          service:request_errors:ratio_rate6h{service="booking"} > 1 * 0.001
+        labels:
+          severity: ticket
+        annotations:
+          summary: A small share of bookings has failed for days
+          runbook_url: https://runbooks.example.com/booking-errors
+
+      # Silence is not health: nobody calls, or nobody counts.
+      - alert: BookingTrafficMissing
+        expr: |
+          absent(http_requests_total{service="booking"})
+          or
+          sum by (service) (rate(http_requests_total{service="booking"}[10m])) == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: No booking requests are counted
+          runbook_url: https://runbooks.example.com/booking-no-traffic
+
+      # Always firing. A service outside this cluster calls us when it stops.
+      - alert: Heartbeat
+        expr: vector(1)
+        labels:
+          severity: heartbeat
+```
+
+In Prometheus, an alert is active when its expression returns something <Cite id="prometheus-rules" />. So `and` keeps a result only if the other side has one too. For another objective, change `0.001`. Use the same windows for every service, as the workbook advises <Cite id="workbook-alerting" />.
+
+**Check that your alert can fire at all.** With an objective of 90%, a total outage is a burn rate of only 10. A limit of 14.4 is then never reached.
+
+### Low traffic: when one failure is a page
+
+A service gets 10 requests an hour. One fails. That is 10% of the hour, a burn rate of 100, and the phone rings for a single failure. That request also used 13.9% of the monthly budget <Cite id="workbook-alerting" />. (The workbook prints a burn rate of 1,000 here. The division gives 100, and both are far over the limit.)
+
+What to do depends on what one failure means:
+
+- **If one failure hardly matters,** ask for a minimum too, such as “and at least five failures in the hour”. The price is that an outage at night needs five users to notice it. A longer window, or a lower objective, is the more honest form of the same choice.
+- **Make traffic.** A probe that books a test parcel every minute gives 60 requests an hour. But it follows one path only. Its successes can also hide the failures of real users, so count the two separately.
+- **Put services together** that fail together. Four quiet services with one database can share an alert. A complete failure of the smallest may then go unnoticed.
+- **If every failure matters,** as with a payment, a share is the wrong tool. Store the request, try again automatically, and open a ticket for each one that finally fails.
+
+Google combines several of these: probes, groups, retries and a suitable objective <Cite id="workbook-alerting" />.
+
+### No data is not good news
+
+An expression that finds nothing returns nothing, and nothing never fires. That makes three kinds of silence dangerous:
+
+1. **The metric is gone.** Somebody renamed it, or the collection broke. `absent()` turns a missing series into a result <Cite id="prometheus-functions" />. Ask it about the raw counter and not about the share of failures. The share is also missing when a service has never had an error.
+2. **The traffic is gone.** The counter exists and stands still. If a normal night has 40 requests a minute, zero is an incident, with no errors to show for it.
+3. **The alerting system is gone.** Then no rule can tell you. You need something outside.
+
+For the third, use an alert that **always fires**: `Heartbeat` in the rule file. It sends a message every few minutes to a small service in another place, and **that** service calls you when the messages stop. The Prometheus Operator project ships such an alert under the name Watchdog, to check that “the entire alerting pipeline is functional” <Cite id="watchdog" />.
+
+```mermaid
+flowchart LR
+  S[Service<br/>metrics] --> P[Prometheus<br/>rules]
+  P --> A[Alertmanager<br/>group, mute, silence]
+  A --> T[Phone or ticket]
+  P -. heartbeat .-> A
+  A -. every few minutes .-> W[Watchdog in<br/>another place]
+  W -->|when it stops| T2[Phone, by<br/>another way]
+```
+
+The two ways to the phone must not share a provider, or they fail together.
+
+### One problem, one message
+
+A broken database makes 30 services complain. Prometheus finds all of them. Alertmanager, the program that sends the messages, has three tools for this <Cite id="alertmanager" />:
+
+- **Grouping** puts related alerts into one message. Group by service or by cluster, not by copy.
+- **Inhibition** mutes one alert while another is firing. While `booking` has a page, its ticket about the same failures can wait.
+- **Silences** mute alerts for a given time, for example during planned work.
+
+```yaml
+route:
+  receiver: tickets
+  group_by: [service]
+  routes:
+    - matchers: ['severity="page"']
+      receiver: phone
+    - matchers: ['severity="heartbeat"']
+      receiver: outside-watchdog
+      group_interval: 1m # repeats are only checked this often
+      repeat_interval: 5m
+
+inhibit_rules:
+  - source_matchers: ['severity="page"']
+    target_matchers: ['severity="ticket"']
+    equal: [service]
+
+receivers:
+  - name: phone
+    webhook_configs:
+      - url: https://pager.example.com/notify
+  - name: tickets
+    webhook_configs:
+      - url: https://tickets.example.com/new
+        send_resolved: false
+  - name: outside-watchdog
+    webhook_configs:
+      - url: https://watchdog.example.net/ping/parcels
+```
+
+A silence needs an end time, a name and a comment before Alertmanager accepts it <Cite id="alertmanager-api" />. Keep the end near: the length of the work, and not “until we fix it”. If a silence is renewed twice, the alert is wrong, or the repair has no owner.
+
+Be careful with clever dependencies such as “mute this if the network is slow”. Google reports “only limited success” with complex ones, and keeps them for very stable parts <Cite id="sre-monitoring" />.
+
+### How many alerts can a person take?
+
+People who get many alerts that need no action learn to ignore alerts. This <Term id="alert-fatigue">alert fatigue</Term> is not a weakness of the person. Google’s book gives figures for its own teams <Cite id="sre-oncall" />:
+
+- **At most two incidents in a 12-hour shift.** An incident takes 6 hours on average, with finding the cause, the repair and the review. Two fill the shift.
+- **The usual number should be zero.** If something pages every day, there is no room for the day when something else breaks.
+- **One incident should be about one message.** Repeated messages take attention from the problem.
+
+How rare problems make even a precise detector mostly wrong is explained in “Security monitoring and incident response” in the application security course.
+
+**The weekly review.** Take every page of the week, and ask four questions:
+
+| Question                                 | If the answer is no                                 |
+| ---------------------------------------- | --------------------------------------------------- |
+| Were users hurt, or about to be?         | Delete it, or make it a graph                       |
+| Did somebody have to act before morning? | Make it a ticket                                    |
+| Did it need thinking?                    | Automate the answer                                 |
+| Did the runbook help?                    | Repair the runbook this week, while you remember it |
+
+Ewaschuk’s limit is a good one: alerts that are “less than 50% accurate are broken” <Cite id="ewaschuk" />. And give the person on call **the right to delete or demote an alert**, in a normal reviewed change with one sentence of reason. Whoever wants it back has to say which harm it would catch. Without that rule, everybody can add an alert and nobody dares to remove one.
+
+**A fair rota** belongs to this. Google counts eight people as the minimum for one place that is on call day and night with two people at a time, or six in each of two places <Cite id="sre-oncall" />. Two places far apart can “follow the sun”, so that nobody works at night. With five people you cannot cover all hours for long. Agree on the hours that you do cover, and pay for them or give time off.
+
+### The runbook
+
+A <Term id="runbook">runbook</Term> is for somebody who was asleep three minutes ago and did not write the service. One screen, in this order. <Hypothetical />
+
+```text
+BookingBudgetBurningFast                         owner: team Booking
+
+WHAT IT MEANS   Shops get errors when they book a parcel. Their
+                parcels are not collected until this is repaired.
+FIRST CHECK     Open "Booking, last hour". Which code, since when?
+ (2 minutes)    - 503 only: all copies are busy.   Go to A.
+                - 500, since a release.            Go to B.
+                - 504: pricing or routing is slow. Go to C.
+STOP THE HARM   A  Double the copies:   deploy scale booking 24
+ (do it first,  B  Previous version:    deploy rollback booking
+  ask later)    C  Switch on the flag   booking-standard-price
+                   (standard prices, bookings work again)
+DO NOT          Restart PostgreSQL. It takes 9 minutes and has never helped.
+CALL            After 15 minutes without progress: second on call.
+                Any loss of data: team lead, at any hour.
+LAST TESTED     3 December 2026, by Ana, with errors made in staging.
+```
+
+It says what users feel before what machines do. It stops the harm before it looks for the cause, which is Lesson 7. It gives permission, so a rollback needs no approval at 3 in the morning. And it has a date, because the workbook warns that such details go out of date “at the same rate as production environment changes” <Cite id="workbook-oncall" />.
+
+If a runbook is a fixed list of commands, the workbook recommends automating it <Cite id="workbook-oncall" />.
+
+### Test the alert
+
+Test an alert in three steps, because each finds a different fault.
+
+**1. The rule.** Prometheus has a tool, `promtool test rules`, that feeds a rule with invented data and compares the result <Cite id="prometheus-tests" />. Test that it fires, and that it stays quiet. This test makes the metric disappear after 30 minutes:
+
+```yaml
+- name: the metric disappears, as after a rename
+  interval: 1m
+  input_series:
+    - series: 'http_requests_total{service="booking", code="200"}'
+      values: '0+600x30 stale'
+  alert_rule_test:
+    - eval_time: 30m
+      alertname: BookingTrafficMissing
+      exp_alerts: []
+    - eval_time: 40m
+      alertname: BookingTrafficMissing
+      exp_alerts:
+        - exp_labels: { service: booking, severity: page }
+          exp_annotations:
+            summary: No booking requests are counted
+            runbook_url: https://runbooks.example.com/booking-no-traffic
+```
+
+**2. The names.** That test invents its data, so it passes even if the service has renamed the metric. In the pipeline, start the service, read its metrics page, and check that every name in the rule file is there.
+
+**3. The whole way.** Cause a failure in the test environment, and wait for a real phone to ring. This finds the expired token, the wrong rota, and the phone that is set to silent.
+
+Let a new alert write tickets for about a week before it may page. The workbook recommends such a trial, with a normal week’s releases and peaks in it <Cite id="workbook-oncall" />.
+
+### What coding agents change here
+
+- **More alerts, for no cost.** Ask an agent for “good alerting” and you may get 40 correct rules about processors and memory. Each looks sensible, and together they are a night without sleep. Ask for the harm instead: “Which failure of this service do users notice, and which one rule catches it?” Refuse a rule without a runbook and a test.
+- **More renames.** An agent that tidies a metric’s name may not know that a rule in another repository uses it. The check of names above finds it.
+- **A faster first check.** An agent that may only read can do the first step of the runbook and add the result to the page. The person still decides. Lesson 8 shows how to test what the agent says.
+
+### Failure modes
+
+- **An alert for every past incident.** Each was a good idea on that day. After three years there are 200.
+- **The endless silence.** Set for one weekend in March, and renewed ever since.
+- **The alert that measures itself.** A service counts its own errors. When it cannot be reached at all, it counts none.
+- **The counter of finished work.** A stuck queue finishes nothing, so nothing is counted as late. Also alert on the age of the oldest waiting message.
+- **The runbook that says “investigate”.** The person already knew that.
+- **The one who knows.** One person knows which alerts to ignore. Then that person goes on holiday.
+
+### When not to use it
+
+- **No objective yet.** Burn rate needs a target that people believe in. Until then, use one plain alert on failures and one on missing traffic, and write the objective next.
+- **Very low or very high objectives.** At 99.999%, a total outage uses the monthly budget in 26 seconds <Cite id="workbook-alerting" />. No page can save that. The design has to.
+- **A nightly job.** It has no stream of requests. Alert when the last success is too old, and early enough to run it again <Cite id="prometheus-alerting" />.
+- **Attackers.** Security alerts watch for rare events that never touch an error budget. The application security course has its own lesson on them.
+- **Nobody is on call.** If no one has agreed to answer, a page is a wish. Send a ticket, and tell users which hours you cover.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service has 60 engineers. Scanners in 40 depots send an event for each parcel through a queue to the `tracking` service, which stores it and builds the tracking page. For each scan, `tracking` now also asks the `routing` service for a delivery time. The objective is that 99% of scans are visible within two minutes, over 30 days.
+
+On a Wednesday at 22:50, during the evening sorting, a large shop calls: “Your page says that nothing has moved since half past nine.” The on-call engineer has had 70 alerts since 20:30, on average one every two minutes.
+
+| Alert                                               | Messages | What it says about users |
+| --------------------------------------------------- | -------- | ------------------------ |
+| Processor over 70%, for each of 16 `routing` copies | 32       | Nothing                  |
+| A copy restarted, in the test environment           | 14       | Nothing                  |
+| `pricing` slower than 50 ms, on and off             | 9        | Nothing                  |
+| More than 10,000 messages in the scan queue         | 5        | Nothing directly         |
+| Disk of the log server over 80%                     | 5        | Nothing                  |
+| A certificate expires in 30 days                    | 5        | Nothing                  |
+
+The queue alert was right, at 20:34. But it had also fired on 24 of the last 30 evenings, because some scanners save their scans and send them all at once. It had always gone away in a few minutes. The engineer had learned to ignore it.
+
+They put the phone face down, and ask one question at a time.
+
+**1. The graph of the objective: is it everybody, or this shop?** Many late scans would mean everybody. Few would point to the shop. The graph shows neither. It says “No data”. That is not a good result. **It is no result**, so they need another way to ask.
+
+**2. The database: how old is the newest scan that we show?** A few seconds would mean that `tracking` keeps up, and only this shop has a problem.
+
+```sql
+SELECT now() - max(scanned_at) AS behind FROM scans;
+-- 01:21:40
+```
+
+All shops are more than 80 minutes behind. It is an incident.
+
+**3. The metrics of the queue: where do scans wait?** If few arrived, the fault would be in the depots or the network. If many arrived and few were finished, it would be in `tracking`, or in something that it calls. 80 a second arrive, as on any evening, and 33 a second are finished. Normally `tracking` could do 200. 392,000 scans are waiting.
+
+**4. A trace of one scan: what takes the time?** A long query would mean the database. A long step with nothing in it would mean the code of `tracking`.
+
+```text
+tracking  process scan                     300 ms
+├─ routing   gRPC EstimateDelivery         262 ms
+└─ tracking  INSERT scan                    18 ms
+```
+
+Usually the whole step takes 50 ms. The time is in `routing`, another team’s service, which reports no errors.
+
+**5. The list of changes: what is new in `routing`?** A release at 20:30. A coding agent had removed a cache that “could return old values”. Now each estimate plans the whole route again, which is 250 ms of pure calculation. So the 32 processor alerts came from the same fault. They were a clue that looked like noise, because they never said that anybody was hurt.
+
+At 23:05 the previous version of `routing` is back. `tracking` works through the queue, and at 23:42 scans are on time again. Almost 750,000 scans were late. The objective allows 720,000 in a whole month.
+
+**And the alert about users?** It existed. Nine days earlier, a tidy-up in `tracking` had renamed `scan_delay_seconds` to `tracking_scan_delay_seconds`. The rule still asked for the old name. It found nothing, and so it never fired. With the right name, the one-hour rule would have paged at about 20:50, two hours before the shop did.
+
+**What they changed:**
+
+1. **The alert on late scans works again,** and has a second one beside it, with `absent()` and with the age of the oldest waiting message.
+2. **The pipeline checks the names.** A build fails if a rule uses a metric that no service exports.
+3. **Four alerts are gone from the phone.** The processor and `pricing` became graphs. The test environment can no longer page. The queue’s length was replaced by the objective.
+4. **Two became tickets.** The disk alert now asks when it will be full. The certificate opens one ticket, and pages only two days before the end.
+5. **Everything is grouped by service,** and each page has a runbook. The one for late scans begins with the query from step 2.
+6. **A weekly review,** where the person on call may delete.
+
+They then played the evening again with the new rules. One page at 20:50, and a rollback at 21:05 if the runbook is followed. About 210,000 scans would be late, which is 29% of the month’s budget and not 104%.
+
+**The trade-off to say aloud:** by deleting cause alerts, I accept that some day a cause will be visible earlier than its symptom, and we will lose those minutes. I accept it because 70 messages cost more: they hid the one that mattered, and they taught a good engineer to turn the phone over. What I would not give up is the alert that says that my data is missing. All the others depend on it.

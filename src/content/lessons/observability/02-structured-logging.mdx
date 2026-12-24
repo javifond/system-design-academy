@@ -1,0 +1,490 @@
+---
+summary: How to replace scattered log sentences with one event for each request, which can be searched, joined to a trace, and shared without exposing people.
+milestone: Design a log event that can be searched, joined to a trace and shared safely.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'One event for each request in each service, written at the end. Not ten sentences along the way.'
+    - 'A field has the same name, type and unit in every service. Renaming one is a breaking change.'
+    - 'Every entry carries the trace ID, including those of background jobs.'
+    - '`ERROR` means that we broke a promise and somebody should look. A refused request is a normal result.'
+    - 'Handle an error and log it, or pass it on with its cause. Never both.'
+    - 'Log fields from an allow-list, never whole objects. What you did not record cannot leak.'
+  sayAloud: 'I log events, not sentences. Each service writes one JSON object for each request, at the end, with who, what, the result, the time of each step, the version and the trace ID. Because the names are the same everywhere, I can group by any field and join services with one query. An order number belongs in that event. It does not belong on a metric label. The problem of logs is volume, so I write one event in place of ten lines. I keep personal data out by listing the fields that may be logged, and I treat redaction as a safety net, because it does not see an address inside an error message.'
+numbers:
+  - label: Severity in RFC 5424 (syslog)
+    value: '8 levels, and 0 is the worst'
+    illustrative: false
+    sourceId: rfc5424
+  - label: Severity in OpenTelemetry
+    value: '1 to 24, and 17 or higher is an error'
+    illustrative: false
+    sourceId: otel-data-model
+  - label: Log files that Kubernetes keeps for each container by default
+    value: '5 files of 10 MiB'
+    illustrative: false
+    sourceId: k8s-logging
+  - label: Default limit of fields in one Elasticsearch index
+    value: '1,000'
+    illustrative: false
+    sourceId: elastic-limits
+  - label: Logs of one service at 1,000 requests a second, as ten lines and as one event
+    value: '259 GB and 86 GB a day'
+    illustrative: true
+sources:
+  - id: stripe-canonical
+    title: 'Fast and flexible observability with canonical log lines (2019)'
+    url: https://stripe.com/blog/canonical-log-lines
+    publisher: Brandur Leach, Stripe
+    kind: eng-blog
+  - id: jsonlines
+    title: 'JSON Lines'
+    url: https://jsonlines.org/
+    publisher: Ian Ward
+    kind: spec
+  - id: otel-data-model
+    title: 'Logs Data Model'
+    url: https://opentelemetry.io/docs/specs/otel/logs/data-model/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-log-context
+    title: 'Trace Context in non-OTLP Log Formats'
+    url: https://opentelemetry.io/docs/specs/otel/compatibility/logging_trace_context/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-http
+    title: 'Attribute registry: HTTP'
+    url: https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-naming
+    title: 'Semantic conventions: naming'
+    url: https://opentelemetry.io/docs/specs/semconv/general/naming/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-exceptions
+    title: 'Semantic conventions for exceptions in logs'
+    url: https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-pino
+    title: 'OpenTelemetry instrumentation for pino'
+    url: https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/instrumentation-pino
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: rfc5424
+    title: 'RFC 5424: The Syslog Protocol (2009)'
+    url: https://www.rfc-editor.org/rfc/rfc5424
+    publisher: IETF
+    kind: rfc
+  - id: node-context
+    title: 'Asynchronous context tracking'
+    url: https://nodejs.org/api/async_context.html
+    publisher: Node.js
+    kind: official-docs
+  - id: node-io
+    title: 'Process: a note on process I/O'
+    url: https://nodejs.org/api/process.html#a-note-on-process-io
+    publisher: Node.js
+    kind: official-docs
+  - id: pino-async
+    title: 'Asynchronous Logging'
+    url: https://github.com/pinojs/pino/blob/main/docs/asynchronous.md
+    publisher: pino
+    kind: official-docs
+  - id: pino-redaction
+    title: 'Redaction'
+    url: https://github.com/pinojs/pino/blob/main/docs/redaction.md
+    publisher: pino
+    kind: official-docs
+  - id: k8s-logging
+    title: 'Logging Architecture'
+    url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: elastic-limits
+    title: 'Mapping limit settings'
+    url: https://www.elastic.co/docs/reference/elasticsearch/index-settings/mapping-limit
+    publisher: Elastic
+    kind: official-docs
+  - id: loki-cardinality
+    title: 'Cardinality'
+    url: https://grafana.com/docs/loki/latest/get-started/labels/cardinality/
+    publisher: Grafana Labs
+    kind: official-docs
+  - id: owasp-logging
+    title: 'Logging Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: gdpr
+    title: 'Regulation (EU) 2016/679, the General Data Protection Regulation: Article 5 and Recital 26'
+    url: https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng
+    publisher: EUR-Lex, Official Journal of the European Union
+    kind: spec
+related:
+  - observability-signals
+  - distributed-tracing
+  - telemetry-pipelines
+  - monitoring-and-incident-response
+---
+
+## Real-life simile
+
+A railway station has a lost property office. For years, the clerks wrote in a notebook: “Found a dark bag this morning, quite heavy.” When a passenger asks for her bag, somebody reads forty pages.
+
+A new clerk brings cards. There is one card for each item, filled in when the item has been dealt with: kind, colour, train number, time, shelf, result.
+
+| At the station                                     | In the system                  | What it teaches you                                                |
+| -------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------ |
+| “Found a dark bag this morning”                    | A log sentence                 | A person can read it. Nobody can sort it                           |
+| One card for each item, with the same boxes        | A structured event             | You can sort by any box, even one that seemed useless              |
+| Ten sticky notes for one bag, on ten desks         | Ten log lines for one request  | More paper and less information, until somebody puts them in order |
+| The train number, also on the conductor’s list     | The trace ID                   | Two offices can join their papers without asking each other        |
+| A red “urgent” label on every bag                  | `ERROR` on everything          | The label no longer means anything                                 |
+| “Contains a wallet, in the safe”, without the name | An event without personal data | The card can hang on the wall, and it still does its work          |
+
+**The cards take no more effort than the sentences. What changes is when you think: before you write, and not while a passenger is waiting.**
+
+## Deep dive
+
+### A sentence cannot be counted
+
+```text
+Booked parcel PX-88120 for shop 212 in 184 ms (pricing was slow)
+```
+
+```json
+{
+  "event_name": "booking.create",
+  "shop.id": 212,
+  "parcel.id": "PX-88120",
+  "duration_ms": 184,
+  "price_ms": 151
+}
+```
+
+To answer “which shops had bookings that took longer than 150 ms?” from the first, a program must guess where the shop and the time are. The guess breaks when somebody improves the wording. In the second, the answer is a filter and a count. This is a <Term id="structured-log">structured log</Term>.
+
+The usual form is one JSON object on each line, called JSON Lines: “a great format for log files”, says its documentation <Cite id="jsonlines" />. Each line is complete, so a program can read a file that is still growing.
+
+A real JSON encoder also escapes line breaks. Without that, a visitor can type a line break and a false entry into a name field, which is called **log injection**. For this reason, OWASP advises against plain text formats <Cite id="owasp-logging" />.
+
+### One wide event for each request
+
+Structure alone is not enough. If a request leaves ten structured lines, the customer is on line 2 and the failure is on line 9. A question that needs both must first join the lines.
+
+Stripe described its answer in 2019. In addition to the normal lines, each request emits “one long log line at the end that includes many of their key characteristics”. The company put it in almost every service that it runs <Cite id="stripe-canonical" />. Stripe calls it a canonical log line. This course says <Term id="wide-event">wide event</Term>.
+
+<Compare title="Three ways to log one request">
+
+|                                 | Sentences                   | Ten structured lines               | One wide event                               |
+| ------------------------------- | --------------------------- | ---------------------------------- | -------------------------------------------- |
+| “Which shops had failures?”     | Search, then guess          | Join lines by ID, then count       | Filter, then count                           |
+| Order of steps inside a request | Visible                     | Visible                            | Only as durations; a trace shows more        |
+| If the process is killed        | The earlier lines exist     | The earlier lines exist            | Nothing from this request                    |
+| Repeated on every line          | Time, service               | Time, service, version, IDs        | Written once                                 |
+| Good for                        | A program that you run once | Long jobs, start-up, rare problems | Everything that answers a request or message |
+
+</Compare>
+
+In Node.js the event can collect itself. `AsyncLocalStorage` keeps a value for “the lifetime of a web request or any other asynchronous duration” <Cite id="node-context" />. Any function that runs inside the request can add a field, without passing an object through every call.
+
+```ts
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { pino, stdTimeFunctions } from 'pino';
+
+type Fields = Record<string, unknown>;
+const current = new AsyncLocalStorage<Fields>();
+
+const log = pino({
+  base: { 'service.name': 'booking', 'service.version': '7f3a' },
+  timestamp: stdTimeFunctions.isoTime,
+  formatters: { level: (label) => ({ level: label.toUpperCase() }) },
+});
+
+/** Any code that runs for this request may add a field. */
+export function note(fields: Fields): void {
+  Object.assign(current.getStore() ?? {}, fields);
+}
+
+/** Runs one unit of work, and leaves exactly one entry about it. */
+export async function withEvent<T>(name: string, start: Fields, work: () => Promise<T>) {
+  const fields: Fields = { event_name: name, ...start };
+  const began = performance.now();
+  try {
+    const result = await current.run(fields, work);
+    fields.outcome ??= 'ok';
+    return result;
+  } catch (error) {
+    fields.outcome = 'failed';
+    fields.err = error;
+    throw error;
+  } finally {
+    fields.duration_ms = Math.round(performance.now() - began);
+    log[fields.outcome === 'failed' ? 'error' : 'info'](fields);
+  }
+}
+```
+
+The web server calls `withEvent` once for each request, and the pricing code only calls `note({ price_ms: 151 })`. (Run with Node.js 24.19 and pino 10.4.)
+
+The `finally` matters: **the failed requests are the ones that you need.** Stripe writes its line in the Ruby equivalent of that block, and also makes sure that a problem in the log line never fails a request <Cite id="stripe-canonical" />. This short version does not do the second part.
+
+### What to put on it
+
+Ask what you would want to group by at three in the morning.
+
+<Compare title="What to put on the event">
+
+| Question          | Fields                                                    | Why                                                                       |
+| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Who?              | `shop.id`, `parcel.id`                                    | The customer writes with exactly these numbers                            |
+| What?             | `event_name`, `http.request.method`, `http.route`         | The route `/parcels/:id`, not the full address, so that it can be grouped |
+| With what result? | `outcome`, `http.response.status_code`, `error.type`      | `refused` and `failed` are different answers                              |
+| How long?         | `duration_ms`, `price_ms`, `route_ms`, `db_ms`            | It shows which step was slow, for all requests at once                    |
+| How big?          | `item_count`, `response_bytes`, `attempt`                 | “Slow” is often “large”, or “the third attempt”                           |
+| Which code?       | `service.name`, `service.version`, the flags that were on | Most investigations ask what changed                                      |
+| Where else?       | `trace_id`, `span_id`                                     | They lead to the other services                                           |
+
+</Compare>
+
+Forty fields are fine. A missing field costs a release in the middle of an incident.
+
+If you know tracing, this looks familiar: a wide event is close to the first span of a service. Where every trace is kept, one of the two can do the work of both. Where only a sample is kept, the event is the complete record.
+
+### Names are a contract
+
+`shop`, `shopId`, `shop_id` and `customer` are four fields to a machine. A query over three services finds a third of the truth, and nothing warns you.
+
+OpenTelemetry helps in two ways:
+
+- **A data model.** It says what a log record has: a time, a severity, a body, the trace and span ID, a resource (which service and version sent it), and attributes. This model is stable <Cite id="otel-data-model" />.
+- **Semantic conventions,** which are agreed names. `http.request.method`, `http.response.status_code` and `http.route` are stable. The older `http.method` and `http.status_code` are deprecated <Cite id="otel-http" />, so you may meet both. In December 2026, other groups of names were still changing. Check the status before you build a query on one.
+
+For your own facts, choose a name once and write it in a shared list. OpenTelemetry advises lower case, a dot between the object and its property, and against putting your own names under one of its prefixes <Cite id="otel-naming" />.
+
+- **Fix the type and the unit.** `duration_ms` says its unit. If `shop.id` is a number here and a string there, some stores refuse one of them.
+- **Never put data in the name.** `{"parcel_88120": "ok"}` creates a new field for each parcel. Elasticsearch, for example, stops at 1,000 fields in an index by default <Cite id="elastic-limits" />.
+- **Do not rename quietly.** Stripe kept its names stable because everybody had to relearn a change, and later fixed them in a schema <Cite id="stripe-canonical" />. Write the old and the new name together for a while, as you would with a database column.
+
+### The trace ID in every entry
+
+One value connects what three services wrote about the same request. With tracing, it is the **trace ID**. Without it, create a <Term id="correlation-id">correlation ID</Term> where the request enters, and send it along.
+
+In JSON entries, OpenTelemetry asks for the top-level fields `trace_id`, `span_id` and `trace_flags` <Cite id="otel-log-context" />. You rarely write them by hand. Its instrumentation for pino adds them to every entry that is logged inside an active span <Cite id="otel-pino" />. In our run with pino 10.4, they were still there after an `await` and inside a timer.
+
+```mermaid
+flowchart LR
+  B[booking<br/>one event] -->|gRPC, trace ID in the headers| R[routing<br/>one event]
+  B -->|message, trace ID inside| Q[[queue]]
+  Q --> T[tracking<br/>one event]
+  B -.-> S[(One search<br/>by trace_id)]
+  R -.-> S
+  T -.-> S
+```
+
+**Background jobs are where the thread is usually lost.** A worker has no incoming request, so there is no context unless somebody restores it. The sender puts the trace ID in the message, and the worker starts its event with it:
+
+```ts
+export function handle(message: ParcelMessage): Promise<void> {
+  const start = {
+    trace_id: message.traceId, // written by booking when it sent the message
+    'parcel.id': message.parcelId,
+    'shop.id': message.shopId,
+    attempt: message.attempt,
+    queue_ms: Date.now() - message.sentAt,
+  };
+  return withEvent('parcel.create', start, () => saveParcel(message));
+}
+```
+
+This short version writes `ERROR` for every failed attempt. In real code, write `WARN` while another attempt will follow, and `ERROR` for the last one. Lesson 4 shows the standard way to carry the trace ID through a queue.
+
+A nightly job has no sender. Give each run its own ID, one event for the run with its totals, and one for each item that failed.
+
+Context can also get lost inside a process, for example in code with callbacks, although Node.js calls this rare <Cite id="node-context" />. So watch one number: **the share of entries without a trace ID should be near zero.**
+
+### Levels, with a rule for each
+
+RFC 5424 has eight severities, from 0, “system is unusable”, to 7, “debug-level messages” <Cite id="rfc5424" />. OpenTelemetry counts the other way: from 1 to 24, where 17 and higher means an error <Cite id="otel-data-model" />. What matters is one rule for everybody.
+
+| Level   | The rule                                                        | Example                                          | In production        |
+| ------- | --------------------------------------------------------------- | ------------------------------------------------ | -------------------- |
+| `ERROR` | We broke a promise. A person should look at it, today or sooner | A parcel could not be saved, after all retries   | Always on            |
+| `WARN`  | We kept the promise, but only with a second choice              | Pricing timed out, and the stored price was used | Always on            |
+| `INFO`  | Something finished as designed, including a refusal             | One event for each request                       | Always on            |
+| `DEBUG` | Useful only while somebody works on this code                   | The values inside a calculation                  | Off, or for one shop |
+
+**Test for `ERROR`: if nobody would do anything about it, it is not one.** A wrong password, an unknown postcode and a visitor who closed the browser are results. Log them at `INFO`, with an `outcome` such as `refused`. If 10,000 harmless lines a day say `ERROR`, then the one that matters is number 10,001.
+
+OpenTelemetry’s guidance for exceptions agrees: severity “reflects the expected impact of the exception, not just its presence” <Cite id="otel-exceptions" />. (That part was still in development in December 2026.) It suggests `WARN` where the application is expected to handle the exception, and `ERROR` where nothing did.
+
+### Errors: once, with their cause
+
+A common habit is to catch, log and throw again, in every layer. One failure then leaves three `ERROR` entries, and with three attempts there are nine. The graph of errors goes up ninefold for one unhappy user.
+
+**Handle it and log it, or pass it on. Never both.** When you pass it on, add what this layer knows, and keep the original as the `cause`:
+
+```ts
+throw new Error('could not compute the route', { cause: error });
+```
+
+At the edge, `withEvent` logs it once. It is the one place that logs and also throws, so that the web server can answer with a `500`. Turn off the server’s own error log, or each failure is written twice. pino writes the whole chain:
+
+```text
+"message":"could not compute the route: routing timed out"
+"stack":"Error: could not compute the route\n    at …\ncaused by: Error: routing timed out\n    at …"
+```
+
+Add an `error.type` from a short fixed list, such as `timeout`. You can group by it, but not by a message that contains a parcel number.
+
+### The problem of logs is volume
+
+Here is one service with 1,000 requests a second. <Illustrative />
+
+| What it writes             | For each request | In a day | In 30 days |
+| -------------------------- | ---------------- | -------- | ---------- |
+| Ten lines of 300 bytes     | 3 KB             | 259 GB   | 7.8 TB     |
+| One event of 1 KB          | 1 KB             | 86 GB    | 2.6 TB     |
+| `DEBUG` left on: 100 lines | 30 KB            | 2,592 GB | 77.8 TB    |
+
+Ten lines cost more and tell less, because each repeats the time, the service, the version and the IDs. A chain of six services multiplies everything by up to six. So the first saving is to stop writing lines that nobody can use. Lesson 5 covers the others: sampling, retention and the bill.
+
+**A correction that saves arguments: high cardinality is fine in a log field.** <Term id="cardinality">Cardinality</Term> is the number of different values. A parcel number in an event is one more value in a row that you write anyway, and it is the field that a customer will quote. As a _metric label_, 400,000 parcels a day become 400,000 new time series a day. Lesson 3 shows why that is expensive.
+
+One warning: some log stores also have labels. Grafana Loki says that it “was not designed or built to support high cardinality label values”, and tells you to keep trace IDs and order IDs out of its labels. Put them in the entry, or in what it calls structured metadata <Cite id="loki-cardinality" />.
+
+### What logging costs inside the process
+
+**Waiting for the write.** The documentation of Node.js says that `console.log` may be synchronous, depending on where the output goes, and warns: “Synchronous writes block the event loop until the write has completed” <Cite id="node-io" />. We tried the bad case: standard output goes into a pipe, and its reader pauses for four seconds. With pino in synchronous mode, the whole process stood still for 3.9 seconds. In asynchronous mode the longest pause was 3 ms, and the unread entries grew in memory. (One run on a laptop with macOS and Node.js 24.19. Yours will differ.) So neither mode is safe if the reader stops for long. One stops your service now, and the other fills its memory later.
+
+**Turning objects into text.** `log.info({ parcels })` with 5,000 parcels is 1.1 MB of JSON. On the same laptop it took 1.6 ms, more than a thousand times as long as `log.info({ parcel_count: 5000 })`. At 100 requests a second, that is 16% of one processor core, and 113 MB of logs a second. Log counts and IDs, not contents.
+
+**What a crash takes with it.** A buffer makes logging cheap, and pino warns that the most recent messages can be lost “in case of a system failure” <Cite id="pino-async" />. We logged 100 entries with a buffer of 4,096 bytes and killed the process. In one run on the same laptop, 70 were in the file, and in another 76. After a normal exit or an uncaught exception, all 100 were there. Use a small buffer or none, and accept a slightly higher cost.
+
+The last entries can also exist and still be gone. Kubernetes keeps 5 files of 10 MiB for each container by default, and `kubectl logs` shows only the newest <Cite id="k8s-logging" />. At 100 requests a second and 3 KB each, those 50 MiB hold less than three minutes. A collector must move entries away from the server at once.
+
+### Personal data: do not record it
+
+More people can read the logs than the customer database, copies often go to other companies, and nobody edits an old entry when a customer asks to be forgotten. In the European Union, the law asks that personal data be “limited to what is necessary” for the purpose <Cite id="gdpr" />. Take these steps in order.
+
+**1. Leave it out.** To repair a booking you need `parcel.id`, and not the name and the street. Whoever may see the person can look up the number in the booking system.
+
+**2. List what may be logged.** With an allow-list, a new field stays out until somebody adds it on purpose. With a block-list, it is in until somebody notices. The list, shortened here, can live in the logger:
+
+```ts
+const ALLOWED = new Set(['event_name', 'trace_id', 'shop.id', 'parcel.id', 'outcome', 'err']);
+
+const log = pino({
+  formatters: {
+    log(fields) {
+      const names = Object.keys(fields);
+      const kept = names.filter((name) => ALLOWED.has(name));
+      const dropped = names.filter((name) => !ALLOWED.has(name));
+      return {
+        ...Object.fromEntries(kept.map((name) => [name, fields[name]])),
+        ...(dropped.length > 0 && { dropped_fields: dropped }),
+      };
+    },
+  },
+});
+```
+
+`dropped_fields` holds only names, so a developer sees at once why the value is missing.
+
+**3. Redact as a safety net.** pino can replace the values at paths that you name, and its paths are exact and case sensitive <Cite id="pino-redaction" />. We asked it to hide `customer.email`, and then logged the same address in five ways:
+
+| What was logged                             | Hidden?                               |
+| ------------------------------------------- | ------------------------------------- |
+| `{ customer: { email } }`                   | Yes                                   |
+| `{ order: { customer: { email } } }`        | **No**. The path is different         |
+| `{ url: '/track?email=ana@example.com' }`   | **No**. It is inside an address       |
+| `{ err: 'no mailbox for ana@example.com' }` | **No**. It is inside an error message |
+| `` `saved ${customer.email}` ``             | **No**. It is a sentence              |
+
+Free text, addresses and error messages from other libraries are where personal data gets through. The allow-list above does not look inside `err` either. It also does not see the message text, or fields that were attached with `log.child()`. Log the route and not the address, and the type of an error before its message.
+
+**4. Use an ID that stands for the person.** If you must count people, log a pseudonym. A plain hash of a phone number is a weak one: there are only a billion numbers with nine digits, and one core of our laptop calculated 3.6 million hashes a second. That is under five minutes for all of them. Use <Term id="hmac">HMAC</Term> with a secret key that the log system does not have. The law still treats the result as personal data if somebody can connect it with a person <Cite id="gdpr" />, so it needs a deletion date too.
+
+Passwords, tokens and keys must never reach a log. The lesson “Secrets management and encryption” in the application security course explains what to do when one does. Records that must prove who did what are audit logs, which the lesson “Security monitoring and incident response” there teaches.
+
+### What coding agents change here
+
+An agent copies the style that it finds: in a file with sentences, it adds sentences. Put the list of field names and the rule for `ERROR` in the project’s instructions, and keep the allow-list in the code, where it does not depend on anybody’s attention. In a review, look for three things: a log call with a whole object, a `catch` that logs and throws, and a new name for an old field. And when an agent _reads_ logs, remember that strangers wrote some of that text. Lesson 8 returns to that.
+
+### Failure modes
+
+- **The missing entry.** An event at the end is not written if the process is killed. The absence is information only if you can compare it: count requests with a metric, or look for a service that is missing in a trace ID.
+- **`ERROR` as decoration.** Thousands a day, all known. The team no longer looks.
+- **Swallowed errors.** A `catch` that writes “skipping” at `WARN` and goes on. Data is lost, and every dashboard is green.
+- **`DEBUG` forgotten in production.** It was turned on for ten minutes, a month ago.
+
+### When not to use it
+
+- **To see if the service is healthy.** Counting log entries is a slow and expensive metric. Use a real one.
+- **For order and overlap of steps.** Durations on an event do not show what ran at the same time. A trace does.
+- **For proof.** An entry that may be sampled, dropped or deleted by the team proves nothing.
+- **For a script that you run by hand.** Print sentences. You are the reader.
+- **One event only, for work that takes an hour.** Write one entry at the start, one at each large step and one at the end, all with the same ID. Otherwise a job that hangs looks like one that never began.
+
+## Production scenario
+
+<Hypothetical />
+
+A parcel delivery service with 60 engineers lets web shops book parcels through its API. `booking` asks `routing` over gRPC which depot will deliver, stores the booking, answers the shop, and puts a message in a queue. `tracking` reads the message and creates the page on which people follow the parcel.
+
+On Wednesday 2 December at 13:50, shop 212 writes: “Yesterday we booked 1,150 parcels. For 40 of them, your tracking page says that the parcel does not exist. You answered `201` to all of them.” For the shop, 40 bookings have vanished.
+
+**1. Metrics: do we refuse bookings?** If errors in `booking` had gone up, the shop would have missed a failure answer. They had not: almost none, as always. The queue is empty, and so is the <Term id="dlq">DLQ</Term>, the place for messages that nobody could process. So nothing is waiting. Either the messages were never sent, or somebody took them out and lost them.
+
+**2. The booking database: were they stored?** All 40 are there, with the right shop and the right time.
+
+**3. Logs: what happened after that?** They search the logs of all three services for one of the parcel numbers. There is no result. These are the lines that exist for it, as they find out later:
+
+```text
+booking   11:02:17.110  INFO  [req 8f2c] Booked parcel for shop 212 in 184 ms
+routing   11:02:17.041  INFO  cid=c-7719 Route computed in 12 ms
+tracking  11:02:17.391  WARN  Skipping message: null value in column "depot_id"
+```
+
+Two different IDs, one line without any, and not one parcel number. **An empty result here rules out nothing.** The event may be missing, or it may be there without a name.
+
+They look for `ERROR` in `tracking`. There are 10,000 a day, and all of them say “client closed the connection”. Next, they try to read everything around 11:02. But `tracking` handles 4.8 million page views, scans and bookings a day and writes ten lines for each. That is 48 million lines a day, or 33,000 in an average minute.
+
+**4. Join by time.** After two hours, somebody takes the exact times of three bookings and reads only the warnings of `tracking` within one second. All three have the same line: `Skipping message`. They check all 40, and find it 40 times. Can that be chance? The line appears about once in six minutes, so a random moment has one within a second of it in about 1 case in 180. Forty out of forty is no accident. **The message arrived, could not be saved, and was thrown away.** The code caught the error, logged a warning without the parcel number, and told the queue that all was well.
+
+**5. Why is there no depot?** `tracking` does not choose the depot, and neither does `booking`, which only passes it on. It comes from `routing`. The first warning was on Tuesday at 09:34. The list of changes says that `routing` was released at 09:30. They ask `routing` by hand for one of the 40 addresses. It answers “OK”, with no depot.
+
+A coding agent had rebuilt the table of postcodes, and six of them were lost. In the same change, an unknown postcode no longer raised an error. It returned an empty depot, because a test had expected “no exception”. Shop 212 sells mostly in that region, so it noticed first.
+
+The symptom was in `tracking`, and the shop blamed `booking`. **The fault was in `routing`, and it took nearly three hours to find.**
+
+**What they did first.** At 16:50 they put the previous version of `routing` back. Then, for every booking without a parcel in `tracking`, they asked `routing` again and sent a new message. There were 312, from 27 shops. Only one shop had written.
+
+**What they changed afterwards:**
+
+- **One event for each unit of work,** with the same names in all services: `trace_id`, `shop.id`, `parcel.id`, `outcome`, `error.type`. The trace ID travels inside the message.
+- **`tracking` no longer throws messages away.** After three attempts, a message goes to the DLQ, and the event says `ERROR`.
+- **`ERROR` means something again.** A closed connection is now `outcome: "client_closed"` at `INFO`.
+- **`routing` fails if it has no depot,** so `booking` can refuse at once, and the shop knows.
+- **An hourly comparison** counts bookings that have no parcel in `tracking` after ten minutes. It would have found this on Tuesday morning.
+
+The same question is now one query. The store writes the dots in the names as underscores.
+
+```sql
+SELECT r.route_depot_id, t.outcome, t.error_type, count(DISTINCT b.parcel_id) AS parcels
+FROM events b
+LEFT JOIN events r ON r.trace_id = b.trace_id AND r.event_name = 'route.compute'
+LEFT JOIN events t ON t.trace_id = b.trace_id AND t.event_name = 'parcel.create'
+WHERE b.event_name = 'booking.create' AND b.outcome = 'ok'
+  AND b.shop_id = 212 AND b.time >= '2026-12-01' AND b.time < '2026-12-02'
+GROUP BY r.route_depot_id, t.outcome, t.error_type
+ORDER BY parcels DESC;
+```
+
+For that Tuesday, it would have shown 40 parcels with no depot, `failed` and `not_null_violation`. The two `LEFT JOIN`s are deliberate. A row with an empty `outcome` would mean that `tracking` never finished the message, or that the trace ID was lost on the way. Both lead to the queue and its worker, and not to `routing`. **Now a missing event is an answer too.**
+
+It is also cheaper. `tracking` wrote 48 million lines of 250 bytes, 12 GB a day. It now writes 4.8 million events of 1.2 KB, which is 5.8 GB.
+
+**The trade-off to say aloud:** with one event at the end, I give up the story that is told line by line, and if a process is killed, I lose the event of the request that it was working on. I accept that, because on every other day I can group by any field and join services in one step. In return I must watch for what is missing: I compare what one service sent with what the next one finished, and I keep a few extra entries for jobs that run for a long time.
