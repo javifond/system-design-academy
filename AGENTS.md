@@ -1,6 +1,6 @@
 # System Design Academy — agent instructions
 
-A static study site of nine-lesson courses (system design foundations, harness engineering) with quizzes, flashcards, mock interviews and cheatsheets. TypeScript, Astro, React islands, Tailwind, pnpm.
+A static study site of nine-lesson courses (system design foundations, harness engineering, application security) with quizzes, flashcards, mock interviews and cheatsheets. TypeScript, Astro, React islands, Tailwind, pnpm.
 This is the only instruction file. Other tools read it through a symlink or pointer.
 
 ## Commands

@@ -1,6 +1,6 @@
 export type WeekNumber = 1 | 2 | 3;
 
-export const COURSE_SLUGS = ['foundations', 'harness-engineering'] as const;
+export const COURSE_SLUGS = ['foundations', 'harness-engineering', 'application-security'] as const;
 
 /** URL segment of a course, and its folder in `src/content/lessons/`. */
 export type CourseSlug = (typeof COURSE_SLUGS)[number];
@@ -108,6 +108,41 @@ const DRAFT: readonly CourseDraft[] = [
           ['verification-harnesses', 'Verification harnesses: tests, critics and retries'],
           ['observability-and-cost', 'Observability and cost control'],
           ['harness-iteration-and-capstone', 'Harness iteration and capstone'],
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'application-security',
+    title: 'Application security',
+    description:
+      'Build security into design and code from the first day: threat models, identity, access, input, secrets, dependencies and AI features, and what to do when something still gets through.',
+    weeks: [
+      {
+        number: 1,
+        title: 'Design and identity',
+        lessons: [
+          ['threat-modelling', 'Shift-left security and threat modelling'],
+          ['authentication-and-identity', 'Authentication and modern identity'],
+          ['authorisation-and-access-control', 'Authorisation and access control'],
+        ],
+      },
+      {
+        number: 2,
+        title: 'Boundaries and secrets',
+        lessons: [
+          ['input-validation-and-injection', 'Input validation and injection defence'],
+          ['api-and-service-security', 'API and service security'],
+          ['secrets-and-encryption', 'Secrets management and encryption'],
+        ],
+      },
+      {
+        number: 3,
+        title: 'Supply chain, AI and response',
+        lessons: [
+          ['supply-chain-security', 'Supply chain and dependency security'],
+          ['securing-ai-features', 'Securing AI and LLM-powered features'],
+          ['monitoring-and-incident-response', 'Security monitoring and incident response'],
         ],
       },
     ],

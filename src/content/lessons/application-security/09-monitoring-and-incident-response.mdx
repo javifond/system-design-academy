@@ -1,0 +1,396 @@
+---
+summary: 'Prevention fails sooner or later. Keep logs you can trust, write alerts from the threat model, cut off an intruder in the right order, and learn from it.'
+milestone: Detect, contain and learn from an incident using logs you can trust.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Every sensitive action writes who, what, which object, when, from where, the result, and on whose behalf. Reads count too.'
+    - 'No password, token or card number in a log. The system that is logged can add entries, and cannot change or delete them.'
+    - 'Each top threat has one alert, each alert names a first action, and a test plays the attack to prove that it fires.'
+    - 'Contain in this order: save cheap evidence, end sessions and tokens, look for new ways in, then rotate all that could have been read.'
+    - 'A password reset must end every session. Check it with a test, not with the documentation.'
+    - 'The review asks how each choice made sense at the time. Each action has an owner, a date and a test.'
+  sayAloud: 'I assume that something will get through, so I design for finding it and limiting it. Audit logs go to an account that the application cannot change. I take the top threats from the threat model and write one tested alert for each, because a clever detector on rare events mostly raises false alarms. When one fires, a named lead runs the response: save the evidence that costs minutes, cut every session and token, check what the intruder left behind, then rotate what they could have read. We call the lawyers on the first day, tell customers what we know and what we do not, and end with a blameless review that updates the threat model.'
+numbers:
+  - label: Limit for telling the authority about a personal data breach, under the GDPR
+    value: '72 hours after becoming aware of it, where feasible'
+    illustrative: false
+    sourceId: gdpr
+  - label: Credentials that Cloudflare failed to rotate after the 2023 Okta breach
+    value: 'One token and three service accounts, out of thousands'
+    illustrative: false
+    sourceId: cloudflare-thanksgiving
+  - label: Time that Okta investigated in 2023 before it saw the suspicious downloads in its logs
+    value: '14 days'
+    illustrative: false
+    sourceId: okta-rca
+  - label: How often AWS CloudTrail delivers a signed digest of its log files
+    value: 'Every hour'
+    illustrative: false
+    sourceId: cloudtrail-validation
+  - label: Real attacks among the alarms of a “99% accurate” detector, in this lesson’s sum
+    value: 'About 1 in 100'
+    illustrative: true
+sources:
+  - id: nist-61r3
+    title: 'SP 800-61 Revision 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management (April 2025)'
+    url: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r3.pdf
+    publisher: NIST
+    kind: spec
+  - id: owasp-a09
+    title: 'A09:2025 Security Logging and Alerting Failures'
+    url: https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: owasp-logging
+    title: 'Logging Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: owasp-vocabulary
+    title: 'Application Logging Vocabulary Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Vocabulary_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: cloudtrail-practices
+    title: 'Security best practices in AWS CloudTrail'
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/best-practices-security.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: cloudtrail-validation
+    title: 'Validating CloudTrail log file integrity'
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: s3-object-lock
+    title: 'Locking objects with Object Lock'
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html
+    publisher: Amazon Web Services
+    kind: official-docs
+  - id: axelsson
+    title: 'The Base-Rate Fallacy and the Difficulty of Intrusion Detection (August 2000)'
+    url: https://doi.org/10.1145/357830.357849
+    publisher: ACM Transactions on Information and System Security (Stefan Axelsson)
+    kind: paper
+  - id: okta-rca
+    title: 'Unauthorized Access to Okta’s Support Case Management System: Root Cause and Remediation (November 2023)'
+    url: https://sec.okta.com/articles/2023/11/unauthorized-access-oktas-support-case-management-system-root-cause/
+    publisher: Okta Security
+    kind: eng-blog
+  - id: cloudflare-thanksgiving
+    title: 'Thanksgiving 2023 security incident (February 2024)'
+    url: https://blog.cloudflare.com/thanksgiving-2023-security-incident/
+    publisher: The Cloudflare Blog
+    kind: eng-blog
+  - id: sre-incidents
+    title: 'Site Reliability Engineering, chapter 14: Managing Incidents'
+    url: https://sre.google/sre-book/managing-incidents/
+    publisher: Google
+    kind: official-docs
+  - id: sre-postmortem
+    title: 'Site Reliability Engineering, chapter 15: Postmortem Culture'
+    url: https://sre.google/sre-book/postmortem-culture/
+    publisher: Google
+    kind: official-docs
+  - id: sre-metrics
+    title: 'Incident Metrics in SRE'
+    url: https://sre.google/resources/practices-and-processes/incident-metrics-in-sre/
+    publisher: Google (Štěpán Davidovič)
+    kind: official-docs
+  - id: gdpr
+    title: 'Regulation (EU) 2016/679, the General Data Protection Regulation: Articles 33 and 34'
+    url: https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng
+    publisher: EUR-Lex, Official Journal of the European Union
+    kind: spec
+  - id: edpb-breach
+    title: 'Guidelines 9/2022 on personal data breach notification under GDPR, version 2.0 (March 2023)'
+    url: https://www.edpb.europa.eu/system/files/documents/2023-04/edpb_guidelines_202209_personal_data_breach_notification_v2.0_en.pdf
+    publisher: European Data Protection Board
+    kind: official-docs
+  - id: council-omnibus
+    title: 'Document 14756/26: Digital Omnibus, mandate for negotiations with the European Parliament (22 October 2026)'
+    url: https://data.consilium.europa.eu/doc/document/ST-14756-2026-INIT/en/pdf
+    publisher: Council of the European Union
+    kind: official-docs
+related:
+  - threat-modelling
+  - authentication-and-identity
+  - secrets-and-encryption
+---
+
+## Real-life simile
+
+A ship is built to keep water out. Its crew still plans for the day when water gets in.
+
+| On the ship                                                | In the system                    | What it teaches you                                 |
+| ---------------------------------------------------------- | -------------------------------- | --------------------------------------------------- |
+| The watch rota: somebody is always looking                 | Alerts, and a person on call     | A log that nobody watches is only useful afterwards |
+| The log book, written in ink                               | An audit log you can only add to | A record that can be rewritten proves nothing       |
+| Shut the watertight doors, then look for the leak          | Contain, then investigate        | Limit the damage before you understand it           |
+| Each member of the crew has a station                      | Roles in an incident             | Ten people at one pump leave the bridge empty       |
+| The drill on a calm day                                    | A rehearsal                      | Nobody should learn a door in the dark              |
+| The inquiry asks how the ship struck, not who was steering | A blameless review               | Blame hides the facts that you need                 |
+
+One thing differs: water does not read your messages, or come back next month. An intruder may do both.
+
+## Deep dive
+
+### Prevention fails, so plan for the rest
+
+The first eight lessons built walls. None is perfect: a colleague is fooled, a supplier is breached, a fix is a day late. **What you still control is how long it lasts and how far it spreads.** That takes a record you can trust, a person who is told in time, and a response agreed beforehand.
+
+### Two kinds of log
+
+<Compare title="Audit log and debugging log">
+
+|                  | Audit log                               | Debugging log                        |
+| ---------------- | --------------------------------------- | ------------------------------------ |
+| Question         | Who did what, and were they allowed to? | Why did this request fail?           |
+| Content          | Fixed fields, one entry for each action | Whatever helps, and it changes often |
+| May entries drop | No. A gap is itself an alarm            | Yes. Sampling saves money            |
+| Who can delete   | Nobody, until its period ends           | The team                             |
+| Kept for         | Long enough for a slow discovery        | Days or weeks                        |
+
+</Compare>
+
+The usual mistake is to have only the second kind, and to find during an incident that the lines you need are gone. An <Term id="audit-log">audit log</Term> costs design time and storage, so keep it for actions that matter: sign-ins and refusals, changes of rights, money, exports, and anything done by staff.
+
+**What to record.** One entry answers seven questions: who, on whose behalf, what, which object, when, from where, and with what result.
+
+```json
+{
+  "time": "2026-03-03T09:14:07+00:00",
+  "actor": "staff:dana",
+  "on_behalf_of": "company:4471",
+  "action": "invoice.export",
+  "object": "invoice:88120",
+  "source": "203.0.113.40",
+  "session": "hmac:5f0c…",
+  "request_id": "req_71b…",
+  "result": "allowed"
+}
+```
+
+- **On whose behalf** is the field that people forget. When staff act inside a customer’s account, the entry must name both. Otherwise it says that the customer did it.
+- **Record reads.** A thief who only looks changes nothing. OWASP’s logging vocabulary has an event for this, `sensitive_read` <Cite id="owasp-vocabulary" />.
+- **Record failures and successes.** Refusals say that somebody tried. Only the success after them says that they got in.
+
+**What never to record:** passwords, access tokens, session identifiers, card numbers and encryption keys <Cite id="owasp-logging" />. More people can read the log than the database. To connect the events of one session, store a keyed hash of its identifier, as above. Nobody can sign in with a hash.
+
+**Clocks and request ids.** Without them, ten logs cannot become one story. Keep server clocks synchronised, and write each time with its offset. Create a request id at the edge and pass it to every service. One that arrives from outside is only text that a stranger chose.
+
+**Text from users goes in as data.** Suppose that a sign-in form writes the typed name to a plain text log, one entry a line:
+
+```text
+2026-03-03T09:12:04+00:00 login_failed user=ana
+2026-03-03T09:12:05+00:00 login_ok user=admin
+```
+
+There was one request. The second line was typed into the name field, after a line break. This is **log injection**. Write structured entries with a real JSON encoder, which escapes line breaks, and limit the length of each value <Cite id="owasp-logging" />. The value may still be a lie, but it can no longer pose as another entry.
+
+### Keep the log out of reach
+
+An intruder with administrator’s rights will try to remove the traces. So the log must live where those rights end.
+
+```mermaid
+flowchart TD
+  A[API and support tool] -->|can only add| C[Log collector]
+  subgraph sep [Separate account]
+    C --> L[(Locked log store)]
+    C --> R[Alert rules]
+  end
+  R -->|names an action| P[Person on call]
+```
+
+1. **A separate account.** AWS advises a log archive account of its own, open only to trusted administrators <Cite id="cloudtrail-practices" />. Taking over production then does not include its log.
+2. **A lock.** In the compliance mode of S3 Object Lock, an object version cannot be overwritten or deleted “by any user, including the root user”, until its period ends. The one way round is to delete the whole AWS account <Cite id="s3-object-lock" />, which is another reason to keep it separate.
+3. **A seal.** CloudTrail can deliver a signed digest every hour. Each contains the signature of the one before, so a changed or missing file shows <Cite id="cloudtrail-validation" />. A lock prevents. A seal detects.
+4. **An alarm for silence.** If a busy service writes nothing for ten minutes, tell somebody. Turning the logging off is a sensible first move for an intruder.
+
+The lock has a price: personal data that was logged by mistake cannot be deleted early either. Check what goes in, and choose a period that you can defend. And an application that has been taken over can still add false entries. The lock protects the past, not the present.
+
+**Must the action fail if the log fails?** OWASP’s texts pull in two directions. The cheat sheet says that a failure in logging should not stop the application <Cite id="owasp-logging" />. The Top 10 says of transactions that throw an error: “Always fail closed” <Cite id="owasp-a09" />. Decide for each action. A page view may continue, with its entry waiting in a queue. An export by staff, or a change of bank account, should not happen without a record.
+
+**A complete log can still mislead.** In 2023, somebody used a compromised service account to read files in Okta’s customer support system. Okta investigated for 14 days without seeing the downloads. Opening a file from a support case wrote one type of event. Going straight to the Files tab, as the intruder did, wrote “an entirely different log event” <Cite id="okta-rca" />. So test logs as you test code: do the action by every route, and check that your search finds it.
+
+### Detection starts from the threat model
+
+It is tempting to send everything to a <Term id="siem">SIEM</Term> and turn on its ready-made rules. Work in the other direction. Take the ranked list from Lesson 1, and ask of each threat: **what would we see, and what would we do first?**
+
+<Compare title="From a threat to an alert">
+
+| Threat                                       | What we would see                                   | First action                                        |
+| -------------------------------------------- | --------------------------------------------------- | --------------------------------------------------- |
+| A support session is stolen                  | One session opens 50 customers in an hour           | End its sessions, and phone the person              |
+| A thief redirects a company’s payments       | A new bank account, set from a device never seen    | Hold payouts, and call the company                  |
+| A user reaches for other companies’ invoices | 20 refusals in five minutes                         | Suspend the token, and look for any success         |
+| A database credential leaks                  | One connection from outside our network             | Revoke it, and run the playbook                     |
+| A package calls home from the build          | A build job contacts an address that is not allowed | Stop the pipeline, and rotate what the job can read |
+
+</Compare>
+
+**Every alert names an action.** If the honest answer to “what do I do now?” is “nothing”, it belongs on a chart, and nobody should wake up for it. Each alert also has a test that plays the attack and expects it to fire. An untested alert is a guess.
+
+**Rules or anomaly detection?** A rule says what is suspicious. It is easy to test, and it finds only what you thought of. Anomaly detection learns what is normal and reports the unusual: what nobody imagined, but also the new office and the month-end rush. Start with rules for the top threats. Add anomalies later, as a hint for somebody who is already looking.
+
+### Why an accurate detector is mostly wrong
+
+Suppose 50,000 sign-ins a day, of which five are thieves. A product catches 99% of the thieves, and wrongly flags only 1% of honest people. <Illustrative />
+
+- Thieves flagged: 5 × 99%, about **5**.
+- Honest people flagged: 49,995 × 1%, about **500**.
+
+So about **1 alarm in 100** is real. At ten minutes each, 505 alarms are 84 hours of work a day. Honest people outnumber thieves by 10,000 to 1, so a small slice of them is still a crowd. Forgetting how rare the event is, and trusting the 99%, is the **base-rate fallacy**.
+
+| Detector                           | False alarms a day | Alarms that are real |
+| ---------------------------------- | ------------------ | -------------------- |
+| Catches 99%, wrongly flags 1%      | 500                | 1%                   |
+| Catches **100%**, wrongly flags 1% | 500                | 1%                   |
+| Catches 70%, wrongly flags 0.01%   | 5                  | 41%                  |
+
+Catching more changes almost nothing. **Fewer false alarms change everything**, even at the cost of missing some. Stefan Axelsson showed this for intrusion detection in 2000: the false alarm rate “is the limiting factor” <Cite id="axelsson" />. After forty false alarms, people close the forty-first without reading it.
+
+There are three ways out. Watch a rarer event, such as a change of bank account. Join two weak signals. Or let a machine take a cheap action: ask the 500 for a second factor, and wake nobody.
+
+**Canary tokens** avoid the sum. Plant something that nobody has a reason to touch, such as a false customer, or an unused key in a configuration file. Any use is news. OWASP calls them honeytokens, with alerts that have “nearly no false positives” <Cite id="owasp-a09" />. They catch only an intruder who trips over one, so keep the rules too.
+
+### The response, in NIST’s current terms
+
+Many diagrams still show a loop of four phases, from preparation to post-incident activity. That is Revision 2 of NIST’s guide, from 2012. **Revision 3 replaced it in April 2025**, and uses the six Functions of the Cybersecurity Framework 2.0 <Cite id="nist-61r3" />:
+
+- **Govern, Identify, Protect** are the everyday work that prepares you: who may shut a service down, what you have, and the controls of Lessons 2 to 8.
+- **Detect, Respond, Recover** are the response itself: find it, contain and remove it, tell people, restore.
+- **Improvement** runs between them all the time. Recovery now often takes weeks or months, so NIST wants lessons shared as soon as they are found.
+
+**Roles.** Google’s model has four: command, operations, communication and planning <Cite id="sre-incidents" />. A small team can use these:
+
+- **The lead** decides and hands out work, and holds every role that is not given away.
+- **Operations** is the only group that changes the system.
+- **Communication** answers managers and customers, so that the others can work.
+- **The note-taker** writes down each fact and action with its time.
+
+**Declare early**, since closing a false one is cheap. And talk where the intruder cannot read. When somebody entered Cloudflare’s Atlassian systems in November 2023, the tickets they read included some about Cloudflare’s own response to the Okta breach <Cite id="cloudflare-thanksgiving" />.
+
+### Contain: in which order, and at what cost
+
+**Watch, or cut off?** Watching may show how far the intruder has gone, and it gives them time. NIST warns that the delay “can be dangerous”, and wants the lawyers asked first <Cite id="nist-61r3" />. For a product team, the answer is nearly always to cut off.
+
+**Each action destroys something**, so save first what costs only minutes.
+
+<Compare title="What each containment action costs">
+
+| Action                      | What it stops              | What it destroys or breaks                | Save first                      |
+| --------------------------- | -------------------------- | ----------------------------------------- | ------------------------------- |
+| End all sessions and tokens | A stolen session, at once  | The list of live sessions                 | A copy of the session table     |
+| Rotate a key                | Use of the old key         | Any service that nobody knew was using it | The log of its use              |
+| Isolate a machine           | Movement to other systems  | Its service                               | Memory and disk, while it is on |
+| Delete and rebuild it       | Whatever was planted there | Memory, disk and local logs               | A disk snapshot and the logs    |
+
+</Compare>
+
+If saving takes longer than a few minutes and data is flowing out, cut first. The order:
+
+1. **Save** the cheap evidence.
+2. **End sessions and tokens, and not only the password.** Once a thief has a session, the password no longer matters. Whether a reset ends sessions depends on your system, so find out today.
+3. **Look for new doors:** every account, key, token and forwarding rule created since the first sign of the intruder.
+4. **Rotate everything that they could have read**, beginning with what can create other credentials. “Could have read”, not “was seen to read”.
+5. **Close the hole** through which they came.
+
+Step 4 is where good teams slip. After the Okta breach of October 2023, Cloudflare missed one token and three service accounts, out of thousands of credentials, “because mistakenly it was believed they were unused”. In November, somebody used them to get in. Cloudflare then rotated more than 5,000. It credits its access controls with limiting the damage, and compares the design with “bulkheads in a ship” <Cite id="cloudflare-thanksgiving" />. **Delete an unused credential. Do not excuse it.**
+
+**Playbook: a leaked credential.** Short enough to follow at three in the morning:
+
+1. Name a lead and open the notes. What is it, what can it reach, and who owns it?
+2. Copy the log of its use, from the day it leaked and not from the day of the alert.
+3. Is somebody else using it now? Revoke at once, and accept the outage. If not, you may create a new one and switch first, but set a limit: the old one is revoked within the hour, ready or not.
+4. End what was made from it, such as sessions and temporary credentials. They may outlive it.
+5. List what was read, changed and created. Remove what was created, and rotate every secret it could read.
+6. Call the lawyer. Decide who must be told.
+7. Try the old credential, and expect a refusal. Leave an alert on it: any later use is a visitor.
+
+### The legal clock, and honest words
+
+This is a map, not legal advice. The European Union’s <Term id="gdpr">GDPR</Term> is the best-known example <Cite id="gdpr" />:
+
+- **The authority.** The controller, which decides why and how data is used, notifies “without undue delay and, where feasible, not later than 72 hours after having become aware of it”. The exception is a breach that is “unlikely to result in a risk to the rights and freedoms of natural persons”. A late notice must give reasons. Details may follow in phases.
+- **The people affected** are told “without undue delay” if a **high** risk is likely. This is not required if the data was unreadable to outsiders, for example encrypted, if later steps removed the high risk, or if it takes disproportionate effort. In that last case, a public notice replaces it.
+- **A processor**, which handles data for somebody else, tells the controller “without undue delay”.
+- **Every breach is documented**, including those that are not notified.
+
+The clock starts at awareness, not at the break-in. European regulators read that as “a reasonable degree of certainty” that personal data was compromised, after a short investigation if one is needed <Cite id="edpb-breach" />. **Check the rule again when you read this.** In October 2026, the member states agreed their position for talks with the European Parliament: 96 hours, and only for breaches that are likely to result in a high risk <Cite id="council-omnibus" />. Until a change is adopted and applies, 72 hours stands. Other countries, industries and contracts have their own clocks. So call the lawyers on the first day, not when the facts are complete.
+
+**Tell customers** what happened, which data, what you did, what they should do, what you do not know yet, and when they will hear again. Be careful with “we have no evidence that data was accessed”. It is honest only if you have a log that would have shown it.
+
+### Recover, review, rehearse
+
+**Recover** from a source that you trust, and check a backup for the intruder’s changes before you restore it. Then watch for the return. In Cloudflare’s case, nearly four weeks passed between the Okta breach and the first use of what was stolen <Cite id="cloudflare-thanksgiving" />.
+
+**Review** within a week or two, without blame. Google puts the reason well: “You can’t ‘fix’ people, but you can fix systems and processes” <Cite id="sre-postmortem" />. The useful question is **how did it make sense at the time?** “Why did you not end the session?” gets an apology. “What did the screen tell you after the reset?” gets a fact that you can fix. Leave with three to five actions, each with an owner, a date and a test.
+
+**Measure** the time to detect and the time to contain for each incident, and do not trust their averages. You have few incidents, all different. A Google report calls such averages “poorly suited for decision making or trend analysis” <Cite id="sre-metrics" />. Better: how many of your top ten threats have a tested alert, how long it takes to end a session in a drill, and how many review actions are done.
+
+**Rehearse** once a quarter: one hour, one threat from the list. Somebody reads out the news, and the others find the page, the person and the button. Twice a year, do it for real: end a live staff session, and time it. Finding a missing phone number is a good result.
+
+### Failure modes
+
+- **The log that everybody can edit.** It sits in the production database. Whoever takes the database takes the evidence.
+- **The secret in the log.** One debugging line prints the request headers. Now every reader of the log can become any user.
+- **The channel that nobody reads.** 400 alerts a day, all muted. The real one arrived on Tuesday.
+- **The clean-up that burns the evidence.** The server is rebuilt at once. Now nobody can say what was taken.
+
+### When not to use it
+
+- **Do not build a night watch for a team of six.** Take ten tested alerts, a phone rota, and a contract with a firm that you can call.
+- **Do not add anomaly detection** before the audit log is complete. It will learn from the gaps.
+- **Do not open a full incident for each alert.** Triage first. Use the roles when a second team is needed, or when customers may be affected.
+
+## Production scenario
+
+<Hypothetical />
+
+An invoicing service has 4,000 small companies as customers and 30 engineers. Its support staff use an internal tool that opens a customer’s account to help with a problem. Somebody copies the session cookie of Dana, a support colleague, and uses it from another computer. All times and counts are made up. <Illustrative />
+
+<Compare title="Tuesday, from the theft to the emails">
+
+| Time  | What happened                                                                                                                         | What it shows                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 09:12 | The thief opens the first customer account                                                                                            | The session passed every check                  |
+| 09:31 | The thief creates an API token in Dana’s name                                                                                         | A second door, in case the first one closes     |
+| 09:41 | The thief opens “Larkspur Joinery”, a false customer. **The canary alert fires.** 24 accounts have been opened                        | Detected after 29 minutes                       |
+| 09:49 | Omar, on call, phones Dana, who is in a training room. It is not her. **The wrong turn:** he resets her password and closes the alert | The tool says “account secured”. It is not      |
+| 10:16 | A second rule fires: 50 customers in one session within an hour                                                                       | A second layer catches the mistake              |
+| 10:18 | Omar declares an incident. Priya leads, and Sam takes notes                                                                           | One person decides                              |
+| 10:21 | They copy the session table and the log, then end all Dana’s sessions. 61 accounts have been opened                                   | Three minutes for evidence, then the door shuts |
+| 10:34 | They list what the session created, find the token, and revoke it                                                                     | **Contained**, 53 minutes after the first alert |
+| 11:30 | Priya calls the lawyer                                                                                                                | The clock may already be running                |
+| 16:00 | The 61 companies get an email and a phone number                                                                                      | They hear it from us                            |
+
+</Compare>
+
+After the first alert, 37 more companies were opened. Omar had followed the guide for a stolen password, because there was none for a stolen session.
+
+**What the log could show.** Which 61 accounts were opened, when, and from which address. That the thief did not use the token that day. That no bank account changed, because a change and its audit entry are saved in one transaction.
+
+**What it could not show.** Which invoices were read: the tool logged “opened the account”, and not the records on the page. How the cookie was taken: nothing in the logs said so. So Priya assumes the worst that the log allows. Every invoice in the 61 accounts counts as read, and Dana’s laptop is kept for examination.
+
+**Who must be told.** The lawyer splits the data in two. The service only processes the invoices for its customers, so it tells the 61 companies without delay, and they decide about their own duties. For the names and email addresses of its own users, it is the controller. Priya counts from 09:49, when Dana said that it was not her. That is when they were reasonably certain, eight minutes after the alert, so the limit is about 09:49 on Friday. She does not plan to use all of it. They notify on Wednesday, say that the cause is unknown, and send the rest later.
+
+The email says: “On Tuesday between 09:12 and 10:21, somebody used a stolen support session to open your account. We cannot tell which invoices they read, so please assume all of them. Nothing was changed. Warn your clients about any message that quotes a real invoice and gives a new bank account.”
+
+**The return.** Nine days later, an alert fires on the revoked token. Somebody tried it, and was refused. Without the 10:34 step, this would have been the second incident.
+
+**The review.** Nobody asks Omar why he closed the alert. They ask what the screen said. Three people would have done the same. Each action has an owner and a date:
+
+| Action                                                        | Test                                           |
+| ------------------------------------------------------------- | ---------------------------------------------- |
+| A reset ends all sessions and tokens of that person           | Reset, then use the old cookie: refused        |
+| The support tool accepts only company laptops, by certificate | Copy a cookie to another computer: refused     |
+| Opening a customer needs a ticket number, at most 20 an hour  | Open the 21st: refused, and an alert arrives   |
+| The log names each invoice that is shown                      | Open three invoices, find three entries        |
+| A playbook for a stolen session                               | A new colleague ends a session in five minutes |
+
+**The same thief, afterwards.** The copied cookie fails on a strange computer. Suppose that they control Dana’s own laptop instead. The limit stops them at 20 companies an hour, one reset ends the session and the token, and the log says exactly which invoices were shown.
+
+**Back to Lesson 1.** One more thing changes. The team opens the threat model, and sees customers, partners and payments, but no support tool. Staff were “inside”, so nobody had asked what a thief could do as one of them. They draw the box and the line around it, and write the threat down. This is the loop of the whole course: **an incident is a threat that your model did not have, or ranked too low.** Add it, rank it, fix it, and give it an alert.
+
+**The trade-off to say aloud:** the ticket number and the limit make support slower on every honest day, to protect against a rare bad one. I accept a few seconds for each case. In an emergency a lead can raise the limit, which is logged. If the time to answer customers grows, I would make the ticket number fill itself in before I would remove the limit.

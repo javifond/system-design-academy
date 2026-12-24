@@ -79,6 +79,39 @@ const HARNESS_ENGINEERING: TaskDraft[] = [
   { id: 'h3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
 ];
 
+const APPLICATION_SECURITY: TaskDraft[] = [
+  {
+    id: 's1-threat-model',
+    week: 1,
+    day: 6,
+    link: { lesson: 'threat-modelling' },
+    title:
+      'Threat-model one system of your own: draw its trust boundaries, then list and rank what can go wrong',
+  },
+  { id: 's1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 's1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 's2-boundary-review',
+    week: 2,
+    day: 6,
+    link: { lesson: 'input-validation-and-injection' },
+    title:
+      'Review one endpoint of the same system: follow every input to where it is used, and write a failing test for each gap',
+  },
+  { id: 's2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 's2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 's3-playbook',
+    week: 3,
+    day: 6,
+    link: { lesson: 'monitoring-and-incident-response' },
+    title:
+      'Write a one-page playbook for a leaked credential in the same system, and practise it with a colleague',
+  },
+  { id: 's3-say-aloud', week: 3, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 's3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
+];
+
 /** Three lessons a week, on days 1, 3 and 5; the days between are for practice and review. */
 const lessonDay = (index: number): number => 2 * index + 1;
 
@@ -86,6 +119,7 @@ const lessonDay = (index: number): number => 2 * index + 1;
 export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse([
   ...FOUNDATIONS.map((task) => ({ ...task, course: 'foundations' })),
   ...HARNESS_ENGINEERING.map((task) => ({ ...task, course: 'harness-engineering' })),
+  ...APPLICATION_SECURITY.map((task) => ({ ...task, course: 'application-security' })),
 ]);
 
 /** Each week's lessons in curriculum order, then its practice tasks. */

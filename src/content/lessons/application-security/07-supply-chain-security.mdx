@@ -1,0 +1,450 @@
+---
+summary: Rank known flaws in your dependencies by real risk, and limit what a malicious package can do to your laptops, your pipeline and your customers.
+milestone: Triage a vulnerability by real risk, and limit what a malicious package can do.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Ask which problem it is. A vulnerable package needs a quick update; a malicious one needs a slow welcome.'
+    - 'The pipeline installs from a frozen lockfile, runs only approved install scripts, and waits at least a day before it accepts a new version.'
+    - 'Rank a finding by four questions: is it in what we run, can an attacker reach it, is it already used, how bad would it be?'
+    - 'The job that holds a key installs nothing and runs no code from outside. Release jobs restore no cache.'
+    - 'Pin build actions to a commit, give the token read access only, and get cloud access per job instead of storing a key.'
+    - 'Every new package needs a reason. The one that you did not add cannot be hijacked.'
+  sayAloud: 'I separate two problems. Known flaws, I rank: is it in KEV, is it reachable from outside, how likely is use, how severe is it. That turns hundreds of alerts into a few for this week. Malicious versions have no alert, so I limit them in advance: a frozen lockfile, install scripts off, a waiting period, and a pipeline where the job with the key runs no dependency code. Provenance tells me where a package was built, not whether it is safe.'
+numbers:
+  - label: Time before pnpm accepts a new version, by default since pnpm 11
+    value: '1 day (1,440 minutes)'
+    illustrative: false
+    sourceId: pnpm-resolution
+  - label: From the first malicious TanStack version to the public report, May 2026
+    value: 'About 26 minutes'
+    illustrative: false
+    sourceId: tanstack-postmortem
+  - label: From the first malicious TanStack version until npm had removed the last one
+    value: 'About 4 h 35 min'
+    illustrative: false
+    sourceId: tanstack-postmortem
+  - label: Share of published CVEs that are seen in use in any 30 days
+    value: '1.5% to 3%'
+    illustrative: false
+    sourceId: epss-using
+  - label: United States agencies’ deadline for a flaw that is exposed, in KEV and open to automated attack
+    value: '3 days'
+    illustrative: false
+    sourceId: bod-26-04
+sources:
+  - id: owasp-a03
+    title: 'A03:2025 Software Supply Chain Failures'
+    url: https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: npm-threats
+    title: 'npm: Threats and Mitigations'
+    url: https://docs.npmjs.com/threats-and-mitigations/
+    publisher: npm Docs
+    kind: official-docs
+  - id: github-npm-plan
+    title: 'Our plan for a more secure npm supply chain (September 2025)'
+    url: https://blog.github.com/security/supply-chain-security/our-plan-for-a-more-secure-npm-supply-chain/
+    publisher: The GitHub Blog (Xavier René-Corail)
+    kind: eng-blog
+  - id: npm-event-stream
+    title: 'Details about the event-stream incident (November 2018)'
+    url: https://blog.npmjs.org/post/180565383195/details-about-the-event-stream-incident
+    publisher: npm Blog
+    kind: eng-blog
+  - id: npm-install-scripts
+    title: 'npm-install-scripts (npm 12)'
+    url: https://docs.npmjs.com/cli/v12/commands/npm-install-scripts/
+    publisher: npm Docs
+    kind: official-docs
+  - id: npm-config
+    title: 'Config (npm 12)'
+    url: https://docs.npmjs.com/cli/v12/using-npm/config/
+    publisher: npm Docs
+    kind: official-docs
+  - id: pnpm-supply-chain
+    title: 'Mitigating supply chain attacks'
+    url: https://pnpm.io/supply-chain-security
+    publisher: pnpm
+    kind: official-docs
+  - id: pnpm-resolution
+    title: 'Settings: dependency resolution'
+    url: https://pnpm.io/settings/dependency-resolution
+    publisher: pnpm
+    kind: official-docs
+  - id: pnpm-11
+    title: 'pnpm 11.0'
+    url: https://pnpm.io/blog/releases/11.0
+    publisher: pnpm
+    kind: official-docs
+  - id: pnpm-install
+    title: 'pnpm install'
+    url: https://pnpm.io/cli/install
+    publisher: pnpm
+    kind: official-docs
+  - id: npm-lockfile
+    title: 'package-lock.json (npm 12)'
+    url: https://docs.npmjs.com/cli/v12/configuring-npm/package-lock-json/
+    publisher: npm Docs
+    kind: official-docs
+  - id: npm-ci
+    title: 'npm-ci (npm 12)'
+    url: https://docs.npmjs.com/cli/v12/commands/npm-ci/
+    publisher: npm Docs
+    kind: official-docs
+  - id: npm-audit
+    title: 'npm-audit (npm 12)'
+    url: https://docs.npmjs.com/cli/v12/commands/npm-audit/
+    publisher: npm Docs
+    kind: official-docs
+  - id: cvss-guide
+    title: 'CVSS v4.0 User Guide'
+    url: https://www.first.org/cvss/v4.0/user-guide
+    publisher: FIRST
+    kind: spec
+  - id: epss-using
+    title: 'Using EPSS'
+    url: https://www.first.org/epss/using-epss
+    publisher: FIRST
+    kind: official-docs
+  - id: epss-faq
+    title: 'EPSS Frequently Asked Questions'
+    url: https://www.first.org/epss/faq
+    publisher: FIRST
+    kind: official-docs
+  - id: kev
+    title: 'Reducing the Significant Risk of Known Exploited Vulnerabilities'
+    url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog/reducing-significant-risk-known-exploited-vulnerabilities
+    publisher: CISA
+    kind: official-docs
+  - id: bod-26-04
+    title: 'BOD 26-04: Prioritizing Security Updates Based on Risk (June 2026)'
+    url: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+    publisher: CISA
+    kind: official-docs
+  - id: sbom-2026
+    title: '2026 Minimum Elements for a Software Bill of Materials (July 2026)'
+    url: https://www.cisa.gov/resources-tools/resources/2026-minimum-elements-software-bill-materials-sbom
+    publisher: CISA, National Security Agency, FBI and international partners
+    kind: official-docs
+  - id: slsa-build
+    title: 'SLSA v1.2: Build track basics'
+    url: https://slsa.dev/spec/v1.2/build-track-basics
+    publisher: SLSA, The Linux Foundation
+    kind: spec
+  - id: slsa-threats
+    title: 'SLSA v1.2: Threats and mitigations'
+    url: https://slsa.dev/spec/v1.2/threats
+    publisher: SLSA, The Linux Foundation
+    kind: spec
+  - id: npm-provenance
+    title: 'Generating provenance statements'
+    url: https://docs.npmjs.com/generating-provenance-statements/
+    publisher: npm Docs
+    kind: official-docs
+  - id: npm-trusted
+    title: 'Trusted publishing for npm packages'
+    url: https://docs.npmjs.com/trusted-publishers/
+    publisher: npm Docs
+    kind: official-docs
+  - id: gh-secure-use
+    title: 'Secure use reference'
+    url: https://docs.github.com/en/actions/reference/security/secure-use
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: gh-oidc
+    title: 'OpenID Connect'
+    url: https://docs.github.com/en/actions/concepts/security/openid-connect
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: gh-prt
+    title: 'Securely using pull_request_target'
+    url: https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: gh-cache
+    title: 'Dependency caching reference'
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: sri
+    title: 'Subresource Integrity (Working Draft, March 2026)'
+    url: https://www.w3.org/TR/sri-2/
+    publisher: World Wide Web Consortium
+    kind: spec
+  - id: tanstack-postmortem
+    title: 'Postmortem: TanStack npm supply-chain compromise (May 2026)'
+    url: https://tanstack.com/blog/npm-supply-chain-compromise-postmortem
+    publisher: TanStack (Tanner Linsley)
+    kind: eng-blog
+  - id: tanstack-hardening
+    title: 'Hardening TanStack After the npm Compromise (May 2026)'
+    url: https://tanstack.com/blog/incident-followup
+    publisher: TanStack
+    kind: eng-blog
+related:
+  - secrets-and-encryption
+  - monitoring-and-incident-response
+  - permissions-and-sandboxing
+---
+
+## Real-life simile
+
+Think of a company that makes ready meals. It grows almost nothing itself. Tomatoes, spices and packaging arrive from hundreds of suppliers, and each supplier has suppliers of its own.
+
+| At the food producer                                      | In the system                        | What it teaches you                               |
+| --------------------------------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| An ingredient turns out to contain nuts, by mistake       | A vulnerable dependency              | Replace it quickly                                |
+| Somebody poisons a jar on purpose                         | A malicious version                  | Do not be the first to open it                    |
+| The batch number on each jar                              | The lockfile                         | Know exactly what went into the pot               |
+| A seal that shows whether the jar was opened              | The integrity hash                   | It proves “unchanged”, not “good”                 |
+| The label that says which factory filled the jar          | Provenance                           | A real factory can still fill a bad jar           |
+| Goods wait in a side room before they reach the kitchen   | A waiting period before new versions | Most bad batches are found by somebody else first |
+| A recall works only if you know which meals used batch 42 | An SBOM                              | You cannot recall what you did not write down     |
+| The kitchen itself                                        | The build pipeline                   | Whoever gets in here can spoil every meal         |
+
+The cheapest protection is on the recipe: a dish with eight ingredients has fewer suppliers to worry about than one with forty.
+
+## Deep dive
+
+### Two problems, two opposite answers
+
+OWASP’s list for 2025 widened its old entry about components with known vulnerabilities to cover the whole supply chain <Cite id="owasp-a03" />. That puts two different problems under one name.
+
+<Compare title="Vulnerable or malicious">
+
+|                      | Vulnerable dependency                     | Malicious dependency                                |
+| -------------------- | ----------------------------------------- | --------------------------------------------------- |
+| What it is           | An honest mistake in good code            | An attack, shipped as a normal release              |
+| Does an alert exist? | Yes, usually with a CVE number and a fix  | Not at first. The audit is clean                    |
+| When it hurts        | When somebody attacks your running system | When you install it, build with it or run it        |
+| Who is hit first     | Production                                | Laptops and the pipeline, then production           |
+| The right speed      | Update quickly, in order of risk          | Do not take new versions too quickly                |
+| If you had it        | Update, and check whether anybody used it | Assume that every secret on that machine was copied |
+
+</Compare>
+
+The speeds pull against each other. “Always update at once” makes you an early victim of the second problem. “Never touch it” leaves you open to the first. You need a policy between them.
+
+### Fewer dependencies first
+
+Before any tool, ask whether you need the package. Each one brings its own dependencies, maintainers and future owners. OWASP’s measures include removing the unused ones <Cite id="owasp-a03" />. A twenty-line helper of your own needs no update policy. The trade-off is real, though: do not write your own cryptography to save a line in a manifest.
+
+### How a good package turns bad
+
+| Route                    | What happens                                                            | What helps most                                                         |
+| ------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **Typosquatting**        | A stranger registers a name close to a popular one, and waits           | Copy the name from the project’s own site. Review each new package      |
+| **Dependency confusion** | A stranger registers your private package’s name in the public registry | Use a scope that you own, such as `@acme/`, and tie it to your registry |
+| **A taken-over account** | A thief publishes as the real maintainer                                | A waiting period                                                        |
+| **A new maintainer**     | The project is handed to somebody who planned this                      | Fewer packages, and a limit on what each can reach                      |
+| **A compromised build**  | The source is clean, and the release is not                             | A waiting period, and a protected pipeline                              |
+
+npm says that it can detect and block look-alike names, but not dependency confusion, and recommends scoped names <Cite id="npm-threats" />. The next two routes have been used for real:
+
+- **Accounts.** In September 2025 a worm called Shai-Hulud spread through npm from compromised maintainer accounts, by adding post-install scripts that stole secrets. GitHub removed more than 500 packages <Cite id="github-npm-plan" />.
+- **A new maintainer.** In 2018 an attacker became a maintainer of the popular package `event-stream`. The bad dependency arrived on 9 September, and npm was told on 26 November. It did its harm without an install script, by changing the output of one company’s release build <Cite id="npm-event-stream" />.
+
+The second lay there for 78 days. No waiting period that you would accept catches that.
+
+### What runs when you install
+
+An npm package can carry **lifecycle scripts**: commands that run while the package is installed. A few packages need them, for example to compile native code. For years they ran by default, with your rights. That has changed, and it depends on your version.
+
+<Compare title="Defaults in current package managers">
+
+| Question                                          | npm 12                                         | pnpm 11 and 12                                                 |
+| ------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------- |
+| Do dependencies’ install scripts run?             | No. They are skipped, and listed at the end    | No. The install fails until you decide                         |
+| Where do you approve one?                         | `allowScripts` in `package.json`               | `allowBuilds` in `pnpm-workspace.yaml`                         |
+| Can a deep dependency come from a git repository? | No. `allow-git` is `none`                      | No. `blockExoticSubdeps` is on, with a few built-in exceptions |
+| Is there a waiting period?                        | Only if you set `min-release-age`, in **days** | Yes, one day. `minimumReleaseAge` is in **minutes**            |
+
+</Compare>
+
+The sources are npm’s pages on install scripts <Cite id="npm-install-scripts" /> and settings <Cite id="npm-config" />, and pnpm’s on supply-chain attacks <Cite id="pnpm-supply-chain" /> and version 11 <Cite id="pnpm-11" />. Older versions behave differently, so pin the package manager’s version as well.
+
+Approve scripts by package and version. npm does this for you: an approval covers the version that you reviewed, not the next one <Cite id="npm-install-scripts" />.
+
+**Do not read this as “installing is safe now”.** The package’s ordinary code still runs when your tests, your bundler or your server load it. Blocking scripts closes the easiest door, not the house.
+
+### What the lockfile proves
+
+A lockfile records the exact version, the address and the hash of every package in the tree <Cite id="npm-lockfile" />. The hash proves one thing: **these are the same bytes as when the lockfile was written.** It does not say that those bytes were good. If the lockfile was written on the day of an attack, it faithfully installs the attack on every machine.
+
+Two habits make it useful:
+
+1. **Install strictly in the pipeline.** `npm ci` stops if the lockfile and the manifest disagree, and never changes either <Cite id="npm-ci" />. pnpm does the same by default when it detects a pipeline <Cite id="pnpm-install" />.
+2. **Read the lockfile change in review.** People skip it because it is long. In npm’s file, look for four things:
+   - a package that nobody mentioned in the description
+   - a `resolved` address on another host, or in a git repository
+   - `hasInstallScript`, where it was not there before
+   - a new `integrity` value for a version that did not change. A published version should never change, so stop and ask.
+
+### Wait before you take a new version
+
+Many attacks are loud, and somebody notices quickly. pnpm’s documentation says: “In most cases, malicious releases are discovered and removed from the registry within an hour” <Cite id="pnpm-resolution" />. A waiting period lets others find them first.
+
+One day stops the loud attacks, and three to seven days cost little for routine updates. For an urgent security fix, skip the wait for that package and version only, after a second person has looked. Exclude your own scope.
+
+Three mistakes to avoid. `7` means a week in npm and seven minutes in pnpm. pnpm’s built-in day gives way when no older version fits, and becomes strict only when you set the value yourself <Cite id="pnpm-resolution" />. And in npm, a wait can hold back a fix from `npm audit fix`, which then warns and leaves the flaw in place <Cite id="npm-config" />.
+
+### Rank what is already known
+
+Now the other problem. A scan of an ordinary web app can list hundreds of known flaws. Three public signals each answer a different question.
+
+| Signal   | Question                               | What it does not tell you                                   |
+| -------- | -------------------------------------- | ----------------------------------------------------------- |
+| **CVSS** | How severe could it be, from 0 to 10?  | Whether anybody uses it, or whether your system is affected |
+| **EPSS** | How likely is use in the next 30 days? | Anything about your system, or about the damage             |
+| **KEV**  | Has it been used already?              | That a flaw outside the list is safe                        |
+
+CVSS says so itself: the base score “should not be used alone to assess risk” <Cite id="cvss-guide" />. EPSS is a probability for the whole world, updated daily. In any 30 days, only 1.5% to 3% of published flaws are seen in use, so most scores are close to zero <Cite id="epss-using" />. KEV is CISA’s catalogue of flaws with reliable evidence of use and a clear action to take <Cite id="kev" />. If KEV and EPSS disagree, follow KEV. Never multiply EPSS by CVSS: the product means nothing <Cite id="epss-faq" />.
+
+Then add what only you know. **Is the flawed code in what you run, can an attacker’s input reach it, and what would they get?**
+
+This is also where rules for government have gone. In June 2026 CISA replaced its directive of 2021, which set deadlines from the KEV list. The new one asks four questions: is the system publicly exposed, is the flaw in KEV, can the attack be automated, and does it give partial or total control? If the first three are “yes”, agencies have three days. If all three are “no”, the flaw may wait for the next upgrade <Cite id="bod-26-04" />.
+
+Here is a worked example for an invoicing web app. <Illustrative />
+
+<Compare title="Four findings, in the order to fix them">
+
+| Finding                                                 | CVSS | EPSS | KEV | Reachable and exposed?                        | Decision                                       |
+| ------------------------------------------------------- | ---- | ---- | --- | --------------------------------------------- | ---------------------------------------------- |
+| **1.** Image library, used on uploaded logos            | 6.5  | 62%  | Yes | Yes. Any customer can upload a file           | Now, skipping the wait. Check for signs of use |
+| **2.** Web framework, wrong handling of a header        | 7.8  | 9%   | No  | Yes. Every request passes it, without sign-in | This week                                      |
+| **3.** Report library, flaw in a function we never call | 9.1  | 2%   | No  | Not today. One new import would change that   | With the next routine update                   |
+| **4.** Parser in a test tool                            | 9.8  | 0.4% | No  | No. It reads only our own files               | With the next routine update                   |
+
+</Compare>
+
+Sorted by CVSS alone, the list would be exactly upside down. But notice the words “not today”. A flaw that cannot be reached is a fact about this week’s code, so give the decision a date.
+
+**Why audits raise false alarms.** `npm audit` sends the names and versions in your tree to the registry and gets matching advisories back. It also marks every package that depends on a flawed one <Cite id="npm-audit" />. It cannot see whether you call the code, so one flaw can appear as twenty. Two reactions are wrong: to block every merge until the count is zero, and to stop reading. Block only on what your rule calls urgent. Record the rest as “does not affect us, because…”, with a name and a review date.
+
+### Know what you ship: the SBOM
+
+An SBOM is an “ingredients list” for software <Cite id="sbom-2026" />. It answers one question very well: **where do we use this package, and in which version?** Make one per build and store it with what you deployed. The answer then takes minutes instead of days.
+
+It does not say whether the flaw can be reached, whether a component is honest, or what a supplier left out. If a customer asks for “the minimum elements”, use the list of July 2026, which replaced that of 2021.
+
+### Provenance: who built this, from what?
+
+A package’s source can be spotless while the uploaded file is something else. <Term id="provenance">Provenance</Term> closes that gap: a signed statement that says which build system made the file, and from which source. SLSA, now at version 1.2, grades it <Cite id="slsa-build" />:
+
+| Build level | What you get                            | It helps against         |
+| ----------- | --------------------------------------- | ------------------------ |
+| 1           | A statement exists. It is easy to forge | Mistakes                 |
+| 2           | A hosted build platform signs it        | Changes after the build  |
+| 3           | The platform keeps builds apart         | Changes during the build |
+
+On npm, the publisher can use **trusted publishing**. The registry accepts a short-lived token from a workflow that you name, so there is no permanent token to steal, and for a public package from a public repository provenance is added automatically <Cite id="npm-trusted" />. `npm audit signatures` checks it.
+
+Be exact about what it proves. npm writes that provenance “does not guarantee the package has no malicious code” <Cite id="npm-provenance" />. Bad source, honestly built, gets a perfect statement. SLSA also does not cover look-alike names or, for now, your dependencies <Cite id="slsa-threats" />. A useful alarm is a package that used to have provenance and suddenly does not. pnpm can refuse that with `trustPolicy: no-downgrade`, which is off by default <Cite id="pnpm-resolution" />.
+
+### Treat the pipeline as production
+
+The pipeline runs code from hundreds of strangers and holds the keys to production. OWASP counts it as a weakness when the pipeline is less protected than the system that it builds <Cite id="owasp-a03" />. This shape limits the damage:
+
+```yaml
+permissions: {} # each job asks for what it needs
+
+jobs:
+  build: # runs dependency code, holds no secrets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@<full commit> # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@<full commit>
+        with: { name: site, path: dist }
+
+  deploy: # holds access, installs nothing
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production # allow only main, with approval
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@<full commit>
+        with: { name: site, path: dist }
+      - uses: aws-actions/configure-aws-credentials@<full commit>
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE }}
+          aws-region: eu-west-1
+      - run: aws s3 sync dist "s3://${{ vars.SITE_BUCKET }}"
+```
+
+- **Pin actions to a commit.** A tag can be moved to other code later. GitHub now offers a lockfile for actions, which also covers the actions that they use, and calls it the stronger choice <Cite id="gh-secure-use" />.
+- **Get cloud access per job.** With OIDC, the job shows a signed identity and the cloud returns a token for that job only <Cite id="gh-oidc" />. No permanent key is stored. The cloud’s rule must name your repository and environment, or somebody else’s workflow could ask.
+- **Never run a stranger’s code beside a secret.** On GitHub, `pull_request` from a fork gets a read-only token and no secrets. `pull_request_target` runs with your trust, so it must not build or run the fork’s code <Cite id="gh-prt" />.
+
+Splitting the jobs protects the key. **It does not protect the output:** a bad package can still change what `build` puts in `dist`. That is why the waiting period and the limits on the running system still matter.
+
+A script tag that loads from somebody else’s server never passes your pipeline: if the file should not change, add an `integrity` hash and `crossorigin="anonymous"`, and the browser refuses anything else <Cite id="sri" />. The other server must allow cross-origin requests.
+
+### Failure modes
+
+- **Severity as the plan.** The team fixes every 9 and above. The 6.5 that attackers use waits in the queue.
+- **The approved script that grew.** An approval without a version also covers next month’s release.
+- **The permanent exception.** Somebody turned the waiting period off for one urgent fix, for every package. It is still off.
+- **A clean audit read as safe.** It means “no known flaw”. A malicious version is new, so it is not known.
+- **The green tick.** “It has provenance” ends the review. It should start with “from which source?”
+
+### When not to use it
+
+- **Do not wait on a fix for a flaw that is being used against exposed systems.** Look at the change, then take it at once.
+- **Do not build an SBOM platform** for one app with one lockfile. The lockfile in git answers the same question.
+- **Do not aim for zero findings.** That takes weeks from the flaws that somebody can reach.
+
+## Production scenario
+
+<Simplified from="TanStack’s postmortem and follow-up, May 2026" />
+
+TanStack makes widely used open-source libraries. Its releases were already careful: changes were reviewed, the workflow used trusted publishing, and no permanent npm token existed <Cite id="tanstack-hardening" />. On 11 May 2026 an attacker still published 84 malicious versions of 42 packages, in about six minutes. This is how, from the project’s own report <Cite id="tanstack-postmortem" />.
+
+```mermaid
+flowchart TD
+  A[Pull request from a fork] -->|1. runs its code| B[Test job]
+  B -->|2. saves| C[(Shared cache)]
+  C -->|3. restores| D[Release job]
+  D -->|4. publishes| E[npm registry]
+  E -->|5. installs| F[Your pipeline]
+```
+
+1. **The request.** An attacker opened a pull request from a fork. A workflow that measured bundle size used `pull_request_target`, checked out the fork’s code and built it. No approval was needed.
+2. **The cache.** That code put altered files in the package manager’s cache, under the name that the release job would look for. The job was meant to be read-only, but a workflow’s permissions do not stop it from saving a cache.
+3. **The wait.** The attacker emptied the pull request and closed it. About eight hours later, the release job ran twice: once as a repeat of an older run, and once because maintainers merged somebody else’s honest change. Both runs restored the cache.
+4. **The key.** The job was allowed to ask for a publishing token. The planted code read it from the memory of the build machine, and published directly. The real publishing step never ran, because the tests had failed.
+5. **The victims.** Installing an affected version ran a program that copied cloud, npm and other credentials, and tried to publish itself through any package that the victim maintained.
+
+An outside researcher reported it about 26 minutes after the first version. Within an hour and three quarters, all 84 were marked as deprecated, but still installable. npm removed the last file after about four hours and thirty-five minutes.
+
+**What did not help.** The team wrote that provenance, SLSA, OIDC and the second factor “all worked as advertised and still didn’t stop this attack” <Cite id="tanstack-hardening" />. The bad versions came from the right workflow, in the right repository, on the right branch <Cite id="tanstack-postmortem" />.
+
+**The layers that would.**
+
+<Compare title="Which layer breaks which step">
+
+| Layer                                           | Breaks step | How                                                                             | What it does not cover                    |
+| ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------- | ----------------------------------------- |
+| Test forks with `pull_request`                  | 1, 2        | The code runs without secrets, and its cache is kept apart from the main branch | Bad code that a person merges             |
+| No cache in release jobs                        | 3           | Nothing from another job is trusted                                             | A bad package in the lockfile             |
+| Publish from a job that runs no dependency code | 4           | Planted code has no token to read                                               | Output that was changed during the build  |
+| Staged publishing on npm                        | 4           | The workflow can only propose. A maintainer approves with a second factor       | A maintainer who approves without looking |
+| A one-day wait, on your side                    | 5           | All 84 were gone within five hours                                              | A patient attack, such as `event-stream`  |
+| Git dependencies and install scripts blocked    | 5           | The program was fetched from git, and started by a script                       | Bad code in the library itself            |
+
+</Compare>
+
+TanStack removed `pull_request_target` and the caches, and pinned its actions to commits <Cite id="tanstack-hardening" />. The platforms have moved too. GitHub now blocks that trigger by default in public repositories <Cite id="gh-prt" />, and gives it read-only access to the main branch’s cache <Cite id="gh-cache" />. npm’s own examples switch off caching in release builds, and npm recommends staged publishing <Cite id="npm-trusted" />.
+
+**If you had installed it,** updating would not have been enough. The program had already run, so every credential that the machine could reach needed replacing. Order matters: this program had a dead-man’s switch, and TanStack says that a warning about it, before anybody revoked a token, kept the harm down <Cite id="tanstack-hardening" />. So cut the machine off first, then revoke. Lesson 9 takes over there.
+
+**The trade-off to say aloud:** I make releases slower on purpose. A release rebuilds without a cache, an approval needs a person, and we take new versions a few days late. In return, a stranger’s bad afternoon does not become ours. For a fix to a flaw that is in use and exposed, I skip the wait for that one version, and I say who looked at it.

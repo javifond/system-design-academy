@@ -14,6 +14,7 @@ export default defineConfig(
       'playwright-report/',
       'test-results/',
       '.pnpm-store/',
+      '.scratch/',
     ],
   },
   tseslint.configs.strictTypeChecked,

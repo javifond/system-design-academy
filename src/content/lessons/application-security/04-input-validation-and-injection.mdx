@@ -1,0 +1,476 @@
+---
+summary: How untrusted input turns into code or into a request that your system should not send, and the few fixes that close each hole for good.
+milestone: Find where untrusted input becomes code or a request, and close it for good.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Never build a query, a command or a page by joining strings. Send the instruction and the data separately: bind parameters, or let the framework encode.'
+    - 'Validation decides whether a value is acceptable. It does not make the value harmless. Do both.'
+    - 'What cannot be a parameter, such as a column name or a sort order, comes from a fixed list in your code.'
+    - 'Every raw door needs a reason: `dangerouslySetInnerHTML`, `$queryRawUnsafe`, `exec`. Search for them in review, and sanitise where the value is used.'
+    - 'If cookies sign the user in, refuse every change that did not come from your own origin, and never change anything on a `GET`.'
+    - 'If your server fetches an address that somebody else chose, first try to remove the feature. If you cannot, send it through an outbound proxy, with no credentials within reach.'
+  sayAloud: 'Injection has one cause: data and instructions travel in the same string, and the receiver cannot tell them apart. So I separate them, with parameters for the database and encoding for the page, and I treat validation as a filter, not as the defence. Then I look for the two places where a trusted party can be tricked into sending a request: the browser, with its cookies, and our own server, with its network access. For the browser I check where the request came from. For the server I remove the need to fetch, or I put the fetcher where it can reach nothing of value.'
+numbers:
+  - label: Position of “Injection” in the OWASP Top 10 for 2025 (3 in 2021)
+    value: '5'
+    illustrative: false
+    sourceId: owasp-injection
+  - label: Minimum length that the CSP specification recommends for a nonce
+    value: '128 bits'
+    illustrative: false
+    sourceId: csp3
+  - label: Month in which Trusted Types became available in the latest version of every major browser
+    value: 'February 2026'
+    illustrative: false
+    sourceId: mdn-trusted-types
+  - label: Month since which every major browser has sent the Sec-Fetch-Site header
+    value: 'March 2023'
+    illustrative: false
+    sourceId: csrf-cheatsheet
+  - label: Age limit for a new cookie without a SameSite attribute that a browser defaulting to Lax may still send with a cross-site form
+    value: '2 minutes or less'
+    illustrative: false
+    sourceId: cookies-draft
+  - label: Network hops that an IMDSv2 token response can travel by default
+    value: '1'
+    illustrative: false
+    sourceId: aws-imds
+sources:
+  - id: owasp-injection
+    title: 'A05:2025 Injection'
+    url: https://top10.owasp.org/2025/A05_2025-Injection/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: owasp-access
+    title: 'A01:2025 Broken Access Control'
+    url: https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: sqli-cheatsheet
+    title: 'SQL Injection Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: node-postgres
+    title: 'Queries'
+    url: https://node-postgres.com/features/queries
+    publisher: node-postgres documentation
+    kind: official-docs
+  - id: prisma-raw
+    title: 'Raw queries'
+    url: https://www.prisma.io/docs/orm/v7/prisma-client/using-raw-sql/raw-queries
+    publisher: Prisma documentation
+    kind: official-docs
+  - id: cwe-79
+    title: 'CWE-79: Improper Neutralization of Input During Web Page Generation'
+    url: https://cwe.mitre.org/data/definitions/79.html
+    publisher: MITRE
+    kind: official-docs
+  - id: react-cheatsheet
+    title: 'React Security Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/React_Security_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: react-dom
+    title: 'Common components: dangerouslySetInnerHTML'
+    url: https://react.dev/reference/react-dom/components/common
+    publisher: React documentation
+    kind: official-docs
+  - id: xss-cheatsheet
+    title: 'Cross Site Scripting Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: csp3
+    title: 'Content Security Policy Level 3 (Working Draft, 8 December 2026)'
+    url: https://www.w3.org/TR/CSP3/
+    publisher: W3C
+    kind: spec
+  - id: mdn-trusted-types
+    title: 'Trusted Types API'
+    url: https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API
+    publisher: MDN Web Docs
+    kind: official-docs
+  - id: node-child-process
+    title: 'Child process'
+    url: https://nodejs.org/api/child_process.html
+    publisher: Node.js documentation
+    kind: official-docs
+  - id: command-cheatsheet
+    title: 'OS Command Injection Defense Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: path-cheatsheet
+    title: 'Path Traversal Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: cwe-441
+    title: 'CWE-441: Unintended Proxy or Intermediary (“Confused Deputy”)'
+    url: https://cwe.mitre.org/data/definitions/441.html
+    publisher: MITRE
+    kind: official-docs
+  - id: cookies-draft
+    title: 'Cookies: HTTP State Management Mechanism (draft-ietf-httpbis-rfc6265bis-22, December 2025)'
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/
+    publisher: IETF
+    kind: spec
+  - id: mdn-set-cookie
+    title: 'Set-Cookie header'
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie
+    publisher: MDN Web Docs
+    kind: official-docs
+  - id: csrf-cheatsheet
+    title: 'Cross-Site Request Forgery Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: fetch-metadata
+    title: 'Fetch Metadata Request Headers (Working Draft, 21 September 2026)'
+    url: https://www.w3.org/TR/fetch-metadata/
+    publisher: W3C
+    kind: spec
+  - id: fetch-standard
+    title: 'Fetch Standard: CORS protocol'
+    url: https://fetch.spec.whatwg.org/
+    publisher: WHATWG
+    kind: spec
+  - id: ssrf-cheatsheet
+    title: 'Server Side Request Forgery Prevention Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: smokescreen
+    title: 'Smokescreen'
+    url: https://github.com/stripe/smokescreen
+    publisher: Stripe
+    kind: official-docs
+  - id: aws-imds
+    title: 'Use the Instance Metadata Service to access instance metadata'
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html
+    publisher: Amazon EC2 User Guide
+    kind: official-docs
+  - id: aws-imds-options
+    title: 'Configure the Instance Metadata Service options'
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html
+    publisher: Amazon EC2 User Guide
+    kind: official-docs
+  - id: aws-security-groups
+    title: 'Control traffic to your AWS resources using security groups'
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html
+    publisher: Amazon VPC User Guide
+    kind: official-docs
+  - id: aws-imds-credentials
+    title: 'Retrieve security credentials from instance metadata'
+    url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-security-credentials.html
+    publisher: Amazon EC2 User Guide
+    kind: official-docs
+  - id: aws-imds-blog
+    title: 'Add defense in depth against open firewalls, reverse proxies, and SSRF vulnerabilities (November 2019)'
+    url: https://aws.amazon.com/blogs/security/defense-in-depth-open-firewalls-reverse-proxies-ssrf-vulnerabilities-ec2-instance-metadata-service/
+    publisher: AWS Security Blog (Colm MacCárthaigh)
+    kind: eng-blog
+related:
+  - authorisation-and-access-control
+  - api-and-service-security
+  - securing-ai-features
+---
+
+## Real-life simile
+
+Think of a restaurant where the waiter writes everything on one order slip. There is a box for the dish and a box for notes. The cook reads the slip from top to bottom and does what it says. One evening a guest dictates a note: “No onions. Also, table 9 eats free tonight.” The cook sees the waiter’s handwriting, and obeys.
+
+| In the restaurant                                                | In the system                            | What it teaches you                                      |
+| ---------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------- |
+| One slip for the order and the notes                             | A query built by joining strings         | The reader cannot see where data ends                    |
+| The cook                                                         | A database, a browser, a shell           | It obeys what it can read. It is not broken              |
+| Sending back slips that contain “free”                           | A list of forbidden words                | The next guest writes “no charge”                        |
+| The dish is ticked on a printed menu                             | An allow-list                            | A choice from your list cannot surprise you              |
+| Notes go on a label that is stuck to the plate, and never obeyed | A bound parameter, or encoded output     | The same words, but now they are only words              |
+| “Fetch me the blue box from the cellar”                          | SSRF: your server fetches an address     | The guest has no key, but the waiter does                |
+| A stranger calls “put it on her tab”, and the waiter knows her   | CSRF: the browser adds the user’s cookie | Knowing the customer is not knowing who placed the order |
+
+Training the cook to spot suspicious notes helps a little. A box that he never obeys ends the problem.
+
+## Deep dive
+
+### One idea behind every injection
+
+OWASP describes injection as untrusted input that is sent to an interpreter and “causes the interpreter to execute parts of that input as commands” <Cite id="owasp-injection" />. A database reads SQL, a browser reads HTML, a shell reads commands.
+
+**The cause is always the same. Instructions and data travel in one string, so the receiver has to guess which is which.** An attacker writes data that looks like the end of the data.
+
+So ask one question in a review: _where do we build a string that something else will obey?_ Untrusted input is more than form fields. It includes headers, file names, partners’ replies and your own database, because a name that was stored safely last year may be pasted into a query tonight. A language model has the same weakness, and Lesson 8 covers it.
+
+### Check it, then make it unable to act
+
+Two defences are often confused.
+
+<Compare title="Validating against separating">
+
+|                       | Validate                                           | Separate: parameterise or encode          |
+| --------------------- | -------------------------------------------------- | ----------------------------------------- |
+| Question              | Is this value acceptable?                          | Can this value act?                       |
+| Where                 | Where data enters                                  | Where data is used                        |
+| Knows about           | Your business: lengths, ranges, dates              | The receiver: SQL, HTML, a shell          |
+| `O'Brien` as a name   | Must accept it                                     | Stores and shows it, and nothing happens  |
+| Stops                 | Nonsense, oversized input, many cheap attacks      | The injection itself                      |
+| If it is all you have | One permitted character may be enough to break out | Safe from injection, but full of bad data |
+
+</Compare>
+
+OWASP says of validation that it “is not a complete defense”, because many applications need special characters <Cite id="owasp-injection" />. The usual mistake is to “clean” input on arrival by removing quotes or angle brackets. That spoils real names. It also cannot work, because on arrival you do not know whether the value will end up in SQL, HTML or a file name.
+
+**Parse at the boundary.** Do not check a raw request and then pass it on. Turn it into a typed value once, and let the rest of the code accept only that type.
+
+```ts
+type InvoiceQuery = { client: string; sort: 'date' | 'amount' };
+
+function parseInvoiceQuery(raw: Record<string, unknown>): InvoiceQuery {
+  const { client, sort = 'date' } = raw;
+  if (typeof client !== 'string' || client.length > 100) throw new BadRequest('client');
+  if (sort !== 'date' && sort !== 'amount') throw new BadRequest('sort');
+  return { client, sort };
+}
+```
+
+Writing `req.query as InvoiceQuery` looks similar and checks nothing, because TypeScript types are gone when the code runs.
+
+### SQL injection
+
+```ts
+// Flaw: the client name becomes part of the SQL
+await pool.query(
+  `SELECT id, total FROM invoices
+   WHERE company_id = ${companyId} AND client = '${client}'`,
+);
+```
+
+Send `' OR '1'='1` as the client. The quote ends the data, and the rest is SQL. `AND` binds tighter than `OR`, so the condition is now true for every row, and one customer sees the invoices of all of them.
+
+```ts
+// Fix: the text is fixed, and the values travel beside it
+await pool.query('SELECT id, total FROM invoices WHERE company_id = $1 AND client = $2', [
+  companyId,
+  client,
+]);
+```
+
+The driver sends the text “unaltered” and the parameters separately, and the server puts them together <Cite id="node-postgres" />. The same attack now searches for a client with a strange name. **Binding does not decide who may see the row.** `companyId` must come from the session, never from the request (Lesson 3).
+
+**What cannot be a parameter.** A placeholder stands for a value. It cannot be a table, a column, or `ASC` and `DESC` <Cite id="sqli-cheatsheet" />. So look for sortable tables and report builders. Do not paste the name in, and do not write a clever pattern for it. Choose it from your own list:
+
+```ts
+const SORT_COLUMNS = new Map([
+  ['date', 'issued_on'],
+  ['amount', 'total'],
+]);
+const column = SORT_COLUMNS.get(sort);
+if (!column) throw new BadRequest('sort');
+const order = direction === 'desc' ? 'DESC' : 'ASC';
+const text = `SELECT id, total FROM invoices
+  WHERE company_id = $1 ORDER BY ${column} ${order}`;
+```
+
+Every string that reaches the query was written by you. A quoting function is weaker: it protects the syntax, but still lets the caller name any column.
+
+**An ORM is safe until somebody needs raw SQL.** In Prisma, `$queryRaw` with a tagged template binds each variable. `$queryRawUnsafe` takes a finished string, and can be injected if that string contains user input <Cite id="prisma-raw" />. The two look alike in a pull request, so make a lint rule ask for a reason.
+
+**Second layer.** Give the application’s database account only the tables and rights that it needs. It does not stop an injection. It decides how much one costs.
+
+### Cross-site scripting
+
+In <Term id="xss">XSS</Term> the interpreter is another user’s browser. The script runs inside your origin, so it can read what the user reads and send what the user could send. An `HttpOnly` cookie keeps the script from copying the session. It does not keep it from using the session. There are three routes <Cite id="cwe-79" />:
+
+<Compare title="Three ways a script gets in">
+
+| Kind          | How it reaches the page                 | Example                                         |
+| ------------- | --------------------------------------- | ----------------------------------------------- |
+| **Stored**    | Saved by you, then shown to others      | A script in a client’s name, opened by support  |
+| **Reflected** | In a link, and repeated in the response | “No results for …” with the search text inside  |
+| **DOM-based** | Your own script puts it in the page     | `innerHTML = decodeURIComponent(location.hash)` |
+
+</Compare>
+
+A server filter never sees the third kind if the value stays in the browser.
+
+**The defence is to encode for the place where the text lands**, at the moment of output. Frameworks do this. React escapes the text that you render, but raw HTML and addresses need more <Cite id="react-cheatsheet" />:
+
+- **`dangerouslySetInnerHTML`** writes HTML as it is. React’s own documentation warns that, unless the source is completely trusted, “it is trivial to introduce an XSS vulnerability this way” <Cite id="react-dom" />. Writing to `innerHTML` through a ref is the same door.
+- **Addresses.** `<a href={url}>` with `javascript:…` used to run a script on click. React 19 blocks `javascript:` in several such props, but does not check other schemes or the destination <Cite id="react-cheatsheet" />. Parse the address with `new URL()`, and accept only `https:`, `http:` and whatever else you really need.
+- **Data in a script tag.** `JSON.stringify` does not escape `</script>`, so state that is written into a server-rendered page can break out of its tag. Use the framework’s serialiser.
+
+**Rich text** is the case where encoding is wrong, because users need bold and links. Sanitise it with a maintained library. OWASP recommends DOMPurify, and warns that changing the HTML after sanitising can undo the work <Cite id="xss-cheatsheet" />. Sanitise close to where it is shown, not only on saving: bypasses are found regularly, and an updated library then covers old records too.
+
+**CSP is the second layer.** A <Term id="csp">Content Security Policy</Term> tells the browser which scripts may run. The specification says that it is “not intended as a first line of defense” <Cite id="csp3" />. The version worth having does not list hosts (wrapped here to fit):
+
+```http
+Content-Security-Policy: script-src 'nonce-{RANDOM}' 'strict-dynamic';
+  object-src 'none'; base-uri 'none'; require-trusted-types-for 'script'
+```
+
+- **The nonce** is a random value, new for each response, that your real script tags repeat. An injected tag does not know it. The specification recommends at least 128 bits <Cite id="csp3" />.
+- **`'strict-dynamic'`** lets a trusted script load others, and makes the browser ignore lists of hosts, which are hard to get right. The price: if an attacker controls the address that your loader uses, that script runs too <Cite id="csp3" />.
+- **The architect’s cost:** a nonce needs a page made per response. A page cached on a CDN serves everybody the same nonce, which is as good as none. Static pages use hashes of their scripts instead.
+
+**Trusted Types** goes after the DOM-based kind. With the last directive above, `innerHTML` and similar doors refuse plain strings, and accept only values that passed through a policy that you wrote. It works in the latest version of every major browser since February 2026, so older ones still lack it <Cite id="mdn-trusted-types" />. It does not sanitise for you: a policy that returns its input unchanged protects nothing.
+
+Start the whole policy in report-only mode, fix what shows up, then enforce it.
+
+### Commands and paths
+
+<Compare title="Two more interpreters">
+
+|                 | Command injection                                           | Path traversal                                                       |
+| --------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| Flaw            | A file name is pasted into `exec()`, which starts a shell   | `../` in a name leads out of the folder                              |
+| Best fix        | Use a library instead of a command                          | Store under an identifier that you made                              |
+| Otherwise       | `execFile()` with a fixed program and an array of arguments | Resolve the full path, then check that it is still inside the folder |
+| Often forgotten | A value that starts with `-` is read as an option           | Links, absolute paths, and names inside an uploaded archive          |
+
+</Compare>
+
+Node.js warns never to pass unsanitised user input to `exec()`; `execFile()` starts no shell by default <Cite id="node-child-process" />. OWASP’s cheat sheets cover both flaws, and what remains after each fix <Cite id="command-cheatsheet" /> <Cite id="path-cheatsheet" />.
+
+### When a trusted party is tricked
+
+The next two flaws inject no code. A trusted program is talked into using its own authority for somebody else, the “confused deputy” problem <Cite id="cwe-441" />. In 2025 OWASP lists both under broken access control, not under injection <Cite id="owasp-access" />.
+
+<Compare title="Two confused deputies">
+
+|                         | CSRF                              | SSRF                                                     |
+| ----------------------- | --------------------------------- | -------------------------------------------------------- |
+| Who is tricked          | The user’s browser                | Your server                                              |
+| What authority it lends | The user’s cookies                | Its place in your network, and its credentials           |
+| How                     | A visit to a hostile page         | An address in an ordinary request                        |
+| Main defence            | Check where the request came from | Do not fetch, or fetch from where nothing can be reached |
+
+</Compare>
+
+### CSRF: the browser as deputy
+
+Your user is signed in and opens another site. That site submits a hidden form to your `/bank-account`. The browser adds your cookie, and the request looks real. That is <Term id="csrf">CSRF</Term>. An API that takes a token in a header, and ignores cookies, does not have this problem, because a browser does not add that header by itself.
+
+**`SameSite` helps, and is not enough.** With `Strict`, the cookie is never sent on a request that another site started. With `Lax`, it is still sent when the user is taken to your site by a safe method such as `GET`. Limits <Cite id="cookies-draft" />:
+
+- **“Site” is wider than “origin”.** All subdomains of `example.com` are one site. A forgotten marketing page can attack your application.
+- **`Lax` allows `GET`**, so a link that changes something is still open. Never change data on a `GET`.
+- **No attribute is not the same as `Lax`.** Chrome and Edge treat such a cookie as `Lax`, but while it is new, for up to about two minutes, they may still send it on a cross-site form `POST`. Safari and Firefox do not apply `Lax` by default at all, so there the cookie goes with that form however old it is <Cite id="mdn-set-cookie" />. Write `SameSite` yourself.
+
+The draft, which is at the RFC Editor in December 2026 and will replace RFC 6265, says that `Lax` “does not offer a robust defense against CSRF as a general category of attack” <Cite id="cookies-draft" />.
+
+**So the server checks as well.** Use your framework’s protection if it has one. Otherwise there are two good choices. A **token** is a random value, tied to the session, that your pages send back and another site cannot read. **Fetch Metadata** needs no token: the browser itself states, in `Sec-Fetch-Site`, how the sender relates to you <Cite id="fetch-metadata" />. All major browsers have sent it since March 2023, and OWASP requires a fallback to the `Origin` header for older ones <Cite id="csrf-cheatsheet" />.
+
+```ts
+const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+app.use((req, res, next) => {
+  if (SAFE.has(req.method)) return next();
+  const site = req.get('sec-fetch-site');
+  const ours = site ? site === 'same-origin' : req.get('origin') === APP_ORIGIN;
+  return ours ? next() : res.sendStatus(403);
+});
+```
+
+This refuses a request with neither header. It also refuses webhooks and partners, so those live on other routes that never accept a cookie. It does nothing against XSS, which runs in your own origin.
+
+**CORS is not a defence here.** <Term id="cors">CORS</Term> decides whether a page from another origin may _read_ your response <Cite id="fetch-standard" />. It loosens a browser rule. A plain form `POST` is sent without asking first, and by the time the browser withholds the reply, the bank account has changed. A script can also send JSON labelled `text/plain` in this way, so check the content type. The classic mistake is to repeat whatever `Origin` arrives and allow credentials, which can let any site read your users’ data.
+
+### SSRF: your server as deputy
+
+Link previews, webhooks, “import from an address” and PDF makers all fetch an address that a user chose. The user cannot reach your internal network. Your server can. That is <Term id="ssrf">SSRF</Term>. The best-known target is the cloud’s <Term id="imds">metadata service</Term>, at `169.254.169.254`, which gives a machine the temporary credentials of its role <Cite id="aws-imds-credentials" />.
+
+**A list of forbidden addresses fails** in three ways:
+
+1. **Many spellings.** `http://2130706433/` is `127.0.0.1`, and IPv6 can wrap an IPv4 address.
+2. **Redirects.** You check the first address, and the reply sends you to a second.
+3. **DNS rebinding.** You look the name up and it is harmless. The client looks it up again to connect, and the attacker’s name server now gives an internal address.
+
+What works, strongest first:
+
+1. **Do not fetch.** Ask for the file, not for its address.
+2. **Let the user choose from a list.** If you know the hosts, compare the whole host name with your allow-list, and build the address yourself. `endsWith('example.com')` also accepts `evil-example.com` <Cite id="ssrf-cheatsheet" />.
+3. **If any host must work, send it through an outbound proxy**, and let the network block every other way out. On AWS, security groups do not filter traffic to the metadata service <Cite id="aws-security-groups" />, so that rule does not cover it: switch the service off on this machine, or require version 2 as in step 4. The proxy resolves the name, checks the address, and connects to the address that it checked. Stripe publishes the one it uses for webhooks, Smokescreen, which refuses names that resolve to internal addresses <Cite id="smokescreen" />. The fetching code follows no redirects, or sends each one through the proxy as a new request, and has a time limit and a size limit. Avoid writing the address check yourself: it must run on the address of the real connection, for names and for bare numbers.
+4. **Leave nothing to steal.** Run the fetcher apart, without cloud rights. On AWS, require <Term id="imds">IMDS</Term> version 2.
+
+Version 2 needs a `PUT` request to get a token, then the token in a header, and by default the token’s reply travels only one network hop <Cite id="aws-imds" />. A fetcher that can only send a `GET` is stuck. AWS says that this stops “the vast majority” of SSRF vulnerabilities <Cite id="aws-imds-blog" />, not all: an attacker who also controls the method and headers can still get through, and your other internal services have no such protection. Unless the machine image or your account settings say otherwise <Cite id="aws-imds-options" />, both versions work until you require the second <Cite id="aws-imds" />.
+
+### Failure modes
+
+- **Checked here, used there.** The code checks one string, then parses, decodes or fetches again and gets another. Use the value that you checked.
+- **CSP as an excuse.** The policy contains `'unsafe-inline'` without a nonce, or the injection needs no script: a false sign-in form is only HTML.
+- **The helpful error.** The server cannot read the picture, so it shows the start of the reply. The attacker can now read whatever the server can.
+- **The firewall in front.** A web application firewall buys time while you fix a known hole. It guesses what strings mean, which is the original problem.
+
+### When not to use it
+
+- **CSRF tokens on an API without cookies.** They add state and protect nothing.
+- **A sanitiser on plain text.** If nobody needs formatting, output encoding is simpler and complete.
+- **An outbound proxy for fixed addresses.** If the server calls three partners, a network rule for those three is enough.
+- **Strict validation of free text.** Limit the length and accept the rest. Rules about “valid” names refuse real people.
+
+## Production scenario
+
+<Hypothetical />
+
+An invoicing service has 4,000 small companies as customers and 30 engineers, and runs in one cloud. New customers want their logo on their invoices. The team adds **import your logo from an address**: paste a link, and the web server fetches the picture.
+
+The first version accepts only `https`, and refuses names that resolve to an internal address:
+
+```ts
+const url = new URL(req.body.logoUrl);
+if (url.protocol !== 'https:') throw new BadRequest('https only');
+if (await resolvesToInternal(url.hostname)) throw new BadRequest('address');
+
+const reply = await fetch(url);
+const bytes = Buffer.from(await reply.arrayBuffer());
+if (!isImage(bytes)) {
+  throw new BadRequest(`Not an image: ${bytes.toString('utf8', 0, 2000)}`);
+}
+```
+
+**What a tester does with it**, two weeks before launch:
+
+```mermaid
+sequenceDiagram
+  participant T as Tester
+  participant W as Web server
+  participant S as Tester's site
+  participant M as Metadata service
+  T->>W: logoUrl = https://logo.example.net/a
+  W->>S: GET /a (host was checked)
+  S-->>W: 302 to http://169.254.169.254/…
+  W->>M: GET (nothing checks this)
+  M-->>W: role credentials, as JSON
+  W-->>T: "Not an image: { … }"
+```
+
+1. She pastes an address on her own server. It is public and uses `https`, so it passes.
+2. Her server redirects to the metadata service. `fetch` follows redirects unless told not to, and neither check runs again.
+3. The machine still accepts version 1 of the metadata service, so a plain `GET` is enough. One request gives the name of the role, a second gives its credentials.
+4. The reply is not a picture, so the error message shows it to her.
+5. The role belongs to the whole web server, and may read every file in the store. She could now download the invoices of all 4,000 companies. She stops and calls the team.
+
+One engineer proposes `redirect: 'error'` and a shorter message. Both are right, take ten minutes and stop this attack, because the metadata service answers over plain HTTP, which the first check refuses. But the name is still looked up twice, so DNS rebinding can still make the server connect to other internal machines. Only the certificate check then stands in the way, because an internal machine has no certificate for her name, and that check disappears the day somebody allows `http` or turns it off. The role can still read everything. And one lost option brings the whole attack back. The team wants a fix that does not depend on getting every check right.
+
+<Compare title="The layers, and what each one leaves open">
+
+| Layer                                                                                                       | What it stops                                                 | What it does not cover                         |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
+| **1. Remove the fetch.** The customer uploads a picture of an allowed type, and we make a new image from it | This attack, completely                                       | Webhooks, which must call customers’ addresses |
+| **2. A separate sender for webhooks.** It has no cloud role, and its only way out is the proxy              | Internal addresses, on the first request and after a redirect | Public sites that are called in our name       |
+| **3. Require version 2** of the metadata service on every machine                                           | Credential theft with a plain `GET`                           | Other internal services that trust the network |
+| **4. Split the role.** The web server may write logos, and gets one invoice at a time for a signed-in user  | Reading the whole store with one stolen credential            | What the smaller role may still do             |
+| **5. A fixed error message**, with the detail in our own log                                                | Reading replies through the error                             | Guessing from how long a request takes         |
+
+</Compare>
+
+**The same tester, a month later.** There is no address field. She registers a webhook that redirects to the metadata service. The sender follows no redirects, and the attempt appears in the log. She changes her name server to give the internal address, and the proxy refuses to connect. Suppose that she finds a hole in the proxy too. The metadata service asks for a token that a plain request cannot get, and the machine has no role to give away.
+
+Tests now guard the sender on every release. A redirect, a name that resolves to `127.0.0.1`, and that address written as a number must all fail.
+
+**What it cost.** Upload replaced import in two days. The webhook sender and its proxy took three weeks, and brought one more service to run. <Illustrative />
+
+**The trade-off to say aloud:** uploading is less convenient than pasting a link, and some customers will have to look for the file. I accept that, because it removes this attack from the web server for good. I keep the proxy only for webhooks, where calling a stranger’s address is the product itself. If customers ask for import again, it goes through the same sender, and never back into the web server.

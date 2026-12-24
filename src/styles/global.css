@@ -58,12 +58,15 @@
     outline-offset: 2px;
   }
 
+  /* The transition duration must be 0s, not nearly 0. `transition-property` defaults to `all`, so any
+     longer duration gives every element a transition, and Mermaid then measures labels where they
+     were before it moved them: diagrams came out many times too large. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }

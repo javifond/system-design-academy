@@ -28,6 +28,8 @@ export async function renderMarkdown(
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`${options.source}: ${reason}`, { cause: error });
   }
+  // A code block scrolls sideways when it is wider than the page, so the keyboard must reach it.
+  html = html.replaceAll('<pre>', '<pre tabindex="0">');
   // Still checked for unknown acronyms above; only the tooltip markup is dropped (e.g. flashcard fronts,
   // where a tooltip would show the answer).
   if (options.tooltips === false)
