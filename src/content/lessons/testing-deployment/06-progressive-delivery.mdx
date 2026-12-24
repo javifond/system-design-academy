@@ -1,0 +1,434 @@
+---
+summary: How to give a new version to a few users first, how much traffic makes the result mean something, which signals stop it, and what going back cannot undo.
+milestone: Set the steps of a rollout, the signals that stop it and an automatic way back, and say how long each step must last.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Compare the canary with a control: the old version, started at the same time, with the same share of traffic.'
+    - 'For each step, write down how many requests it needs and how long that takes at the hour when it runs.'
+    - 'Every gate has three answers: go on, go back, and wait because there is too little data. Say what an empty result does.'
+    - 'Measure the canary alone. The figure for the whole service hides it.'
+    - 'Going back moves traffic. List what it does not undo: rows, messages, payments, crashed devices.'
+    - 'Configuration, data and models go through the same steps as code.'
+  sayAloud: 'Tests cannot show everything, so I treat a release as an experiment. The new version gets a small share of real traffic beside a control: the old version, equally new and equally large. I compare errors, slow requests, saturation and one business figure. Before we start, I work out how many requests each step needs, because one percent of a quiet night proves nothing. A clear fault sends traffic back without asking anybody. Too little data means wait, not go on. And I say in advance what going back will not repair, which is mostly data.'
+numbers:
+  - label: What triggered outages at Google, 2010 to 2017
+    value: '37% binary pushes, 31% configuration pushes'
+    illustrative: false
+    sourceId: sre-postmortems
+  - label: What a typical AWS pipeline waits after the first small step, and after the first region
+    value: 'At least 1 hour, and at least 12 hours'
+    illustrative: false
+    sourceId: aws-safe-deployments
+  - label: Apple’s phased release, by day
+    value: '1, 2, 5, 10, 20, 50 and 100% of users, over 7 days'
+    illustrative: false
+    sourceId: apple-phased
+  - label: How long CrowdStrike’s faulty update was being delivered on 19 July 2024
+    value: '78 minutes (04:09 to 05:27 UTC)'
+    illustrative: false
+    sourceId: crowdstrike-pir
+  - label: Requests that each group needs before a rise in errors from 0.5% to 1% shows
+    value: 'About 3,200'
+    illustrative: true
+sources:
+  - id: sre-canarying
+    title: 'The Site Reliability Workbook, chapter 16: Canarying Releases (2018)'
+    url: https://sre.google/workbook/canarying-releases/
+    publisher: Google (Alec Warner and Štěpán Davidovič)
+    kind: eng-blog
+  - id: sre-postmortems
+    title: 'The Site Reliability Workbook, appendix C: Results of Postmortem Analysis (2018)'
+    url: https://sre.google/workbook/postmortem-analysis/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-alerting
+    title: 'The Site Reliability Workbook, chapter 5: Alerting on SLOs (2018)'
+    url: https://sre.google/workbook/alerting-on-slos/
+    publisher: Google
+    kind: eng-blog
+  - id: aws-safe-deployments
+    title: 'Automating safe, hands-off deployments'
+    url: https://builder.aws.com/content/3ErTKQOTKc5NIw031UePBPxTQ6I/automating-safe-hands-off-deployments
+    publisher: Amazon Builders’ Library (Clare Liguori)
+    kind: eng-blog
+  - id: spinnaker-canary
+    title: 'Best practices for configuring canary'
+    url: https://spinnaker.io/docs/guides/user/canary/best-practices/
+    publisher: Spinnaker
+    kind: official-docs
+  - id: web-experiments
+    title: 'Controlled experiments on the web: survey and practical guide (2009)'
+    url: https://ai.stanford.edu/~ronnyk/2009controlledExperimentsOnTheWebSurvey.pdf
+    publisher: Ron Kohavi, Roger Longbotham, Dan Sommerfield and Randal M. Henne, Microsoft
+    kind: paper
+  - id: argo-analysis
+    title: 'Analysis and progressive delivery'
+    url: https://argo-rollouts.readthedocs.io/en/stable/features/analysis/
+    publisher: Argo Rollouts
+    kind: official-docs
+  - id: argo-evaluate
+    title: 'How a measurement is judged: evaluate.go, version 1.11.0'
+    url: https://github.com/argoproj/argo-rollouts/blob/v1.11.0/utils/evaluate/evaluate.go
+    publisher: Argo Rollouts
+    kind: official-docs
+  - id: argo-canary
+    title: 'Canary deployment strategy'
+    url: https://argo-rollouts.readthedocs.io/en/stable/features/canary/
+    publisher: Argo Rollouts
+    kind: official-docs
+  - id: argo-experiment
+    title: 'Experiment CRD'
+    url: https://argo-rollouts.readthedocs.io/en/stable/features/experiment/
+    publisher: Argo Rollouts
+    kind: official-docs
+  - id: argo-rollback
+    title: 'Rollback windows'
+    url: https://argo-rollouts.readthedocs.io/en/stable/features/rollback/
+    publisher: Argo Rollouts
+    kind: official-docs
+  - id: argo-window
+    title: 'How the rollback window is counted: sync.go, version 1.11.0'
+    url: https://github.com/argoproj/argo-rollouts/blob/v1.11.0/rollout/sync.go
+    publisher: Argo Rollouts
+    kind: official-docs
+  - id: apple-phased
+    title: 'Release a version update in phases'
+    url: https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases/
+    publisher: Apple
+    kind: official-docs
+  - id: play-staged
+    title: 'Release app updates with staged rollouts'
+    url: https://support.google.com/googleplay/android-developer/answer/6346149?hl=en
+    publisher: Google Play
+    kind: official-docs
+  - id: crowdstrike-pir
+    title: 'Preliminary Post Incident Review: Content Configuration Update Impacting the Falcon Sensor and the Windows Operating System (July 2024)'
+    url: https://www.crowdstrike.com/en-us/blog/falcon-content-update-preliminary-post-incident-report/
+    publisher: CrowdStrike
+    kind: eng-blog
+  - id: crowdstrike-rca
+    title: 'External Technical Root Cause Analysis: Channel File 291 (6 August 2024)'
+    url: https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf
+    publisher: CrowdStrike
+    kind: eng-blog
+  - id: crowdstrike-hub
+    title: 'Falcon Content Update Remediation and Guidance Hub'
+    url: https://www.crowdstrike.com/falcon-content-update-remediation-and-guidance-hub/
+    publisher: CrowdStrike
+    kind: eng-blog
+  - id: microsoft-outage
+    title: 'Helping our customers through the CrowdStrike outage (20 July 2024)'
+    url: https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/
+    publisher: Microsoft (David Weston)
+    kind: eng-blog
+related:
+  - zero-downtime-releases
+  - feature-flags
+  - capacity-and-scaling
+---
+
+## Real-life simile
+
+A restaurant is known for its fish stew, and the chef wants to change the recipe. The cooks have tasted the new one and like it. She still does not put it on every table on Saturday. First one table gets it. Then one room does, while another room gets the old stew from a pot that was started at the same time. A waiter counts the plates that come back half full.
+
+| In the restaurant                                               | In the system                        | What it teaches you                                                |
+| --------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------ |
+| The cooks taste it in the kitchen                               | Tests before the release             | Cooks do not eat like guests                                       |
+| One table gets the new stew                                     | The first canary step                | If it is terrible, four people know, not two hundred               |
+| That table leaves half its food                                 | A measurement from very few requests | Perhaps the stew is bad. Perhaps they had a late lunch             |
+| Another room eats the old stew, equally fresh, the same evening | The control group                    | A hot evening makes everybody eat less, so compare the two rooms   |
+| An allergy shows two hours later                                | A slow fault, such as a memory leak  | Counting plates is not enough. Some answers need time              |
+| The old stew is still on the stove                              | An automatic way back                | You can change the next plate, but not the one that has been eaten |
+
+## Deep dive
+
+### What tests cannot find
+
+Tests check what somebody thought of. Production adds what nobody did: strange data, old clients, full caches, real load. Google writes that “you won’t be able to detect all release-related defects until real traffic is hitting the service” <Cite id="sre-canarying" />. In its count of outages from 2010 to 2017, 37% were triggered by a binary push and 31% by a configuration push <Cite id="sre-postmortems" />.
+
+So assume that some faults will get through, and limit whom they reach. A <Term id="canary-release">canary release</Term> gives the new version a small share of real traffic and compares it with the old one. <Term id="progressive-delivery">Progressive delivery</Term> repeats that in growing steps, and lets the measurements decide whether to go on. You will often see 1%, 5%, 25%, 100%. That is an example, not a standard.
+
+The price is time, two versions running side by side (Lesson 5), and measurements that somebody must maintain.
+
+### Compare with a control
+
+The canary shows 0.8% errors. Is that bad? You cannot know until you know what the old version would have done, now, with the same traffic.
+
+<Compare title="What to compare the canary with">
+
+|                    | Yesterday, or before the release               | The whole old fleet                           | A control group                                                    |
+| ------------------ | ---------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| What it is         | The same service, at an earlier time           | All servers that still run the old version    | A few new servers with the old version, started with the canary    |
+| What goes wrong    | Traffic changes by hour and by day             | Old servers have warm caches, new ones do not | Little, but it costs as many servers again as the canary           |
+| The typical result | A Monday release is blamed for Monday’s crowds | A good version looks slow                     | Any difference comes from the new version, or from chance          |
+| Use it when        | You have no other choice                       | You look for large faults only                | Small differences matter: latency, memory, processor use, business |
+
+</Compare>
+
+Google calls before-and-after comparison risky, because time is “one of the biggest sources of change in observed metrics” <Cite id="sre-canarying" />. Spinnaker’s guide asks for a baseline with the same time of deployment, the same size, and the same type and amount of traffic <Cite id="spinnaker-canary" />.
+
+**A control does not see everything.** Both groups share a database. If the canary overloads it, both become slow together and the comparison says “no difference”. That is why you also need fixed limits.
+
+### What to compare
+
+Take three of the usual signals and one figure from the business:
+
+- **Errors**, as a share of requests.
+- **Latency**, at the 50th, 95th and 99th percentile. If 5% of requests take 4 seconds and the rest 200 ms, the average is 390 ms and the median is still 200 ms. The 99th percentile shows the 4 seconds. <Illustrative />
+- **Saturation**: memory, processor, connections. A leak shows here first.
+- **One business figure**, such as orders per visitor. A “pay” button that has disappeared causes no errors at all.
+
+Google advises ranking the metrics by how well they show problems that users notice, and keeping perhaps no more than a dozen <Cite id="sre-canarying" />.
+
+**Always split the figures by version.** A canary with 5% of the traffic and 20% errors raises the figure for the whole service to only 1% <Cite id="sre-canarying" />.
+
+### How many requests are enough?
+
+Take the online grocery service of this course: 300 orders a minute on a Friday evening, and 15 a minute at night. For each order, its catalogue answers about 60 requests. Normally 0.5% fail, of the requests and of the orders alike. We want to notice if a release doubles that. <Illustrative />
+
+A common rule for comparing two groups of equal size is <Cite id="web-experiments" />:
+
+> requests in each group = 16 × p × (1 − p) ÷ d²
+
+Here p is the usual share of failures and d is the change that you want to see. With p = 0.005 and d = 0.005, that is 16 × 0.004975 ÷ 0.000025 = **3,184 requests in the canary, and as many in the control**.
+
+How long does it take to collect them?
+
+<Compare title="Time until a step has 3,184 requests">
+
+| Share in the canary | Catalogue requests, at the peak | Catalogue requests, at night | Orders, at the peak | Orders, at night |
+| ------------------- | ------------------------------- | ---------------------------- | ------------------- | ---------------- |
+| 1%                  | 18 minutes                      | 5.9 hours                    | 17.7 hours          | 14.7 days        |
+| 5%                  | 4 minutes                       | 1.2 hours                    | 3.5 hours           | 2.9 days         |
+| 25%                 | 1 minute                        | 14 minutes                   | 42 minutes          | 14.2 hours       |
+
+</Compare>
+
+At 1%, no evening is long enough to judge failed orders. Judge requests in the small steps, and orders in the large ones.
+
+**Large faults need far less.** If the new version breaks one request in five, 100 requests show about 20 failures, where half a failure is normal. This is what the 1% step is for: it finds disasters, not small losses.
+
+Know the limits of the rule:
+
+- **It accepts mistakes.** It aims at 95% confidence and 80% power <Cite id="web-experiments" />. So one real doubling in five is missed, and about one good release in twenty shows a difference by pure chance. In half of those cases the canary looks worse.
+- **It is for one look at one figure.** Check ten independent figures, and the chance that at least one differs by luck is about 40%. Looking again every minute has the same effect.
+- **It assumes independent requests.** One client that retries 500 times is one problem, not 500.
+- **It hides a fault in a corner.** If one kind of request in 60 breaks, the total hardly moves. Measure that kind separately, and use its own, much smaller, traffic.
+
+### Enough time, not only enough requests
+
+At the peak, 5% collects its requests in four minutes. Do not go on after four minutes. A memory leak needs hours. A cache that was filled by the old version hides the new one’s mistakes until the entries expire. The nightly invoice job runs at night.
+
+AWS describes its typical pipeline: at least one hour after the first small step, at least 12 hours after the first group of regions, and also a minimum number of data points, for example 100 requests to one operation <Cite id="aws-safe-deployments" />. **Ask for both: enough requests and enough time, including the hour or the job that you fear.**
+
+The other side: if a rollout takes longer than the time between releases, they overlap. Google strongly advises only one canary at a time <Cite id="sre-canarying" />.
+
+### Three gates, and a third answer
+
+| Gate                                      | It catches                                   | It misses                                        |
+| ----------------------------------------- | -------------------------------------------- | ------------------------------------------------ |
+| A fixed limit: “under 2% errors”          | Disasters, and faults that hit both groups   | A rise from 0.5% to 1%                           |
+| A comparison: “no worse than the control” | Small changes caused by this release         | Faults that harm both groups                     |
+| The error budget: “not burning too fast”  | What users have really lost, from all causes | A bad canary, if measured over the whole service |
+
+The error budget and its burn rate are explained in “Capacity, availability and scaling”, in the foundations course. Used here, they say two things. The first is what a canary saves. Take a service with a target of 99.9% over 30 days, and a release that fails every request for 30 minutes. Everywhere, it spends 69% of the month’s budget. At 1%, it spends 0.7%.
+
+The second is a warning. That same total failure at 1% burns the budget of the whole service at 10 times the normal rate. The one-hour alert that Google suggests for such a target fires at 14.4 <Cite id="sre-alerting" />, so it stays silent. **Work out the burn rate from the canary’s requests alone.** AWS follows the same idea, with extra alarms that cover only the first small step <Cite id="aws-safe-deployments" />. If the budget is gone before you start, release only repairs.
+
+Each gate needs a third answer. _Good_ goes on, _bad_ goes back, and _too little data_ **stops and waits**.
+
+### An example with Argo Rollouts
+
+Argo Rollouts updates a Kubernetes service in steps. This is for version 1.11, with Istio dividing the traffic.
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: catalogue
+spec:
+  replicas: 20
+  selector:
+    matchLabels: { app: catalogue }
+  workloadRef: # the pods are described in this Deployment
+    apiVersion: apps/v1
+    kind: Deployment
+    name: catalogue
+    scaleDown: onsuccess
+  rollbackWindow: { revisions: 2 }
+  strategy:
+    canary:
+      canaryService: catalogue-canary
+      stableService: catalogue-stable
+      trafficRouting:
+        istio:
+          virtualService: { name: catalogue }
+      steps:
+        - setWeight: 1
+        - pause: { duration: 30m }
+        - analysis: { templates: [{ templateName: catalogue-vs-stable }] }
+        - setWeight: 5
+        - pause: { duration: 1h }
+        - analysis: { templates: [{ templateName: catalogue-vs-stable }] }
+        - setWeight: 25
+        - pause: { duration: 2h }
+        - analysis: { templates: [{ templateName: catalogue-vs-stable }] }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: catalogue-vs-stable
+spec:
+  metrics:
+    - name: extra-error-rate
+      successCondition: len(result) > 0 && result[0] < 0.0025
+      failureCondition: len(result) > 0 && result[0] >= 0.0025
+      provider:
+        prometheus:
+          address: http://prometheus.monitoring:9090
+          query: |
+            (
+              (sum(rate(istio_requests_total{reporter="source",destination_service_name="catalogue-canary",response_code=~"5.."}[30m])) or vector(0))
+                / sum(rate(istio_requests_total{reporter="source",destination_service_name="catalogue-canary"}[30m]))
+              -
+              (sum(rate(istio_requests_total{reporter="source",destination_service_name="catalogue-stable",response_code=~"5.."}[30m])) or vector(0))
+                / sum(rate(istio_requests_total{reporter="source",destination_service_name="catalogue-stable"}[30m]))
+            )
+            and
+            sum(increase(istio_requests_total{reporter="source",destination_service_name="catalogue-canary"}[30m])) >= 3200
+```
+
+The query takes the error rate of the canary minus that of the old version. The limit, 0.0025, is halfway between “no change” and “doubled”. The last line returns the result only if the canary had 3,200 requests in the last 30 minutes. At 1%, that takes about 178 orders a minute. In a quieter hour the first step must be longer, with a longer window in the query.
+
+What Argo does with the result <Cite id="argo-analysis" />:
+
+| The query returns  | Conditions met | The rollout                                    |
+| ------------------ | -------------- | ---------------------------------------------- |
+| `0.0004`           | Success        | Continues to the next step                     |
+| `0.0051`           | Failure        | Aborts, and all traffic returns to the old one |
+| Nothing: too quiet | Neither        | Pauses until a person resumes it or aborts     |
+
+**That last row does not come by itself.** Look at three ways to write the condition:
+
+- `len(result) == 0 || result[0] < 0.0025` counts silence as success. A canary that nobody uses goes to 100%.
+- Only a `successCondition`, with the same `len(result) > 0` check, counts silence as failure. Safe, but it aborts good releases on quiet nights <Cite id="argo-analysis" />.
+- `result[0] < 0.0025` alone cannot be evaluated on an empty result. That measurement is an error, not a verdict <Cite id="argo-evaluate" />, and more than four in a row abort the rollout.
+
+The `or vector(0)` is there for a similar reason. A version without a single failure has no series with a `5..` code, and without that addition a perfect canary would also return nothing.
+
+What this example does not do:
+
+- **It has no real control.** It compares with the whole old fleet. An `experiment` step can start both a baseline and a canary, and give each 5% <Cite id="argo-experiment" />.
+- **It looks only after each pause.** If everything fails, users at 1% suffer for 30 minutes. Add a second analysis that runs in the background from the start, every minute, with a crude limit such as 5% errors.
+- **It needs a traffic router.** Without one, Argo can only approach the percentage by counting pods <Cite id="argo-canary" />. With 20 pods, the smallest step is 5%.
+- **It can miss the first error of each series.** A series that begins at 1 shows no rise. If errors are spread over many pods, the canary looks better than it is.
+- **It sees only `5..` codes.** Add latency, memory and a business figure in the same form.
+
+### The way back, and what it cannot undo
+
+If a gate says _bad_, the traffic returns first, and people ask why afterwards. That is quick only while the old version is still running. Argo keeps it at full size during the rollout by default, so for a while you pay for up to twice the pods <Cite id="argo-canary" />.
+
+**After** the rollout is complete, going back counts as a new release and runs through all steps again. The `rollbackWindow` above lets the last two versions skip them <Cite id="argo-rollback" /> <Cite id="argo-window" />.
+
+Moving traffic does not undo:
+
+- **Data** that the new version wrote, or a column that it dropped. The old version must be able to read everything that the canary writes, so the expand and contract of Lesson 5 comes first.
+- **What has left the building:** emails, payments, messages in a queue, entries in a shared cache.
+- **Copies on devices** that you do not control.
+
+### Who gets the new version?
+
+<Compare title="How to divide the traffic">
+
+| Divide by         | Good for                                       | Watch out for                                                      |
+| ----------------- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| Request           | Services with no screen, and quick statistics  | One person meets both versions within a page                       |
+| User or account   | Anything with a screen, or with state          | One very large customer can distort a group                        |
+| Region or cell    | Faults in infrastructure, and a clear boundary | Regions differ, so the comparison is weaker                        |
+| Ring of audiences | Devices, desktop software, large organisations | Your own staff are not typical users, so ring 0 proves only a part |
+
+</Compare>
+
+A ring is a named audience: your own staff, then volunteers, then a small part of all customers, then everybody.
+
+If a person sees both versions, a new page may ask an old server for something that it does not have. The canary can even spoil the control: its reply changes what the client sends next, and that request may land on the old version <Cite id="sre-canarying" />. So keep each user on one version, usually by computing the group from the user’s id. Lesson 7 shows how.
+
+**App stores have their own steps, and no way back.** Apple’s phased release goes to 1, 2, 5, 10, 20, 50 and 100% of users with automatic updates, over seven days. You can pause it, for up to 30 days, but anybody can still download the new version by hand <Cite id="apple-phased" />. On Google Play you choose the percentage. If you halt, users who already have the version keep it <Cite id="play-staged" />. The repair is a new version, so put risky features behind a flag.
+
+### Configuration, data and models
+
+A setting can reach all servers in seconds, and break them just as well as code can. AWS sends runtime settings, such as rate limits and feature flags, through pipelines with the same safety steps as code <Cite id="aws-safe-deployments" />. Treat a price table, a prompt or a new machine learning model the same way.
+
+A worse model returns no errors, only worse answers. So choose a figure for quality before you start, such as the share of suggestions that users accept.
+
+### What AI-written code changes here
+
+The number of changes grows, and the hours in a day do not. The example above needs 3.5 hours for each release, so one service can take at most six in 24 hours. In truth it is fewer: at night the canary gets 270 requests in 30 minutes at 1%, not 3,200, so the rollout waits. If agents finish twenty changes a day, they travel in bundles, and a bad canary no longer tells you which change was wrong. Shorter steps do not help, because the arithmetic of requests has not changed. Keep the changes small, give risky ones a flag, and let services release independently. Two rules for agents: an agent may stop a rollout but not push it past a gate, and a change to a gate’s limits is reviewed alone, never in the same request as the code that it would let through.
+
+### Failure modes
+
+- **The canary that nobody visits.** 1% for ten minutes at 03:00, all green, with a dozen requests.
+- **Silence counted as success.** The monitoring fails, the query is empty, and the rollout runs to 100%.
+- **The alarm that always rings.** Too many metrics and tight limits teach people to press “continue”.
+- **A window longer than the step.** An error rate over one hour, read ten minutes after the start, still contains what happened before it.
+- **The friendly first group.** Only staff, on new laptops and fast networks.
+- **The rollout that stops at 25%.** Nobody owns it, and for a month two versions are “current”.
+
+### When not to use it
+
+- **Too little traffic.** With 200 requests a day, no step will ever mean anything. Test well, release at once while people are watching, and be quick to go back.
+- **A change that cannot run beside the old version.** Split it first, as in Lesson 5.
+- **A repair of a serious fault.** Shorten the steps, but keep one. AWS shortens the wait and requires its most senior engineers to review the change <Cite id="aws-safe-deployments" />.
+
+## Production scenario
+
+<Simplified from="CrowdStrike’s preliminary review (24 July 2024) and its root cause analysis (6 August 2024)" />
+
+CrowdStrike’s security software runs on Windows computers, partly inside the operating system. It has two kinds of update. A new version of the **sensor** is code. **Rapid Response Content** is a file of patterns to look for, sent from the cloud, which the company describes as “configuration data; it is not code or a kernel driver” <Cite id="crowdstrike-rca" />.
+
+**What happened, without staged deployment of content**
+
+1. **28 February 2024.** Sensor 7.11 is released, with a new type of pattern <Cite id="crowdstrike-pir" />. Its definition has 21 fields. The code supplies only 20 <Cite id="crowdstrike-rca" />.
+2. **March and April.** The new type passes a stress test. One pattern goes out in March and three in April, and they work <Cite id="crowdstrike-pir" />. In the tests and in these patterns, field 21 was a wildcard, so nothing ever read the missing value <Cite id="crowdstrike-rca" />.
+3. **19 July, 04:09 UTC.** Two more patterns are released. One uses field 21. The program that validates content expects 21 fields too, so it finds no fault <Cite id="crowdstrike-rca" />. The sensor reads past the end of its data, and Windows crashes.
+4. **05:27 UTC.** The company reverts the file, 78 minutes later. Computers that were online in that time and received it are affected <Cite id="crowdstrike-pir" />.
+
+Microsoft estimated 8.5 million Windows devices <Cite id="microsoft-outage" />.
+
+**What the company says about staged deployment**
+
+| When   | Sensor releases (code)                                                                                           | Content (configuration)                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Before | Staged: inside the company, then early adopters, then everybody. Customers could stay one or two versions behind | Validated, then deployed. The review names no staged step, and lists one as a thing to add                                    |
+| After  | No change reported here                                                                                          | A canary, then “wider deployment rings”, with time to collect data after each. Customers choose where and when it is deployed |
+
+The left column and the first promise are in the preliminary review <Cite id="crowdstrike-pir" />. The rings are in the root cause analysis, whose sixth finding is one sentence: “Each Template Instance should be deployed in a staged rollout.” <Cite id="crowdstrike-rca" />
+
+**The same release with rings**
+
+<Hypothetical />
+
+From here on, this is our own reasoning, not the company’s. We do not know its real ring sizes, nor how fast it noticed.
+
+```mermaid
+flowchart TD
+  A[Ring 0: own computers] --> G1{Still reporting?}
+  G1 -->|yes| B[Ring 1: 0.1%]
+  B --> G2{Still reporting?}
+  G2 -->|yes| C[Ring 2: 1%]
+  C --> D[Wider rings]
+  G1 -->|no| X[Stop and withdraw]
+  G2 -->|no| X
+```
+
+1. **04:09.** The file goes to ring 0: a few hundred of the company’s own Windows computers, with every sensor version still in use, and as many again that do not get it.
+2. **04:19.** The gate compares the two groups. Those with the file have stopped reporting. The crash needed no rare event, as far as we can tell: the report says that it came at the next such notification from the operating system <Cite id="crowdstrike-rca" />. So ring 0 would very probably have shown it.
+3. **04:20.** The file is withdrawn. No customer received it.
+4. **If ring 0 had missed it,** ring 1 would have carried the harm. As a share of the 8.5 million, 0.1% is 8,500 computers, and 1% is 85,000. <Illustrative />
+
+**Notice what the gate measures.** A computer that has crashed sends no error reports. Here we know exactly which computers should report, so silence is the alarm. In the Argo example, silence meant “too few visitors, wait”. Decide for each signal which of the two it is.
+
+**What rings would not have done.** They limit how many are hit, and repair nothing. Withdrawing the file did not restart a computer that had already crashed. The company began “initially through manual remediation” <Cite id="crowdstrike-hub" />. And the fault itself still needed its own fixes: the right number of fields, a check of the limits when reading, a better validator, and tests without the wildcard <Cite id="crowdstrike-rca" />.
+
+**The trade-off to say aloud:** this content exists to answer new attacks quickly, and every ring delays protection. I accept some hours for ordinary patterns. For an attack that is happening now, I want a shorter path, with ten minutes on our own computers and then 0.1%. What I do not accept is a path with no first ring.

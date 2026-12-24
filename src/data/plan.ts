@@ -112,6 +112,39 @@ const APPLICATION_SECURITY: TaskDraft[] = [
   { id: 's3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
 ];
 
+const TESTING_DEPLOYMENT: TaskDraft[] = [
+  {
+    id: 'd1-sort-tests',
+    week: 1,
+    day: 6,
+    link: { lesson: 'deterministic-tests' },
+    title:
+      'In one repository of your own, sort the tests by size and time, then find one flaky test and remove its cause',
+  },
+  { id: 'd1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'd1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'd2-migration',
+    week: 2,
+    day: 6,
+    link: { lesson: 'zero-downtime-releases' },
+    title:
+      'Rename one column in a copy of your database by expand and contract, with the old and new code both running, and go back once on purpose',
+  },
+  { id: 'd2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'd2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'd3-experiment',
+    week: 3,
+    day: 6,
+    link: { lesson: 'chaos-engineering' },
+    title:
+      'Make one dependency slow in a test environment: write down first what you expect and when you stop, then compare',
+  },
+  { id: 'd3-say-aloud', week: 3, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'd3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
+];
+
 /** Three lessons a week, on days 1, 3 and 5; the days between are for practice and review. */
 const lessonDay = (index: number): number => 2 * index + 1;
 
@@ -120,6 +153,7 @@ export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse([
   ...FOUNDATIONS.map((task) => ({ ...task, course: 'foundations' })),
   ...HARNESS_ENGINEERING.map((task) => ({ ...task, course: 'harness-engineering' })),
   ...APPLICATION_SECURITY.map((task) => ({ ...task, course: 'application-security' })),
+  ...TESTING_DEPLOYMENT.map((task) => ({ ...task, course: 'testing-deployment' })),
 ]);
 
 /** Each week's lessons in curriculum order, then its practice tasks. */

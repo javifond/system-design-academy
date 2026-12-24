@@ -1,0 +1,483 @@
+---
+summary: How to replace running code and change a live database without a stop, one step at a time, and know at each step whether you can still go back.
+milestone: Change code and schema while both versions run, and still be able to go back.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Old and new code run together in every release without a stop. Each change to data or an interface must suit both.'
+    - 'Never rename or drop in the release that stops using the old name. Add, copy, switch reads, switch writes, then remove.'
+    - 'Write beside each step what going back means there, and mark the first step where the answer is no.'
+    - 'Every `ALTER TABLE` gets a `lock_timeout` and a retry. A statement that only waits for its lock already blocks the queries behind it.'
+    - 'A readiness probe asks whether this copy can work, not whether everybody else is well.'
+    - 'Migrations run as their own step, before or after the code, never when each copy starts.'
+  sayAloud: 'In a rolling update both versions serve customers, so I plan for the mixture, not for the end state. A rename becomes several small steps: add the new column, write to both, copy the old rows in batches, read from the new one, stop writing the old one, and drop it last. After each step I can say which versions work and whether I can go back. On the database side I fear the lock queue more than the statement, so every change has a short lock timeout. It costs weeks in place of one line, and I pay that only for tables that must stay up.'
+numbers:
+  - label: Kubernetes defaults for extra copies and missing copies during a rolling update
+    value: '25% and 25%'
+    illustrative: false
+    sourceId: k8s-deployment
+  - label: Time that Kubernetes gives a copy to stop before it kills it, by default
+    value: '30 seconds'
+    illustrative: false
+    sourceId: k8s-termination
+  - label: Releases that GitLab takes to drop one column
+    value: '3'
+    illustrative: false
+    sourceId: gitlab-migrations
+  - label: Amazon’s usual pause between preparing for a new format and writing it
+    value: 'A few days'
+    illustrative: false
+    sourceId: aws-rollback
+  - label: Orders that could not be saved in this lesson’s scenario (300 a minute, 12 minutes)
+    value: '3,600'
+    illustrative: true
+  - label: Backfill in the scenario (6 million rows, 5,000 every 2 seconds)
+    value: '1,200 batches, 40 minutes'
+    illustrative: true
+sources:
+  - id: k8s-deployment
+    title: 'Deployments'
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: k8s-probes
+    title: 'Liveness, Readiness, and Startup Probes'
+    url: https://kubernetes.io/docs/concepts/workloads/pods/probes/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: k8s-termination
+    title: 'Termination of Pods'
+    url: https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: k8s-sleep
+    title: 'KEP-3960: Introducing Sleep Action for PreStop Hook'
+    url: https://github.com/kubernetes/enhancements/blob/master/keps/sig-node/3960-pod-lifecycle-sleep-action/README.md
+    publisher: Kubernetes
+    kind: official-docs
+  - id: node-http
+    title: 'HTTP: server.close()'
+    url: https://nodejs.org/api/http.html
+    publisher: Node.js
+    kind: official-docs
+  - id: sre-canary
+    title: 'The Site Reliability Workbook, chapter 16: Canarying Releases (2018)'
+    url: https://sre.google/workbook/canarying-releases/
+    publisher: Google
+    kind: eng-blog
+  - id: aws-rollback
+    title: 'Ensuring rollback safety during deployments (2019)'
+    url: https://builder.aws.com/content/3F04j2yRAAMBuPSPs50xwXZqg01/ensuring-rollback-safety-during-deployments
+    publisher: Amazon Builders’ Library (Sandeep Pokkunuri)
+    kind: eng-blog
+  - id: aws-health
+    title: 'Implementing health checks'
+    url: https://builder.aws.com/content/3Ev53O39izHCtWLzp4XU6t8PC1O/implementing-health-checks
+    publisher: Amazon Builders’ Library
+    kind: eng-blog
+  - id: dora-database
+    title: 'Capabilities: Database change management'
+    url: https://dora.dev/capabilities/database-change-management/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: stripe-migrations
+    title: 'Online migrations at scale (February 2017)'
+    url: https://stripe.com/blog/online-migrations
+    publisher: Stripe (Jacqueline Xu)
+    kind: eng-blog
+  - id: pg-alter-table
+    title: 'PostgreSQL 19: ALTER TABLE'
+    url: https://www.postgresql.org/docs/current/sql-altertable.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-locks
+    title: 'PostgreSQL 19: Explicit Locking'
+    url: https://www.postgresql.org/docs/current/explicit-locking.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-create-index
+    title: 'PostgreSQL 19: CREATE INDEX'
+    url: https://www.postgresql.org/docs/current/sql-createindex.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-timeouts
+    title: 'PostgreSQL 19: Client Connection Defaults'
+    url: https://www.postgresql.org/docs/current/runtime-config-client.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-release-18
+    title: 'PostgreSQL 18: Release Notes'
+    url: https://www.postgresql.org/docs/18/release-18.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-alter-table-17
+    title: 'PostgreSQL 17: ALTER TABLE'
+    url: https://www.postgresql.org/docs/17/sql-altertable.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-statistics
+    title: 'PostgreSQL 19: The Cumulative Statistics System'
+    url: https://www.postgresql.org/docs/current/monitoring-stats.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: gitlab-migrations
+    title: 'Avoiding downtime in migrations'
+    url: https://docs.gitlab.com/development/database/avoiding_downtime_in_migrations/
+    publisher: GitLab
+    kind: official-docs
+  - id: gitlab-locks
+    title: 'Migration Style Guide'
+    url: https://docs.gitlab.com/development/migration_style_guide/
+    publisher: GitLab
+    kind: official-docs
+  - id: gitlab-backfill
+    title: 'Batched background migrations'
+    url: https://docs.gitlab.com/development/database/batched_background_migrations/
+    publisher: GitLab
+    kind: official-docs
+  - id: gitlab-post
+    title: 'Post Deployment Migrations'
+    url: https://docs.gitlab.com/development/database/post_deployment_migrations/
+    publisher: GitLab
+    kind: official-docs
+  - id: vite-build
+    title: 'Building for Production: Load Error Handling'
+    url: https://vite.dev/guide/build
+    publisher: Vite
+    kind: official-docs
+related:
+  - immutable-artifacts
+  - progressive-delivery
+  - capacity-and-scaling
+---
+
+## Real-life simile
+
+An old bridge carries the only road into a town. It must be replaced, and the town cannot close for a year. So the engineers build the new bridge beside the old one. They move the lanes across, one at a time. For some weeks they watch the traffic, with the old bridge empty but still standing. Only then do they knock it down.
+
+| At the river                                   | In the system                            | What it teaches you                                   |
+| ---------------------------------------------- | ---------------------------------------- | ----------------------------------------------------- |
+| The new bridge is built beside the old one     | Add the new column, keep the old one     | Adding hurts nobody who uses the old way              |
+| Cars use both bridges on the same day          | Old and new code run together            | The road signs must be right for both                 |
+| The empty bridge stands for some weeks         | The old column is kept, and still filled | It costs money, and it is the only way back           |
+| Demolition                                     | `DROP COLUMN`                            | The one step that cannot be undone, so it comes last  |
+| A lorry blocks the road while it waits to turn | A schema change that waits for its lock  | It is not moving, and still everybody behind it stops |
+
+A town that demolishes first also gets a new bridge. It has no road until then, and nowhere to go if the new one cracks.
+
+## Deep dive
+
+### Two versions run at once
+
+To release without a stop, you start new copies of a service before the last old ones are gone. For some minutes **old and new code serve customers at the same time, on the same data.**
+
+Going back is the same mixture in the other direction. Amazon writes that “the most common reason for not being able to roll back is a change of protocol”: the new version has written something that the old one cannot read <Cite id="aws-rollback" />.
+
+So ask of every change, before you ask whether the new code is right:
+
+1. Does the **old code** work with the new schema?
+2. Does the **old code** work with what the new code writes?
+3. Does the **new code** work with what the old code still writes?
+
+The usual mistake is to test only the end state: new code, new schema.
+
+### Three ways to replace the code
+
+<Compare title="Three ways to replace running code">
+
+|                        | Rolling update                      | Blue-green                                         | Stop and start                            |
+| ---------------------- | ----------------------------------- | -------------------------------------------------- | ----------------------------------------- |
+| How                    | Replace the copies a few at a time  | Start a full second set, then move all traffic     | Stop every old copy, then start the new   |
+| Both versions at once? | Yes, for minutes                    | Briefly in traffic, and for longer in the database | No                                        |
+| Extra machines         | A few                               | A second full set                                  | None                                      |
+| Way back               | A second rolling update, in minutes | Move the traffic back, in seconds                  | Another stop                              |
+| Main weakness          | Each fault reaches some customers   | Everybody meets a fault at the same moment         | Customers see a closed shop               |
+| Suits                  | Most services                       | Slow starts, or a check on the real system first   | Inside tools, and changes that cannot mix |
+
+</Compare>
+
+A <Term id="rolling-update">rolling update</Term> is the default in Kubernetes. <Term id="blue-green">Blue-green</Term> has the simplest way back, and Google names its price: “twice as many resources” <Cite id="sre-canary" />. Kubernetes calls the third one `Recreate` <Cite id="k8s-deployment" />.
+
+Blue-green does **not** free you from the three questions. Both sets normally share one database. If the new set has changed the schema, moving the traffic back sends customers to code that no longer fits. Sending a small share of the traffic first is a <Term id="canary-release">canary release</Term>, the subject of Lesson 6.
+
+### A rolling update in numbers
+
+Two settings decide how it moves <Cite id="k8s-deployment" />:
+
+- `maxSurge`: how many copies may exist **above** the wanted number. A percentage is rounded up.
+- `maxUnavailable`: how many may be **missing**. A percentage is rounded down.
+
+Both are 25% by default. For ten copies, 25% is 2.5. So up to three extra copies may start, and up to two may be missing: never fewer than eight ready, never more than thirteen, not counting copies that are still shutting down. Eight of ten is 80% of your capacity. If Friday needs nine copies, the default is an outage that waits for a busy release. Set `maxUnavailable: 0`, and pay for the extra copies during the update.
+
+If the new copies never become ready, the update stops, but nobody turns it round. Kubernetes “takes no action on a stalled Deployment other than to report a status condition” <Cite id="k8s-deployment" />. Your pipeline must notice, and run `kubectl rollout undo`. That brings back the code, and **not the schema**.
+
+### Probes: who may receive traffic?
+
+Kubernetes asks each copy up to three questions <Cite id="k8s-probes" />:
+
+| Probe     | It asks                 | If the answer is no                       |
+| --------- | ----------------------- | ----------------------------------------- |
+| Startup   | Have you started?       | Wait. After too many failures, restart it |
+| Readiness | Can you take a request? | Send it no traffic, and leave it running  |
+| Liveness  | Are you beyond repair?  | Restart it                                |
+
+Until a startup probe succeeds, the other two do not run. So a slow start needs one, and not a very patient liveness probe.
+
+**What should readiness not check?** Things that all copies share. If the probe runs a query and the database is slow for a moment, all ten copies become “not ready” together. A slow shop is now a closed shop. The Kubernetes guide does allow a readiness check of a back end that you strictly depend on <Cite id="k8s-probes" />. Amazon is more careful: its teams tend to keep the fast checks of a load balancer to the server itself, and to let a central system react to dependencies <Cite id="aws-health" />. A good default: check that this copy has started, has read its settings and has opened its connections once. Watch the database with an alert.
+
+Never put a dependency in a **liveness** probe. A restart does not repair somebody else’s database. It adds ten cold starts to the problem.
+
+### Stopping without dropping requests
+
+Old copies must also leave politely. Two things begin **at the same time** when a copy is removed <Cite id="k8s-termination" />:
+
+- On its machine, the process receives `SIGTERM`, the request to stop. After `terminationGracePeriodSeconds`, 30 by default, it is killed.
+- Elsewhere, the copy is marked as leaving, and everything that sends traffic learns about it.
+
+Neither waits for the other. If your process closes its door at once, some requests still arrive and are refused. So keep working for a few seconds before you stop. Kubernetes has a `sleep` action for exactly this <Cite id="k8s-sleep" />:
+
+```yaml
+spec:
+  replicas: 10
+  strategy:
+    rollingUpdate:
+      maxSurge: 3
+      maxUnavailable: 0
+  template:
+    spec:
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: orders
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+```
+
+The sleep comes before `SIGTERM` and is part of the 45 seconds. That leaves 40, so the longest request must be shorter. Then the program finishes its work:
+
+```ts
+process.on('SIGTERM', () => {
+  // no new connections, idle ones closed, open requests may finish
+  server.close(() => process.exit(0));
+});
+```
+
+`server.close()` in Node.js does what the comment says <Cite id="node-http" />. The usual mistake is a start command such as `npm start` or a shell script: the signal goes to process 1 in the container, and that may not be your program. Draining at the load balancer itself is taught in “Capacity, availability and scaling”, in the foundations course.
+
+### Expand and contract
+
+Now the database. We want to rename `orders.slot` to `orders.delivery_slot_id`. In PostgreSQL that is one statement and takes milliseconds. It is also an outage, because every running copy still asks for `slot`.
+
+The way out is <Term id="expand-and-contract">expand and contract</Term>, or parallel change. It never alters what running code uses: it adds the new form beside the old one <Cite id="dora-database" />, and removes the old form at the end. Stripe moved its subscriptions in the same order: write to both, move the reads, move the writes, remove the old data <Cite id="stripe-migrations" />.
+
+Four versions of the code take part:
+
+- **Version 1** reads and writes `slot`.
+- **Version 2** writes both columns and reads `slot`.
+- **Version 3** writes both columns and reads `delivery_slot_id`.
+- **Version 4** knows only `delivery_slot_id`.
+
+**Step 1. Add the column.** It must allow nulls, because version 1 does not fill it.
+
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '2s';
+ALTER TABLE orders ADD COLUMN delivery_slot_id bigint;
+COMMIT;
+```
+
+**Step 2. Release version 2,** and wait until no copy of version 1 is left.
+
+**Step 3. Copy the old rows,** in batches. This is one batch. `backfills` is a small table of our own, and `$1` is the position it holds:
+
+```sql
+BEGIN;
+UPDATE orders SET delivery_slot_id = slot
+WHERE id > $1::bigint AND id <= $1::bigint + 5000
+  AND delivery_slot_id IS DISTINCT FROM slot;
+UPDATE backfills SET last_id = $1::bigint + 5000
+WHERE name = 'orders.delivery_slot_id';
+COMMIT;
+```
+
+Why not `WHERE delivery_slot_id IS NULL`? During step 2, version 2 may create an order and fill both columns. A minute later, version 1 moves that order to another slot, and changes only `slot`. The new column is now **wrong, not empty**. `IS DISTINCT FROM` finds both cases.
+
+**Step 4. Check, then forbid nulls.** Count the rows in which the two columns differ. At zero, add the rule. Each statement is its own transaction, with a `lock_timeout` as in step 1:
+
+```sql
+ALTER TABLE orders ADD CONSTRAINT orders_delivery_slot_id_nn
+  NOT NULL delivery_slot_id NOT VALID;
+ALTER TABLE orders VALIDATE CONSTRAINT orders_delivery_slot_id_nn;
+```
+
+If `slot` has an index, build the same one on the new column now, before anybody reads from it.
+
+**Step 5. Release version 3.** For the first time, customers depend on the new column. The old one is still filled, so you can go back in minutes. Stay here for some days.
+
+**Step 6. Let the old column be empty.** Without this, version 4 cannot insert a row. Use a `lock_timeout` here too, and in step 8:
+
+```sql
+ALTER TABLE orders ALTER COLUMN slot DROP NOT NULL;
+```
+
+**Step 7. Release version 4,** and stay here for some days too.
+
+**Step 8. Drop the old column,** with `ALTER TABLE orders DROP COLUMN slot`. Search first for reports, exports and other programs that still read it.
+
+<Compare title="Can I go back here?">
+
+| After step                 | Versions that work | Can I go back?                                                                 |
+| -------------------------- | ------------------ | ------------------------------------------------------------------------------ |
+| 1. Column added            | 1, 2               | Yes. Nobody uses it, so drop it                                                |
+| 2. Version 2 runs          | 1, 2               | Yes, to 1                                                                      |
+| 3. Rows copied             | 1, 2, 3            | Yes, to 1. Copy again from the start later, because 1 fills only `slot`        |
+| 4. Nulls forbidden         | 2, 3               | To 2, yes. To 1 only after you drop the constraint, or its inserts fail        |
+| 5. Version 3 runs          | 2, 3               | Yes, to 2. This is the way back that you paid for                              |
+| 6. Old column may be empty | 2, 3, 4            | Yes. Nothing has changed for 2 and 3                                           |
+| 7. Version 4 runs          | 3, 4               | To 3, yes. To 2, no: new orders have no `slot`, until you copy the values back |
+| 8. Old column dropped      | 4                  | No. Version 3 still writes `slot`, and fails                                   |
+
+</Compare>
+
+**Each release is safe beside the one before it, and nobody promises more than that.** Amazon does the same with file formats: first every server learns to read the new format, and only then do they write it. Between the two it waits, usually a few days, and checks that every single server has taken the first change <Cite id="aws-rollback" />.
+
+Where many programs write to one table, a database trigger can fill the second column in place of version 2. It misses nobody, but it hides logic where few people look.
+
+### Locks: a fast statement can still stop the shop
+
+Most forms of `ALTER TABLE` take an `ACCESS EXCLUSIVE` lock <Cite id="pg-alter-table" />. It is the only lock that also blocks a plain `SELECT` <Cite id="pg-locks" />. For a rename this lasts milliseconds. **The danger is the wait before it.**
+
+Suppose that a report has been reading `orders` for three minutes. The `ALTER TABLE` must wait for it. Every new query then waits behind the `ALTER TABLE`, although it would not have disturbed the report <Cite id="gitlab-locks" />. One slow reader and one harmless change close the table.
+
+`lock_timeout` stops a statement that waits too long for a lock. By default there is no limit <Cite id="pg-timeouts" />. With two seconds, an attempt holds the others up for about two seconds at worst. Then the change fails with error `55P03`, the queue moves on, and your migration tool tries again half a minute later, some ten times at most. If it never succeeds, look for the long transaction.
+
+The other question is how long a statement keeps its lock. These are the common ones <Cite id="pg-alter-table" />:
+
+<Compare title="Schema changes and their locks">
+
+| Change                                          | Blocks                 | For how long                 | On a large, busy table                            |
+| ----------------------------------------------- | ---------------------- | ---------------------------- | ------------------------------------------------- |
+| Add a column, with no default or a constant one | Reads and writes       | An instant                   | Safe with `lock_timeout`                          |
+| Add a column with `DEFAULT gen_random_uuid()`   | Reads and writes       | While all rows are rewritten | Add it empty, then set the default, then backfill |
+| `CREATE INDEX`                                  | Writes                 | The whole build              | `CREATE INDEX CONCURRENTLY`                       |
+| `SET NOT NULL`                                  | Reads and writes       | While all rows are checked   | `NOT VALID`, then `VALIDATE`                      |
+| Add a foreign key                               | Writes, in both tables | While all rows are checked   | `NOT VALID`, then `VALIDATE`                      |
+| Change `integer` to `bigint`                    | Reads and writes       | While all rows are rewritten | A new column, by expand and contract              |
+
+</Compare>
+
+**`NOT VALID`, then `VALIDATE`.** The first statement applies the rule to new and changed rows only, so it needs its lock for an instant. The second checks the old rows, and reads and writes go on meanwhile. Run them in separate transactions, or the first lock is held until the end of the second. It works for foreign keys and `CHECK` rules as it did for not-null in step 4.
+
+For not-null, this form is new in PostgreSQL 18 <Cite id="pg-release-18" />. Before that, take a detour. A valid `CHECK` constraint proves that there are no nulls, so `SET NOT NULL` skips its scan <Cite id="pg-alter-table-17" />:
+
+```sql
+-- PostgreSQL 17 and older
+ALTER TABLE orders ADD CONSTRAINT slot_filled
+  CHECK (delivery_slot_id IS NOT NULL) NOT VALID;
+ALTER TABLE orders VALIDATE CONSTRAINT slot_filled;
+ALTER TABLE orders ALTER COLUMN delivery_slot_id SET NOT NULL;
+ALTER TABLE orders DROP CONSTRAINT slot_filled;
+```
+
+**`CREATE INDEX CONCURRENTLY`** lets writes continue. In return it is slower, cannot run inside a transaction, and can fail halfway. A failed build **leaves an invalid index behind**: no query uses it, and it can still make writes slower. Drop it and build again <Cite id="pg-create-index" />. Look for one after every build:
+
+```sql
+SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;
+```
+
+### Backfills: small, resumable, polite
+
+One `UPDATE` over six million rows is one transaction. It locks every row that it has touched until the end, floods the replicas with changes, and loses everything if it fails at 99%. So:
+
+- **Small batches,** each in its own transaction, of a few thousand rows to begin with.
+- **Resumable.** Save the position in the same transaction as the rows, as in step 3.
+- **Polite.** Pause between batches, and stop while the database is in trouble. GitLab pauses its backfills for ten minutes when, for example, too much of the write-ahead log waits to be archived <Cite id="gitlab-backfill" />.
+
+To see how far each replica is behind, read `replay_lag` in the view `pg_stat_replication`, on the main server. A null means that the replica has caught up and nothing is happening <Cite id="pg-statistics" />. A replica with no row at all is not connected, so stop there too.
+
+### Run migrations as their own step
+
+If migrations run when the application starts, ten copies compete to change one table, a long change looks like a failed start and is killed by the probe, and every copy needs the right to change the schema.
+
+Run them once, from the pipeline, with a database user of their own. What **adds** goes before the code. What **removes** goes after it, when no old copy is left. GitLab keeps two separate sets of migrations for this reason <Cite id="gitlab-post" />.
+
+### Old clients that you cannot replace
+
+Three kinds of old code live longer than a release:
+
+- **Mobile apps.** Some customers update after months, or never. For them, the API keeps the old field until almost nobody uses it. So record the app version with each request, and be able to ask people to update.
+- **Open browser tabs.** A tab from this morning runs this morning’s JavaScript. It may ask for a file that the new release has deleted. Vite has an event for this case, `vite:preloadError`, on which you can reload the page <Cite id="vite-build" />. Better still, keep the files of the last few releases.
+- **Messages in a queue.** A message written by the old version may be read by the new one, and the reverse. Release the readers first when you go forward. When you go back, the writers go first <Cite id="aws-rollback" />.
+
+### When you cannot go back
+
+Some steps are one-way: a dropped column, a file in a new format, a payment, an app in the store. Three rules:
+
+1. **Make the step small and late.** If a change cannot be undone, Amazon’s advice is to divide it into two that can <Cite id="aws-rollback" />. GitLab uses three releases to drop one column: ignore it, drop it, then remove the ignore rule <Cite id="gitlab-migrations" />.
+2. **Say it before the release,** in the change itself: “after this, we only go forward”. Have the repair ready: who is there, how long a fix takes to reach production, and what can be switched off with a <Term id="feature-flag">feature flag</Term> (Lesson 7).
+3. **Do not count on “down” migrations.** Adding a dropped column again gives you an empty column. The data is in the backup, and restoring it is an incident of its own (Lesson 8).
+
+### Migrations written by AI
+
+Ask an agent to rename a field, and you get a tidy change: one migration, every use in the code, all tests green. **It is correct on an empty table that nobody else is using,** and that is where the tests ran. So give the agent the rule (“one step per pull request”), and let the pipeline check it. Apply the new migration, then **run the tests of the version that is in production now** against the new schema. A rename fails there within minutes. This does not find locks. For those, refuse a migration without a `lock_timeout`, and try large ones on a copy of production’s size.
+
+### Failure modes
+
+- **The rollback that breaks more.** The code goes back, the schema does not, and now every copy is wrong.
+- **`SELECT *`.** The old code gets a column that it does not know. In PostgreSQL, a prepared `SELECT *` can fail as soon as a column is added, with “cached plan must not change result type”. Name your columns.
+- **The contract step that never comes.** Two columns, both written, and nobody remembers which one is right. Make the ticket for step 8 on the day of step 1.
+- **One transaction for everything.** The `ALTER TABLE` took a millisecond. The backfill behind it, in the same transaction, held the lock for an hour.
+
+### When not to use it
+
+- **You may stop.** For an inside tool with ten users, announce five minutes, stop, change, start.
+- **Nobody needs the new name.** Most database libraries can map a good name in the code to the old name in the table. That costs one line and no migration.
+- **The table is small and quiet.** A normal `CREATE INDEX` on 2,000 rows is over before anybody notices. But a rename still needs all the steps, whatever the size.
+
+## Production scenario
+
+<Hypothetical />
+
+An online grocery service has 40 engineers in six teams. Its orders service runs ten copies on Kubernetes, with one PostgreSQL database. Friday evening is the peak, with 300 orders a minute.
+
+The delivery team says `delivery_slot_id`, and the orders table says `slot`. An agent makes the names agree: one migration with a `RENAME COLUMN`, and 31 changed files. All tests are green, and the migration took three milliseconds in the pipeline. The team releases it on Friday. The pipeline runs the migration, then starts the rolling update.
+
+**In one step**
+
+```mermaid
+sequenceDiagram
+  participant R as Report
+  participant M as Migration
+  participant T as Table orders
+  participant O as Old copies
+  R->>T: long SELECT, from 18:02
+  M->>T: RENAME, waits from 18:05
+  O->>T: SELECT, waits behind it
+  Note over T: 18:08, the report ends
+  T-->>M: renamed
+  T-->>O: column "slot" does not exist
+```
+
+1. **18:02.** Finance starts a report that reads the whole table.
+2. **18:05.** The migration waits for the report. Every query on `orders` waits for the migration. Checkout hangs.
+3. **18:08.** The report ends, and the rename is done at once. All ten old copies now fail with `column "slot" does not exist`. New copies need 90 seconds to become ready.
+4. **18:09.** The team sees errors just after a release, and does what usually works: it goes back. The new copies are removed. What remains is old code on a new schema, so nothing can recover.
+5. **18:17.** Somebody understands and renames the column back. Orders flow again.
+
+From 18:05 to 18:17 no order could be saved. That is 12 minutes at 300 a minute: 3,600 orders. <Illustrative />
+
+The rolling update did its work, and so did the rollback. **Neither knows about the database.** The release needed all copies to change at one instant, and a rolling update never does that.
+
+**In eight steps**
+
+The same rename, begun on a Monday:
+
+1. **Day 1.** The new column is added. A report is running again, so the first attempt gives up after two seconds. The second succeeds. Then version 2 goes out, and writes both columns.
+2. **Day 2.** The backfill: 6,000,000 orders in batches of 5,000 are 1,200 batches. One every two seconds takes 40 minutes. A replica falls behind once, and the job pauses for 10 minutes: 50 in all.
+3. **Day 3.** No row differs. The team adds the not-null rule and releases version 3. The page “my orders” becomes slow: nobody had built the index on the new column. **They go back to version 2 in four minutes, and lose nothing,** because both columns are still filled.
+4. **Day 4.** They build the index with `CONCURRENTLY`, check that it is valid, and release version 3 again.
+5. **Day 11.** After a quiet week, the old column may be empty, and version 4 goes out.
+6. **Day 18.** After another week, `slot` is dropped, in the morning, with the team present. The pull request says: “After this, we only go forward.”
+
+**The trade-off to say aloud:** I turned one line into three releases over 18 days, with everything stored twice in between. I accept that for a table that takes 300 orders a minute. For a name that only bothers developers, I would not begin. I would map it in the code, and leave the column alone.

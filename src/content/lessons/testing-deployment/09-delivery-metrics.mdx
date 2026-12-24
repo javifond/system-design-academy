@@ -1,0 +1,398 @@
+---
+summary: What DORA’s five delivery metrics measure, how to compute them honestly, how to read them together, and how to govern releases without a queue at a board.
+milestone: Read the five metrics together and choose one improvement, without making them targets.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Show all five metrics together, for one service, against its own past. Never one alone, and never a ranking of teams.'
+    - 'Write down each definition before the first chart: which clock starts it, what counts as a deployment, and what counts as a failure.'
+    - 'Use the median for times, and print the counts beside every percentage.'
+    - 'Pay nobody for a metric. Commit to one improvement, and name the number that would tell you to stop.'
+    - 'Approve changes by peer review and automatic checks. Keep the board for business risk and coordination.'
+    - 'Agree on what an empty error budget stops, and on who decides, before it is empty.'
+  sayAloud: 'I read five numbers for one service, and I read them together. Lead time, deployment frequency and recovery time tell me how much gets through. Change fail rate and rework rate tell me what it costs. They tell me what is happening, not why, so I follow one real change and look for where it waits. Then I change one thing and watch all five. I do not make them targets, because every one of them can be improved without improving anything.'
+numbers:
+  - label: DORA’s delivery metrics (three for throughput, two for instability)
+    value: '5'
+    illustrative: false
+    sourceId: dora-metrics
+  - label: Change fail rate of the “high” and the “medium” group in DORA’s 2024 report
+    value: '20% and 10%'
+    illustrative: false
+    sourceId: dora-report-2024
+  - label: Throughput and stability with 25% more AI adoption, as estimated from DORA’s 2024 survey
+    value: '1.5% and 7.2% lower'
+    illustrative: false
+    sourceId: dora-report-2024
+  - label: Team profiles in DORA’s 2025 report
+    value: '7'
+    illustrative: false
+    sourceId: dora-report-2025
+  - label: Share of a four-week error budget that one incident may use before a review is due, in Google’s example policy
+    value: '20%'
+    illustrative: false
+    sourceId: sre-budget-policy
+  - label: Change fail rate in this lesson’s scenario, before and after deployments became a target
+    value: '10% and 20%'
+    illustrative: true
+sources:
+  - id: dora-metrics
+    title: 'DORA’s software delivery performance metrics (updated January 2026)'
+    url: https://dora.dev/guides/dora-metrics/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-history
+    title: 'A history of DORA’s software delivery metrics (January 2026)'
+    url: https://dora.dev/insights/dora-metrics-history/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-report-2024
+    title: 'Accelerate State of DevOps Report 2024 (v. 2024.3)'
+    url: https://services.google.com/fh/files/misc/2024_final_dora_report.pdf
+    publisher: DORA, Google Cloud
+    kind: paper
+  - id: dora-report-2025
+    title: 'State of AI-assisted Software Development 2025 (v. 2025.2)'
+    url: https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf
+    publisher: DORA, Google Cloud
+    kind: paper
+  - id: dora-research
+    title: 'DORA’s Research Program: archive of the yearly reports'
+    url: https://dora.dev/research/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-ai-tensions
+    title: 'Balancing AI tensions: Moving from AI adoption to effective SDLC use (March 2026)'
+    url: https://dora.dev/insights/balancing-ai-tensions/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-tokens
+    title: 'Finding balance in the era of tokenmaxxing (June 2026)'
+    url: https://dora.dev/insights/finding-balance-in-the-era-of-tokenmaxxing/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-change-approval
+    title: 'Capabilities: Streamlining change approval'
+    url: https://dora.dev/capabilities/streamlining-change-approval/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: gitlab-dora
+    title: 'DevOps Research and Assessment (DORA) metrics'
+    url: https://docs.gitlab.com/user/analytics/dora_metrics/
+    publisher: GitLab
+    kind: official-docs
+  - id: postgres-aggregates
+    title: 'PostgreSQL documentation: Aggregate Functions'
+    url: https://www.postgresql.org/docs/current/functions-aggregate.html
+    publisher: PostgreSQL
+    kind: official-docs
+  - id: github-rulesets
+    title: 'Available rules for rulesets'
+    url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
+    publisher: GitHub
+    kind: official-docs
+  - id: github-environments
+    title: 'Deployments and environments'
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments
+    publisher: GitHub
+    kind: official-docs
+  - id: sre-budget-policy
+    title: 'The Site Reliability Workbook, appendix B: Example Error Budget Policy (2018)'
+    url: https://sre.google/workbook/error-budget-policy/
+    publisher: Google (Steven Thurgood)
+    kind: eng-blog
+related:
+  - progressive-delivery
+  - capacity-and-scaling
+  - monitoring-and-incident-response
+---
+
+## Real-life simile
+
+You visit your family doctor once a year. She takes your pulse, your weight, your temperature and your blood pressure. It takes five minutes. Then she looks at last year’s card, and asks how you have been sleeping.
+
+| At the doctor’s                                            | In the system                    | What it teaches you                                         |
+| ---------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------- |
+| Four measurements, on one card                             | Five metrics, on one page        | One value alone can look fine in a sick patient             |
+| She compares them with your last visit                     | The same service, a quarter ago  | Your trend says more than an average of strangers           |
+| She does not compare you with your neighbour               | No ranking of teams              | A runner and a grandfather have different healthy values    |
+| A fast pulse is a reason to ask, not a diagnosis           | The metrics say what, not why    | The next step is a question                                 |
+| You eat nothing on the day before you are weighed          | A team that works for the number | The scale is right, and you are no healthier                |
+| She never asks if you are happy in your job, unless you do | What delivery metrics cannot see | A perfect card can belong to somebody who is about to break |
+
+She also prescribes one thing at a time. If you change your diet, your pills and your sleep in the same week, nobody learns what helped.
+
+## Deep dive
+
+### Five numbers, in two groups
+
+Since 2014, <Term id="dora">DORA</Term> has studied software delivery through surveys <Cite id="dora-history" />. Its metrics are the closest thing that our trade has to a common language. These are the current five, in DORA’s own words <Cite id="dora-metrics" />:
+
+<Compare title="DORA’s five metrics">
+
+| Group       | Metric                                                                            | DORA’s definition                                                                                             |
+| ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Throughput  | <Term id="change-lead-time">Change lead time</Term>                               | “The amount of time it takes for a change to go from committed to version control to deployed in production.” |
+| Throughput  | Deployment frequency                                                              | “The number of deployments over a given period or the time between deployments.”                              |
+| Throughput  | <Term id="failed-deployment-recovery-time">Failed deployment recovery time</Term> | “The time it takes to recover from a deployment that fails and requires immediate intervention.”              |
+| Instability | <Term id="change-fail-rate">Change fail rate</Term>                               | “The ratio of deployments that require immediate intervention following a deployment.”                        |
+| Instability | <Term id="deployment-rework-rate">Deployment rework rate</Term>                   | “The ratio of deployments that are unplanned but happen as a result of an incident in production.”            |
+
+</Compare>
+
+Recovery time under _throughput_ surprises people. It measures how quickly you can push a change through when you need one badly, and in the survey data it belongs with the other two speeds <Cite id="dora-report-2024" />.
+
+**The old names are still everywhere.** For years there were “four keys”, and tools and job interviews still use them. Two things changed <Cite id="dora-history" />:
+
+- **2023: recovery.** “Mean time to recover” (<Term id="mttr">MTTR</Term>), also called “time to restore service”, did not separate a bad release from a failure in a data centre. The new metric counts only failures that a change caused. So it is a new definition, and not only a new name.
+- **2024: rework.** DORA suspected that the change fail rate stood in for the amount of repair work. It asked about that directly, and the fifth metric was born.
+
+If a dashboard says MTTR, ask what it includes before you compare it with anything.
+
+### Measure them: every definition is a decision
+
+You need three records: commits, deployments and incidents. The mathematics is easy. The decisions are not, and two teams that decide differently cannot be compared.
+
+```mermaid
+flowchart TD
+  C[Commit] -->|change lead time| P[In production]
+  P -->|it fails| F[Failed deployment]
+  F -->|recovery time| R[Service is well again]
+  F -->|causes| U["Unplanned deployment (rework)"]
+```
+
+| Metric               | Decide first                                        | A sensible answer                                                                    |
+| -------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Change lead time     | Does the clock start at the commit or at the merge? | At the commit, as DORA says. Measured from the merge, the wait for a review vanishes |
+| Deployment frequency | Is a rollback a deployment? Is a flag?              | Neither. Count new versions that reach real users                                    |
+| Recovery time        | Does it start at the deployment or at the alert?    | At the deployment. Otherwise slow detection is invisible                             |
+| Change fail rate     | What is a failure?                                  | Anything that needed a rollback, a hotfix or a flag switched off                     |
+| Rework rate          | What is unplanned?                                  | A deployment that carries an incident’s number                                       |
+
+Three of these deserve a warning.
+
+- **Tools have already decided for you.** GitLab’s built-in lead time starts when the merge button is clicked. Its change failure rate is the number of incidents divided by the number of deployments, so two reports of one failure count twice <Cite id="gitlab-dora" />. Both are reasonable. Neither is DORA’s definition.
+- **A change that the pipeline stops is not a failure.** DORA counts it “only if it causes an issue after landing in production” <Cite id="dora-report-2024" />. A canary that is rolled back at 1% did land there, so it counts.
+- **Times need a median.** Nine changes that take two hours and one that waits 30 days have a mean of about 74 hours. Nobody had that experience. The median says two hours, and a high percentile beside it shows the one that waited.
+
+Here are the queries, in PostgreSQL. `live_at` is when a version first got real traffic, and `deployment_changes` has one row for each commit that was new in that deployment. `incident_id` is filled only for a deployment that repairs an incident.
+
+```sql
+-- Median change lead time
+SELECT percentile_cont(0.5) WITHIN GROUP (
+         ORDER BY d.live_at - c.committed_at
+       ) AS lead_time
+FROM deployments d
+JOIN deployment_changes c ON c.deployment_id = d.id
+WHERE d.service = 'orders'
+  AND d.live_at >= '2026-07-01' AND d.live_at < '2026-10-01';
+
+-- The other four, from deployments alone
+SELECT count(*) AS deployments,
+       round(100.0 * count(*) FILTER (WHERE failed)
+             / nullif(count(*), 0), 1) AS change_fail_rate,
+       round(100.0 * count(*) FILTER (WHERE incident_id IS NOT NULL)
+             / nullif(count(*), 0), 1) AS rework_rate,
+       percentile_cont(0.5) WITHIN GROUP (
+         ORDER BY recovered_at - live_at
+       ) FILTER (WHERE failed) AS recovery_time
+FROM deployments
+WHERE service = 'orders'
+  AND live_at >= '2026-07-01' AND live_at < '2026-10-01';
+```
+
+`percentile_cont(0.5)` is the median, and PostgreSQL accepts intervals there <Cite id="postgres-aggregates" />. Two details matter. The second query does not join the changes: with a join, a deployment that carries seven commits would be counted seven times. And a failure that is still open has no `recovered_at`, so it is left out of the median, which flatters you. Show open failures as a separate count.
+
+Do not wait for perfect data. DORA itself warns against “focusing on measurement at the expense of improvement”, and suggests starting with a conversation or its Quick Check <Cite id="dora-metrics" />.
+
+### Read them together
+
+One number has many causes. The pattern of five has fewer. Use this table to choose the first question, and not to skip it.
+
+<Compare title="Patterns, and where to look first">
+
+| What you see                              | A likely cause                                                | Look first at                                     | Lesson |
+| ----------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- | ------ |
+| Long lead time, everything else good      | Changes wait: for a review, an approval or a release day      | One real change, hour by hour                     | 3      |
+| Few deployments, and many of them fail    | Large batches                                                 | Changes in each deployment                        | 3, 7   |
+| More deployments, and the fail rate rises | Checks were cut, or half-finished work goes out               | What changed in the pipeline when the number rose | 1, 6   |
+| Low fail rate, slow recovery              | Failure is rare, so nobody has practised going back           | The last three recoveries, step by step           | 5, 8   |
+| Low fail rate, high rework                | Faults are found days later, and never linked to a deployment | Which deployment each hotfix repaired             | 1, 6   |
+| All five good, and customers complain     | Faults that no deployment caused, or the wrong product        | Service level objectives, and the customers       | 8      |
+
+</Compare>
+
+### Speed and stability: what the research says now
+
+You will hear “fast teams are also stable”. Here is the careful version.
+
+DORA’s guide says that “speed and stability are not tradeoffs”, and that the metrics “are correlated for most teams” <Cite id="dora-metrics" />. The yearly reports add detail that a slide usually drops:
+
+- **2024.** The answers fell into four groups: elite, high, medium and low. But the “high” group had a change fail rate of 20%, and the slower “medium” group had 10%. More than half of the teams showed a difference between their throughput and their stability <Cite id="dora-report-2024" />.
+- **2025.** The report describes seven team profiles in place of those four levels. They also include burnout, friction and the value of the work. Two profiles, together nearly 40% of the answers, are good at both speed and stability, and the report calls the trade-off between them “a myth” <Cite id="dora-report-2025" />.
+
+When this lesson was checked in December 2026, 2025 was the latest year in DORA’s archive <Cite id="dora-research" />.
+
+So both are possible at once, and many teams do it. That does not mean that deploying faster will make _you_ stable. These are correlations between answers to a survey. What DORA recommends behind both is dull and reliable: **make each change smaller** <Cite id="dora-metrics" />. A small change is reviewed sooner, fails in fewer ways, and is easier to undo.
+
+And do not chase the word “elite”. The 2024 report says that the best teams achieve “elite improvement, not necessarily elite performance” <Cite id="dora-report-2024" />.
+
+### When the number becomes the goal
+
+Goodhart’s law, as DORA quotes it: “when a metric becomes a target, it ceases to be a good measure” <Cite id="dora-tokens" />. This is not about dishonest people. Each of the five can be improved, by reasonable people under pressure, without improving anything:
+
+| Metric               | How it gets better while delivery does not                                 |
+| -------------------- | -------------------------------------------------------------------------- |
+| Deployment frequency | Deploy every text change alone, or deploy the same thing twice             |
+| Change lead time     | Commit late, or squash the work so that the first commit is an hour old    |
+| Change fail rate     | Call the failure “a known issue”, or add many deployments that cannot fail |
+| Recovery time        | Close the incident when the graph turns, not when customers are well       |
+| Rework rate          | Put the hotfix into the next planned release                               |
+
+DORA lists seven pitfalls <Cite id="dora-metrics" />. In short: making the metrics a goal; trusting one metric; using your industry as an excuse; comparing very different applications; giving each metric to a different team; competing; and spending more effort on measuring than on improving.
+
+What works is a **pair and a promise**. Choose one improvement, predict which metric it moves, and name a second metric that must not get worse. Reward nobody for either.
+
+### What they cannot see
+
+- **If the change was worth making.** You can ship the wrong feature quickly and safely.
+- **How many people were hurt.** A failure for 1% of users and one for everybody both count as one failed deployment. A canary does not lower your change fail rate. It lowers the harm.
+- **Exhaustion.** Five good numbers can rest on two people who never switch off their phones. DORA had to ask about burnout separately <Cite id="dora-report-2025" />, and so do you.
+- **Why.** The 2025 report says it plainly: the metrics “tell you what is happening, but they don’t explain why” <Cite id="dora-report-2025" />.
+
+### Governance: who may say yes?
+
+Many companies send each change to a change approval board: senior people who meet weekly and sign. The aim is good. The effect is not. In 2019, DORA found that approval by people outside the team harms delivery performance. It found no evidence that a more formal, external review goes with a lower change fail rate <Cite id="dora-change-approval" />. The reason is a loop: approval is slow, so people put more into each request, so each release is larger and riskier, so somebody asks for more approval.
+
+| Question                   | Approval board                         | Peer review and automatic evidence                      |
+| -------------------------- | -------------------------------------- | ------------------------------------------------------- |
+| Who decides?               | People who are far from the code       | A colleague who knows it, and checks that always run    |
+| When?                      | At the end, when change is dear        | While the work is being done                            |
+| What is recorded?          | A form that says what should happen    | What did happen: author, reviewer, checks, digest, time |
+| What is it really good at? | Coordination, and decisions about risk | Finding faults in the change                            |
+
+So do not abolish the board. DORA gives it better work: coordination between teams, help with the process, and business decisions such as time to market against risk <Cite id="dora-change-approval" />. And not all changes are equal. A new payment provider deserves a meeting. A changed label does not.
+
+**Separation of duties** is the usual objection: “our auditor demands the board”. The rule is that somebody other than the author approves the change, and DORA says that a recorded peer review meets this goal <Cite id="dora-change-approval" />. Ask your auditor early if they agree. Then close the holes, for example on GitHub:
+
+- New commits after the approval. Dismiss old approvals when somebody pushes, or require one from a person other than the last to push <Cite id="github-rulesets" />.
+- The administrator’s back door. By default, administrators can bypass an environment’s protection rules. This can be switched off <Cite id="github-environments" />.
+- The agent. If you asked an agent for the change, count yourself as its author, so your own approval is not a second pair of eyes. GitHub has a rule, in preview, that asks for one more approval when its agent opens a change in nobody’s name <Cite id="github-rulesets" />.
+
+**Release freezes** move risk, and do not remove it. If six teams merge 20 changes a day, a freeze of ten working days ends with 200 changes in the queue, <Illustrative /> and they all want to go out on the first morning. If you must freeze, freeze by risk: stop migrations and new features, and let small, reversible fixes through. Then the way to production stays in practice. Afterwards, release the queue in small pieces and in order.
+
+**An error budget is a better brake,** because evidence pulls it and not the calendar. What a budget is, and how to compute it, is taught in “Capacity, availability and scaling” in the foundations course. Here it is a policy, agreed in advance. Google’s published example says <Cite id="sre-budget-policy" />:
+
+- **What stops:** if the budget of the last four weeks is used up, all changes stop, except for the most urgent faults and security fixes.
+- **Until when:** until the service is back within its objective.
+- **What one incident costs:** more than 20% of the budget means a written review, with a repair of the highest priority.
+- **Who decides in a dispute:** one named person at the top of the company.
+- **What it is not:** “a punishment for missing SLOs”.
+
+Write yours on a calm day. During an incident, everybody has a reason why this release is special.
+
+### What AI does to delivery
+
+Only DORA’s own findings here, with their years. The yearly figures are associations from surveys. They do not predict what will happen to your team.
+
+- **2024.** With each 25% more AI adoption, the report estimates 1.5% less throughput and 7.2% less stability. DORA’s guess at the reason: AI makes it easy to write more, so changes grow <Cite id="dora-report-2024" />.
+- **2025.** The link with throughput is now positive. The link with stability is still negative. The report also tested a popular defence, that faster repairs make up for it, and “found no evidence” <Cite id="dora-report-2025" />.
+- **March 2026.** From comments by Google’s own engineers, DORA describes where the time goes: what is saved in writing “is frequently re-allocated to auditing and verification” <Cite id="dora-ai-tensions" />.
+
+What follows? **More changes meet the same reviewers.** Limit the size of a change, whoever writes it. Automate what a reviewer should not have to look for. And when agents arrive, put the two instability metrics at the top of the page, because the other three can look good while those two get worse.
+
+### The course in one picture
+
+Customers want to say “leave it with a neighbour”. Follow that one change through eight lessons:
+
+<Compare title="One change, from the first test to production">
+
+| Lesson | What happens to the change                                               | What it moves                                        |
+| ------ | ------------------------------------------------------------------------ | ---------------------------------------------------- |
+| 1      | A small test for the rule, and a contract test with the delivery service | Change fail rate and rework                          |
+| 2      | The tests give the same answer every time, so nobody runs them again     | Lead time, and trust in a red result                 |
+| 3      | The pipeline answers in minutes, and the merge queue keeps main healthy  | Lead time and deployment frequency                   |
+| 4      | One image is built, and the same digest goes everywhere                  | Change fail rate, and a known version to go back to  |
+| 5      | The new column is added first, while both versions run                   | Change fail rate and recovery time                   |
+| 6      | 1% of traffic, a comparison, then more                                   | Recovery time, and how many people a failure reaches |
+| 7      | The code is live and the feature is off, then on for one town            | Deployment frequency, and recovery in seconds        |
+| 8      | The delivery service was slowed down on purpose last month               | Recovery time, because the team has done it before   |
+
+</Compare>
+
+**The capstone.** Take one service that you know, and answer these without looking anything up. Each “no” is a candidate for your next improvement.
+
+1. Which failure do we fear most, and which test would go red?
+2. When did we last run a test again and hope?
+3. How long does a one-line fix take to reach production, and where does it wait?
+4. Which digest is running now, and which commit made it?
+5. Can the previous version run against today’s schema?
+6. Who, or what, stops a bad release at 1%?
+7. Which flags are older than three months, and who removes them?
+8. When did we last restore a backup, or lose a dependency, on purpose?
+9. What are our five numbers, compared with last quarter?
+
+### Failure modes
+
+- **The league table.** Teams are ranked, so they stop telling each other what failed.
+- **The company average.** One number for forty services. A sick one disappears between the healthy ones.
+- **Divided ownership.** Developers own the speed and operations own the failures. Each improves their half at the cost of the other.
+- **The percentage without a count.** “Failures fell by half” means that there were two, and now there is one.
+- **The six-month dashboard project.** Beautiful charts, and no change in how anybody works.
+- **More approval after each incident.** It feels responsible, and makes the next release larger.
+
+### When not to use it
+
+- **To judge a person.** The metrics describe a system. Used in a performance review, they turn into fiction.
+- **With a handful of deployments.** At four releases a quarter, one failure is 25%. Read each failure, and leave the rate alone.
+- **When you already know the problem.** If everybody waits three days for a review, repair that. You do not need a chart to begin.
+- **For software that others install.** A library or a mobile app stays in its old version for months. “Deployed” and “recovered” need their own definitions there, before you count anything.
+
+## Production scenario
+
+<Hypothetical />
+
+An online grocery service has 40 engineers in six teams. Coding agents write much of the code, and people review it. One team owns the orders service. Last quarter it deployed 60 times. Six of those failed, and each needed one unplanned repair. The team counts a hotfix as a deployment, and a rollback not.
+
+**As a target**
+
+A director has read that the best teams deploy more often. Every team that doubles its deployments this quarter gets a bonus.
+
+1. **Weeks 1 to 4.** Text and settings used to travel with other work. Now each goes out alone. Nothing is wrong with that, and the number climbs.
+2. **Weeks 5 to 9.** That is not enough. The team shortens the canary from 40 minutes to 5, because it holds up the next deployment. Agents split features into pieces that do not work alone, and these go out without a flag.
+3. **Week 10, Friday, 18:40.** One such piece breaks a quarter of the orders. Two more deployments have gone out on top of it, so going back takes 80 minutes. At 300 orders a minute, that is about 6,000 orders. <Illustrative />
+4. **Week 13.** 120 deployments. The bonus is paid.
+
+The change fail rate had been in a monthly report from the operations team. Nobody had put the two side by side.
+
+**As a diagnosis**
+
+The same quarter again, with no bonus. In the first week, the whole team looks at five numbers on one page.
+
+1. **Ask.** Failures are not alarming. A median lead time of 72 hours is. Why?
+2. **Follow one change.** They choose one that took exactly 72 hours: 6 to finish the code, 40 waiting for a review, 1 in the pipeline, and 25 waiting for the next day’s release. **65 of the 72 hours were waiting.**
+3. **Find the cause.** The change had 640 lines, like many that an agent writes. Nobody starts to read that at four in the afternoon. And 210 changes went out in 60 deployments, so 3.5 travelled together.
+4. **Choose one improvement: smaller changes.** At most 200 lines, unfinished work behind a flag, and each merged change goes out alone. The canary keeps its 40 minutes.
+5. **Make a prediction.** Lead time falls below 36 hours by week 13. If there are more than four failures in any four weeks, stop and think again.
+
+<Compare title="The orders service: one quarter, told twice">
+
+| Metric                  | Quarter before | As a target | As a diagnosis |
+| ----------------------- | -------------- | ----------- | -------------- |
+| Deployments             | 60             | 120         | 90             |
+| Median change lead time | 72 hours       | 20 hours    | 30 hours       |
+| Median recovery time    | 40 minutes     | 95 minutes  | 25 minutes     |
+| Failed deployments      | 6              | 24          | 7              |
+| Change fail rate        | 10.0%          | 20.0%       | 7.8%           |
+| Unplanned repairs       | 6              | 30          | 6              |
+| Deployment rework rate  | 10.0%          | 25.0%       | 6.7%           |
+
+</Compare>
+
+<Illustrative />
+
+**Now read the middle column again.** Frequency and lead time are the best of the three, and those were the numbers on the slide. But 30 of the 120 deployments were repairs, because some first repairs did not work, and 38 were single texts or settings. That leaves 52 with ordinary work, against 54 in the quarter before. The number doubled, and the work did not. Even the 20% is too kind: all 24 failures were among the other 82 deployments, which is 29%.
+
+**And be honest about the right column.** Six repairs for seven failures, because one failure was switched off with its flag. Lead time and recovery really changed. The fail rate may not have: with two more failures it would be 10% again. The team reports “7 of 90, no worse”, and does not claim a success that it cannot show.
+
+**The trade-off to say aloud:** a diagnosis gives a manager less to show. There are 90 deployments and not 120, there is no single number for the slide, and the result is one improvement in a quarter. I accept that, because a target would have bought a better number and a worse service. What I offer in return is the page with all five, the one thing that we are changing, and the signal that would make us stop.

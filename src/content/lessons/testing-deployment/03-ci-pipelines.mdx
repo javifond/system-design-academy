@@ -1,0 +1,530 @@
+---
+summary: How to design a pipeline that catches faults before they reach the main branch, and answers fast enough that nobody looks for a way round it.
+milestone: Design a gated pipeline that is fast enough for people to wait for, and say what each gate costs.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Give the pipeline a time limit, such as ten minutes, and treat a breach of it as a fault.'
+    - 'Shorten the longest path through the jobs. Work on any other job changes nothing that people feel.'
+    - 'Require one final job that fails unless every other job succeeded. A skipped job counts as passed on GitHub.'
+    - 'A cache may make a run faster, and must never change its result. Delete it, and everything still works.'
+    - 'Test each change together with the changes that merge before it, with a merge queue if there are many.'
+    - 'When the main branch is red, revert first and find the cause afterwards.'
+  sayAloud: 'I start with a time budget, because a slow pipeline teaches people to collect changes and to go round it. Then I draw the jobs as a graph and look only at the longest path. Cheap checks and slow checks start together, and I split the slowest tests over several machines until the start-up cost eats the gain. One final job is the required check, so that a skipped job cannot pass as a green one. A merge queue tests each change with those ahead of it. If main still breaks, we revert first.'
+numbers:
+  - label: DORA’s upper limit for the automated tests in a pipeline
+    value: 'About 10 minutes'
+    illustrative: false
+    sourceId: dora-ci
+  - label: Google’s average wait to submit a change, in 2020
+    value: 'Around 11 minutes'
+    illustrative: false
+    sourceId: swe-ci
+  - label: Share of false alarms that Google accepts from a new static analysis check
+    value: 'Less than 10%'
+    illustrative: false
+    sourceId: swe-static
+  - label: How long GitHub lets a job run if you set no limit
+    value: '360 minutes'
+    illustrative: false
+    sourceId: gh-syntax
+  - label: Wait for the pipeline in this lesson’s scenario, before and after
+    value: '48 and 10 minutes'
+    illustrative: true
+  - label: Machine time for one run in the scenario, before and after
+    value: '48 and 62 minutes'
+    illustrative: true
+sources:
+  - id: dora-ci
+    title: 'Capabilities: Continuous integration'
+    url: https://dora.dev/capabilities/continuous-integration/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-trunk
+    title: 'Capabilities: Trunk-based development'
+    url: https://dora.dev/capabilities/trunk-based-development/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-small-batches
+    title: 'Capabilities: Working in small batches (updated December 2025)'
+    url: https://dora.dev/capabilities/working-in-small-batches/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: swe-ci
+    title: 'Software Engineering at Google, chapter 23: Continuous Integration (2020)'
+    url: https://abseil.io/resources/swe-book/html/ch23.html
+    publisher: Google (Rachel Tannenbaum)
+    kind: eng-blog
+  - id: swe-static
+    title: 'Software Engineering at Google, chapter 20: Static Analysis (2020)'
+    url: https://abseil.io/resources/swe-book/html/ch20.html
+    publisher: Google (Caitlin Sadowski)
+    kind: eng-blog
+  - id: gh-required
+    title: 'Troubleshooting required status checks'
+    url: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-protected
+    title: 'About protected branches'
+    url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-queue
+    title: 'Managing a merge queue'
+    url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-events
+    title: 'Events that trigger workflows'
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-syntax
+    title: 'Workflow syntax for GitHub Actions'
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-concurrency
+    title: 'Control the concurrency of workflows and jobs'
+    url: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-cache
+    title: 'Dependency caching reference'
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-hosted
+    title: 'GitHub-hosted runners'
+    url: https://docs.github.com/en/actions/concepts/runners/github-hosted-runners
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-self-hosted
+    title: 'Self-hosted runners'
+    url: https://docs.github.com/en/actions/concepts/runners/self-hosted-runners
+    publisher: GitHub
+    kind: official-docs
+  - id: gh-limits
+    title: 'Actions limits'
+    url: https://docs.github.com/en/actions/reference/limits
+    publisher: GitHub
+    kind: official-docs
+  - id: pnpm-ci
+    title: 'Continuous Integration'
+    url: https://pnpm.io/continuous-integration
+    publisher: pnpm
+    kind: official-docs
+  - id: pnpm-filter
+    title: 'Filtering'
+    url: https://pnpm.io/filtering
+    publisher: pnpm
+    kind: official-docs
+  - id: gh-checkout
+    title: 'actions/checkout, version 7'
+    url: https://github.com/actions/checkout
+    publisher: GitHub
+    kind: official-docs
+  - id: vitest-shards
+    title: 'Improving Performance'
+    url: https://vitest.dev/guide/improving-performance
+    publisher: Vitest
+    kind: official-docs
+  - id: playwright-shards
+    title: 'Sharding'
+    url: https://playwright.dev/docs/test-sharding
+    publisher: Playwright, Microsoft
+    kind: official-docs
+related:
+  - deterministic-tests
+  - immutable-artifacts
+  - supply-chain-security
+---
+
+## Real-life simile
+
+At an airport, everybody passes security before the gate. First somebody looks at your boarding pass, which takes two seconds. Then your bag goes through the scanner, which takes longer. There are several lanes, and nobody is let through because they are in a hurry.
+
+| At the airport                                                   | In the pipeline                   | What it teaches you                                           |
+| ---------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------- |
+| Boarding pass first, then the scanner                            | Cheap checks answer first         | Do not use an expensive machine to find a cheap mistake       |
+| Several lanes side by side                                       | Parallel jobs                     | More lanes help only if the scanner is what people wait for   |
+| Each lane needs staff and a warm machine before the first bag    | The start-up time of every job    | Ten lanes for ten passengers is mostly preparation            |
+| The staff door that everybody knows                              | An administrator who can skip it  | A gate with a side door is a suggestion                       |
+| Two harmless liquids, in the bags of two friends                 | Two changes that break together   | Checking each one alone does not check the pair               |
+| The queue takes two hours, so people bring one enormous suitcase | Slow checks lead to large changes | The wait changes how people behave, and usually for the worse |
+
+The last row is the important one. A slow check teaches people to pass through it less often, with more in the bag.
+
+## Deep dive
+
+### More than a server that runs tests
+
+Continuous integration, or <Term id="ci">CI</Term>, is something that people do: everybody brings their work together in one main branch, in small pieces, all the time. The server only checks that it still works.
+
+DORA, the research programme on software delivery, reports that teams perform better when they merge into the main branch at least once a day <Cite id="dora-ci" />, with three or fewer active branches <Cite id="dora-trunk" />. By that definition, a team with a fine pipeline and branches that live for three weeks does not practise continuous integration. It has tests.
+
+Small matters because a red run with one change tells you where to look. With twenty changes, you have a search.
+
+**So the pipeline has two jobs:** to stop faults, and to make it easy to merge often. A pipeline that does the first and prevents the second has failed.
+
+### Order the checks
+
+Every check has a price and a kind of fault that it finds. You want the cheap answers early.
+
+<Compare title="Which check finds what">
+
+| Check                   | Finds                                             | Cannot find                       | Usual time         | Where it runs                            |
+| ----------------------- | ------------------------------------------------- | --------------------------------- | ------------------ | ---------------------------------------- |
+| Format and lint         | Untidy code, known bad patterns                   | A wrong rule in tidy code         | Seconds            | In the editor, and before merge          |
+| Types                   | A missing field, a renamed function               | A correct type with a wrong value | Seconds to minutes | In the editor, and before merge          |
+| Unit tests              | A wrong rule or limit                             | A wrong query or setting          | Minutes            | Before merge                             |
+| Integration tests       | A query, a lock or a migration that does not work | What other services really do     | Minutes            | Before merge, on several machines        |
+| End-to-end tests        | A journey that does not join up                   | Rare cases                        | Many minutes       | A few before merge, the rest after       |
+| Load tests, long suites | Slowness, leaks, odd combinations                 | Nothing quickly                   | Hours              | On a schedule. A red run stops a release |
+
+</Compare>
+
+Google’s rule of thumb for what to run before a merge is “only fast, reliable ones”. The rest runs afterwards, and the price is that you must accept some rollbacks <Cite id="swe-ci" />. Lesson 1 is about which test to write, and Lesson 2 about making it reliable.
+
+**Static analysis** means reading the code without running it. It looks at every line, including those that no test visits: a value that may be missing, an invalid format string, a test that never runs <Cite id="swe-static" />. It does not know what you wanted. No analyser can tell that free delivery should start at £40, and hardly any will notice that two orders can take the same last place.
+
+Its real limit is patience. Google accepts a new check in code review only if fewer than 10% of its reports are false alarms, and it counts a correct report that people ignore as a false one <Cite id="swe-static" />. Its compiler goes further: a check either breaks the build or is not shown there at all, because developers ignore warnings. Copy that. **A pipeline has two results, red and green.** Nobody reads four hundred yellow lines.
+
+### The time budget, and the longest path
+
+How long may it take? DORA gives an upper limit of about ten minutes for the tests <Cite id="dora-ci" />. Google reported an average wait of around 11 minutes to submit a change <Cite id="swe-ci" />. For ten minutes people wait, or answer a message. After forty they have started something else, and a red result interrupts it.
+
+Write your number down, and treat a breach as a fault with an owner.
+
+To meet the budget, draw the jobs as a graph. The wait is not the sum of the jobs. It is the **longest path** through them, or critical path. Take five jobs: lint 2 minutes, types 4, unit tests 7, a build of 5, and browser tests of 12 that need the build.
+
+<Illustrative block>
+
+| What you do                                               | Wait           | Machine time |
+| --------------------------------------------------------- | -------------- | ------------ |
+| Run everything in a row                                   | 30             | 30           |
+| Run side by side. The longest path is build, then browser | 5 + 12 = 17    | 30           |
+| Make lint twice as fast                                   | still 17       | 29           |
+| Instead, split the browser tests over 5 machines          | 5 + 4 = 9      | 38           |
+| Then let everything wait for the types                    | 4 + 5 + 4 = 13 | 38           |
+
+</Illustrative>
+
+Three lessons are in that table.
+
+1. **Work on the longest path only.** Nobody noticed the faster lint.
+2. **After each change the path may move.** At 9 minutes, the unit tests of 7 are nearly the longest. Measure again.
+3. **Waiting for a cheap check is not free.** It saves machines when the types are wrong, and costs every correct change four minutes. I start everything together, and let `needs` say only what is true: the browser tests need the build.
+
+### Splitting tests, and what stops you
+
+Splitting a suite over machines is called sharding. Both Vitest and Playwright do it with `--shard=1/4`. The catch is that every machine must first be ready: fetch the code, install, start a database. That part is not divided:
+
+> wait = start-up + tests ÷ machines
+
+In the table, the browser tests are 2 minutes of start-up and 10 of tests. On 5 machines that is 2 + 2 = 4. On 10 machines it is 2 + 1 = 3: one minute less, for 10 more minutes of machine time. **Shorten the start-up before you add machines.**
+
+Two more limits:
+
+- **The slowest part decides.** Vitest splits by file <Cite id="vitest-shards" />. So does Playwright, unless you set `fullyParallel`, and it says that uneven files make uneven parts <Cite id="playwright-shards" />. One file of 6 minutes is never faster than 6 minutes.
+- **Machines run out.** A GitHub Team plan runs at most 60 standard jobs at once <Cite id="gh-limits" />. If a run needs 12 at the same moment, the sixth simultaneous run has to wait.
+
+Tests that share data or rely on their order will fail when you split them. That is a fault in the tests (Lesson 2).
+
+### Caching: a hint, never the truth
+
+The rule for a cache is: **everything that can change the result belongs in the key.** For packages, that is the lockfile, the operating system and the version of the runtime.
+
+| What                           | Safe to cache?                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Downloaded packages            | Yes. The lockfile holds a checksum for each, and the installer still runs                                           |
+| Results of a build or a test   | Only if every input is in the key: sources, settings, environment and tool versions                                 |
+| The installed `node_modules`   | Rarely. It depends on the machine, and an old one can hide a missing dependency                                     |
+| The file that you will release | No. It is an artifact, stored with a name (Lesson 4)                                                                |
+| Passwords and tokens           | Never. On GitHub, anybody who can open a pull request can read the caches of the base branch <Cite id="gh-cache" /> |
+
+GitHub removes a cache that nobody used for seven days, and does not sign or verify what is in it <Cite id="gh-cache" />. So a run must also succeed with an empty cache, only more slowly.
+
+A cache that a pull request writes can only be used by that pull request, while one from the main branch can be used by all <Cite id="gh-cache" />. So let a small workflow on main install the packages when the lockfile changes, or each new pull request starts cold. And measure the gain: pnpm’s own guide warns that “it is not guaranteed that caching the store will make installation faster” <Cite id="pnpm-ci" />.
+
+### Run only what the change affects
+
+In a repository with many packages, a change to one need not test them all. This runs the tests of every package that differs from `main`, and of every package that depends on one of those <Cite id="pnpm-filter" />:
+
+```sh
+pnpm --filter "...[origin/main]" run test
+```
+
+It needs the history of the branch, and `actions/checkout` fetches only one commit unless you set `fetch-depth: 0` <Cite id="gh-checkout" />.
+
+**The risk is an edge that the graph does not have.** Package A reads a file from package B by its path. Two services share a database table. A test depends on a setting in the root folder. The tool sees no connection, runs nothing, and nothing is green too.
+
+So use it with a net below: choose tests by change on a pull request, and run everything in the merge queue or before a release. Google works in a similar way, with a fast part before the change is submitted, and all tests that may be affected afterwards. A change that passes the fast part passes the rest in more than 95% of cases <Cite id="swe-ci" />.
+
+### Required checks, and the skipped job
+
+A check that people may ignore is a report. To make it a gate, protect the main branch and mark the check as **required**. On GitHub, two details decide whether the gate is real.
+
+**1. Skipped does not mean one thing** <Cite id="gh-required" />:
+
+| What happened                                                    | What GitHub reports       | The effect               |
+| ---------------------------------------------------------------- | ------------------------- | ------------------------ |
+| The whole workflow was skipped, by a filter on paths or branches | “Pending”, for ever       | The merge is blocked     |
+| One job was skipped by its `if`                                  | “Success”                 | The merge is allowed     |
+| A job was skipped because a job that it `needs` failed           | The job counts as skipped | The merge may be allowed |
+
+The last row is the dangerous one. You require only the last job, `e2e`, because it comes after everything else. The build fails, `e2e` is skipped, and the button turns green.
+
+The cure is one last job that **always runs** and fails unless all the others succeeded. Require only that one.
+
+**2. Administrators are exempt.** By default the restrictions do not apply to them, until you switch on “Do not allow bypassing the above settings” <Cite id="gh-protected" />. Keep one written way round for a real emergency, for example when GitHub itself is down: a second person agrees, it is recorded, and the checks run afterwards.
+
+### Two green changes, one red branch
+
+Anna renames `reserveSlot` to `holdSlot`. Ben adds a new call to `reserveSlot`. There is no conflict, both are green, both are merged, and main does not compile. Google calls this a “mid-air collision”. It is rare for one pair of changes, and happens there on most days <Cite id="swe-ci" />.
+
+A pull request on GitHub is tested as if it were already merged <Cite id="gh-events" />, but with the main branch of _that moment_. There are two ways to close the gap:
+
+- **Require the branch to be up to date.** This is correct, and slow: after each merge, everybody else must update and run again. With a pipeline of 48 minutes, that allows 10 merges in a working day of 8 hours.
+- **Use a <Term id="merge-queue">merge queue</Term>.** Approved changes stand in line. Each is tested on top of the latest main and of the changes ahead of it, and several can be tested at once. One that fails is removed, and those behind it are tested again without it <Cite id="gh-queue" />.
+
+The queue costs a second run for each change, and it makes a <Term id="flaky-test">flaky test</Term> more expensive: a false alarm throws an innocent change out, and restarts everybody behind it.
+
+### One complete workflow
+
+This is the redesigned pipeline of the scenario below, in GitHub Actions, with the versions that were current in December 2026.
+
+```yaml
+name: ci
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, typecheck, test:unit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@26
+          cache: true
+      - run: pnpm run ${{ matrix.task }}
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@26
+          cache: true
+      - run: pnpm run test:integration --shard=${{ matrix.shard }}/3
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@26
+          cache: true
+      - run: pnpm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shop
+          path: dist
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@26
+          cache: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: shop
+          path: dist
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --shard=${{ matrix.shard }}/4
+
+  gate:
+    if: ${{ always() }}
+    needs: [check, integration, build, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job succeeded
+        if: >-
+          ${{ contains(needs.*.result, 'failure')
+          || contains(needs.*.result, 'cancelled')
+          || contains(needs.*.result, 'skipped') }}
+        run: exit 1
+```
+
+Read it from the top.
+
+- **`on`** starts it for a pull request, and again in the merge queue. Without `merge_group`, the queue waits for a check that never comes, and the merge fails <Cite id="gh-queue" />.
+- **`permissions`** gives the job’s token the right to read the code. Everything that is not named is set to `none` <Cite id="gh-syntax" />.
+- **`concurrency`** cancels the old run when you push again to the same pull request <Cite id="gh-concurrency" />. In the queue, each group has its own name and is never cancelled. Do not cancel a job that deploys: it could stop halfway.
+- **`matrix`** makes several jobs from one description. With `fail-fast: false`, the other parts finish after one fails, so you see all failures at once.
+- **`needs: build`** is the only dependency, because it is the only real one.
+- **`timeout-minutes`** stops a job that hangs. Without it, that takes 360 minutes <Cite id="gh-syntax" />.
+- **`gate`** is the only required check. A job can end as `success`, `failure`, `cancelled` or `skipped`, and only the first one passes. It uses `always()`, as GitHub advises for such jobs <Cite id="gh-required" />, because a gate that is skipped would count as passed.
+
+A new job must be added to the `needs` of the gate, so look for that in review. If it has an `if`, the gate goes red when it is skipped. That is the right default: then decide, for that one job, when a skip is correct.
+
+The version tags are for reading. How to pin actions and protect the tokens, caches and machines of a pipeline is taught in “Supply chain and dependency security”, in the application security course.
+
+### Whose machines?
+
+|                | Hosted by the provider                                                                   | Your own                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| State          | A new virtual machine for each job, except on single-CPU runners <Cite id="gh-hosted" /> | Whatever the last job left, unless you clean it <Cite id="gh-self-hosted" /> |
+| Work           | None                                                                                     | You update the system and the tools, and somebody is on call                 |
+| Choose it when | You start, or your load has high peaks                                                   | You need special hardware, a private network, or have a large, steady load   |
+
+The usual mistake is to buy machines for a pipeline that is badly ordered. Fix the longest path first.
+
+### When main is red
+
+Something will break the main branch, and then nobody can tell whether their own change is good.
+
+**Revert first, and look for the cause afterwards.** DORA gives you a few minutes to fix it. After that, the change goes out <Cite id="dora-ci" />. Google prefers the rollback too, and calls fixing forward the “riskier proposition” <Cite id="swe-ci" />. A revert needs no diagnosis, and the author can repair the change in peace.
+
+This works only if changes are small. If one large change holds fourteen things, you must take back the thirteen good ones as well. And a revert returns the code, not the data: a migration that already ran is still there (Lesson 5).
+
+### What AI-written code changes here
+
+An agent opens more pull requests and pushes more often, so the pressure moves to the queue, the machines and the reviewers. DORA wrote in 2025 that AI adoption “often leads to increased software delivery instability”, and calls small batches a “critical countermeasure” <Cite id="dora-small-batches" />. That is an association from surveys, not a law. Four things follow. Cancel old runs, because an agent may push five times in ten minutes. Limit the size of a change. Do not let review become the new 48 minutes: what a machine can check, a person should not. And look carefully at every change to the pipeline itself. An agent that was told to “make it green” may do that by deleting the check.
+
+### Failure modes
+
+- **The pipeline that nobody owns.** It gains a minute a month, and one day it takes 48.
+- **“Just run it again.”** The second run is green, so the change goes in. The first run may have been right.
+- **The permanent orange.** A check may fail without stopping anything. Soon nobody knows whether it should.
+- **The poisoned speed-up.** A cached test result has no environment in its key. The test “passed” against last month’s settings.
+- **Fast alone, slow together.** The run takes ten minutes, after twenty minutes of waiting for a machine. Measure from the push to the answer.
+
+### When not to use it
+
+- **A merge queue, for a small team.** With a few merges a day, two changes rarely meet. Require an up-to-date branch and save the second run.
+- **Sharding, for a suite of three minutes.** The start-up would cost more than the gain.
+- **Choosing tests by change, in one small application.** Run everything. There is no map to maintain.
+- **A full gate for an experiment.** A prototype needs a build and perhaps the types.
+
+## Production scenario
+
+<Hypothetical />
+
+An online grocery service has 40 engineers in six teams, and one repository. Friday evening is the peak, with 300 orders a minute. The pipeline is one job that does everything in a row, and has grown for two years. It takes 48 minutes. A branch must be up to date before it is merged, so the company can merge 10 changes a day.
+
+Nobody decided to work in large pieces. People noticed that one large change waits once, and ten small ones wait ten times.
+
+**Without a pipeline that people can wait for**
+
+- **15:20, Friday.** The delivery team pushes a pull request with 14 changes from the last eight days: 2,300 lines, most of them written by a coding agent.
+- **16:08.** Red. One integration test fails: “two orders cannot take the last place in a slot”. With 14 changes, nobody knows which one is to blame. “That test is sometimes strange.” They run it again.
+- **16:58.** After a second run of 48 minutes, it is red again.
+- **17:05.** The peak is coming, and marketing needs one of the 14 changes tonight. An administrator merges without the check.
+- **17:30.** The new version is live. Change number nine reads how many places are free and then writes, without a lock. Two orders at the same moment both get the last place.
+- **18:40.** Depots report more orders than their vans can carry.
+- **18:50.** The old version is back, together with the other 13 changes. In 80 minutes there were 24,000 orders, and 2% of them, 480, have a place in a van that does not exist. <Illustrative />
+
+The test was correct, twice. **The gate did not fail. People had learned that it costs too much to listen to it.**
+
+**With the redesigned pipeline**
+
+Nobody made a test faster. They removed work that was done twice, and changed the order.
+
+<Compare title="The same work, before and after (minutes)">
+
+| Step              | Before: one job in a row | After: each machine                     | Machines | Machine time after |
+| ----------------- | ------------------------ | --------------------------------------- | -------- | ------------------ |
+| Set-up            | 3                        | 1 in each job, with cached packages     | in each  | in each            |
+| Lint              | 3                        | 1 + 3 = 4                               | 1        | 4                  |
+| Types             | 5                        | 1 + 5 = 6                               | 1        | 6                  |
+| Unit tests        | 8                        | 1 + 8 = 9                               | 1        | 9                  |
+| Build             | 6                        | 1 + 4 = 5, without checking types again | 1        | 5                  |
+| Integration tests | 1 + 12 = 13              | 1 + 1 + 4 = 6                           | 3        | 18                 |
+| End-to-end tests  | 2 + 8 = 10               | 1 + 2 + 2 = 5                           | 4        | 20                 |
+| **Total**         | **48**                   | **10**, the longest path                | **11**   | **62**             |
+
+</Compare>
+
+Before, there was only one path: 3 + 3 + 5 + 8 + 6 + 13 + 10 = 48. After, the graph looks like this:
+
+```mermaid
+flowchart LR
+  P([Push]) --> L["Lint 4"]
+  P --> T["Types 6"]
+  P --> U["Unit 9"]
+  P --> I["Integration 6<br/>3 machines"]
+  P --> B["Build 5"]
+  B --> E["End-to-end 5<br/>4 machines"]
+  L --> G{{"Gate"}}
+  T --> G
+  U --> G
+  I --> G
+  E --> G
+```
+
+The longest path is build, then end-to-end: 5 + 5 = 10. The gate adds a few seconds. At 9 minutes, the unit tests are not on that path, so nobody split them.
+
+Now the same 14 changes go in one by one. The ninth is 60 lines long:
+
+1. **Tuesday, 10:02.** It is pushed. At 10:06 lint is green.
+2. **10:08.** An integration machine is red: “two orders cannot take the last place in a slot”. There is one suspect, and its author still has the file open.
+3. **10:20.** The version with a lock is pushed. At **10:30** it is green, and a colleague approves it.
+4. **10:40.** It enters the merge queue. At **10:50** it is on main.
+
+On Thursday the queue earns its place as well. One change renames a function, another one calls it by the old name, and both are green. In the queue, the types fail after 6 minutes. The second change is removed, and main never sees it.
+
+On Friday at 17:00 there is nothing to push through.
+
+**What else they changed.** Administrators are no longer exempt. Ten minutes is a written limit with an owner, and a week above it becomes a task like any other fault.
+
+**What this does not fix.** The pipeline found the missing lock because somebody had once written that test. A fault that no check looks for still passes, which is why Lesson 6 releases to a few customers first.
+
+**The trade-off to say aloud:** I pay with machines to save attention. Each change now runs twice, once on the pull request and once in the queue. That is 124 machine minutes, so the 14 changes cost 1,736, where the large one cost 96. For 40 people who merge all day, I accept that easily. For a team of three, I would drop the queue and the shards, and keep the time limit and the one required gate.

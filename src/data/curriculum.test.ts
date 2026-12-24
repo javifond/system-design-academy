@@ -54,6 +54,10 @@ describe('academy', () => {
       course: 'application-security',
       number: 8,
     });
+    expect(lessonBySlug('feature-flags')).toMatchObject({
+      course: 'testing-deployment',
+      number: 7,
+    });
     expect(lessonBySlug('nope')).toBeUndefined();
   });
 

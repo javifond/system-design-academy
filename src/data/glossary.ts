@@ -1,5 +1,6 @@
 import { GLOSSARY_APPLICATION_SECURITY } from './glossary-application-security';
 import { GLOSSARY_HARNESS_ENGINEERING } from './glossary-harness-engineering';
+import { GLOSSARY_TESTING_DEPLOYMENT } from './glossary-testing-deployment';
 import { GLOSSARY_WEEK_3 } from './glossary-week-3';
 import { GLOSSARY_WEEK_4 } from './glossary-week-4';
 import { GLOSSARY_WEEK_5 } from './glossary-week-5';
@@ -761,6 +762,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = GlossaryEntrySchema.array().pa
   ...GLOSSARY_WEEK_6,
   ...GLOSSARY_HARNESS_ENGINEERING,
   ...GLOSSARY_APPLICATION_SECURITY,
+  ...GLOSSARY_TESTING_DEPLOYMENT,
 ]);
 
 export function glossaryEntry(id: string): GlossaryEntry | undefined {

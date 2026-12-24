@@ -1,0 +1,439 @@
+---
+summary: How to cause one failure on purpose, safely, to learn whether timeouts, alerts, backups and people do what the design says they do.
+milestone: Run a safe experiment that proves, or disproves, a recovery objective.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Write the prediction before you cause the fault. Without one, you have made an outage and learned little.'
+    - 'If you already know that it will break, fix it first. An experiment is for what you believe and have not seen.'
+    - 'One fault, the smallest group of users, a condition that stops it, and a named person who may stop it at any time.'
+    - 'Test slow as well as dead. A dependency that refuses gives your connection back. One that hangs keeps it.'
+    - 'Measure recovery from the first failed request to the last, not from the alert, and not from the start of the restore.'
+    - 'A finding is finished when a check in the pipeline would go red if it came back.'
+  sayAloud: 'I do not say that a system is resilient until I have seen it fail. I choose one failure that we believe we survive, and write down what customers will notice, with a number. I start in a test environment with realistic traffic, then move to a small share of production in working hours, with an automatic stop and a person who can stop it. I test slowness before I test absence, because a slow dependency holds on to our connections. For recovery objectives I restore a real backup and fail over a real database, and time it from the first failure.'
+numbers:
+  - label: Connections needed at 5 payments a second, when the provider answers in 0.4 and in 30 seconds
+    value: '2 and 150'
+    illustrative: true
+  - label: Most traffic that Netflix’s experiments may touch at once, in any one region (2019)
+    value: '5%'
+    illustrative: false
+    sourceId: netflix-chap
+  - label: Catastrophic failures caused by wrong handling of errors that the software had reported, in a study of five systems (2014)
+    value: '92%'
+    illustrative: false
+    sourceId: simple-testing
+  - label: How long GitLab.com was down in 2017, when its backups turned out to be missing
+    value: 'About 18 hours'
+    illustrative: false
+    sourceId: gitlab-2017
+  - label: Orders that did not go through in this lesson’s scenario (at least 220 a minute, 31 minutes)
+    value: '6,820'
+    illustrative: true
+sources:
+  - id: principles
+    title: 'Principles of Chaos Engineering (March 2019)'
+    url: https://principlesofchaos.org/
+    publisher: principlesofchaos.org
+    kind: official-docs
+  - id: netflix-chap
+    title: 'Automating chaos experiments in production (2019)'
+    url: https://arxiv.org/abs/1905.04648
+    publisher: Ali Basiri, Lorin Hochstein, Nora Jones and Haley Tucker, Netflix
+    kind: paper
+  - id: slack-theater
+    title: 'Disasterpiece Theater: Slack’s process for approachable Chaos Engineering (August 2019)'
+    url: https://slack.engineering/disasterpiece-theater-slacks-process-for-approachable-chaos-engineering/
+    publisher: Engineering at Slack (Richard Crowley)
+    kind: eng-blog
+  - id: google-dirt
+    title: 'Shrinking the time to mitigate production incidents—CRE life lessons (December 2019)'
+    url: https://cloud.google.com/blog/products/management-tools/shrinking-the-time-to-mitigate-production-incidents
+    publisher: Google Cloud Blog
+    kind: eng-blog
+  - id: aws-chaos
+    title: 'REL12-BP04 Test resilience using chaos engineering'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/rel12-bp04.html
+    publisher: AWS Well-Architected Framework
+    kind: official-docs
+  - id: aws-game-days
+    title: 'REL12-BP05 Conduct game days regularly'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/rel12-bp05.html
+    publisher: AWS Well-Architected Framework
+    kind: official-docs
+  - id: aws-restore
+    title: 'REL09-BP04 Perform periodic recovery of the data to verify backup integrity and processes'
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09-bp04.html
+    publisher: AWS Well-Architected Framework
+    kind: official-docs
+  - id: fis-stop
+    title: 'Stop conditions for AWS FIS'
+    url: https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html
+    publisher: AWS Fault Injection Service
+    kind: official-docs
+  - id: toxiproxy
+    title: 'Toxiproxy README (version 2.13.0, October 2026)'
+    url: https://github.com/Shopify/toxiproxy
+    publisher: Shopify
+    kind: official-docs
+  - id: chaos-mesh
+    title: 'Simulate Network Faults'
+    url: https://chaos-mesh.org/docs/simulate-network-chaos-on-kubernetes/
+    publisher: Chaos Mesh
+    kind: official-docs
+  - id: istio-fault
+    title: 'Virtual Service reference: HTTPRoute and HTTPFaultInjection'
+    url: https://istio.io/latest/docs/reference/config/networking/virtual-service/
+    publisher: Istio
+    kind: official-docs
+  - id: sre-slo
+    title: 'Service Level Objectives (Site Reliability Engineering, chapter 4)'
+    url: https://sre.google/sre-book/service-level-objectives/
+    publisher: Google
+    kind: eng-blog
+  - id: sre-data
+    title: 'Data Integrity (Site Reliability Engineering, chapter 26)'
+    url: https://sre.google/sre-book/data-integrity/
+    publisher: Google
+    kind: eng-blog
+  - id: gitlab-2017
+    title: 'Postmortem of database outage of January 31 (2017)'
+    url: https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/
+    publisher: GitLab
+    kind: eng-blog
+  - id: pg-restore
+    title: 'pg_restore'
+    url: https://www.postgresql.org/docs/current/app-pgrestore.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: simple-testing
+    title: 'Simple Testing Can Prevent Most Critical Failures (2014)'
+    url: https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-yuan.pdf
+    publisher: Ding Yuan and others, University of Toronto, at OSDI ’14
+    kind: paper
+related:
+  - availability-and-resiliency
+  - progressive-delivery
+  - feature-flags
+---
+
+## Real-life simile
+
+A school has a fire plan on the wall. Everybody has seen it, and nobody knows whether it works. So the school holds a drill. The first one is announced. A teacher stands at the gate with a stopwatch. One staircase is blocked with a chair and a paper sign: “fire here”. The head teacher can end it at any moment with one whistle.
+
+The plan said three minutes. It took seven. The other staircase leads to a side door, the door was locked, and the key was with a teacher who was at home, ill.
+
+| In the drill                              | In the system                    | What it teaches you                                   |
+| ----------------------------------------- | -------------------------------- | ----------------------------------------------------- |
+| “Everybody is outside in three minutes”   | The hypothesis                   | A number that can turn out to be wrong                |
+| One staircase is blocked, not all of them | One fault, with a small radius   | You learn from one change at a time                   |
+| A chair and a sign, not a real fire       | An injected fault, with its undo | The danger is imitated, and can be taken away         |
+| The whistle                               | The stop condition               | Somebody may end it without asking                    |
+| The stopwatch at the gate                 | Time to recover                  | Measured where it matters, not in the office          |
+| The first drill is announced              | A planned game day               | People learn first, and are surprised later           |
+| The key is with a teacher who is ill      | The finding                      | The plan was fine. It depended on something not in it |
+
+Nobody would have found the key by reading the plan again.
+
+## Deep dive
+
+### An experiment is not a test
+
+A test checks something that you know: this input gives that result. An <Term id="chaos-engineering">experiment</Term> asks about something that you only believe. “We would survive the loss of one server” is a belief until a server is lost.
+
+AWS puts the target in two groups: things that you are aware of but do not understand, and things that you do neither <Cite id="aws-chaos" />. That gives a useful filter:
+
+- **You know that it works,** because a check proves it on every change. Keep the check. No experiment needed.
+- **You know that it breaks.** Fix it. Causing it on purpose tells you nothing, and customers pay for it.
+- **You believe that it works, and have not seen it.** This is the experiment.
+
+The usual mistake is to begin with the tool. A program kills a server, nothing happens, and everybody is pleased. Nobody had said what they expected, so nobody learned anything.
+
+### The parts of an experiment
+
+The published principles are short: define a steady state, predict that it will continue, introduce something that happens in the real world, and look for a difference <Cite id="principles" />. In practice, write a card:
+
+| Line             | What to write                      | Example for a shop                                                             |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+| Steady state     | What customers notice, as a number | 300 orders completed a minute                                                  |
+| Hypothesis       | What will happen, and why          | “If one copy of the orders service dies, at least 285 a minute still complete” |
+| Fault            | Exactly one                        | Delete one copy                                                                |
+| Blast radius     | Who can be hurt, at most           | One copy of eight                                                              |
+| Stop conditions  | Numbers, and a time limit          | Under 240 a minute for two minutes, or ten minutes in all                      |
+| Person who stops | One name, who does nothing else    | Not the person who types the commands                                          |
+| Result           | Predicted against seen, in writing | Also when everything went well                                                 |
+
+Two lines deserve more words.
+
+**Steady state is measured from outside.** The principles ask for “the measurable output of a system, rather than internal attributes” <Cite id="principles" />. Netflix counts how many videos start each second <Cite id="netflix-chap" />. Processor load may double while every customer is happy, or stay flat while nobody can pay.
+
+**A good hypothesis can lose.** “The system will cope” cannot. Slack’s example is a model: ending a database primary “will result in 20 seconds of increased latency for requests that depend on that database but no increase in latency for other requests and less than 1,000 failed API requests” <Cite id="slack-theater" />. Each of its three claims can be wrong.
+
+The **<Term id="blast-radius">blast radius</Term>** starts at the smallest size that can still answer the question. The stop should not depend on somebody watching a graph. AWS Fault Injection Service ties an experiment to an alarm and ends it when the alarm fires <Cite id="fis-stop" />. It also accepts a template with the stop condition `none`, so look for that word in a review.
+
+### When you are not ready
+
+- **You know a weakness already.** Fix it, then test the repair.
+- **You could not see the damage.** Without a graph of what customers notice, you cannot compare and cannot stop in time.
+- **You cannot take the fault away.** “We restore it by hand” is not a stop.
+- **Something is wrong today.** Netflix’s platform refuses to run experiments while traffic is being moved out of a region <Cite id="netflix-chap" />. Do the same during incidents, and when the error budget is spent.
+
+### Kinds of fault, and what each teaches
+
+<Compare title="Faults worth injecting">
+
+| Fault                        | The question                                        | What it can reveal                                        | Undo                                    |
+| ---------------------------- | --------------------------------------------------- | --------------------------------------------------------- | --------------------------------------- |
+| One copy killed              | Does work move to the others?                       | Requests in progress are lost. A job had only one copy    | The platform starts another. Check it   |
+| Errors from a dependency     | Do we show something useful?                        | Retries multiply. One missing extra breaks the whole page | Remove the rule                         |
+| Extra latency                | Do our time limits work, in the right order?        | The outer limit ends before the inner one                 | Remove the rule, and watch queues empty |
+| A dependency that hangs      | Do we stop waiting at all?                          | A limit on connecting, and none on the answer             | Remove the rule. Restart what is stuck  |
+| A full disk                  | What stops first, and who hears of it?              | Logs fill the disk that the database needs                | Delete the filler file                  |
+| An expired certificate       | Are we warned before the day?                       | The warning goes to somebody who left                     | Put the old certificate back            |
+| A wrong clock on one machine | What trusts the time?                               | Tokens are refused. Records sort wrongly                  | Correct it, and repair what was written |
+| A lost zone                  | Is there room in the others, without starting more? | There was room last year                                  | Bring traffic back a little at a time   |
+
+</Compare>
+
+Start with the faults in your own past incidents. For latency, Netflix generates two experiments: a delay **just under** the configured time limit, and one **just over** it <Cite id="netflix-chap" />. The first asks whether you can live with your own limit. The second asks whether the limit exists.
+
+Note the last column. **Some things have no undo:** a charge on a real card, an email, a deleted row. Keep those out of the blast radius with test accounts and a separate copy of the data.
+
+### Slow is worse than dead
+
+The absent dependency is the easy one to test: you switch something off. The slow one does more harm, and Little’s law shows why (“Capacity, availability and scaling” in the foundations course): work in progress = arrival rate × time.
+
+A payments service receives 5 payments a second, has 40 database connections, and keeps one for the whole of each payment. <Illustrative />
+
+<Compare title="Dead, slow and hanging">
+
+| The provider     | Time held          | Connections needed | Result                                                     |
+| ---------------- | ------------------ | ------------------ | ---------------------------------------------------------- |
+| Is healthy       | 0.4 seconds        | 2                  | Fine                                                       |
+| Is dead, refuses | A few milliseconds | Fewer than 1       | A clear error, and the rest of the service works           |
+| Answers slowly   | 8 seconds          | 40                 | Full. No room for anything else                            |
+| Hangs            | 30 seconds         | 150                | Full after 8 seconds. At most 80 payments a minute, of 300 |
+
+</Compare>
+
+The dead provider costs you payments. The slow one costs you **everything that shares those connections**, including pages that never call the provider. And nothing reports an error.
+
+Slack met this in an exercise. A tool for changing settings had an emergency mode, for use when Slack itself was down. But it also posted a notice to a Slack channel. “There was no timeout on this action”, while the whole operation did have one, so the emergency mode could never finish when it was needed <Cite id="slack-theater" />. The team found this by recreating the conditions of a real incident.
+
+The remedies (timeouts, breakers, separate pools) are in “Availability and resiliency”. An experiment asks whether yours work.
+
+### Where to inject
+
+<Compare title="Four places to inject a fault">
+
+|            | In the application                                 | In a proxy                             | In the network or machine    | In the platform                    |
+| ---------- | -------------------------------------------------- | -------------------------------------- | ---------------------------- | ---------------------------------- |
+| Example    | Netflix’s client libraries                         | Toxiproxy, Istio                       | Chaos Mesh                   | AWS Fault Injection Service        |
+| Can choose | One user, one call                                 | One connection, or requests by header  | One group of machines        | Servers, databases, a zone         |
+| Good for   | Small, exact experiments in production             | Test environments, single dependencies | Loss, delay and partition    | Failover and lost capacity         |
+| Weak point | Skips the real network code. Code in every service | A new part on the path                 | Can cut off its own controls | Coarse, and it costs real capacity |
+
+</Compare>
+
+The third column has a trap. Chaos Mesh warns that it cannot take a network fault back if its own controller loses contact with the machine <Cite id="chaos-mesh" />.
+
+Here is a small example. Toxiproxy stands between a service and its neighbour, and spoils the connection on request <Cite id="toxiproxy" />. In the test environment, `payments` uses port 21000 in place of the fake provider’s own address:
+
+```sh
+toxiproxy-cli create -l localhost:21000 -u localhost:8080 payments_test_provider
+```
+
+**Warning: the next script breaks a dependency on purpose.** Run it only where no real customer or real money is behind the proxy. Its first act is to arrange its own undo:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+proxy=payments_test_provider
+
+undo() { toxiproxy-cli toxic remove -n latency_downstream "$proxy"; }
+trap undo EXIT
+
+toxiproxy-cli toxic add -t latency -a latency=30000 "$proxy"
+sleep "${1:-600}"
+```
+
+Every answer now takes 30 seconds longer, for ten minutes. The `trap` removes the fault at the end, and also when somebody presses Ctrl-C. It does not run if the machine dies or the process is killed with `-9`, so write the manual undo on the card as well: `curl -X POST http://localhost:8474/reset` removes every fault from every proxy, and switches every proxy back on.
+
+Two other faults are one line away: `toxiproxy-cli toggle` makes the provider refuse, and a `timeout` fault with `timeout=0` never answers.
+
+In a service mesh, the fault is a rule on requests, so it can match one test user by a header. Read the small print: Istio does not apply its own timeouts and retries on a route while a fault is set there <Cite id="istio-fault" />. **Check that your tool does not switch off the thing that you want to see.**
+
+### From the test environment to production
+
+Only production has real traffic, data and settings, and the principles strongly prefer it <Cite id="principles" />. AWS advises a non-production environment first, to see that the stop conditions work <Cite id="aws-chaos" />. These are steps of one path:
+
+1. **On paper.** Walk through the plan with the people who built the system. Slack found one weakness in its cache in this step <Cite id="slack-theater" />.
+2. **In the test environment, with traffic like Friday’s.** At one order a minute, a 30-second delay holds half a connection, and everything looks fine.
+3. **In production, for test accounts only.**
+4. **In production, for 1% of users,** at a quiet hour with everybody at their desks. Compare them with another 1% who get no fault.
+5. **More users, then a schedule.**
+
+Decide at each step whether to go on. Slack begins each exercise in its development environment, stops for a go or no-go, and does not call it a failure when the answer is no <Cite id="slack-theater" />. Netflix automated its experiments and still limits them: weekdays from 9 to 5, at most 5% of traffic in a region at once, and an automatic stop <Cite id="netflix-chap" />.
+
+The trade-off: a test environment harms nobody and proves less. Each step towards production buys truth with risk.
+
+### Game days: people under test
+
+A <Term id="game-day">game day</Term> is an experiment on the whole arrangement: software, alerts, instructions and people. Four roles are enough.
+
+- **The host** wrote the plan and causes the fault.
+- **The person who stops** watches the stop conditions, and nothing else.
+- **The responders** are whoever is on call. They use only what they would have at night.
+- **The recorder** writes the time of each event: fault, first customer harmed, first alert, first right idea, recovery.
+
+The script: read the plan aloud, check the graphs, announce, cause the fault, **wait**, remove it, talk. Waiting is the hard part, because everybody wants to help. Slack asks afterwards how long it took to detect and to resolve, whether users noticed, and whether any instructions or dashboards were wrong <Cite id="slack-theater" />.
+
+Google adds two habits. Every test needs a plan to go back, and is approved by a technical team other than the organisers. And some exercises “disable” people whose knowledge is not written down <Cite id="google-dirt" />. That is how you find the locked door before the fire.
+
+Tell everybody the date, including support and the business <Cite id="aws-game-days" />. Blame nobody for a finding, or the next game day will find nothing.
+
+### Proving a recovery objective
+
+The <Term id="rto">RTO</Term> says how long you may be down, and the <Term id="rpo">RPO</Term> how much data you may lose. On paper, both are wishes. Google’s book quotes an old remark: “No one really wants to make backups; what people really want are restores” <Cite id="sre-data" />.
+
+In January 2017 an engineer at GitLab removed the wrong database directory. The daily backup turned out not to exist: the job had been failing on a version mismatch, and its warning emails were rejected. “This means we were never aware of the backups failing, until it was too late.” GitLab.com was down for about 18 hours, and database changes made after 17:20 that day were lost <Cite id="gitlab-2017" />. One restore on a quiet day would have shown it.
+
+So do the restore. **Warning: use a separate server.** Never point these commands at the live one:
+
+```sh
+createdb -h drill-db -T template0 orders_drill
+time pg_restore -h drill-db -d orders_drill --exit-on-error --jobs=4 orders.dump
+psql -h drill-db -d orders_drill \
+  -c 'SELECT count(*), max(created_at) AS newest FROM orders'
+```
+
+`--jobs` needs a dump in the custom or directory format <Cite id="pg-restore" />. The query matters as much as the restore, because a restore that nobody reads from has not been checked <Cite id="aws-restore" />.
+
+Now the arithmetic that teams get wrong. The objective is 60 minutes, and `pg_restore` takes 35. Passed? <Illustrative />
+
+| Step                                   | Minutes |
+| -------------------------------------- | ------- |
+| Somebody notices                       | 6       |
+| Somebody decides to restore            | 5       |
+| Find the right backup and the password | 9       |
+| `pg_restore`                           | 35      |
+| Check the data                         | 7       |
+| Move traffic                           | 5       |
+| **Down for**                           | **67**  |
+
+**The clock starts at the first failure, not at the alert,** because that is when customers started to wait. For the RPO, compare the newest restored row with the moment of failure. If it fails at 18:10 and the last backup is from 02:00, you lose 16 hours and 10 minutes. If the objective is 15 minutes, you need no drill to know: change the design.
+
+For a failover, keep traffic running, and time it until requests succeed again. A new primary that nobody is connected to has recovered nothing.
+
+**An objective is not an SLA.** An RTO is a goal that you set for yourself, and an experiment tests it. An <Term id="sla">SLA</Term> is an agreement with customers that says what follows if you miss it. Google’s test is to ask “what happens if the SLOs aren’t met?”: with no explicit consequence, it is an objective <Cite id="sre-slo" />. Set the objective tighter than the contract, so that a failed experiment is a lesson and not a penalty.
+
+### From a finding to a check
+
+An experiment that passed in March says little about November. AWS advises keeping a survived experiment as an automated regression test <Cite id="aws-chaos" />. Make it as small as the finding allows. “We wait for ever” needs no cluster, only a server that says nothing:
+
+```ts
+export async function charge(order: Order, url: string, limitMs = 2_000) {
+  const reply = await fetch(url, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': order.id },
+    body: JSON.stringify(order),
+    signal: AbortSignal.timeout(limitMs),
+  });
+  if (!reply.ok) throw new Error(`provider answered ${reply.status}`);
+  return reply.json();
+}
+
+test('gives up on a provider that accepts and never answers', async () => {
+  const silent = createServer(() => {}).listen(0, '127.0.0.1');
+  await once(silent, 'listening');
+  const { port } = silent.address() as AddressInfo;
+
+  await expect(
+    charge({ id: 'o-1', pence: 4200 }, `http://127.0.0.1:${port}`, 100),
+  ).rejects.toMatchObject({ name: 'TimeoutError' });
+
+  silent.closeAllConnections();
+  silent.close();
+});
+```
+
+Remove the `signal` line, and the test goes red. What the fix does **not** tell you is whether the customer was charged. A timeout means “I do not know”. Ask the provider, or send the same request again with the same key, if the provider supports such keys.
+
+Findings about capacity, alerts or people do not fit in a small test. Repeat those experiments on a schedule.
+
+### Error handling that has never run
+
+A study of 198 failures in five widely used distributed systems found that 92% of the catastrophic ones came from wrong handling of errors that the software had reported <Cite id="simple-testing" />. The software had noticed the problem, and what it did next was wrong. In 58% of the catastrophic failures, simple tests of the error handling could have found the fault.
+
+That was in 2014, and people wrote the code. **A coding agent writes more of it, and it looks right.** Ask for resilience, and you get a retry, a breaker and a fallback, neatly named. But nobody has seen those lines run, and the details decide. For example, `Promise.race([fetch(url), after(2000)])` returns after two seconds, as promised. The request behind it goes on, and keeps its connection. So for each new error path in a change, ask for the test or the experiment that made it run.
+
+### Failure modes
+
+- **Chaos without a question.** Things are killed at random, and nobody predicted anything.
+- **Only the clean failure.** The dependency is switched off each time, and never slowed down.
+- **An empty test environment.** Nothing fills up at one request a minute.
+- **The fault that stays.** The undo was a note in somebody’s head, and the rule is still there on Friday.
+- **The clock that starts late.** “Recovered in 12 minutes” counts from the alert, 20 minutes after the first failure.
+- **The theatre.** Exercises always pass, because only safe ones are chosen.
+
+### When not to use it
+
+- **Before the basics.** With one server, no alerts and no tested backup, you know what will happen. Start with the restore.
+- **Where harm cannot be undone or limited,** as with medical devices or money that cannot be called back. Use a copy, or a simulator.
+- **On somebody else’s system.** Slow down your own connection to the provider, never the provider.
+- **In place of a cheaper check.** If a small test can answer the question, write the test.
+
+## Production scenario
+
+<Hypothetical />
+
+An online grocery service has 40 engineers in six teams. Friday evening is its peak, with 300 orders a minute, which is 5 a second. The payments service runs in four copies with 10 database connections each, and charges cards through an outside provider. A coding agent wrote the client for that provider, with a time limit of 2 seconds and a circuit breaker. The team tested it in spring: they switched the fake provider off, and checkout offered “pay on delivery” at once. Their recovery objective for checkout is 10 minutes.
+
+**Without an exercise: a real Friday**
+
+```mermaid
+flowchart LR
+  C[Checkout] --> P[Payments<br/>40 connections]
+  O[Order history] --> P
+  R[Refunds] --> P
+  P -->|30 s, no error| X[Provider]
+```
+
+1. **18:10.** The provider’s answers go from 0.4 seconds to 30. It is slow, not absent, so it returns no error.
+2. **Eight seconds later,** all 40 connections are waiting. Order history and refunds need them too, and stop.
+3. **18:19.** The first call from support. No alert has fired, because the alerts count errors.
+4. **18:24.** The team restarts the payments service. It is healthy for about eight seconds.
+5. **18:33.** Somebody sees that calls to the provider take 30 seconds. There is a switch that turns on “pay on delivery”. One engineer has the right to use it, and she is on a train.
+6. **18:41.** She finds a signal. The switch is on, a last restart clears the queue, and orders recover.
+
+With 40 connections held for 30 seconds each, at most 80 payments a minute could finish. At least 220 a minute did not, for 31 minutes: 6,820 orders. <Illustrative /> The first report said “resolved in 22 minutes”, because it counted from the call at 18:19. Counted from the first failure, it was 31, against an objective of 10.
+
+**With an exercise: a Tuesday, three weeks earlier**
+
+The same team, the same code. They write a card.
+
+- **Steady state:** 300 orders a minute, from a load generator in the test environment.
+- **Hypothesis:** if the provider takes 30 seconds, payments gives up after 2, the breaker opens, checkout offers “pay on delivery”, and at least 285 orders a minute complete. An alert fires within 3 minutes, and the team recovers within 10.
+- **Stop:** under 240 orders a minute for two minutes, or fifteen minutes in all.
+
+**10:00.** The script from this lesson adds 30 seconds. **10:01.** Order history stops. Nobody had predicted that. **10:02.** Orders have been under 240 for two minutes. The person who stops says so, and the fault is removed. **10:03.** Everything works again.
+
+At **10:30** they repeat it to test the people. There are no customers here, so only the time limit applies. The engineer on call gets no alert, so at 10:35 the host plays a caller from support. She finds the slow provider at 10:38 and the switch at 10:41, and is not allowed to use it. At **10:45** the time is up.
+
+| Predicted                         | Seen                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| Payments gives up after 2 seconds | It waits for all 30. The limit covered only **connecting**, which was still quick |
+| The breaker opens                 | It stays closed. No call failed                                                   |
+| Only paying by card is affected   | Order history and refunds stop too. They share the connections                    |
+| An alert within 3 minutes         | None                                                                              |
+| Recovery within 10 minutes        | Not after 15. One person had the right to the switch                              |
+
+The test in spring answered another question. A provider that is switched off refuses the connection, and the limit on connecting is never needed.
+
+**What they changed.** The 2 seconds now cover the whole call, with the small test from this lesson. Payments saves the attempt, gives its connection back, calls the provider, and takes a connection again to save the result. The breaker counts slow calls as failures. An alert watches completed orders. Everybody on call may use the switch.
+
+On Thursday they run it again. The worst minute has 288 orders, above the predicted 285. <Illustrative /> The next week they repeat it in production, first for test accounts and then for 1% of checkouts, on a Tuesday morning.
+
+**What it did not prove.** They tested one slow dependency, and the next one may be the database. And a customer whose payment timed out may still have been charged, so a job now asks the provider about every open attempt.
+
+**The trade-off to say aloud:** the exercise cost five people a morning, and the production run put a few real orders at risk on purpose. I accept that, because the alternative is the same experiment on a Friday evening, with every customer in it. If we could not stop it within a minute, I would not run it in production at all.

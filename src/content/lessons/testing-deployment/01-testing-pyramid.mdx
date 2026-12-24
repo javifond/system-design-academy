@@ -1,0 +1,365 @@
+---
+summary: How to choose between unit, integration, contract and end-to-end tests, so that a suite is fast, cheap to keep, and still catches what would hurt users.
+milestone: Name a failure, choose the cheapest test that would catch it, and defend the mix of tests that follows.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Name the failure first. Then write the smallest test that would go red because of it.'
+    - 'A rule belongs in a small test, a query in a test with a real database, and an agreement between services in a contract test.'
+    - 'Keep end-to-end tests for the few journeys that the business cannot live without.'
+    - 'A test double is a promise about somebody else’s code. Something must check that the promise is still true.'
+    - 'Coverage shows what no test runs. It does not show what a test checks.'
+    - 'A test that has never been red has proved nothing, whoever wrote it.'
+  sayAloud: 'I start from the failures that we fear, not from a ratio. For each one I ask what is the smallest test that would catch it. Rules get small tests, because they are fast and point at the fault. Database code gets a real database. Between services I use contract tests, so that each side can check the agreement alone. End to end, I keep a handful of journeys that make money. That usually looks like a pyramid, but the shape is a result, not a goal.'
+numbers:
+  - label: Google’s first published guess at a mix of unit, integration and end-to-end tests (2015)
+    value: '70/20/10'
+    illustrative: false
+    sourceId: just-say-no
+  - label: Google’s later guess at the same mix (2020)
+    value: '80/15/5'
+    illustrative: false
+    sourceId: swe-book-testing
+  - label: How long a unit test may take before Google calls it slow
+    value: '0.1 seconds'
+    illustrative: false
+    sourceId: just-say-no
+  - label: Time limits for small, medium and large tests at Google, in 2010
+    value: '60, 300 and 900 or more seconds'
+    illustrative: false
+    sourceId: test-sizes
+  - label: DORA’s limit for feedback from automated tests
+    value: 'Under 10 minutes'
+    illustrative: false
+    sourceId: dora-test-automation
+  - label: Orders lost in this lesson’s scenario (300 a minute, 40% affected, 26 minutes)
+    value: '3,120'
+    illustrative: true
+sources:
+  - id: just-say-no
+    title: 'Just Say No to More End-to-End Tests (April 2015)'
+    url: https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html
+    publisher: Google Testing Blog (Mike Wacker)
+    kind: eng-blog
+  - id: test-sizes
+    title: 'Test Sizes (December 2010)'
+    url: https://testing.googleblog.com/2010/12/test-sizes.html
+    publisher: Google Testing Blog (Simon Stewart)
+    kind: eng-blog
+  - id: swe-book-testing
+    title: 'Software Engineering at Google, chapter 11: Testing Overview (2020)'
+    url: https://abseil.io/resources/swe-book/html/ch11.html
+    publisher: Google (Adam Bender)
+    kind: eng-blog
+  - id: smurf
+    title: 'SMURF: Beyond the Test Pyramid (October 2024)'
+    url: https://testing.googleblog.com/2024/10/smurf-beyond-test-pyramid.html
+    publisher: Google Testing Blog (Adam Bender)
+    kind: eng-blog
+  - id: spotify-honeycomb
+    title: 'Testing of Microservices (January 2018)'
+    url: https://engineering.atspotify.com/2018/01/testing-of-microservices
+    publisher: Spotify Engineering (André Schaffer and Rickard Dybeck)
+    kind: eng-blog
+  - id: pact-intro
+    title: 'Pact: Introduction'
+    url: https://docs.pact.io/
+    publisher: Pact
+    kind: official-docs
+  - id: pact-how
+    title: 'How Pact works'
+    url: https://docs.pact.io/getting_started/how_pact_works
+    publisher: Pact
+    kind: official-docs
+  - id: pact-can-i-deploy
+    title: 'Can I Deploy'
+    url: https://docs.pact.io/pact_broker/can_i_deploy
+    publisher: Pact
+    kind: official-docs
+  - id: pact-fit
+    title: 'When to use Pact'
+    url: https://docs.pact.io/getting_started/what_is_pact_good_for
+    publisher: Pact
+    kind: official-docs
+  - id: playwright-practices
+    title: 'Best Practices'
+    url: https://playwright.dev/docs/best-practices
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: coverage-paper
+    title: 'Coverage Is Not Strongly Correlated with Test Suite Effectiveness (2014)'
+    url: https://www.cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf
+    publisher: Laura Inozemtseva and Reid Holmes, University of Waterloo
+    kind: paper
+  - id: mutation-scale
+    title: 'Practical Mutation Testing at Scale (2021)'
+    url: https://arxiv.org/abs/2102.11378
+    publisher: Goran Petrović, Marko Ivanković, Gordon Fraser and René Just
+    kind: paper
+  - id: mutation-practice
+    title: 'Does mutation testing improve testing practices? (2021)'
+    url: https://arxiv.org/abs/2103.07189
+    publisher: Goran Petrović, Marko Ivanković, Gordon Fraser and René Just
+    kind: paper
+  - id: dora-test-automation
+    title: 'Capabilities: Test automation'
+    url: https://dora.dev/capabilities/test-automation/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+  - id: dora-small-batches
+    title: 'Capabilities: Working in small batches'
+    url: https://dora.dev/capabilities/working-in-small-batches/
+    publisher: DORA, Google Cloud
+    kind: official-docs
+related:
+  - deterministic-tests
+  - verification-harnesses
+  - services-and-events
+---
+
+## Real-life simile
+
+A theatre company has six weeks until opening night. The actors do not start by running the whole play every day. They learn their lines alone, at the kitchen table. Pairs rehearse one scene in a small room. Only in the last week does everybody stand on the real stage, with lights, costumes and an orchestra.
+
+| In the theatre                                                   | In the system                     | What it teaches you                                               |
+| ---------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------- |
+| Learning lines at the kitchen table                              | A unit test                       | Quick, cheap, and you know at once which line was wrong           |
+| Two actors rehearse a scene with the real props                  | An integration test               | Lines that are perfect alone can fail together                    |
+| The cue sheet: “when you hear ‘the ship has sunk’, enter”        | A contract test                   | Two people can check one agreement without being in the same room |
+| The dress rehearsal                                              | An end-to-end test                | Closest to the real thing, and it needs everybody at once         |
+| The trumpet player is ill, so the rehearsal stops                | A shared test environment         | One missing part spoils the test of all the others                |
+| A friend reads the other part, and has an old copy of the script | A test double that is out of date | You can rehearse perfectly for a play that nobody will perform    |
+
+A company that only learned lines would collide on stage. A company that only held dress rehearsals would open late, and nobody would know whose mistake stopped the third act.
+
+## Deep dive
+
+### What a test is for
+
+Google’s testing blog made an odd remark in 2015: “A failing test does not directly benefit the user.” Only the fix does <Cite id="just-say-no" />. So judge a test by how quickly it leads somebody to a fix. The same article asks for three properties: the feedback is **fast**, it is **reliable**, and it **isolates failures**, which means that it points at the few lines that could be wrong. How fast? DORA, the research programme on software delivery, asks for an answer in less than ten minutes, both on the developer’s machine and in the pipeline <Cite id="dora-test-automation" />.
+
+This explains why “test everything the way a user does” sounds right and works badly. Such a test covers the most and tells you the least. When it goes red, the fault may be in any service, in the data, in the network or in the test.
+
+The rest of this lesson is about one habit: **name the failure that you fear, then choose the smallest test that would go red because of it.**
+
+### Size and scope are two questions
+
+Teams argue for years about what counts as a “unit test”. Google avoids the argument by asking two questions <Cite id="swe-book-testing" />:
+
+- **Size: what does the test need to run?** Memory, processes, a network, time.
+- **Scope: how much code does it check?** One rule, two parts together, or everything.
+
+Size can be enforced by a machine. These are the limits that Google published in 2010 <Cite id="test-sizes" />:
+
+| A test of this size | Small      | Medium           | Large                 |
+| ------------------- | ---------- | ---------------- | --------------------- |
+| May use the network | No         | Only `localhost` | Yes                   |
+| May use a database  | No         | Yes              | Yes                   |
+| Must finish within  | 60 seconds | 300 seconds      | 900 seconds or longer |
+
+The book that Google published in 2020 states the same idea as places: one process, one machine, or anywhere <Cite id="swe-book-testing" />.
+
+The two questions are separate, and that is useful. A test of a whole service can be of medium size, if the service and its database run on one machine. **Most of what makes a test slow and unreliable comes from its size. Most of what makes it realistic comes from its scope.** So look for a wide scope at a small size.
+
+### The pyramid, and its rivals
+
+The <Term id="test-pyramid">test pyramid</Term> says: many small tests, fewer that join parts together, and only a few through the whole system.
+
+You may have been told that the right mix is 70/20/10. Google wrote that in 2015, as “a good first guess” <Cite id="just-say-no" />. Its book says around 80% unit, 15% integration and 5% end-to-end, as “a very rough guideline” <Cite id="swe-book-testing" />. One company, two guesses. Nobody measured a correct ratio, so do not put one in a policy.
+
+Two bad shapes have names <Cite id="just-say-no" />:
+
+- **The ice cream cone.** Most tests are end-to-end, with few below. It often appears in projects that start as prototypes and are rushed to production <Cite id="swe-book-testing" />.
+- **The hourglass.** Many unit tests, many end-to-end tests, and little between them. Each part works, and the joints are checked only at the most expensive level.
+
+Spotify argues for a different shape. For a small service, it says, the difficulty is not inside but “in how it interacts with others”. So it wants mostly integration tests, a few tests of implementation details, and even fewer that depend on another team’s system being correct <Cite id="spotify-honeycomb" />. It calls this a honeycomb.
+
+These do not contradict each other as much as the drawings suggest. A pricing engine is full of rules, and gets a pyramid. A thin service that moves rows from a database to an API has hardly any rules, and a hundred unit tests would only repeat its code. **The shape follows from where the difficulty is.**
+
+### Five things you are trading
+
+Google’s later advice goes beyond the pyramid with five questions, <Term id="smurf">SMURF</Term> for short: speed, maintainability, utilisation (what the run costs in machines), reliability and fidelity (how close it is to reality) <Cite id="smurf" />. Here is how the four kinds usually compare.
+
+<Compare title="Four kinds of test">
+
+|                   | Unit                                  | Integration                             | Contract                                       | End-to-end                          |
+| ----------------- | ------------------------------------- | --------------------------------------- | ---------------------------------------------- | ----------------------------------- |
+| Runs              | One piece of code, in one process     | Your code with a real database or queue | Each side of a connection, alone               | Everything, through the real screen |
+| Finds best        | A wrong rule or a missed edge         | A wrong query, mapping or setting       | A broken agreement between two services        | A journey that does not join up     |
+| Misses            | Everything between the parts          | What other services really send         | Wrong behaviour behind a correct reply         | Rare cases, because each is costly  |
+| Speed             | Milliseconds                          | Tenths of a second to seconds           | Like a unit test, plus a check at the provider | Seconds to minutes                  |
+| When it is red    | You know the function                 | You know the service                    | You know the field, and who needs it           | You start an investigation          |
+| Main cost to keep | Breaks on refactoring if too detailed | Test data                               | Both teams must take part                      | Environment, data, and false alarms |
+
+</Compare>
+
+If you can improve one of the five without harming the others, do it. Moving a rule out of a web handler, so that a test can call it directly, is the usual example.
+
+### Integration tests: use the real neighbour
+
+Do not replace your own database with a <Term id="test-double">test double</Term>. A stub accepts any query, including one with a spelling mistake. It knows nothing about unique constraints, time zones or locks. Start the real database, in the same version as production, in a container on the same machine. Google’s book gives this as an example of what medium tests are for <Cite id="swe-book-testing" />.
+
+Test through the service’s own door: put rows in, send a request, look at the reply. Spotify’s point is that you can then rewrite the inside without touching a test <Cite id="spotify-honeycomb" />. **A test that breaks when behaviour did not change is a cost with no benefit.**
+
+### Contract tests: agree without meeting
+
+Now the hardest joint: your service calls one that another team owns. You have three choices.
+
+1. **Stub it.** Quick, and nothing tells you when the real one changes.
+2. **Start it, and everything that it needs.** Realistic, slow, and your tests fail when their build is broken.
+3. **Write down what you rely on, and have both sides check that record.**
+
+The third is a <Term id="contract-test">contract test</Term>. In the consumer-driven form, the caller goes first. This is the basket’s test, with Pact:
+
+```ts
+import { MatchersV3, PactV3 } from '@pact-foundation/pact';
+
+const pact = new PactV3({ consumer: 'basket', provider: 'stock' });
+
+test('reads how many are left', () => {
+  pact
+    .given('product 42 has 7 left')
+    .uponReceiving('a request for the stock of product 42')
+    .withRequest({ method: 'GET', path: '/stock/42' })
+    .willRespondWith({
+      status: 200,
+      body: { available: MatchersV3.integer(7) },
+    });
+
+  return pact.executeTest(async (mock) => {
+    const left = await new StockClient(mock.url).left('42');
+    expect(left).toBe(7);
+  });
+});
+```
+
+Three things happen <Cite id="pact-how" />:
+
+1. The test runs the basket’s real client against a mock, and writes what was asked and expected to a **pact file**.
+2. In the stock team’s pipeline, each request in that file is sent to the real stock service. “Product 42 has 7 left” is a **provider state**: the stock team writes a few lines that create it.
+3. The real reply is compared with the smallest reply that the basket needs. Only the parts that a caller really uses are tested <Cite id="pact-intro" />, so extra fields do no harm. A missing `available` fails.
+
+This is what makes the double honest. The mock that the basket tests against is the same record that the stock service has to satisfy.
+
+One question remains: which versions fit together? Each side publishes its results to a broker. Before a release, the pipeline asks:
+
+```sh
+pact-broker can-i-deploy --pacticipant stock \
+  --version "$GIT_SHA" --to-environment production
+```
+
+It exits with 0 only if this version was checked successfully against the versions of the other services that are in production now <Cite id="pact-can-i-deploy" />. It can only know that if every deployment is recorded with `record-deployment`.
+
+**What contracts do not do.** They check the shape and content of messages, not whether the stock figure is right. Pact’s own guide advises against it for public APIs whose callers you cannot name, for load tests, and where the two teams do not talk to each other <Cite id="pact-fit" />.
+
+### End-to-end tests: a few, chosen by loss
+
+Some faults exist only when everything is joined: a wrong address in a setting, a login that does not return to the basket, a button behind a banner. For those, drive the real screen.
+
+Choose journeys by asking **what we would lose per hour if this broke**. For a shop: find a product, pay, change an order, sign in. That is perhaps five to fifteen tests. The twentieth variation of a discount code is a rule, and belongs in a small test.
+
+Two rules from Playwright’s guide save most of the pain <Cite id="playwright-practices" />:
+
+- **Check what the user sees,** not how it is built. A test that looks for a button by its name survives a new design. One that looks for `.btn-3` does not.
+- **“Only test what you control.”** Do not click through to the payment provider’s site. Answer in its place, and check the connection to it in a separate test.
+
+### Which test for which failure?
+
+| The failure that you fear                        | The smallest test that goes red                                   |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| Free delivery starts at £40.01 instead of £40.00 | Unit, at 39.99, 40.00 and 40.01                                   |
+| Two orders take the last delivery slot           | Integration, with a real database and two requests at once        |
+| The stock service renames a field that we read   | Contract                                                          |
+| Production points at the wrong payment address   | One request against the deployed system, straight after a release |
+| The “pay” button is hidden on a small screen     | End-to-end, at that size                                          |
+| Checkout becomes slow with a year of orders      | None of these. A load test, or a careful rollout (Lesson 6)       |
+
+When a fault does reach production, use the same table. Ask which test should have caught it, write that one, and see it fail before you fix the code. A suite that grows from real failures needs no ratio.
+
+### Coverage, and tests written by AI
+
+Coverage counts the lines that ran during the tests. It is honest about one thing: a line at zero has no test at all. Beyond that, be careful. A study of 31,000 generated test suites for five large Java programs found only a “low to moderate correlation” between coverage and the ability to find faults, once the number of tests was held constant. Its authors advise against coverage as a target <Cite id="coverage-paper" />. Google’s book adds what happens when it becomes one: engineers treat 80% “like a ceiling” <Cite id="swe-book-testing" />.
+
+This matters more now, because **a coding agent can fill any coverage target in a minute.** If it writes the code and then reads that code to write the test, the test states what the code does. It does not state what the code should do. The same mistake is now in two places, and everything is green.
+
+<Term id="mutation-testing">Mutation testing</Term> asks the better question. A tool makes a small fault, such as `>` in place of `>=`, and runs the tests. If they stay green, no test checks that line. Google applies it only to the lines changed in a review, with a limit on how many faults it shows <Cite id="mutation-scale" />. In a study of almost 15 million such faults, its developers wrote more tests, and better ones, when they used it <Cite id="mutation-practice" />.
+
+So, for a change that an AI wrote:
+
+- **Take the cases from the request,** not from the code: the limits, the empty list, the refused payment.
+- **See each new test fail once.** Break the line that it protects, and look for red.
+- **Read the assertions first in review.** A test that checks only that a mock was called checks nothing that a customer would notice.
+- **Keep changes small.** DORA writes that AI adoption often brings more instability in delivery, and calls small batches a “critical countermeasure” <Cite id="dora-small-batches" />.
+
+How an agent should check its own work, and how to stop it from bending the tests, is the subject of “Verification harnesses” in the harness engineering course.
+
+### Failure modes
+
+- **The mock that agrees with everybody.** Every service is tested against its own idea of the others. All suites are green, and the system does not work.
+- **The test that copies the code.** It repeats each call in the same order. It fails on every refactoring and never on a fault.
+- **The night suite.** The end-to-end tests run at 02:00 and are red most mornings. People look at whether the same ones are red as yesterday.
+- **Testing the framework.** Forty tests prove that the router routes. The discount rule has one.
+- **The shared environment.** Six teams test in one place, so one team’s half-finished work is everybody’s failure.
+- **Only adding.** Nobody deletes a test. When a smaller test covers the same failure, the larger one should go.
+
+### When not to use it
+
+- **A prototype that you will throw away.** Check by hand, and write tests when you decide to keep it.
+- **One application with no other services.** You need no contract tests. A type shared between the front end and the back end, built together, does the job.
+- **A provider that will not take part.** You cannot have a contract with a public API. Test your own client against recorded replies, and send a real request on a schedule to notice changes.
+- **Old code without tests that you must change today.** Do not begin at the bottom of the pyramid. Put one wide test around the present behaviour, make the change, and add small tests as you separate the parts.
+- **Questions about scale.** No functional test answers “will it hold on Friday?”
+
+## Production scenario
+
+<Hypothetical />
+
+An online grocery service has 40 engineers in six teams. The basket service asks the stock service how many of each product are left. Friday evening is the peak, with 300 orders a minute.
+
+On a Friday, the stock team tidies its API. A coding agent renames the field `available` to `onHand`, because the warehouse calls it that. It changes the service, its 212 tests and its documentation. A colleague reviews the change: clear, complete and green.
+
+**Without a contract**
+
+```mermaid
+sequenceDiagram
+  participant W as Web shop
+  participant B as Basket
+  participant S as Stock (new version)
+  W->>B: show my basket
+  B->>S: GET /stock/42
+  S-->>B: 200 { "onHand": 7 }
+  Note over B: available is missing, so it counts as 0
+  B-->>W: product 42 is sold out, removed
+```
+
+1. **18:05.** The new stock service is released. The basket’s code reads `available ?? 0`, so a missing field looks like an empty shelf.
+2. **18:09.** Customers see products disappear from their baskets. No service reports an error: every reply is a `200`.
+3. **18:20.** Somebody notices that orders have fallen by 40%. The team looks for the fault in the basket first, because that is where customers see it. Nothing there has changed for a week.
+4. **18:31.** They connect it with the release in the other team, and go back.
+
+That is 26 minutes at 300 orders a minute, with 40% of them affected: about 3,120 orders. <Illustrative />
+
+**Why was everything green?**
+
+| Tests                           | Result      | Why they said nothing                                       |
+| ------------------------------- | ----------- | ----------------------------------------------------------- |
+| Stock: 212 unit and integration | Green       | The agent changed them together with the code               |
+| Basket: 164 unit                | Green       | Their stub still sends `available`                          |
+| End-to-end: 90, every night     | Not run yet | The next run was at 02:00, and 7 of the 90 were already red |
+
+Nobody was careless. **No test had the task of noticing.** Each side was tested against its own memory of the other.
+
+**With a contract**
+
+The basket team has the test from this lesson. Its pact says: for product 42, I need an integer called `available`. The same rename now meets it:
+
+1. In the stock team’s pipeline, the basket’s request goes to the new code. The reply has no `available`. The check fails after two minutes, and names the field, the caller and the request.
+2. The change cannot be merged. The agent cannot “repair” this test either, because the pact comes from the other team’s pipeline.
+3. The stock team sees something that the review could not show: who uses this field. They add `onHand` **beside** `available`, and both are sent.
+4. The basket team moves to the new field in its own time. When no version in production asks for `available`, `can-i-deploy` lets the stock team remove it.
+
+This way of changing an interface, add first and remove last, returns in Lesson 5, where the interface is a database table.
+
+**What else they changed.** The basket no longer reads a missing number as zero: a reply without the field is now an error, and the page shows the product with “stock not known”. And of the 90 end-to-end tests, they kept 12. The rest checked rules, and became small tests.
+
+**The trade-off to say aloud:** a contract test costs a conversation. Both teams must write and maintain their half, and the stock team can no longer change a field on a Friday afternoon without asking. I accept that between services that are released separately. If two parts always go out together, I would delete the contract and let the compiler check it.

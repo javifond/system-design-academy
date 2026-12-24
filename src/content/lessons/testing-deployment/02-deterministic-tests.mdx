@@ -1,0 +1,535 @@
+---
+summary: Why tests fail on code that has not changed, how to find the cause, and what to do about time, order, data, waiting and outside systems.
+milestone: Find why a test is flaky and remove the cause, instead of running it again until it passes.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'A test gets its time, its random values and its data from the test, never from the machine.'
+    - 'Wait for a condition, not for a number of seconds.'
+    - 'A retry may give a flaky test its name. It may not turn the pipeline green without a trace.'
+    - 'A test in quarantine still runs, and has an owner and an end date.'
+    - 'Before you call a failure flaky, ask whether a customer could meet the same timing, the same hour or the same data.'
+    - 'One rule about time has one definition. Two calculations of the same limit will differ one day.'
+  sayAloud: 'A flaky test has a cause, and I want to know it before I touch the test. I keep the time, the seed and the order of the failed run, and I try to make the failure happen every time. The usual causes are waiting, shared data, order and the clock. So tests get a fixed time, their own data and a condition to wait for, and we answer in place of systems that we do not own. I allow one retry, to label a test as flaky, but the label is a defect with an owner and a date. A retry cannot tell noise from a rare fault that customers will meet.'
+numbers:
+  - label: Chance that 1,000 tests are all green when each fails by chance once in 1,000 runs (calculated)
+    value: '36.8%'
+    illustrative: true
+  - label: Google’s flaky rate in 2020, and the rate at which it says that tests begin to lose value
+    value: 'About 0.15%, and 1%'
+    illustrative: false
+    sourceId: swe-book-testing
+  - label: Share of small, medium and large tests at Google with a flaky run in one week, in 2017
+    value: '0.5%, 1.6% and 14%'
+    illustrative: false
+    sourceId: google-where
+  - label: Causes in 161 repairs of flaky tests, for waiting, concurrency and test order
+    value: '74, 32 and 19'
+    illustrative: false
+    sourceId: flaky-study
+  - label: Chance that this lesson’s fault passes a run with one retry, when 1 of 14 slots is wrong (calculated)
+    value: '195 in 196'
+    illustrative: true
+sources:
+  - id: swe-book-testing
+    title: 'Software Engineering at Google, chapter 11: Testing Overview (2020)'
+    url: https://abseil.io/resources/swe-book/html/ch11.html
+    publisher: Google (Adam Bender)
+    kind: eng-blog
+  - id: flaky-study
+    title: 'An Empirical Analysis of Flaky Tests (2014)'
+    url: https://mir.cs.illinois.edu/marinov/publications/LuoETAL14FlakyTestsAnalysis.pdf
+    publisher: Qingzhou Luo, Farah Hariri, Lamyaa Eloussi and Darko Marinov, University of Illinois
+    kind: paper
+  - id: google-mitigate
+    title: 'Flaky Tests at Google and How We Mitigate Them (May 2016)'
+    url: https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html
+    publisher: Google Testing Blog (John Micco)
+    kind: eng-blog
+  - id: google-where
+    title: 'Where do our flaky tests come from? (April 2017)'
+    url: https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html
+    publisher: Google Testing Blog (Jeff Listfield)
+    kind: eng-blog
+  - id: google-remedies
+    title: 'Test Flakiness: One of the main challenges of automated testing, part II (March 2021)'
+    url: https://testing.googleblog.com/2021/03/test-flakiness-one-of-main-challenges.html
+    publisher: Google Testing Blog (George Pirocanac)
+    kind: eng-blog
+  - id: ecma-dates
+    title: 'ECMAScript Language Specification: Numbers and Dates'
+    url: https://tc39.es/ecma262/multipage/numbers-and-dates.html
+    publisher: Ecma International, TC39
+    kind: spec
+  - id: temporal
+    title: 'Temporal documentation'
+    url: https://tc39.es/proposal-temporal/docs/
+    publisher: TC39
+    kind: official-docs
+  - id: uk-clocks
+    title: 'When do the clocks change?'
+    url: https://www.gov.uk/when-do-the-clocks-change
+    publisher: GOV.UK
+    kind: official-docs
+  - id: vitest-vi
+    title: 'Vi: fake timers and system time'
+    url: https://vitest.dev/api/vi.html
+    publisher: Vitest
+    kind: official-docs
+  - id: vitest-sequence
+    title: 'Configuration: sequence'
+    url: https://vitest.dev/config/sequence
+    publisher: Vitest
+    kind: official-docs
+  - id: vitest-transaction
+    title: 'Database Transaction per Test'
+    url: https://vitest.dev/guide/recipes/db-transaction
+    publisher: Vitest
+    kind: official-docs
+  - id: node-26
+    title: 'Node.js 26.0.0 release notes (May 2026)'
+    url: https://nodejs.org/en/blog/release/v26.0.0
+    publisher: Node.js
+    kind: official-docs
+  - id: node-tz
+    title: 'Node.js 24: Command-line API, the TZ variable'
+    url: https://nodejs.org/docs/latest-v24.x/api/cli.html
+    publisher: Node.js
+    kind: official-docs
+  - id: pg-datetime
+    title: 'PostgreSQL: Date/Time Functions and Operators'
+    url: https://www.postgresql.org/docs/current/functions-datetime.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-sequences
+    title: 'PostgreSQL: Sequence Manipulation Functions'
+    url: https://www.postgresql.org/docs/current/functions-sequence.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: pg-templates
+    title: 'PostgreSQL: Template Databases'
+    url: https://www.postgresql.org/docs/current/manage-ag-templatedbs.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+  - id: playwright-assertions
+    title: 'Assertions'
+    url: https://playwright.dev/docs/test-assertions
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: playwright-page
+    title: 'Page: waitForTimeout'
+    url: https://playwright.dev/docs/api/class-page
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: playwright-parallel
+    title: 'Parallelism'
+    url: https://playwright.dev/docs/test-parallel
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: playwright-mock
+    title: 'Mock APIs'
+    url: https://playwright.dev/docs/mock
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: playwright-retries
+    title: 'Retries'
+    url: https://playwright.dev/docs/test-retries
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: playwright-config
+    title: 'TestConfig: failOnFlakyTests and repeatEach'
+    url: https://playwright.dev/docs/api/class-testconfig
+    publisher: Playwright, Microsoft
+    kind: official-docs
+  - id: msw-listen
+    title: 'Mock Service Worker: listen()'
+    url: https://mswjs.io/api/setup-server/listen
+    publisher: Mock Service Worker
+    kind: official-docs
+related:
+  - testing-pyramid
+  - ci-pipelines
+  - storage-and-transactions
+---
+
+## Real-life simile
+
+Five people share one kitchen, and one digital scale. The same bag of flour weighs 500 grams in the morning and 540 at night. Nobody changed the flour. So people lift the bag, put it down again, and stop as soon as the number suits the recipe.
+
+| In the kitchen                                        | In the test suite                          | What it teaches you                                       |
+| ----------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------- |
+| The table wobbles while you read the number           | Reading a result before it is ready        | Wait until it is still, not “about two seconds”           |
+| Somebody left a bowl on the scale                     | Data that another test left behind         | Start from zero yourself. Do not trust the last person    |
+| It reads differently in the evening                   | A test that depends on the clock           | Find out what the evening changes                         |
+| Two people put things on it at once                   | Parallel tests that share rows             | Give each their own scale, or take turns                  |
+| Weighing again until you like the number              | The automatic retry                        | You have chosen a reading, not measured the flour         |
+| The number jumps because somebody is eating the flour | A real race or a real fault in the product | Sometimes the scale is right and the flour is the problem |
+
+A scale that is right nine times in ten is not a slightly worse scale. It is one that you have stopped believing.
+
+## Deep dive
+
+### What a flaky test costs
+
+A <Term id="flaky-test">flaky test</Term> passes and fails on the same code. One such test looks harmless, but a run is green only if **every** test is green. If each of _n_ tests fails by chance with probability _p_, the chance of a green run is (1 − _p_)ⁿ.
+
+<Compare title="How often is a run green when the code is fine? (calculated)">
+
+| Tests | Each fails by chance | Green run | Green with one retry per test |
+| ----- | -------------------- | --------- | ----------------------------- |
+| 100   | 1%                   | 36.6%     | 99.0%                         |
+| 1,000 | 0.1%                 | 36.8%     | 99.9%                         |
+| 1,000 | 0.15%                | 22.3%     | 99.8%                         |
+| 1,000 | 1%                   | 0.004%    | 90.5%                         |
+
+</Compare>
+
+So a test that is right 999 times in 1,000 is not good enough in a suite of 1,000. (The sum assumes that failures are independent.)
+
+Google’s book does the same sum: a rate of 0.1% and 10,000 tests a day mean ten investigations a day. Google’s own rate was around 0.15%, and “as you approach 1% flakiness, the tests begin to lose value” <Cite id="swe-book-testing" />. The loss is trust. An earlier post says that about 84% of the changes from pass to fail that Google saw after a merge involved a flaky test <Cite id="google-mitigate" />. If five alarms in six are false, people stop looking, and they miss the sixth.
+
+### Where flakiness comes from
+
+A study of 2014 read 201 likely repairs of flaky tests in 51 Apache projects, and could name the cause in 161 <Cite id="flaky-study" />:
+
+| Cause                                                                   | Repairs      | The usual cure                              |
+| ----------------------------------------------------------------------- | ------------ | ------------------------------------------- |
+| **Waiting:** the test does not properly wait for something asynchronous | 74           | Wait for a condition                        |
+| **Concurrency:** a race between threads, in the test or in the product  | 32           | Remove the race                             |
+| **Order:** the test needs, or suffers from, what another test left      | 19           | Set up and clean up its own state           |
+| **Resource leaks, network, time, input and output, random values**      | 4 to 11 each | Close, replace, or pass in what you rely on |
+
+The projects are mostly Java servers, so your shares will differ. Two more findings are worth remembering. Of the 161 tests, 126 were flaky **from the day they were written**. And 38 repairs changed the product as well as the test, mostly because the product had a real fault <Cite id="flaky-study" />.
+
+Size matters too. In one week at Google in 2017, 0.5% of small tests had a flaky run, 1.6% of medium ones and 14% of large ones <Cite id="google-where" />. That is one more reason to choose the smallest test that catches the failure (Lesson 1). The ideal is a <Term id="hermetic-test">hermetic test</Term>, which brings everything that it needs.
+
+### Find the cause before you touch the test
+
+A flaky test is not random. It depends on something that you have not controlled yet. So do not start by editing. **Start by making it fail every time.**
+
+1. **Keep the evidence of the failed run:** the exact time, the seed, the order of the tests, the worker, the log or trace. A retry that overwrites these destroys the only witness.
+2. **Change one condition at a time,** as in the table.
+3. **Name the cause in a sentence,** then repair it. “It was slow” is not a cause. “The test read the list before the save had returned” is.
+
+| What you see                               | Suspect                        | Make it fail on purpose                            |
+| ------------------------------------------ | ------------------------------ | -------------------------------------------------- |
+| Fails in the full run, passes alone        | Order, or shared data          | Shuffle, and repeat with the seed that failed      |
+| Fails only in parallel                     | Shared rows, files or accounts | Two workers on the same test                       |
+| Fails on the slow pipeline machine only    | Waiting                        | Add a delay in the product code, not in the test   |
+| Fails at certain hours, or on certain days | Clock, time zone, end of month | Set the clock to the minute of the failure         |
+| Fails with no pattern at all               | Random values, or a real race  | Repeat with the logged seed, then with two at once |
+
+Repeating helps, but know its limits. If a test fails once in 100 runs, 100 runs show the failure with a chance of only 63%. You need 300 for 95%. **So “I ran it 20 times and it is fine” proves very little.** A failure that you can cause at will before the repair, and not after it, proves much more.
+
+### Time and time zones
+
+A test that asks the machine for the time is a different test at every run. Look at this function for a shop in London:
+
+```ts
+export const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+```
+
+It is right for 23 hours a day in summer, and for 24 in winter. Between midnight and one o’clock on a summer night, the date in <Term id="utc">UTC</Term> is still yesterday’s, so “tomorrow” is today.
+
+**First, pass the time in.** Then the caller decides, and a test can choose the awkward minute:
+
+```ts
+export function tomorrow(now: Temporal.Instant): string {
+  return now.toZonedDateTimeISO('Europe/London').toPlainDate().add({ days: 1 }).toString();
+}
+
+test.each([
+  ['a winter evening', '2026-01-15T22:30Z', '2026-01-16'],
+  ['half past midnight in summer', '2026-06-30T23:30Z', '2026-07-02'],
+  ['before the clocks go forward', '2026-03-28T23:30Z', '2026-03-29'],
+  ['start of the 25-hour day', '2026-10-24T23:30Z', '2026-10-26'],
+])('%s', (_name, now, expected) => {
+  expect(tomorrow(Temporal.Instant.from(now))).toBe(expected);
+});
+```
+
+The old calculation gives today’s date in the second and the fourth case. Now that shows on any machine and at any hour. `Temporal` separates a moment, a calendar date and a time in a zone, and its arithmetic knows about summer time <Cite id="temporal" />. Node.js has it by default from version 26 <Cite id="node-26" />. In version 24 you need a polyfill or a date library.
+
+**Second, where you cannot pass the time in, replace the clock.** Vitest does this for one process:
+
+```ts
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['Date'],
+    now: new Date('2026-06-30T23:30Z'),
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+```
+
+Without `toFake`, `useFakeTimers` also replaces `setTimeout` and its relatives <Cite id="vitest-vi" />. That is right for “the reminder is sent after ten minutes”: call `await vi.advanceTimersByTimeAsync(600_000)`, and nobody waits. It is wrong if a database driver relies on those timers, because they never fire by themselves.
+
+**The usual mistake: only one of the clocks is replaced.** Vitest changes the clock of its own process. It does not change `now()` in PostgreSQL, the clock in a browser or the one in another service. Pass the time to the query as a parameter.
+
+**Third, know what the machine’s own zone does.** In JavaScript, `new Date('2026-04-11T08:00')`, with no offset, means eight o’clock _wherever this computer is_ <Cite id="ecma-dates" />. On a laptop in London that is 07:00 in UTC. On a pipeline machine set to UTC it is 08:00. So:
+
+- Run the suite in UTC everywhere, so that a laptop and the pipeline agree.
+- Run it once a day with another zone, such as `TZ=America/New_York`, which Node.js reads from the environment <Cite id="node-tz" />. What turns red was relying on the machine.
+- Put the dates of the clock changes in your test cases. In Britain they are the last Sundays of March and October <Cite id="uk-clocks" />. Those days have 23 and 25 hours, so “plus 24 hours” and “the next day” differ.
+
+**The trade-off.** With a fixed clock you test only the moments that you thought of. The real clock did find surprises, but at random, and it told nobody why.
+
+### Random values
+
+Random input is useful: it tries what you did not think of. Random input that you **cannot repeat** is not. The study’s advice is to control the seed, so that each run can be reproduced, and still to vary it between runs <Cite id="flaky-study" />. In practice: choose a seed, print it, and accept it as an argument.
+
+Be suspicious of `Math.random()` in a test. It takes no seed, so the value that failed is gone. Often somebody added it to avoid a clash between parallel tests, and then the real problem is shared data. And if a rule has 14 cases, do not pick one at random. Test all 14.
+
+### Order and shared state
+
+Tests share more than their authors think: module variables, caches, files, environment variables, rows. A test that relies on this passes until somebody adds or removes another one.
+
+**Find it early by shuffling.** `vitest --sequence.shuffle` runs files and tests in random order, and `--sequence.seed` repeats an order that failed <Cite id="vitest-sequence" />. It costs some speed, because Vitest normally starts long tests first. A daily shuffled run is a fair compromise.
+
+**Then make each test build what it needs.** Set up _before_ the test, rather than trusting the test before you to clean up. A cleanup does not run if the process dies.
+
+### Test data: three ways to keep tests apart
+
+<Compare title="Isolating tests that share a database server">
+
+|               | A transaction per test                    | A database or schema per worker                 | Unique data per test                                      |
+| ------------- | ----------------------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| How           | Begin before the test, roll back after it | Each parallel worker gets its own copy          | Each test creates its own customer, with a new identifier |
+| Speed         | Fastest. Nothing to delete                | A copy at the start, then clean between tests   | Fast. Rows pile up                                        |
+| Suits         | Queries and rules inside one connection   | Code that commits, and several connections      | End-to-end tests, and shared environments                 |
+| Does not suit | Code that commits, two users at once      | Tests in the same worker, unless each cleans up | “Show all orders”, totals, anything that counts every row |
+
+</Compare>
+
+Each has a surprise.
+
+- **Time stands still.** In PostgreSQL, `now()` returns the start of the transaction, and does not move during it <Cite id="pg-datetime" />. Two rows written by one test get the same time. A test that sorts by that time gets either order.
+- **Counters do not go back.** A rollback does not return values taken from a sequence <Cite id="pg-sequences" />. Never expect “the first order has number 1”.
+- **Templates.** `CREATE DATABASE … TEMPLATE …` copies a database that is already migrated, so that you migrate once and not once per worker. Nobody else may be connected to the template during the copy <Cite id="pg-templates" />.
+- **Worker numbers.** A Playwright worker that restarts after a failure keeps its `parallelIndex` <Cite id="playwright-parallel" />. A database named after that number may still hold the rows of the failed test.
+
+My default: a transaction for most integration tests, for which Vitest documents a pattern <Cite id="vitest-transaction" />, a separate database for the few that must commit or compete, and unique data for end-to-end tests. **The usual mistake is one shared “test customer”** whose basket everybody changes.
+
+### Waiting
+
+The largest group in the study is also the easiest to repair.
+
+```ts
+// Flaky: two seconds is a guess about somebody else's machine
+await page.waitForTimeout(2000);
+expect(await page.getByText('Slot confirmed').isVisible()).toBe(true);
+
+// Waits for the fact itself
+await expect(page.getByText('Slot confirmed')).toBeVisible();
+```
+
+A fixed pause wastes two seconds on a fast day, and is too short on a slow one. Playwright’s own page says: “Tests that wait for time are inherently flaky” <Cite id="playwright-page" />. The second form checks again and again until it is true or the limit is reached, which is five seconds by default <Cite id="playwright-assertions" />. The first `expect` reads the page only **once**, with or without the pause.
+
+Outside the browser it is the same: `vi.waitFor` or `expect.poll` for a condition, or better, a promise or an event that says “done”.
+
+Two traps:
+
+- **Longer pauses.** In the study, repairs that added or lengthened a sleep only made the failure rarer <Cite id="flaky-study" />. Google’s advice is as short: “Do NOT add arbitrary delays” <Cite id="google-remedies" />.
+- **Waiting for nothing.** “No error appears” is true at once, before the error had time to appear. Wait first for a sign that the work is finished, then check that there is no error.
+
+### Systems that you do not own
+
+If your merge depends on a payment provider’s test system, their bad day is your bad day. So answer in its place.
+
+**Do it at the edge of the network.** Replace the HTTP reply, not your own client. Then your client’s code for addresses, headers, parsing and errors still runs. In Node.js, Mock Service Worker does this. In a browser test, `page.route` does <Cite id="playwright-mock" />.
+
+```ts
+const server = setupServer(
+  http.post('https://pay.example/v1/charges', () =>
+    HttpResponse.json({ status: 'declined' }, { status: 402 }),
+  ),
+);
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: 'error' });
+});
+afterEach(() => {
+  server.resetHandlers();
+});
+afterAll(() => {
+  server.close();
+});
+```
+
+The option matters. By default, a request that you did not foresee only gives a warning, and **goes to the real system** <Cite id="msw-listen" />. With `'error'` it stops. (The name is from version 3.) You also gain refused cards, timeouts and broken replies whenever you want them.
+
+**What it costs: the recording goes stale.** The provider changes, your recorded reply does not, and everything stays green. Between your own teams, a contract test solves this (Lesson 1). An outside provider will not run your contract, so check it yourself, on a schedule:
+
+- Once a day, send a few real requests to the provider’s test system.
+- Compare the **shape** with the recordings: fields, types, status codes. Values will differ.
+- A difference opens a ticket for the owning team. It does **not** block merges, because nobody’s change caused it.
+
+### Retries, and what they hide
+
+If the two attempts are independent, one retry squares the noise: a test that fails by chance once in 1,000 runs now fails once in a million. Hence the wonderful last column of the first table.
+
+**It squares a real fault in the same way.** Suppose that a fault in the product affects one case in 14. A run fails with a chance of 7%. With one retry, both attempts must hit the bad case: 1 in 196, or 0.5%. The tool cannot know which of the two it has just hidden.
+
+Google’s book accepts reruns at low levels of flakiness, as machine time in exchange for people’s time, and then warns that it “is only delaying the need to address the root cause” <Cite id="swe-book-testing" />. So use the retry as an instrument, not as a pardon. Playwright reports three results: passed, **flaky** (failed first, passed on a retry) and failed <Cite id="playwright-retries" />. By default a flaky result does not fail the run. You can change that <Cite id="playwright-config" />:
+
+```ts
+export default defineConfig({
+  retries: 1, // tells flaky from broken
+  failOnFlakyTests: true, // and still stops the run
+});
+```
+
+With hundreds of old flaky tests, that is too strict on the first day. Begin with new and changed tests, and give the rest a list that can only become shorter.
+
+### Quarantine, with an owner and a date
+
+A test in quarantine **still runs, but does not stop a merge**. Google has a tool that does this automatically when a test becomes too flaky, and files a bug. Its author adds the danger himself: it “could easily mask a real race condition or some other bug in the code being tested” <Cite id="google-mitigate" />.
+
+So quarantine needs rules, or it is a cemetery:
+
+- **An owner,** by name, and **an end date.** Two weeks is a good start.
+- **A limit on the number,** for example ten. The eleventh means that somebody repairs one first.
+- **On the date, repair it or delete it.** If nobody misses the test, it protected nothing.
+- **Some tests may not go there.** If it protects payment, the person who quarantines it says what protects payment meanwhile.
+
+### When the flaky test is right
+
+The most expensive mistake is to “repair” a test that was telling the truth. Before you add a wait or a lock to the _test_, ask one question: **could a customer do what the test just did?**
+
+- Two parallel tests take the last delivery slot, and both succeed. Two customers can do that too. The repair belongs in the product.
+- The test clicks before the page is ready, and the click is lost. A person on a slow phone does the same.
+- The test fails only in the evening. Customers shop in the evening.
+
+If the answer is yes, keep the test, make it fail every time, and repair the product.
+
+### What AI-written code changes here
+
+A coding agent writes tests quickly, so _n_ grows, and the arithmetic above becomes stricter: ten times as many tests need a tenth of the flakiness. Agents also work towards green. Told to “make the pipeline pass”, one may add a pause, a longer limit, a retry or a looser assertion, and each of these can turn it green. So treat these four as changes that need a reason in the review. Give the agent the failed run’s time, seed and order, and ask for the **cause** before the repair. And because most flaky tests in the study were flaky from the start, test new tests: run each new or changed one 50 times, shuffled and in parallel, before the merge. `repeatEach` in Playwright and `repeats` in Vitest do that. For small tests it costs seconds.
+
+### Failure modes
+
+- **The retry that nobody reads.** The run is green, the word “flaky” is in line 4,000 of the log, and the count grows each week.
+- **The clean-up at the end.** One crashed run leaves rows behind, and the next ten runs fail.
+- **The wrong repair.** Somebody adds a lock to the test, and the race stays in the product.
+- **The eternal quarantine.** Sixty tests, no owners, and everybody believes that checkout is tested.
+- **The frozen world.** Every reply is recorded, nothing is ever checked against the real provider, and all is green on the day that it changes.
+
+### When not to use it
+
+- **Load tests and failure experiments** (Lesson 8). Their purpose is real disorder. Judge them by ranges and trends, not by one green or red.
+- **Searching for unknown faults.** Random input and random order are good at that. Keep the seed, and run them beside the merge check, not inside it.
+- **The check after a release.** One request against the real system must use the real clock and the real network. A retry there is reasonable.
+- **A test that costs more than its failure.** If a large test has been repaired three times, ask which smaller test would catch the same failure, and delete the large one.
+
+## Production scenario
+
+<Hypothetical />
+
+A British online grocery service has 40 engineers in six teams, and customers choose a delivery slot of one hour. For each day there are 14, starting from 08:00 to 21:00. The rule: **a slot closes 14 hours before it starts.** So the 08:00 slot closes at 18:00 the evening before.
+
+In February, a coding agent rewrites the list of open slots:
+
+```ts
+const HOUR = 60 * 60 * 1000;
+
+export function offeredSlots(day: string, starts: string[]) {
+  return starts.filter((start) => {
+    const begins = new Date(`${day}T${start}:00Z`);
+    return Date.now() < begins.getTime() - 14 * HOUR;
+  });
+}
+```
+
+The reservation is older code. It checks the same rule again, in SQL, with `Europe/London`. The agent also writes a Playwright test, which runs with one retry. It picks any slot, so that parallel tests do not compete for the same one:
+
+```ts
+test('a slot for tomorrow can be reserved', async ({ request }) => {
+  const day = tomorrow(Temporal.Now.instant());
+  const starts = await (await request.get(`/slots/${day}`)).json();
+  const start = starts[Math.floor(Math.random() * starts.length)];
+  const reply = await request.post(`/slots/${day}/${start}`);
+  expect(reply.status()).toBe(201);
+});
+```
+
+The `Z` says that 08:00 is in UTC. In winter, London has the same time, and everything is right. On Sunday 29 March 2026 the clocks go forward. From then on the list believes that each slot starts, and closes, **one hour later** than it does.
+
+**Without the control**
+
+```mermaid
+sequenceDiagram
+  participant C as Customer, 18:05
+  participant L as Slot list
+  participant R as Reservation
+  C->>L: slots for tomorrow?
+  Note over L: 08:00 closes at 19:00
+  L-->>C: 08:00, 09:00, 10:00 …
+  C->>R: reserve 08:00
+  Note over R: 08:00 closed at 18:00
+  R-->>C: 409, slot closed
+  C->>L: slots for tomorrow?
+  L-->>C: 08:00, 09:00, 10:00 …
+```
+
+There is always exactly one wrong slot, and it is always **the first in the list**. For “tomorrow”, it exists only from 18:00 to midnight, because the first slot closes at 18:00. (On the evening before the clocks go forward, it starts at 17:00: the night is an hour shorter, so 14 hours before 08:00 is 17:00.)
+
+| London time, summer | Slots offered for tomorrow | The wrong one | The test fails by chance |
+| ------------------- | -------------------------- | ------------- | ------------------------ |
+| Until 17:59         | 14                         | None          | Never                    |
+| 18:00 to 18:59      | 14                         | 08:00         | 1 in 14                  |
+| 19:00 to 19:59      | 13                         | 09:00         | 1 in 13                  |
+| 23:00 to 23:59      | 9                          | 13:00         | 1 in 9                   |
+
+1. **Tuesday 31 March, 18:42.** A pipeline run fails: `expected 201, received 409`. The retry picks another slot and passes. The report says “1 flaky”, the run is green, and the change is merged.
+2. **By Thursday 9 April,** the pipeline has run 24 times after 18:00. <Illustrative /> Two runs were flaky, about what the table predicts. None was red. Somebody writes “slot test flaky again, probably the shared database” in the chat.
+3. **Friday 10 April, 18:00.** The peak begins, with 300 orders a minute. About 4% of customers want the earliest slot. <Illustrative /> They choose it, are refused, go back, and see it offered again.
+4. **18:25.** The first complaints arrive. An engineer tries it, picks a slot in the afternoon, and it works. She has just done what the retry did.
+5. **19:10.** A colleague connects “slot closed” with the flaky test. **19:30:** the repair is live.
+
+In those 90 minutes, about 1,080 customers were refused. <Illustrative /> And it had happened every evening since Saturday 28 March, because the first slots of the Sunday were already wrong.
+
+The pipeline had reported this fault ten days earlier, and **the retry had answered for it.** With one retry, a run at 18:42 lets the fault through 195 times in 196.
+
+**With the control**
+
+The team has two rules: a test gets its time from outside, and a random choice needs a reason. So the review in February asks for `now` as a parameter of both functions, and for all slots in place of one. The rule moves to a smaller test, in Vitest with a real database. Each case runs in its own transaction, with its own slots, so nothing competes.
+
+```ts
+test.each([
+  ['a winter evening', '2026-02-17T18:05:00Z', '2026-02-18', '09:00'],
+  ['a summer evening', '2026-04-10T17:05:00Z', '2026-04-11', '09:00'],
+  ['a second before the limit', '2026-04-10T16:59:59Z', '2026-04-11', '08:00'],
+  ['exactly at the limit', '2026-04-10T17:00:00Z', '2026-04-11', '09:00'],
+  ['before the clocks change', '2026-03-28T17:05:00Z', '2026-03-29', '09:00'],
+])('%s', async (_name, now, day, first) => {
+  await createSlots(day);
+  const clock = new Date(now);
+
+  const starts = await getOfferedSlots(day, clock);
+  expect(starts[0]).toBe(first);
+
+  for (const start of starts) {
+    expect((await reserve(day, start, clock)).status).toBe(201);
+  }
+});
+```
+
+On a February morning, three of the five cases are red: `expected "09:00", received "08:00"`. They are red in every run, on every machine. The first and the third pass, which shows how a test with one winter date would have missed it.
+
+**The repair removes the second calculation.** The limit is computed once, when a slot is created, and stored as a moment:
+
+```sql
+INSERT INTO slot (day, starts, capacity, closes_at)
+VALUES ($1::date, $2::time, $3,
+  (($1::date + $2::time) AT TIME ZONE 'Europe/London')
+    - interval '14 hours');
+```
+
+The list and the reservation now both ask `$now < closes_at`, where `closes_at` is a `timestamptz`. They cannot disagree again.
+
+**What the repair does not cover.** A slot can still close while a customer is typing a card number. That is a real race, and no test setting removes it. The product must decide: hold the slot for ten minutes, or explain and offer the next one. And two customers can still want the last space, which needs a test with two connections.
+
+They also turned on `failOnFlakyTests` for the browser and API tests, and wrote the time and the seed into every failure report.
+
+**The trade-off to say aloud:** failing the run on a flaky result will stop people who did nothing wrong. Some of those stops will be pure noise. I accept that, because the alternative is a tool that decides for me, silently, which failures were not real. If the suite is too noisy today, I would quarantine by name and date, but I would not hide the word “flaky”.

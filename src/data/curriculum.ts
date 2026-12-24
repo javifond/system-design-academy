@@ -1,6 +1,11 @@
 export type WeekNumber = 1 | 2 | 3;
 
-export const COURSE_SLUGS = ['foundations', 'harness-engineering', 'application-security'] as const;
+export const COURSE_SLUGS = [
+  'foundations',
+  'harness-engineering',
+  'application-security',
+  'testing-deployment',
+] as const;
 
 /** URL segment of a course, and its folder in `src/content/lessons/`. */
 export type CourseSlug = (typeof COURSE_SLUGS)[number];
@@ -143,6 +148,41 @@ const DRAFT: readonly CourseDraft[] = [
           ['supply-chain-security', 'Supply chain and dependency security'],
           ['securing-ai-features', 'Securing AI and LLM-powered features'],
           ['monitoring-and-incident-response', 'Security monitoring and incident response'],
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'testing-deployment',
+    title: 'Testing and deployment',
+    description:
+      'Ship changes often without breaking what works, however much of the code an AI wrote: tests you can trust, a fast pipeline, one artifact, gradual releases, and a way back that you have practised.',
+    weeks: [
+      {
+        number: 1,
+        title: 'Confidence before merge',
+        lessons: [
+          ['testing-pyramid', 'The modern testing pyramid'],
+          ['deterministic-tests', 'Deterministic test suites'],
+          ['ci-pipelines', 'CI pipeline architecture'],
+        ],
+      },
+      {
+        number: 2,
+        title: 'From build to users',
+        lessons: [
+          ['immutable-artifacts', 'Immutable artifacts and build hygiene'],
+          ['zero-downtime-releases', 'Zero-downtime releases and schema migrations'],
+          ['progressive-delivery', 'Progressive delivery and canary rollouts'],
+        ],
+      },
+      {
+        number: 3,
+        title: 'Control, failure and feedback',
+        lessons: [
+          ['feature-flags', 'Feature flags and release decoupling'],
+          ['chaos-engineering', 'Chaos engineering and failure injection'],
+          ['delivery-metrics', 'DORA metrics and release governance'],
         ],
       },
     ],
