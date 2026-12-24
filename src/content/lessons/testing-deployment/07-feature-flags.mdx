@@ -1,0 +1,408 @@
+---
+summary: How to put code in production without showing it, choose who sees it, switch it off in seconds, and remove the flag before it becomes a trap.
+milestone: Release without deploying, switch a feature off in seconds, and retire each flag on a date that you chose at the start.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Every flag has a kind, an owner, a fallback and an end date before it is merged.'
+    - 'Put the flag key into the hash, and grow the percentage. Do not draw new users at each step.'
+    - 'Decide once per request, at the edge, and pass the result on. Store it if the work outlives the request.'
+    - 'Choose the fallback for each flag, and choose it again when the flag reaches 100%.'
+    - 'A kill switch that was not used this quarter is a hope. Test it, and write down what it cannot undo.'
+    - 'Never give an old name a new meaning. Remove the losing branch, then the flag, and retire the name.'
+  sayAloud: 'I separate deploying from releasing. The code goes out dark, and a flag decides who sees it, by a stable hash of the user and the flag. One place decides per request, and the others are told. Each flag has a fallback for the day when the flag service is down, and a switch-off that we have tested. A flag change is a production change, so it has a review, a log and a gradual rollout. And every release flag has an end date, because an old flag is a second program that nobody tests.'
+numbers:
+  - label: Default lifetime of a flag in Unleash, for a release or an experiment, and for an operational change
+    value: '40 days, and 7 days'
+    illustrative: false
+    sourceId: unleash-types
+  - label: Cleanup changes from Uber’s Piranha tool that were merged with no further edits
+    value: '65% (December 2017 to May 2019)'
+    illustrative: false
+    sourceId: piranha
+  - label: Time until Google Cloud’s switch-off was fully rolled out, in its outage of 12 June 2025
+    value: 'Within 40 minutes'
+    illustrative: false
+    sourceId: gcp-incident
+  - label: Knight Capital’s loss on 1 August 2012, after about 45 minutes of wrong orders
+    value: 'Over $460 million'
+    illustrative: false
+    sourceId: sec-order
+  - label: Warning emails that Knight’s own system sent before the market opened
+    value: '97'
+    illustrative: false
+    sourceId: sec-order
+sources:
+  - id: openfeature-evaluation
+    title: 'OpenFeature specification v0.9.0, section 1: Flag Evaluation API'
+    url: https://openfeature.dev/specification/sections/flag-evaluation/
+    publisher: OpenFeature
+    kind: spec
+  - id: openfeature-context
+    title: 'OpenFeature specification v0.9.0, section 3: Evaluation Context'
+    url: https://openfeature.dev/specification/sections/evaluation-context/
+    publisher: OpenFeature
+    kind: spec
+  - id: openfeature-glossary
+    title: 'OpenFeature specification v0.9.0: Glossary'
+    url: https://openfeature.dev/specification/glossary/
+    publisher: OpenFeature
+    kind: spec
+  - id: unleash-types
+    title: 'Feature flags: types, lifetimes and archiving'
+    url: https://docs.getunleash.io/concepts/feature-flags
+    publisher: Unleash
+    kind: official-docs
+  - id: unleash-stickiness
+    title: 'Stickiness'
+    url: https://docs.getunleash.io/concepts/stickiness
+    publisher: Unleash
+    kind: official-docs
+  - id: unleash-principles
+    title: '11 best practices for building and scaling feature flag systems'
+    url: https://docs.getunleash.io/guides/feature-flag-best-practices
+    publisher: Unleash
+    kind: official-docs
+  - id: unleash-sdks
+    title: 'SDK overview: offline behavior and bootstrap'
+    url: https://docs.getunleash.io/sdks
+    publisher: Unleash
+    kind: official-docs
+  - id: launchdarkly-evaluation
+    title: 'Flag evaluation rules in server-side SDKs'
+    url: https://launchdarkly.com/docs/sdk/concepts/flag-evaluation-rules
+    publisher: LaunchDarkly
+    kind: official-docs
+  - id: sre-launches
+    title: 'Site Reliability Engineering, chapter 27: Reliable Product Launches at Scale'
+    url: https://sre.google/sre-book/reliable-product-launches/
+    publisher: Google
+    kind: eng-blog
+  - id: gcp-incident
+    title: 'Incident report: multiple Google Cloud products, 12 June 2025'
+    url: https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW
+    publisher: Google Cloud
+    kind: eng-blog
+  - id: piranha
+    title: 'Piranha: Reducing Feature Flag Debt at Uber (2020)'
+    url: https://manu.sridharan.net/files/ICSE20-SEIP-Piranha.pdf
+    publisher: Murali Krishna Ramanathan, Lazaro Clapp, Rajkishore Barik (Uber) and Manu Sridharan
+    kind: paper
+  - id: sec-order
+    title: 'In the Matter of Knight Capital Americas LLC, Release No. 34-70694 (16 October 2013)'
+    url: https://www.sec.gov/litigation/admin/2013/34-70694.pdf
+    publisher: United States Securities and Exchange Commission
+    kind: official-docs
+related:
+  - progressive-delivery
+  - zero-downtime-releases
+  - authorisation-and-access-control
+---
+
+## Real-life simile
+
+Electricians wire a house while the walls are open. Months later somebody moves in and turns on a light. Nobody opens a wall for that. The dangerous work and the visible moment are two different days.
+
+| In the house                                             | In the system                      | What it teaches you                                         |
+| -------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------- |
+| The wiring is finished before anybody turns on the light | The code is deployed, and hidden   | Installing and using are separate decisions                 |
+| Each switch has a label, and works one lamp              | One flag, one behaviour, one owner | You can act in the dark only if you know what a switch does |
+| The main switch, which everybody in the house can find   | A kill switch                      | In an emergency you want one movement, not an electrician   |
+| The main switch is by the door, not behind the cooker    | No dependency on the broken part   | You must be able to reach it while the kitchen is on fire   |
+| The oven stops, and the cake stays burnt                 | Data that is already written       | Turning off stops the next damage, not the last             |
+| An old switch with no label. Nobody dares to touch it    | A forgotten flag                   | It may do nothing. One of them still does something         |
+
+The last row is the expensive one. This lesson’s true story is about an old switch that somebody used again for a new lamp.
+
+## Deep dive
+
+### Deploying is not releasing
+
+**Deploying** puts new code on the servers. **Releasing** lets people use it. Without flags they are one event, so every deployment is also a launch, and going back means deploying again.
+
+A <Term id="feature-flag">feature flag</Term> separates them. OpenFeature, an open specification for flag libraries, defines it as a mechanism for “alternative codepaths within a deployed piece of software”, chosen at run time by a set of rules <Cite id="openfeature-glossary" />. That gives you three things:
+
+- **Small merges.** Half a feature can go to production, switched off, instead of living on a branch for a month.
+- **A release that is a decision, not a build.** Google writes that its flag frameworks usually let it revert each change on its own, and immediately <Cite id="sre-launches" />.
+- **A choice of who.** Your own staff first, then a few customers.
+
+The price is that production now runs several programs at once, and which one depends on data that is not in the repository. Everything below is about paying that price on purpose.
+
+The usual mistake is to think that dark code is safe code. It may have changed a shared module or a table on the way in. A flag protects only the lines behind it.
+
+### Five kinds of flag, and how long each should live
+
+“Flag” is one word for several tools. Unleash, an open-source flag system, gives each type an expected lifetime, and marks a flag as potentially stale when that time is over <Cite id="unleash-types" />. It has a sixth type, “sunset”, for the planned removal of a feature (90 days), which is left out here. The first three columns follow its documentation. The last column is my own rule.
+
+<Compare title="Kinds of flag, and when each one should end">
+
+| Kind        | The question it answers                                        | Unleash’s default lifetime | When it ends                                              |
+| ----------- | -------------------------------------------------------------- | -------------------------- | --------------------------------------------------------- |
+| Release     | Is this new feature ready for more people?                     | 40 days                    | At 100%, plus a few quiet weeks. Then delete it           |
+| Experiment  | Which variant works better?                                    | 40 days                    | On the day of the decision, including “no difference”     |
+| Operational | Can we move from the old implementation to the new one safely? | 7 days                     | When the old implementation is switched off               |
+| Kill switch | Can we live without this part for an hour?                     | Permanent                  | With the feature itself. Test it every quarter until then |
+| Permission  | Does this customer’s plan or role include it?                  | Permanent                  | Better: move it out of flags, into the product’s own data |
+
+</Compare>
+
+Other teams use “ops flag” for the long-lived switch, so say what you mean. **A temporary flag and a permanent one need different care, and somebody must decide which it is on the first day.** The usual mistake is a release flag that quietly becomes a kill switch. If you want to keep it as one, say so, change its kind, and start testing it.
+
+### How a flag gives its answer
+
+Three parts take part in each answer:
+
+1. **Context:** facts about this request, such as the user, the country or the app version. OpenFeature calls the identity of the subject the **targeting key** <Cite id="openfeature-context" />.
+2. **Rules:** for example “staff: on; Portugal: on; everybody else: 5%”. They live in the flag service and can change at any moment.
+3. **A default:** the answer when there is no other. It lives in your code.
+
+```ts
+import { OpenFeature } from '@openfeature/server-sdk';
+
+const flags = OpenFeature.getClient();
+
+const newPicker = await flags.getBooleanValue(
+  'slots.new-picker', // the flag key
+  false, //              the default, if anything goes wrong
+  { targetingKey: user.id, country: user.country },
+);
+```
+
+The specification is strict about the default. An evaluation must not throw, and it “must always return the `default value` in the event of abnormal execution” <Cite id="openfeature-evaluation" />. So a wrong key, a timeout and a broken rule all look the same to your code: a quiet `false`. That is kind to users, and it hides mistakes. Count the evaluations that end in an error, and alert on them.
+
+### The same person, the same answer
+
+“5% of users” must not mean a new throw of the dice on each page. Turn the user into a fixed number, and compare it with the percentage:
+
+```ts
+import { createHash } from 'node:crypto';
+
+/** A fixed number from 0 to 9,999 for this user and this flag. */
+export function bucket(flagKey: string, userId: string): number {
+  const hash = createHash('sha256').update(`${flagKey}:${userId}`).digest();
+  return hash.readUInt32BE(0) % 10_000;
+}
+
+export function isOn(flagKey: string, userId: string, percent: number): boolean {
+  return bucket(flagKey, userId) < Math.round(percent * 100);
+}
+```
+
+I ran this for 100,000 users, `user-0` to `user-99999`:
+
+| Question                                          | Result                           |
+| ------------------------------------------------- | -------------------------------- |
+| Who has `slots.new-picker` at 5%?                 | 5,085 users                      |
+| Who has it at 25%?                                | 25,067 users                     |
+| How many of the first group are still in?         | All 5,085                        |
+| Who has another flag, `basket.new-totals`, at 5%? | 4,892 users, 267 of them in both |
+
+**Growing keeps everybody.** A user in bucket 312 is below 500, and also below 2,500. Nobody gets a feature on Monday and loses it on Tuesday. Going back down removes the last people first.
+
+**Why the flag key is in the hash.** Leave it out, and each user has one number for all flags. The same 5,085 people would be first for every risky change, and any two experiments would be tied together. With the key, only 267 share both, which is about 5% of 5%. Unleash does the same: by default it hashes the user together with the flag’s name <Cite id="unleash-stickiness" />.
+
+Choose the identity with care. A visitor who signs in changes from a cookie to a user ID, and may change sides. If two people must see the same thing, as in one company or one household, hash the group and not the person.
+
+### Decide once, and pass it on
+
+A flag is a value that somebody else can change at any time. Read it twice, and you may get two answers.
+
+- **Twice in one request.** The price is calculated the new way, the rules change, and the receipt is written the old way.
+- **In two services.** Both fetch the rules every 30 seconds, but not in the same second. For up to half a minute, the basket is “on” and the orders service is “off”.
+
+So decide **once**, where the request enters, and hand on the result:
+
+```ts
+// In the web layer, once per request
+const decisions = { newPicker: await flags.getBooleanValue(/* … */) };
+
+// Everybody else receives a value, and never asks again
+await slots.reserve({ ...order, picker: decisions.newPicker ? 'v2' : 'v1' });
+```
+
+This also makes the code below easier to test, because it takes a plain argument. If the work outlives the request, store the decision with it: an order that began with the new picker is finished with the new picker. Two warnings. A service must never trust a decision that arrives from the browser. And a stored decision ignores your kill switch, so check the switch itself again just before a dangerous step.
+
+### On the server or in the browser
+
+A browser library usually fetches the **evaluated** flags for one user in bulk, and answers from that cache <Cite id="openfeature-glossary" />. LaunchDarkly works this way too: its browser libraries ask its servers for the result, and only its server and edge libraries hold the rules <Cite id="launchdarkly-evaluation" />.
+
+| Question                   | Decided on the server        | Decided in the browser                              |
+| -------------------------- | ---------------------------- | --------------------------------------------------- |
+| What does the user see?    | The right version at once    | Often the default first, and then a jump            |
+| What can the user inspect? | The page that was sent       | Flag names, results, and the code of both versions  |
+| How fast does it change?   | At the next request          | When the library next updates, or at a reload       |
+| What is it good for?       | Anything on the first screen | Behaviour after loading, in an app without a server |
+
+**Flicker** has one good cure: let the server decide, render that version, and send the same decision with the page so that the browser does not ask again. Hiding the page until the flags arrive only replaces the jump with a blank screen. If a shared cache keeps the page, the decision must be part of the cache key. Otherwise the first visitor’s answer is served to everybody.
+
+**Secrets.** Rules can contain customer names and email addresses, so do not send them to a browser. Unleash’s own guide says to evaluate on a server and pass on only the results <Cite id="unleash-principles" />. Names leak as well: `acme-merger-banner` in a script file is an announcement. Keep the flag for a secret feature on the server, and load its code only for those who have it.
+
+### Flags are not access control
+
+A flag service answers quickly, may be out of date, and returns a default on failure. That is fine for a new button, and wrong for “may this person read this invoice?”. Hiding a button does not protect the address behind it. The server checks the right on every request, from the product’s own data, and refuses when it does not know. “Authorisation and access control”, in the application security course, teaches how.
+
+### When the flag service is down
+
+“Your application shouldn’t have any dependency on the availability of your feature flag system” <Cite id="unleash-principles" />. In practice that means three layers:
+
+1. **Rules in memory.** Each server keeps the last rules that it fetched. If the service disappears, running servers continue. They only miss new changes <Cite id="unleash-sdks" />.
+2. **Rules in a file.** A server that starts _during_ the outage has nothing in memory. Ship a recent copy with it, or keep one close by. Without this, every flag falls back to its default <Cite id="unleash-sdks" />.
+3. **A default for each flag,** chosen by asking what is less bad:
+
+| Flag                              | Fallback | Why                                                            |
+| --------------------------------- | -------- | -------------------------------------------------------------- |
+| A new checkout at 5%              | Off      | The old one works for 95%                                      |
+| The same checkout, months at 100% | On       | Nobody has run the old one for months                          |
+| “Show recommendations”            | On       | Losing the flag service is no reason to lose a healthy feature |
+
+The second row is the trap. **A fallback that was right at 5% is wrong at 100%,** and nothing tells you until an outage. Change it when the rollout ends, or better, remove the flag.
+
+### Kill switches
+
+A <Term id="kill-switch">kill switch</Term> turns off one part so that the rest survives: no recommendations, but orders still work. Four things make it real:
+
+- **Tested.** Use it in production in a quiet hour, on a schedule. Lesson 8 shows how to make that a safe exercise.
+- **Fast everywhere.** Measure from the click to the last server. When Google Cloud failed on 12 June 2025, the engineers found the cause within 10 minutes, and the change had a “red-button”. It was ready to roll out after about 25 minutes, and fully rolled out within 40 <Cite id="gcp-incident" />.
+- **Independent.** If the page with the switch needs the same login, network or database as the broken part, you cannot reach it. Keep a second way, such as a command that writes the rule directly, and test that too.
+- **Allowed.** Write down who may use it at 03:00 without asking. Switching off should need fewer permissions than switching on.
+
+**What it cannot undo.** Off stops the next request. It does not remove rows that were already written, emails already sent, or money already taken. Before the release, ask: _if we turn this off after an hour, can the old code read what the new code wrote?_ If not, the change needs the steps from Lesson 5, not only a flag.
+
+### A flag change is a production change
+
+It changes what customers get, without a build, a test run or a new version number. So treat it like a deployment:
+
+- **Review** by a second person for anything that touches money, data or everybody. Emergencies may skip this, and are reviewed afterwards.
+- **A log:** who, when, from what, to what, and why. Show flag changes on the same graphs as deployments. Otherwise the answer to “what changed?” is “nothing”.
+- **Steps, not a jump.** New rules reach every region within a minute or so, and so do mistakes in them. Which numbers to watch, and when to stop, belongs to Lesson 6.
+- **The order of flags and code.** Turn on only when _every_ running copy has the new code. To go back, turn the flag off first and remove the code second. The story below shows why.
+
+### Testing with flags
+
+Ten on/off flags give 2¹⁰ = 1,024 combinations. Twenty give 1,048,576. You will not test them all, and you do not need to, because most flags never meet. Test these:
+
+1. **Production as it is now.** All flags as customers have them.
+2. **The next step.** The same, with the one flag that you are about to change. Both sides of it, because you may have to go back.
+3. **The bad day.** Every flag at its fallback.
+4. **Pairs that touch the same code or data.** Two flags in the checkout are one feature with four states, so name all four, and forbid those that make no sense.
+
+For ten flags, the first three give 1 + 10 + 1 = 12 runs, not 1,024. The usual mistake is to test only with everything on, which no customer has.
+
+### Flag debt
+
+Each old flag is a branch that somebody must read, test and be afraid of. Uber’s engineers describe why it stays: nobody is sure that it is finished, the owner has moved to another team, and new features are better rewarded than cleaning <Cite id="piranha" />. A file and a check help more than good intentions:
+
+```ts
+interface Flag {
+  kind: 'release' | 'experiment' | 'operational' | 'kill-switch' | 'permission';
+  owner: string;
+  fallback: boolean;
+  due: string; // remove it, or for a kill switch test it, by this day
+}
+
+export const FLAGS = {
+  'slots.new-picker': {
+    kind: 'release',
+    owner: 'delivery',
+    fallback: false,
+    due: '2027-02-12',
+  },
+  'basket.recommendations': {
+    kind: 'kill-switch',
+    owner: 'basket',
+    fallback: true,
+    due: '2027-03-31',
+  },
+} satisfies Record<string, Flag>;
+
+export type FlagKey = keyof typeof FLAGS;
+
+/** Names that had a meaning once, and never get another. */
+export const RETIRED: readonly string[] = ['basket.fast-totals'];
+
+export function problems(today: string): string[] {
+  const overdue = Object.entries(FLAGS)
+    .filter(([, flag]) => flag.due < today)
+    .map(([key, flag]) => `${key}: due ${flag.due}, owner ${flag.owner}`);
+  const reused = Object.keys(FLAGS)
+    .filter((key) => RETIRED.includes(key))
+    .map((key) => `${key}: this name was used before`);
+  return [...overdue, ...reused];
+}
+```
+
+Read flags only through one small function that takes a `FlagKey` and uses the `fallback` from this file. Run `problems` once a day, and let it fail with the owner’s name. In the merge pipeline, stop a team that has an overdue flag from **adding** another one. Do not block every merge on a date: an urgent fix would fail because midnight has passed.
+
+Removing a flag has an order:
+
+1. Check that every user has had the same answer for some weeks.
+2. Delete the losing branch, its tests, and whatever only it used.
+3. Deploy, and wait until no running version asks for the flag. Mobile apps may ask for months.
+4. Archive the flag, and add its name to `RETIRED`. Unleash warns that a new flag with an old name “might unintentionally reactivate old code” <Cite id="unleash-types" />.
+
+### What AI-written code changes here
+
+If agents write more changes, a flag is a cheap net: merge small, keep it dark, and release what a person has looked at. But flags then multiply, and an agent may put the check in five places instead of one. Ask for the entry in `FLAGS` first, and review the _off_ side of the change: it must be exactly the old behaviour.
+
+Agents are useful at the other end too, because removing a flag is dull and mostly mechanical. Uber did it with a rule-based tool before today’s agents: it made cleanup changes for 1,381 flags, over 85% of them compiled and passed the tests, and 65% were merged with no further edits, after a review by the flag’s owner <Cite id="piranha" />. So expect a good draft, not a finished change. Give the agent the winning value and do not let it guess. Then let three things check it: the compiler, because deleting the key from `FLAGS` turns each forgotten use of `FlagKey` into an error; the tests of the winning side, unchanged; and a search for the name as plain text in other repositories, dashboards and settings.
+
+### Failure modes
+
+- **The flag that means two things.** An old name gets a new job. Old code still listens.
+- **The frozen fallback.** The flag is at 100% for a year, and the default still says `false`.
+- **Flags that depend on flags.** B works only if A is on, and nobody wrote it down. Turning A off breaks B.
+- **The switch for show.** It was never used. On the day, it takes 20 minutes, or it needs the login that is down.
+- **The half release.** The flag is on, but two servers still run the old code.
+
+### When not to use it
+
+- **A small change that is easy to revert.** A flag would add two deployments, one to add it and one to remove it. Just fix a typing error.
+- **A change to a table.** A flag can choose who _reads_ a new column, but not whether it exists. Use expand and contract, from Lesson 5.
+- **A security fix.** It should not have an “off”.
+- **A library or runtime upgrade.** Both versions cannot easily live in one process. Send a small share of traffic to new servers instead, as in Lesson 6.
+- **A team that cannot remove flags.** With no owner and no date, each flag makes the system a little worse. Start with five and finish them.
+
+## Production scenario
+
+<Simplified from="the SEC’s order against Knight Capital, Release No. 34-70694, of 16 October 2013" />
+
+Knight Capital was a broker in the United States. Its automated router took large “parent” orders and sent smaller “child” orders to the market. The <Term id="sec">SEC</Term>, the regulator, published what went wrong on 1 August 2012. Knight accepted the order without admitting or denying its findings. All the facts in this part come from that document <Cite id="sec-order" />.
+
+**Years before.** The router had a function called Power Peg. Knight stopped using it in 2003, but left the code on the servers, where it could still be called. In 2005 Knight moved the part that counted executed shares, the part that told Power Peg to stop. Nobody tested Power Peg again.
+
+**The change.** For a new programme at the New York Stock Exchange, starting on 1 August 2012, Knight wrote new router code. It was meant to replace the Power Peg code, and it **reused the flag that had once activated Power Peg**.
+
+```mermaid
+flowchart LR
+  O["Order with the reused flag"] --> A["7 servers: new code"]
+  O --> B["1 server: old code"]
+  A --> C["New programme: correct"]
+  B --> D["Power Peg: does not stop"]
+```
+
+1. **From 27 July.** The new code was copied to the servers in stages. A technician missed one of the eight. No second person reviewed the deployment, and no written procedure asked for it.
+2. **1 August, about 8:01 a.m. Eastern Time.** An internal system began to send emails that named the router and the error “Power Peg disabled”. There were 97 before the market opened at 9:30. They were not designed as alerts, and nobody acted on them.
+3. **After the opening.** Seven servers worked correctly. On the eighth, the flag woke Power Peg. For 212 parent orders, the router sent millions of child orders, because nothing told it that the parents were already filled.
+4. **The attempt to go back.** While looking for the cause, Knight removed the new code from the seven good servers. The flag was still arriving. Now those servers ran Power Peg too, and the problem grew.
+5. **About 45 minutes in total.** Over 4 million executions in 154 stocks, for more than 397 million shares. Knight lost over $460 million on the positions.
+
+**What the SEC found missing.** Among other things: a control that compared the orders leaving the router with those entering it, limits for the whole firm that stopped orders automatically, a written procedure for deploying code to the router with a second person to check it, a rule for unused code, and guidance for staff on when to disconnect a faulty system. The order says that a simple double-check of the deployment could have averted the event. Knight was ordered to pay a penalty of $12 million.
+
+**The same release, with the controls of this lesson**
+
+This part is my own reasoning, not the SEC’s. The order does not describe a flag service. The flag came with each order, but the logic is the same.
+
+| Control                                              | What it would have changed                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Remove the losing branch                             | Without Power Peg on the servers since 2003, a missed server would have handled orders without the new feature |
+| Never reuse a name                                   | The old code does not know a new flag, so nothing wakes up                                                     |
+| Turn on only when every copy has the code            | The check reports seven of eight, and the flag stays off                                                       |
+| Alert when code meets a flag that it cannot honour   | The first “Power Peg disabled” email calls a person, almost an hour and a half before the opening              |
+| Flag off first, code back second                     | The seven good servers never see the flag with the old code                                                    |
+| A tested kill switch, and a person allowed to use it | The router stops while people look for the cause                                                               |
+
+Told again: the release is dark until a check says eight of eight. It says seven, so somebody copies the missing files, and the programme starts on time or a day late. If all that fails, the first strange numbers lead to one action, stop, and the search for the cause begins after it.
+
+Notice what would **not** have been enough. A gradual rollout by servers did happen, over several days, and it did not reveal a server that was never updated. And a kill switch limits the loss, but does not undo it: the shares were already bought and sold.
+
+**The trade-off to say aloud:** cleaning costs time now, for a danger that may never come, and a stop button that people may really press will sometimes stop a healthy system. I accept both. A few minutes without a feature have a price that I can estimate. Old code that a flag can still reach has a price that I cannot.

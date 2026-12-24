@@ -145,26 +145,28 @@ test('finishing a lesson unlocks the next one in its own course only', async ({ 
   await expect(status(L3)).toHaveAttribute('data-status', 'locked');
 });
 
-test('application security opens at its own lesson 1, whatever is done elsewhere', async ({
-  page,
-}) => {
-  const [S1, S2] = getCourse('application-security').lessons.map((l) => l.slug) as [string, string];
-  const status = (slug: string) =>
-    page.getByRole('complementary', { name: 'Curriculum' }).locator(`[data-lesson-slug="${slug}"]`);
-  await seed(page, submittedL1, '/courses/application-security');
-  await expect(progress(page)).toContainText(`0/${TOTAL}`);
-  await expect(status(S1)).toHaveAttribute('data-status', 'open');
-  await expect(status(S2)).toHaveAttribute('data-status', 'locked');
+for (const course of ['application-security', 'testing-deployment'] as const) {
+  test(`${course} opens at its own lesson 1, whatever is done elsewhere`, async ({ page }) => {
+    const [first, second] = getCourse(course).lessons.map((l) => l.slug) as [string, string];
+    const status = (slug: string) =>
+      page
+        .getByRole('complementary', { name: 'Curriculum' })
+        .locator(`[data-lesson-slug="${slug}"]`);
+    await seed(page, submittedL1, `/courses/${course}`);
+    await expect(progress(page)).toContainText(`0/${TOTAL}`);
+    await expect(status(first)).toHaveAttribute('data-status', 'open');
+    await expect(status(second)).toHaveAttribute('data-status', 'locked');
 
-  await page.goto(lessonPath(S1));
-  const quiz = page.locator('#quiz');
-  await quiz.scrollIntoViewIfNeeded();
-  await quiz.getByRole('radio').first().check();
-  for (const answer of await quiz.getByRole('textbox').all()) await answer.fill('An answer.');
-  await quiz.getByRole('button', { name: 'Submit answers' }).click();
-  await expect(quiz.locator('[data-quiz-state="submitted"]')).toBeVisible();
-  await expect(status(S2)).toHaveAttribute('data-status', 'open');
-});
+    await page.goto(lessonPath(first));
+    const quiz = page.locator('#quiz');
+    await quiz.scrollIntoViewIfNeeded();
+    await quiz.getByRole('radio').first().check();
+    for (const answer of await quiz.getByRole('textbox').all()) await answer.fill('An answer.');
+    await quiz.getByRole('button', { name: 'Submit answers' }).click();
+    await expect(quiz.locator('[data-quiz-state="submitted"]')).toBeVisible();
+    await expect(status(second)).toHaveAttribute('data-status', 'open');
+  });
+}
 
 test('export, reset, rejected import, then import restores progress', async ({
   page,

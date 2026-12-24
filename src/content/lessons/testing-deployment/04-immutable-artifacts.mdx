@@ -1,0 +1,500 @@
+---
+summary: Why the thing you tested must be the thing you ship, and how to build once, promote one digest, and always know what is running.
+milestone: Build once, promote the same digest through every environment, and say what is running and where it came from.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Build once. If staging and production come from two builds, staging tested something else.'
+    - 'Deploy a digest. A tag is a name that somebody can move.'
+    - 'If a value differs between environments, it does not belong in the image or in the JavaScript bundle.'
+    - 'A lockfile covers your packages only. Pin the base image and the build tools too, and let a bot propose the updates.'
+    - 'Ask of every running copy: which digest, built from which commit, promoted by whom, and when?'
+    - 'Keep what is running and what you would go back to, whatever the clean-up rule says.'
+  sayAloud: 'I build one image per commit, test that image, and promote its digest from staging to production. Nothing is rebuilt on the way, because a second build is a second product that nobody tested. Settings come from the environment, and that includes the front end, where a bundler would otherwise freeze them. I pin the base image so that a hotfix brings only the fix, and a bot proposes updates so that pinned does not become old. Each promotion is a commit, so I can say what is running and go back to the one before.'
+numbers:
+  - label: The tag `node:lts-slim` in the official lists of 21 and 28 October 2026
+    value: 'Node 24.22.1, then Node 26.13.0'
+    illustrative: false
+    sourceId: node-tags-after
+  - label: Length of the encoded part of a SHA-256 digest
+    value: '64 hexadecimal characters'
+    illustrative: false
+    sourceId: oci-descriptor
+  - label: How long a Node long-term support line typically gets critical fixes
+    value: '30 months'
+    illustrative: false
+    sourceId: node-releases
+  - label: Old ReplicaSets that a Kubernetes Deployment keeps for going back, by default
+    value: '10'
+    illustrative: false
+    sourceId: k8s-deployment
+  - label: How soon Amazon’s registry removes an image that matches a clean-up rule
+    value: 'Within 24 hours'
+    illustrative: false
+    sourceId: ecr-lifecycle
+  - label: Orders left unconfirmed in this lesson’s scenario (300 a minute for 39 minutes)
+    value: '11,700'
+    illustrative: true
+sources:
+  - id: oci-descriptor
+    title: 'OCI Image Format Specification v1.1.1: Content Descriptors'
+    url: https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md
+    publisher: Open Container Initiative
+    kind: spec
+  - id: oci-annotations
+    title: 'OCI Image Format Specification v1.1.1: Annotations'
+    url: https://github.com/opencontainers/image-spec/blob/v1.1.1/annotations.md
+    publisher: Open Container Initiative
+    kind: spec
+  - id: oci-distribution
+    title: 'OCI Distribution Specification v1.1.1'
+    url: https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md
+    publisher: Open Container Initiative
+    kind: spec
+  - id: node-tags-before
+    title: 'Docker Official Images: tags of the node image, 21 October 2026'
+    url: https://github.com/docker-library/official-images/blob/74ff70c42bd53c80b1fed4e20308d6f340f20a30/library/node
+    publisher: Docker Official Images
+    kind: official-docs
+  - id: node-tags-after
+    title: 'Docker Official Images: tags of the node image, 28 October 2026'
+    url: https://github.com/docker-library/official-images/blob/ab8a9d5fa655fa97194f2bfb17bf32735ec85a93/library/node
+    publisher: Docker Official Images
+    kind: official-docs
+  - id: node-26
+    title: 'Node.js 26.0.0 release notes (May 2026)'
+    url: https://nodejs.org/en/blog/release/v26.0.0
+    publisher: Node.js
+    kind: official-docs
+  - id: node-releases
+    title: 'Node.js Releases'
+    url: https://nodejs.org/en/about/previous-releases
+    publisher: Node.js
+    kind: official-docs
+  - id: node-docker
+    title: 'Docker and Node.js Best Practices'
+    url: https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md
+    publisher: Node.js Docker Team
+    kind: official-docs
+  - id: docker-best
+    title: 'Building best practices'
+    url: https://docs.docker.com/build/building/best-practices/
+    publisher: Docker
+    kind: official-docs
+  - id: docker-cache
+    title: 'Optimize cache usage in builds'
+    url: https://docs.docker.com/build/cache/optimize/
+    publisher: Docker
+    kind: official-docs
+  - id: docker-layers
+    title: 'Storage drivers: images and layers'
+    url: https://docs.docker.com/engine/storage/drivers/
+    publisher: Docker
+    kind: official-docs
+  - id: hadolint
+    title: 'Haskell Dockerfile Linter: the list of rules'
+    url: https://github.com/hadolint/hadolint
+    publisher: hadolint
+    kind: official-docs
+  - id: docker-secrets
+    title: 'Build secrets'
+    url: https://docs.docker.com/build/building/secrets/
+    publisher: Docker
+    kind: official-docs
+  - id: docker-reference
+    title: 'Dockerfile reference'
+    url: https://docs.docker.com/reference/dockerfile/
+    publisher: Docker
+    kind: official-docs
+  - id: docker-immutable-tags
+    title: 'Immutable tags on Docker Hub'
+    url: https://docs.docker.com/docker-hub/repos/manage/hub-images/immutable-tags/
+    publisher: Docker
+    kind: official-docs
+  - id: npm-ci
+    title: 'npm ci (npm 11)'
+    url: https://docs.npmjs.com/cli/v11/commands/npm-ci/
+    publisher: npm
+    kind: official-docs
+  - id: pnpm-install
+    title: 'pnpm install'
+    url: https://pnpm.io/cli/install
+    publisher: pnpm
+    kind: official-docs
+  - id: debian-snapshot
+    title: 'snapshot.debian.org'
+    url: https://snapshot.debian.org/
+    publisher: Debian
+    kind: official-docs
+  - id: sre-release
+    title: 'Site Reliability Engineering, chapter 8: Release Engineering (2016)'
+    url: https://sre.google/sre-book/release-engineering/
+    publisher: Google (Dinah McNutt)
+    kind: eng-blog
+  - id: reproducible-definition
+    title: 'Definitions: When is a build reproducible?'
+    url: https://reproducible-builds.org/docs/definition/
+    publisher: Reproducible Builds
+    kind: spec
+  - id: source-date-epoch
+    title: 'SOURCE_DATE_EPOCH specification (revision 1.2, September 2026)'
+    url: https://reproducible-builds.org/specs/source-date-epoch/
+    publisher: Reproducible Builds
+    kind: spec
+  - id: buildkit-repro
+    title: 'BuildKit: Build reproducibility'
+    url: https://github.com/moby/buildkit/blob/master/docs/build-repro.md
+    publisher: BuildKit, Moby project
+    kind: official-docs
+  - id: twelve-factor-release
+    title: 'The Twelve-Factor App: V. Build, release, run'
+    url: https://12factor.net/build-release-run
+    publisher: The Twelve-Factor App (Adam Wiggins, Heroku)
+    kind: eng-blog
+  - id: twelve-factor-config
+    title: 'The Twelve-Factor App: III. Config'
+    url: https://12factor.net/config
+    publisher: The Twelve-Factor App (Adam Wiggins, Heroku)
+    kind: eng-blog
+  - id: vite-env
+    title: 'Env Variables and Modes'
+    url: https://vite.dev/guide/env-and-mode
+    publisher: Vite
+    kind: official-docs
+  - id: next-env
+    title: 'How to use environment variables in Next.js'
+    url: https://nextjs.org/docs/app/guides/environment-variables
+    publisher: Next.js, Vercel
+    kind: official-docs
+  - id: kustomize-images
+    title: 'Kustomize: images'
+    url: https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/images/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: k8s-images
+    title: 'Images'
+    url: https://kubernetes.io/docs/concepts/containers/images/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: k8s-pod
+    title: 'Pod (API reference)'
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: k8s-deployment
+    title: 'Deployments'
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: ecr-lifecycle
+    title: 'Automate the cleanup of images by using lifecycle policies in Amazon ECR'
+    url: https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html
+    publisher: Amazon Web Services
+    kind: official-docs
+related:
+  - ci-pipelines
+  - zero-downtime-releases
+  - supply-chain-security
+---
+
+## Real-life simile
+
+A factory makes a batch of tablets. The laboratory tests samples of that batch, the boxes are sealed, and a number is printed on each one. The same sealed boxes then go to every pharmacy.
+
+| In the medicine trade                                 | In the system                      | What it teaches you                                                   |
+| ----------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
+| One batch, tested once                                | One build, tested once             | The test result belongs to this batch, not to the recipe              |
+| The seal                                              | The digest                         | If anything inside changes, you can tell                              |
+| The brand name on the shelf                           | A tag, such as `latest`            | The name stays the same while the contents of the shelf change        |
+| A pharmacist who mixes a fresh lot at the counter     | Building again for production      | Same recipe, other ingredients, and no laboratory has seen it         |
+| The dose on the label, written for each patient       | Configuration for each environment | What differs per patient goes on the outside. Nobody opens the tablet |
+| The delivery book: which batch went to which pharmacy | The record of each promotion       | One phone call can answer “where is batch 4417?”                      |
+
+If a batch turns out to be bad, the number makes a recall possible. Without it, all that you can say is that the tablets were white.
+
+## Deep dive
+
+### A second build is a second product
+
+Many pipelines still work like this: a merge builds the code for staging. People test staging. Then the same commit is built again, for production. It feels safe, because the commit is the same.
+
+But a build has more inputs than your commit: a base image, system packages, tools, the clock, and whatever the network returns that day. **A test tells you about the thing that was tested, not about the commit that it came from.**
+
+So the rule is short: **build once, then promote.** The Twelve-Factor App, a method that came out of Heroku, separates three stages <Cite id="twelve-factor-release" />. _Build_ turns code into a bundle. _Release_ joins that bundle with the configuration of one environment. _Run_ starts it. Only the last two happen more than once.
+
+<Compare title="Three ways to reach production">
+
+|                                 | Build for each environment         | Build again, with pinned inputs            | Build once and promote                  |
+| ------------------------------- | ---------------------------------- | ------------------------------------------ | --------------------------------------- |
+| Was this exact thing tested?    | No                                 | Something very similar was                 | Yes                                     |
+| What can differ in production   | Everything that you did not pin    | What you forgot to pin                     | Configuration, data and traffic         |
+| Time to release after the test  | A whole build                      | A whole build                              | Changing one line                       |
+| If the package registry is down | You cannot release                 | You cannot release                         | You can release and go back             |
+| What it demands from you        | Nothing, which is why it is common | Discipline over every input                | Settings must live outside the artifact |
+| Fits                            | Prototypes                         | Many customers with truly different builds | Nearly everything that runs on a server |
+
+</Compare>
+
+### An artifact, its digest and its tags
+
+An **artifact** is what a build leaves behind: here, a container image. The format is an open standard from the <Term id="oci">OCI</Term>. An image has two kinds of name, and the difference carries this whole lesson.
+
+- **A <Term id="digest">digest</Term> is computed from the content.** It looks like `sha256:` followed by 64 hexadecimal characters. The specification says that it “uniquely identifies content”, and that you can recalculate it to check that nothing was changed <Cite id="oci-descriptor" />.
+- **A tag is a label that points to a digest.** The registry specification calls it a “custom, human-readable pointer” <Cite id="oci-distribution" />. Like any pointer, it can be moved.
+
+`latest` is not special. It is the name that Kubernetes assumes when you give none <Cite id="k8s-images" />, and nothing makes it point to the newest image.
+
+How far can a tag move? Take `node:lts-slim`, which means “the current long-term support version of Node, small”. In the official list of 21 October 2026 it is Node 24.22.1 on Debian bookworm <Cite id="node-tags-before" />. One week later it is Node 26.13.0 on Debian trixie <Cite id="node-tags-after" />. That is a new major version of the language **and** of the operating system, and no line changed in anybody’s repository. The maintainers did nothing wrong. The tag did what its name says.
+
+Some registries can make tags immutable. On Docker Hub, such a tag “cannot be overwritten or deleted” <Cite id="docker-immutable-tags" />. Switch this on for your own images. You still cannot switch it on for somebody else’s, so **use tags for people and digests for machines.**
+
+### A Dockerfile that you can defend
+
+This is a small service in TypeScript. The long digest is shortened here.
+
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM node:26.15.1-trixie-slim@sha256:a74d6378… AS base
+WORKDIR /app
+
+FROM base AS build
+COPY package.json package-lock.json ./
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
+COPY . .
+RUN npm run build
+RUN npm prune --omit=dev
+
+FROM base
+ENV NODE_ENV=production
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+ARG GIT_SHA
+ENV GIT_SHA=$GIT_SHA
+LABEL org.opencontainers.image.revision=$GIT_SHA
+USER node
+CMD ["node", "dist/server.js"]
+```
+
+- **Tag and digest together.** The digest decides. The tag tells people what it is.
+- **Two stages.** Compilers and test tools stay in the first. The image that you ship holds the program and what it needs.
+- **Order.** A change rebuilds every step after it. So the package files come first and the source last, and most builds can reuse the installed packages <Cite id="docker-cache" />.
+- **`npm ci`, not `npm install`.** It never writes to the lockfile, and it stops with an error if the lockfile and `package.json` disagree <Cite id="npm-ci" />. With pnpm, the flag is `--frozen-lockfile`. It is the default in a pipeline when a lockfile is present <Cite id="pnpm-install" />.
+- **`USER node`.** Containers run as root unless you say otherwise. The official Node images include an unprivileged user with this name <Cite id="node-docker" />. The files belong to root here, so the program cannot rewrite itself.
+- **The secret is mounted, not copied.** Build arguments and environment variables are wrong for secrets, “because they persist in the final image” <Cite id="docker-secrets" />. A mount exists only while that one command runs:
+
+```sh
+docker build --secret id=npmrc,src="$HOME/.npmrc" \
+  --build-arg GIT_SHA="$(git rev-parse HEAD)" -t orders:dev .
+```
+
+The usual mistake is to copy a file with a token and delete it two lines later. **Each `COPY` or `RUN` adds a layer, and what a later layer removes is still there in the earlier one** <Cite id="docker-layers" />. Also list `.env`, `.git`, `node_modules` and `dist` in `.dockerignore`, or `COPY . .` will take them along.
+
+Which version of Node? The project says that production should use only an active or maintenance long-term support release <Cite id="node-releases" />. In December 2026 those are 22, 24 and 26.
+
+### What a lockfile leaves open
+
+A lockfile fixes your packages, and teams tend to stop there. It says nothing about the rest:
+
+<Compare title="Inputs of a build">
+
+| Input                   | What moves                                                                       | How to hold it still                                            | Is it worth it?                           |
+| ----------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------- |
+| Your packages           | Version ranges in `package.json`                                                 | A lockfile, and an install that refuses to change it            | Always                                    |
+| Base image              | The tag                                                                          | A digest                                                        | Always. One line                          |
+| System packages         | `apt-get install` takes the version of the day                                   | Install none. Otherwise build your own base image, and pin that | As soon as you install one                |
+| Build tools             | A global `npm install -g`, “setup” steps in the pipeline                         | An exact version, or the copy inside the pinned base image      | Always. It is cheap                       |
+| Dockerfile syntax       | `docker/dockerfile:1` brings the latest version 1 <Cite id="docker-reference" /> | A digest, if you need it                                        | Seldom. It decides how to build, not what |
+| Time stamps, file order | Every build                                                                      | `SOURCE_DATE_EPOCH`, sorted output                              | Only if you want identical bytes          |
+
+</Compare>
+
+Debian keeps an archive of every package that it has shipped, by date <Cite id="debian-snapshot" />, so even `apt-get` can be frozen. One base image of your own is usually less work: build it every week, test it, and let the services refer to its digest.
+
+### Repeatable, hermetic, reproducible
+
+- **Repeatable: do we get an equivalent result again?** Pinned inputs give you this. The program behaves the same, but the files carry a different time, so the digest is different.
+- **Hermetic: does the build use only what it declares?** Google describes its builds as “insensitive to the libraries and other software installed on the build machine” <Cite id="sre-release" />.
+- **Reproducible: do we get the same bytes?** A <Term id="reproducible-build">reproducible build</Term> lets “any party” recreate “bit-by-bit identical copies” from the same source, environment and instructions <Cite id="reproducible-definition" />.
+
+The last one needs a fixed clock. `SOURCE_DATE_EPOCH` is a variable that holds one time stamp, usually that of the last change in the source, and build tools must use it instead of “now” <Cite id="source-date-epoch" />. BuildKit, the builder inside Docker, reads it for the image’s own dates. For the files inside the layers it needs one more option, `rewrite-timestamp=true` <Cite id="buildkit-repro" />. Your compiler and your bundler must cooperate as well.
+
+**How far should you go?** In this order, and stop when the next step does not pay:
+
+1. **One build, promoted.** It protects every release.
+2. **Pinned inputs.** They protect the next build, above all the hotfix at midnight that should bring one changed line and nothing else.
+3. **Identical bytes.** They let somebody who does not trust your build machine check its work. That matters to a Linux distribution or a maker of cryptocurrency wallets. For an ordinary web service it is a luxury.
+
+Step 3 is not a substitute for step 1. If you can prove that two builds are the same, you did not need the second one. Who built an image, and how to prove it with <Term id="provenance">provenance</Term>, SLSA and a list of its contents, is the subject of “Supply chain and dependency security” in the application security course.
+
+### Promotion moves a decision, not a file
+
+```mermaid
+flowchart TD
+  C[Commit] --> B[Build once]
+  B --> R[(Registry: one digest)]
+  R --> S[Staging]
+  S -->|checks pass| P[Production]
+  SC[Staging settings] --> S
+  PC[Production settings] --> P
+```
+
+After the build, the pipeline tests the image itself and writes down its digest. To promote is to say: production may now use this digest. If your settings for Kubernetes are kept in Git, the whole promotion is one line <Cite id="kustomize-images" />:
+
+```yaml
+# production/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../base]
+images:
+  - name: orders
+    newName: registry.example/orders
+    digest: sha256:4f7c… # the one that staging runs
+```
+
+The commit is the record: who, when, which digest, and what was there before. Let the pipeline refuse a digest that did not pass staging, or somebody will promote one from a laptop.
+
+The trade-off: with one artifact, staging and production share their faults as well. Promotion removes the differences in **code**. It does nothing about differences in data, traffic and settings. That is why Lesson 6 releases to a few users first.
+
+### Configuration stays outside
+
+The Twelve-Factor App defines config as “everything that is likely to vary between deploys” <Cite id="twelve-factor-config" />: addresses, credentials, limits. On a server this is familiar. The program reads its environment when it starts, and stops at once if a value is missing.
+
+**In a browser it goes wrong quietly.** There is no environment there, so the bundler writes the values into the JavaScript. Vite replaces `import.meta.env.VITE_…` “statically” at build time <Cite id="vite-env" />. The Next.js documentation is blunt about `NEXT_PUBLIC_`: if you deploy a single image to several environments, these values “will be frozen with the value evaluated at build time” <Cite id="next-env" />. Promote that image, and production calls the staging API.
+
+So teams go back to one build per environment, all because of one address. There are three ways out:
+
+1. **Do not need the value.** Let the page call `/api` on its own domain, and let the server know where that leads. This is the best one when it is possible.
+2. **Fetch it at the start.** Each environment serves its own small file beside the same bundle:
+
+```ts
+// config.ts
+type Config = { paymentsUrl: string; mapsKey: string };
+
+export async function loadConfig(): Promise<Config> {
+  const response = await fetch('/config.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('No configuration');
+  return (await response.json()) as Config;
+}
+
+// main.ts: nothing starts before the settings are here
+const config = await loadConfig();
+startApp(config);
+```
+
+3. **Have the server write it into the HTML,** if you render on a server. In Next.js, code that runs on the server for each request can read ordinary variables while the program runs <Cite id="next-env" />.
+
+The second costs one more request before the first screen. The third costs you a page that can no longer be a static file. In all three, whatever reaches the browser is public. It is configuration, never a secret.
+
+One test keeps this honest: search the finished bundle for the name of your staging domain, and fail the build if it is there.
+
+### Say what is running
+
+In an incident, the first useful question is “what changed?”. To answer it, you must know what is there now. Ask in three places:
+
+- **The image** carries its commit. `org.opencontainers.image.revision` is the standard name for it <Cite id="oci-annotations" />. That is the `LABEL` line above.
+- **The program** reports it: a `/version` address inside your network, the first log line at start, and each error report. It returns the commit. It cannot know its own digest, because the digest is computed from content that would have to include it.
+- **The platform** knows the digest. Kubernetes reports it for each container as `imageID` <Cite id="k8s-pod" />:
+
+```sh
+kubectl get pods -l app=orders -o custom-columns=\
+'POD:.metadata.name,IMAGE:.status.containerStatuses[*].imageID'
+```
+
+Run it, and count the different digests. Outside a rollout, there should be one. If you see two, a rollout is stuck, or somebody moved a tag. Kubernetes warns of the second: a changed tag can leave you with “a mix of Pods running the old and new code” <Cite id="k8s-images" />. The reason is a default. For any tag except `latest`, a machine that already has an image with that name does not ask the registry again <Cite id="k8s-images" />.
+
+An image for several types of processor has one digest for the whole set and one for each member. So compare like with like before you raise an alarm.
+
+### Going back, and keeping something to go back to
+
+With digests, going back is a promotion in the other direction: put the old line back. There is nothing to build, so it works when npm is down and when the main branch is broken. Three things can spoil it:
+
+- **The old image is gone.** A registry fills up, so somebody adds a clean-up rule. In Amazon’s registry, images that match are removed or archived within 24 hours, and the documentation tells you to look at the preview first <Cite id="ecr-lifecycle" />. A rule such as “keep the newest 20” counts builds, not releases. With many merges a day, 20 builds may cover one afternoon, and the image in production is soon gone. Running copies survive that. The next machine that needs to download the image cannot start one. **Give promoted images a tag of their own, such as `released-…`, and check in the preview that the rule spares it.**
+- **The tag has moved.** `kubectl rollout undo` restores the previous Pod template <Cite id="k8s-deployment" />. If both templates say `orders:stable`, you go back from a name to the same name.
+- **The rest did not go back.** An old image meets the new database, new messages in the queue and the settings of today. Settings can be kept in Git with the digest, and go back together with it. A database cannot. That is Lesson 5.
+
+What you can never reverse is what the bad version already did: the mail that it sent, the orders that it left half finished. Going back stops the damage. Repairing it is separate work.
+
+### Pinned things grow old
+
+Pinning has a real price. Docker’s own guide says that with a digest “you’re opting out of automated security fixes” <Cite id="docker-best" />. A digest from last year is exactly as vulnerable as it was last year, and more people know it.
+
+So a pin needs a gardener. A bot such as Dependabot proposes new digests on a schedule, as pull requests <Cite id="docker-best" />. Each one goes through the same tests as your own code. **The update still happens. But now it has a date, a diff and a test run, and it can be undone on its own.**
+
+Someone must also merge them. And rebuild the services that nobody changes: one with no commits since spring still has a base image.
+
+### When an agent writes the build
+
+A coding agent writes a working Dockerfile in seconds, and “it builds” is easy to check. What this lesson asks for is harder to see. So review it for the things that never turn red: a floating tag, `npm install`, a missing `USER`, a token in a build argument, a Node version that is out of support. A linter in the pipeline finds some of this, such as `latest` or a last user that is root <Cite id="hadolint" />. But `node:lts-slim` has a tag and is not `latest`, so those rules accept it, and none of them knows which Node versions are supported. Write your own checks for the rest.
+
+Watch the repairs, too. If a build fails because the lockfile does not match, the quickest way to green is to delete the lockfile, or to swap `npm ci` for `npm install`. Both work, and both give away what you had pinned. Treat changes to `FROM`, to the lockfile and to install commands as changes that a named person approves.
+
+And with more changes per day, “what changed?” has more possible answers. A digest that leads to one commit keeps that question cheap.
+
+### Failure modes
+
+- **The sealed box with a wrong label.** Everybody promotes `orders:2.4.0`, and a hotfix was pushed to the same tag. Two contents share one name.
+- **The build that depends on yesterday’s cache.** It works because the cache holds an old layer with `apt-get`. On a clean machine it gives something else. Build without the cache once a week.
+- **`if (env === 'production')`.** One image, but with a branch that no other environment ever runs. Use separate settings, each of which staging can switch on.
+- **Promotion by copying.** The image is pulled, tagged again and pushed to a “production registry” by a script that also adds a file. The digest is new, so the test no longer counts. A second registry is fine if you compare the digest after the copy.
+
+### When not to use it
+
+- **A platform that builds for you.** If the host builds from your repository, find out whether its “promote” button moves the finished build or starts a new one. If it builds again, pin what you can and test the result after the release.
+- **Mobile apps.** A store may sign or repackage what you upload. Promote the same upload through its test tracks, and expect no digest to match on a phone.
+- **A library.** Its product is a published version. The version number is the promise, and users bring their own dependencies.
+- **Identical bytes as a first project.** Do steps 1 and 2 first.
+
+## Production scenario
+
+<Hypothetical />
+
+An online grocery service has 40 engineers in six teams, and runs its services in TypeScript on Kubernetes. Friday evening is the peak, with 300 orders a minute. When a customer has paid, the payment provider calls the orders service to confirm it. Only then does the warehouse see the order.
+
+The change of this release is tiny: a new sentence about delivery times. The Dockerfile starts with `FROM node:lts-slim`. The pipeline builds every release twice, once for staging and once for production.
+
+**With two builds**
+
+1. **Tuesday 27 October.** The release is built for staging and tested for more than a week. Everything works, including payments.
+2. **Friday 6 November, 17:40.** The same commit, with the same lockfile, is built for production. Nobody runs the tests again. They have passed.
+3. **18:04.** The new version serves all traffic. The health checks are green.
+4. **18:15.** An alert: orders are paid and stay on “waiting for payment”. The provider’s calls get a `500`. Staging ran the same commit without this, so the team suspects the provider, then the settings.
+5. **18:35.** Somebody asks both environments for `node --version`. Staging answers `v24.22.1`. Production answers `v26.13.0`.
+6. **18:43.** They go back to the last release, whose image is still in the registry.
+
+That is 39 minutes at 300 orders a minute: 11,700 orders without a confirmation. <Illustrative />
+
+**What had happened?** Between the two builds, `lts-slim` moved from Node 24 to Node 26. The package that handles the provider’s calls is old, and answers them like this:
+
+```js
+response.writeHeader(200); // an old name for writeHead
+```
+
+Node 26 removed that method <Cite id="node-26" />. The lockfile did its job: both images hold the same package, byte for byte. The ground below it was different. You can check this yourself:
+
+```sh
+node -p "typeof http.ServerResponse.prototype.writeHeader"
+# 24.22.1: function     26.13.0: undefined
+```
+
+| What they relied on | What it said | Why that was not enough                             |
+| ------------------- | ------------ | --------------------------------------------------- |
+| The same commit     | Identical    | The base image is not in the commit                 |
+| The same lockfile   | Identical    | It covers packages, not Node                        |
+| Ten days of staging | Green        | It tested another image                             |
+| Health checks       | Green        | They do not call the address that the provider uses |
+
+The provider repeats a call that failed, so most orders were confirmed late. Customers who had given up and ordered again got two deliveries. No rollback repairs that.
+
+**With one digest**
+
+1. **27 October.** The pipeline builds one image, `sha256:4f7c…`, tests it, and deploys that digest to staging.
+2. **From 28 October.** The tag moves. Nothing happens, because nothing is built.
+3. **6 November, 17:58.** Promotion: one line in the production settings now says `sha256:4f7c…`. Kubernetes pulls the image that staging has run for ten days, with Node 24.22.1 inside.
+4. **18:04.** The new version serves all traffic, and payments are confirmed.
+
+**What else they changed.** Promotion protects the release, not the next build. A hotfix on that same Friday would still have brought Node 26 with it. So they pinned the base image by digest. Soon a bot’s pull request proposed Node 26. The team had meanwhile added a test that sends the provider’s call to the finished container, and it failed with `writeHeader is not a function`. They replaced the package on a quiet Tuesday. Pinning did not remove the fault. It chose the day on which they met it.
+
+They also changed a habit: **at 18:15 they would now go back first, and ask why afterwards.**
+
+**The trade-off to say aloud:** one artifact means that nothing about an environment can be baked in, so every setting becomes something that we manage, check at the start, and can get wrong. And pinned images do not repair themselves: we have to merge the updates every week. I accept both, because I can then say that production runs what we tested. For a prototype with one environment, I would not bother.
