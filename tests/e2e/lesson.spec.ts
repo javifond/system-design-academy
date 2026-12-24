@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { lessonPath } from './helpers';
 
-const L1 = '/lessons/request-path';
+const L1 = lessonPath('request-path');
 
 /** Scrolls to the quiz (it hydrates when visible) and waits until React owns it. */
 async function openQuiz(page: Page): Promise<void> {

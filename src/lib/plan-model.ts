@@ -1,5 +1,6 @@
+import type { CourseSlug } from '../data/curriculum';
 import { addDays, daysBetween } from './dates';
-import type { AppState } from './state-schema';
+import { planStart, type AppState } from './state-schema';
 
 export interface PlanItemInput {
   /** Lesson slug for lessons, task id for tasks. */
@@ -32,7 +33,7 @@ export interface PlanView {
   started: boolean;
   /** Days until the start date, when it is in the future. */
   startsIn: number | undefined;
-  /** 1–6 while today falls inside the plan. */
+  /** From 1, while today falls inside the plan. */
   currentWeek: number | undefined;
   weeks: PlanWeekView[];
   done: number;
@@ -40,13 +41,14 @@ export interface PlanView {
   overdue: number;
 }
 
-/** Dates every lesson and task from the start date; lessons are done when submitted, tasks when ticked. */
+/** Dates every lesson and task from the course's start date; lessons are done when submitted, tasks when ticked. */
 export function buildPlan(
+  course: CourseSlug,
   weeks: readonly PlanWeekInput[],
   state: AppState,
   today: string,
 ): PlanView {
-  const start = state.plan.startDate;
+  const start = planStart(state, course);
   const ticked = new Set(state.plan.manualChecked);
   const elapsed = start === undefined ? undefined : daysBetween(start, today);
   const weekIndex = elapsed === undefined || elapsed < 0 ? undefined : Math.floor(elapsed / 7) + 1;

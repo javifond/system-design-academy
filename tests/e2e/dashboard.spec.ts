@@ -1,8 +1,10 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { LESSONS } from '../../src/data/curriculum';
+import { getCourse } from '../../src/data/curriculum';
+import { FOUNDATIONS, lessonPath } from './helpers';
 import { FIRST_UNWRITTEN, WRITTEN_SLUGS, skipUntilWritten } from './written';
 
+const LESSONS = getCourse('foundations').lessons;
 const [L1, L2, L3] = LESSONS.map((lesson) => lesson.slug) as [string, string, string];
 const TOTAL = String(LESSONS.length);
 
@@ -23,8 +25,8 @@ const submittedL1 = {
   settings: { skipLock: false, theme: 'system' },
 };
 
-async function seed(page: Page, state: unknown): Promise<void> {
-  await page.goto('/');
+async function seed(page: Page, state: unknown, path = FOUNDATIONS): Promise<void> {
+  await page.goto(path);
   await page.evaluate((json) => {
     localStorage.setItem('sda:v1', json);
   }, JSON.stringify(state));
@@ -37,14 +39,16 @@ const submittedWritten = {
 };
 
 const progress = (page: Page) => page.locator('[data-overall-progress]');
+/** A course's card on the academy home page. */
+const card = (page: Page, course: string) => page.locator(`[data-course="${course}"]`);
 const skipLock = (page: Page) => page.getByRole('switch', { name: 'Skip lock' });
 
 test('a fresh visit shows no progress and Continue goes to lesson 1', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(FOUNDATIONS);
   await expect(progress(page)).toContainText(`0/${TOTAL}`);
   await expect(page.getByRole('link', { name: /^Continue/ })).toHaveAttribute(
     'href',
-    `/lessons/${L1}`,
+    lessonPath(L1),
   );
 });
 
@@ -54,20 +58,30 @@ test('after lesson 1, Continue goes to lesson 2', async ({ page }) => {
   await expect(progress(page)).toContainText(`1/${TOTAL}`);
   await expect(page.getByRole('link', { name: /^Continue/ })).toHaveAttribute(
     'href',
-    `/lessons/${L2}`,
+    lessonPath(L2),
   );
 });
 
 test('when the next lesson is not written yet, Continue is disabled and says so', async ({
   page,
 }) => {
-  test.skip(FIRST_UNWRITTEN === undefined, 'every lesson is written');
-  await seed(page, submittedWritten);
-  await expect(progress(page)).toContainText(`${String(WRITTEN_SLUGS.length)}/${TOTAL}`);
+  if (!FIRST_UNWRITTEN) {
+    test.skip(true, 'every lesson is written');
+    return;
+  }
+  const { course, number, slug } = FIRST_UNWRITTEN;
+  await seed(page, submittedWritten, `/courses/${course}`);
+  await expect(progress(page)).toContainText(`${String(number - 1)}/9`);
   await expect(page.getByRole('button', { name: /^Continue/ })).toBeDisabled();
-  await expect(
-    page.getByText(`Lesson ${String(FIRST_UNWRITTEN?.number)} arrives in a later phase`),
-  ).toBeVisible();
+  await expect(page.getByText(`Lesson ${String(number)} arrives in a later phase`)).toBeVisible();
+  await expect(page.locator(`[data-map-lesson="${slug}"]`)).toHaveAttribute(
+    'data-state',
+    'unwritten',
+  );
+  await page.goto('/');
+  await expect(card(page, course)).toContainText(
+    `Lesson ${String(number)} arrives in a later phase`,
+  );
 });
 
 test('the milestone map shows each lesson state', async ({ page }) => {
@@ -86,16 +100,6 @@ test('the milestone map shows each lesson state', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toContainText('Narrate a click');
 });
 
-test('the milestone map marks the first unwritten lesson', async ({ page }) => {
-  test.skip(FIRST_UNWRITTEN === undefined, 'every lesson is written');
-  await seed(page, submittedL1);
-  const map = page.getByRole('region', { name: 'Your route' });
-  await expect(map.locator(`[data-map-lesson="${String(FIRST_UNWRITTEN?.slug)}"]`)).toHaveAttribute(
-    'data-state',
-    'unwritten',
-  );
-});
-
 test('with every lesson submitted, the dashboard says the course is finished', async ({ page }) => {
   await seed(page, {
     ...submittedL1,
@@ -106,22 +110,46 @@ test('with every lesson submitted, the dashboard says the course is finished', a
   await expect(page.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
 });
 
-test('Skip lock opens lesson 2 in the sidebar', async ({ page }) => {
-  await page.goto('/');
+test('Skip lock, set on the home page, opens lesson 2 in the course sidebar', async ({ page }) => {
   const lesson2 = page
     .getByRole('complementary', { name: 'Curriculum' })
     .locator(`[data-lesson-slug="${L2}"]`);
+  await page.goto(FOUNDATIONS);
   await expect(lesson2).toHaveAttribute('data-status', 'locked');
+  await page.goto('/#settings');
   await skipLock(page).click();
   await expect(skipLock(page)).toHaveAttribute('aria-checked', 'true');
+  await page.goto(FOUNDATIONS);
   await expect(lesson2).toHaveAttribute('data-status', 'open');
+});
+
+test('the home page shows each course’s own progress and next lesson', async ({ page }) => {
+  await seed(page, submittedL1, '/');
+  await expect(card(page, 'foundations')).toContainText('1/9 lessons done');
+  await expect(
+    card(page, 'foundations').getByRole('link', { name: /^Continue with Lesson 2/ }),
+  ).toHaveAttribute('href', lessonPath(L2));
+  await expect(card(page, 'harness-engineering')).toContainText('0/9 lessons done');
+});
+
+test('finishing a lesson unlocks the next one in its own course only', async ({ page }) => {
+  await page.goto('/courses/harness-engineering');
+  const status = (slug: string) =>
+    page.getByRole('complementary', { name: 'Curriculum' }).locator(`[data-lesson-slug="${slug}"]`);
+  await expect(status('prompt-context-harness')).toHaveAttribute('data-status', 'open');
+  await seed(page, submittedL1, '/courses/harness-engineering');
+  await expect(status('prompt-context-harness')).toHaveAttribute('data-status', 'open');
+  await expect(status('agent-loop')).toHaveAttribute('data-status', 'locked');
+  await page.goto(FOUNDATIONS);
+  await expect(status(L2)).toHaveAttribute('data-status', 'open');
+  await expect(status(L3)).toHaveAttribute('data-status', 'locked');
 });
 
 test('export, reset, rejected import, then import restores progress', async ({
   page,
 }, testInfo) => {
-  await seed(page, submittedL1);
-  await expect(progress(page)).toContainText(`1/${TOTAL}`);
+  await seed(page, submittedL1, '/');
+  await expect(card(page, 'foundations')).toContainText(`1/${TOTAL}`);
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export progress' }).click();
@@ -135,30 +163,30 @@ test('export, reset, rejected import, then import restores progress', async ({
   await expect(resetDialog).toBeVisible();
   await resetDialog.getByRole('button', { name: 'Reset progress' }).click();
   await expect(resetDialog).toBeHidden();
-  await expect(progress(page)).toContainText(`0/${TOTAL}`);
+  await expect(card(page, 'foundations')).toContainText(`0/${TOTAL}`);
 
   const bad = testInfo.outputPath('bad.json');
   await writeFile(bad, '{"version":7}');
   await page.getByLabel('Import progress').setInputFiles(bad);
   await expect(page.getByRole('alert')).toContainText('Unsupported progress version: 7');
-  await expect(progress(page)).toContainText(`0/${TOTAL}`);
+  await expect(card(page, 'foundations')).toContainText(`0/${TOTAL}`);
 
   await page.getByLabel('Import progress').setInputFiles(saved);
   const replaceDialog = page.getByRole('dialog', { name: 'Replace your current progress?' });
   await replaceDialog.getByRole('button', { name: 'Replace progress' }).click();
-  await expect(progress(page)).toContainText(`1/${TOTAL}`);
+  await expect(card(page, 'foundations')).toContainText(`1/${TOTAL}`);
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   await page.reload();
-  await expect(progress(page)).toContainText(`1/${TOTAL}`);
+  await expect(card(page, 'foundations')).toContainText(`1/${TOTAL}`);
 });
 
 test('cancelling a reset keeps progress', async ({ page }) => {
-  await seed(page, submittedL1);
+  await seed(page, submittedL1, '/');
   await page.getByRole('button', { name: 'Reset progress' }).click();
   await page
     .getByRole('dialog', { name: 'Reset all progress?' })
     .getByRole('button', { name: 'Cancel' })
     .click();
-  await expect(progress(page)).toContainText(`1/${TOTAL}`);
+  await expect(card(page, 'foundations')).toContainText(`1/${TOTAL}`);
 });

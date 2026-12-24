@@ -7,7 +7,7 @@ import {
 } from '../../widgets/cache-eviction/model';
 
 const L6 = readFileSync(
-  new URL('../../content/lessons/06-consistency-and-caching.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/06-consistency-and-caching.mdx', import.meta.url),
   'utf8',
 );
 

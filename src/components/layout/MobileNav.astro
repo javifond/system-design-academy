@@ -1,13 +1,16 @@
 ---
 import Sidebar from './Sidebar.astro';
-import { NAV_LINKS } from './nav-links';
+import type { CourseSlug } from '../../data/curriculum';
+import { navLinks } from './nav-links';
 import { href } from '../../lib/url';
 
 interface Props {
+  course?: CourseSlug | undefined;
   currentSlug?: string | undefined;
 }
 
-const { currentSlug } = Astro.props;
+const { course, currentSlug } = Astro.props;
+const links = [{ href: href('/'), label: 'All courses' }, ...navLinks(course)];
 ---
 
 <button
@@ -39,9 +42,9 @@ const { currentSlug } = Astro.props;
   <nav aria-label="Sections" class="border-b border-border px-2 py-2">
     <ul class="grid gap-0.5">
       {
-        NAV_LINKS.map((link) => (
+        links.map((link) => (
           <li>
-            <a class="block rounded-md px-2 py-1.5 hover:bg-surface-2" href={href(link.path)}>
+            <a class="block rounded-md px-2 py-1.5 hover:bg-surface-2" href={link.href}>
               {link.label}
             </a>
           </li>
@@ -50,7 +53,7 @@ const { currentSlug } = Astro.props;
     </ul>
   </nav>
   <div class="px-2 py-4">
-    <Sidebar idPrefix="m" currentSlug={currentSlug} />
+    <Sidebar idPrefix="m" course={course} currentSlug={currentSlug} />
   </div>
 </dialog>
 

@@ -1,6 +1,6 @@
 # System Design Academy — agent instructions
 
-A static study site: a nine-lesson system design course with quizzes, flashcards, mock interviews and a cheatsheet. TypeScript, Astro, React islands, Tailwind, pnpm.
+A static study site of nine-lesson courses (system design foundations, harness engineering) with quizzes, flashcards, mock interviews and cheatsheets. TypeScript, Astro, React islands, Tailwind, pnpm.
 This is the only instruction file. Other tools read it through a symlink or pointer.
 
 ## Commands
@@ -20,7 +20,9 @@ This is the only instruction file. Other tools read it through a symlink or poin
 
 ## Architecture
 
-- `src/data/curriculum.ts` is the source of truth for weeks, lessons and slugs. A lesson is an MDX file in `src/content/lessons/` plus its quiz, flashcards and glossary entries in `src/data/`.
+- `src/data/curriculum.ts` is the source of truth for courses, weeks, lessons and slugs. A lesson is an MDX file in `src/content/lessons/<course>/` plus its quiz, flashcards and glossary entries in `src/data/`.
+- A course lives at `/courses/<course>/`, with its own lessons, plan and cheatsheet, and mock interviews if it has any. The glossary and flashcards are shared. Why: `.agents/decisions/0001-multi-course-routing.md`.
+- Lesson slugs are unique across courses and never change: saved progress is keyed by slug alone.
 - Logic lives in pure, unit-tested modules: `src/lib/`, and a `model.ts` beside each widget. Components stay thin.
 - React is for interactive islands and widgets only. Other behaviour is static Astro markup with a small script.
 - There is no backend. Progress lives in the browser's `localStorage`, always through `src/lib/storage.ts`.
@@ -34,7 +36,7 @@ This is the only instruction file. Other tools read it through a symlink or poin
 - Mark made-up numbers with `<Illustrative>`, and made-up or reduced scenarios with `<Hypothetical>` or `<Simplified>`.
 - When you correct a fact, pin the correct version in a test beside the others (`src/data/lesson-facts/`).
 - Write content and interface text in British English, in sentence case.
-- Build internal links with `href()` from `src/lib/url.ts`, never as literal paths, so a `base` path keeps working.
+- Build internal links with `lessonHref()` and `courseHref()` from `src/lib/routes.ts`, or `href()` from `src/lib/url.ts` for shared pages, never as literal paths, so a `base` path keeps working.
 - Leave `archive/` and `docs/superpowers/plans/` as written: they are records.
 - Set `PW_PORT` to a free port for browser tests when another server may be on 4321. Playwright reuses whatever answers there.
 

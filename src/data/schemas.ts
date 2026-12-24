@@ -1,5 +1,6 @@
 import { z } from 'astro/zod';
 import { MOCK_TOTAL_MINUTES, OPTION_IDS } from './constants';
+import { COURSE_SLUGS } from './curriculum';
 
 export { MOCK_TOTAL_MINUTES };
 
@@ -100,14 +101,19 @@ export const FlashcardSchema = z.object({
 });
 
 export const PlanTaskSchema = z.object({
-  id: z.string().regex(/^m[1-3]-[a-z0-9-]+$/),
+  /** The course's letter (m: foundations, h: harness engineering), the week, then a name. */
+  id: z.string().regex(/^[mh][1-3]-[a-z0-9-]+$/),
+  course: z.enum(COURSE_SLUGS),
   week: z.number().int().min(1).max(3),
   /** Day of the week, 1–7; lessons take days 1, 3 and 5. */
   day: z.number().int().min(1).max(7),
   /** Markdown, rendered at build. */
   title: z.string().min(1),
-  /** Site path the task links to. */
-  path: z.string().startsWith('/'),
+  /** What the task links to: a lesson of its course, one of the course's pages, or the shared deck. */
+  link: z.union([
+    z.strictObject({ lesson: z.string().min(1) }),
+    z.strictObject({ page: z.enum(['flashcards', 'cheatsheet', 'mock']) }),
+  ]),
 });
 
 export const MockPhaseSchema = z.object({

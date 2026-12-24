@@ -1,7 +1,9 @@
 import { useId, type CSSProperties } from 'react';
+import type { CourseSlug } from '../../data/curriculum';
 import { formatDay, localDate } from '../../lib/dates';
 import { buildPlan, type PlanItemInput, type PlanView } from '../../lib/plan-model';
 import { setPlanStart, togglePlanTask } from '../../lib/progress';
+import { planStart } from '../../lib/state-schema';
 import { useAppState, useHydrated } from '../use-app-state';
 import { useLocalDate } from '../use-local-date';
 
@@ -20,6 +22,7 @@ export interface PlanWeekProps {
 }
 
 interface Props {
+  course: CourseSlug;
   weeks: PlanWeekProps[];
 }
 
@@ -39,13 +42,13 @@ function summary(view: PlanView, lastDay: string | undefined, today: string): st
   return `${ended}${progress}${overdue}.`;
 }
 
-export default function PlanChecklist({ weeks }: Props) {
+export default function PlanChecklist({ course, weeks }: Props) {
   const state = useAppState();
   const hydrated = useHydrated();
   const today = useLocalDate();
   const startId = useId();
-  const view = buildPlan(weeks, state, today);
-  const start = state.plan.startDate;
+  const view = buildPlan(course, weeks, state, today);
+  const start = planStart(state, course);
   const lastDay = view.weeks.at(-1)?.end;
 
   return (
@@ -62,7 +65,7 @@ export default function PlanChecklist({ weeks }: Props) {
             value={start ?? ''}
             disabled={!hydrated}
             onChange={(event) => {
-              setPlanStart(event.target.value === '' ? undefined : event.target.value);
+              setPlanStart(course, event.target.value === '' ? undefined : event.target.value);
             }}
           />
           {hydrated && start === undefined && (
@@ -70,7 +73,7 @@ export default function PlanChecklist({ weeks }: Props) {
               type="button"
               className="plan-button"
               onClick={() => {
-                setPlanStart(localDate());
+                setPlanStart(course, localDate());
               }}
             >
               Start today
@@ -81,7 +84,7 @@ export default function PlanChecklist({ weeks }: Props) {
               type="button"
               className="plan-button"
               onClick={() => {
-                setPlanStart(undefined);
+                setPlanStart(course, undefined);
               }}
             >
               Clear date

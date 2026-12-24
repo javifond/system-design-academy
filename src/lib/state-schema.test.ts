@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { ImportError, STATE_KEY, defaultState, migrate, parseStored } from './state-schema';
+import {
+  ImportError,
+  STATE_KEY,
+  defaultState,
+  migrate,
+  parseStored,
+  planStart,
+} from './state-schema';
 
 test('null storage yields the default state, not corrupt', () => {
   expect(parseStored(null)).toEqual({ state: defaultState(), corrupt: false });
@@ -76,6 +83,35 @@ test('progress saved by the first release still loads in full, from the same key
   // The theme script runs before any module loads, so it repeats the key by hand.
   const themeScript = new URL('../components/layout/ThemeScript.astro', import.meta.url);
   expect(readFileSync(themeScript, 'utf8')).toContain(`localStorage.getItem('${STATE_KEY}')`);
+});
+
+// [inv:PROGRESS-old-saves]
+test('a save from the single-course site loads in full, its plan date still on foundations', () => {
+  // Written out, not built from today's code: this is what learners' browsers hold. Never edit it.
+  const SINGLE_COURSE = `{"version":1,
+    "lessons":{"request-path":{"submitted":{"at":"2026-12-23T10:00:00.000Z",
+      "answers":{"q1":"B","q2":"two","q3":"three"},"selfScore":{"q2":["a"],"q3":[]}}}},
+    "cards":{"l1-dns":{"ef":2.5,"interval":6,"reps":2,"due":"2026-12-29"}},
+    "mocks":[],
+    "plan":{"startDate":"2026-12-21","manualChecked":["m1-cards"]},
+    "settings":{"skipLock":false,"theme":"light"},
+    "lld":{"payment-adapter":{"draft":"class A {}","updatedAt":"2026-12-23T11:00:00.000Z"}}}`;
+  const { state, corrupt } = parseStored(SINGLE_COURSE);
+  expect(corrupt).toBe(false);
+  expect(state).toEqual(JSON.parse(SINGLE_COURSE));
+  expect(planStart(state, 'foundations')).toBe('2026-12-21');
+  expect(planStart(state, 'harness-engineering')).toBeUndefined();
+});
+
+test('the start dates of other courses round-trip and are checked like the first', () => {
+  const plan = { manualChecked: [], startDates: { 'harness-engineering': '2027-01-04' } };
+  const state = migrate({ ...defaultState(), plan });
+  expect(planStart(state, 'harness-engineering')).toBe('2027-01-04');
+  expect(planStart(state, 'foundations')).toBeUndefined();
+  const wrong = { ...plan, startDates: { 'harness-engineering': '4 Jan' } };
+  expect(() => migrate({ ...defaultState(), plan: wrong })).toThrow(
+    'at plan.startDates.harness-engineering',
+  );
 });
 
 test('migrate explains when a file is not a progress export at all', () => {

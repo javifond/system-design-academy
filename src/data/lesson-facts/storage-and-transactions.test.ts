@@ -6,7 +6,7 @@ import quiz from '../quizzes/storage-and-transactions';
 // the lesson that replaced them.
 
 const L4 = readFileSync(
-  new URL('../../content/lessons/04-storage-and-transactions.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/04-storage-and-transactions.mdx', import.meta.url),
   'utf8',
 );
 const QUIZ = [

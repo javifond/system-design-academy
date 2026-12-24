@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { lessonPath, seed, submittedState } from './helpers';
 import { skipUntilWritten } from './written';
 
 // Deferred findings from the build waves (widgets), fixed in the polish phase.
@@ -8,7 +8,7 @@ const unlocked = submittedState([], { settings: { skipLock: true, theme: 'light'
 
 async function openWidget(page: Page, slug: string, selector: string): Promise<Locator> {
   skipUntilWritten(slug);
-  await seed(page, unlocked, `/lessons/${slug}`);
+  await seed(page, unlocked, lessonPath(slug));
   const widget = page.locator(selector);
   await widget.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island', { has: widget })).not.toHaveAttribute('ssr', /.*/);

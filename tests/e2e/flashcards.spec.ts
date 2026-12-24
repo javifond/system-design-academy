@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { L1, seed, submittedState } from './helpers';
+import { L1, lessonPath, seed, submittedState } from './helpers';
 
 const deck = (page: import('@playwright/test').Page) =>
   page.locator('[data-deck][data-ready="true"]');
@@ -9,9 +9,9 @@ const count = (page: import('@playwright/test').Page, name: 'due' | 'new' | 'rev
 test('with no submitted quiz the deck is empty and points to the next lesson', async ({ page }) => {
   await page.goto('/flashcards');
   await expect(deck(page)).toContainText('Cards join your deck when you submit a lesson’s quiz');
-  await expect(deck(page).getByRole('link', { name: /Lesson 1/ })).toHaveAttribute(
+  await expect(deck(page).getByRole('link', { name: /foundations, Lesson 1/ })).toHaveAttribute(
     'href',
-    `/lessons/${L1}`,
+    lessonPath(L1),
   );
 });
 
@@ -93,4 +93,19 @@ test('keyboard focus stays in the card when the answer shows and when the deck i
   }
   await expect(deck(page)).toContainText('All caught up');
   await expect(page.locator('[data-deck-done]')).toBeFocused();
+});
+
+test('the course filter narrows the deck, and says so when a course has no cards yet', async ({
+  page,
+}) => {
+  await seed(page, submittedState([L1]), '/flashcards');
+  const fresh = deck(page).locator('[data-count="new"]');
+  const all = await fresh.textContent();
+  const filter = page.getByLabel('Course', { exact: true });
+  await filter.selectOption('System design foundations');
+  await expect(fresh).toHaveText(all ?? '');
+  await filter.selectOption('Harness engineering');
+  await expect(deck(page)).toContainText('No cards from this course yet.');
+  await filter.selectOption('All courses');
+  await expect(fresh).toHaveText(all ?? '');
 });

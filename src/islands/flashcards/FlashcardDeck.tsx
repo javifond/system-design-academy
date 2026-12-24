@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import type { CourseSlug } from '../../data/curriculum';
 import { formatDay, localDate } from '../../lib/dates';
 import { cardsForState, dueQueue, nextDueDate, type DeckCard } from '../../lib/deck';
 import { nextLessonSlug, reviewCard } from '../../lib/progress';
@@ -8,6 +9,8 @@ import { useLocalDate } from '../use-local-date';
 
 export interface LessonRef {
   slug: string;
+  course: CourseSlug;
+  courseTitle: string;
   number: number;
   title: string;
   href: string;
@@ -17,6 +20,7 @@ export interface LessonRef {
 interface Props {
   cards: DeckCard[];
   lessons: LessonRef[];
+  courses: { slug: CourseSlug; title: string }[];
 }
 
 const GRADE_LABEL: Record<Grade, string> = {
@@ -44,7 +48,7 @@ function typingTarget(target: EventTarget | null): boolean {
   );
 }
 
-export default function FlashcardDeck({ cards, lessons }: Props) {
+export default function FlashcardDeck({ cards, lessons, courses }: Props) {
   const state = useAppState();
   const hydrated = useHydrated();
   const today = useLocalDate();
@@ -52,12 +56,17 @@ export default function FlashcardDeck({ cards, lessons }: Props) {
   const [relearn, setRelearn] = useState<string[]>([]);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [reviewed, setReviewed] = useState(0);
+  const [course, setCourse] = useState<CourseSlug | 'all'>('all');
+  const filterId = useId();
   const frontRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef<HTMLDivElement>(null);
 
-  const deck = cardsForState(cards, state);
+  const courseOf = new Map(lessons.map((lesson) => [lesson.slug, lesson.course]));
+  const deck = cardsForState(cards, state).filter(
+    (card) => course === 'all' || courseOf.get(card.lesson) === course,
+  );
   const { due, fresh } = dueQueue(deck, state.cards, today);
   const queued = new Set([...due, ...fresh].map((card) => card.id));
   const relearning = relearn
@@ -126,6 +135,27 @@ export default function FlashcardDeck({ cards, lessons }: Props) {
     );
   }
 
+  const filter = (
+    <p className="fc-filter">
+      <label htmlFor={filterId}>Course</label>
+      <select
+        id={filterId}
+        value={course}
+        onChange={(event) => {
+          setCourse(courses.find((c) => c.slug === event.target.value)?.slug ?? 'all');
+          setRevealedId(null);
+        }}
+      >
+        <option value="all">All courses</option>
+        {courses.map(({ slug, title }) => (
+          <option key={slug} value={slug}>
+            {title}
+          </option>
+        ))}
+      </select>
+    </p>
+  );
+
   const counts = (
     <dl className="fc-counts">
       <div>
@@ -144,16 +174,22 @@ export default function FlashcardDeck({ cards, lessons }: Props) {
   );
 
   if (deck.length === 0) {
-    const nextSlug = nextLessonSlug(state);
-    const next = lessons.find((lesson) => lesson.slug === nextSlug);
+    // The next lesson of the course chosen, or of the first course that has one ready.
+    const next = courses
+      .filter(({ slug }) => course === 'all' || slug === course)
+      .map(({ slug }) => lessons.find((l) => l.slug === nextLessonSlug(state, slug)))
+      .find((l) => l?.written);
     return (
       <div className="fc-deck" data-deck data-ready="true">
+        {filter}
         <div className="fc-empty">
-          <p className="font-semibold">Your deck is empty.</p>
+          <p className="font-semibold">
+            {course === 'all' ? 'Your deck is empty.' : 'No cards from this course yet.'}
+          </p>
           <p className="text-muted">Cards join your deck when you submit a lesson’s quiz.</p>
-          {next?.written && (
+          {next && (
             <a className="next-stop-button" href={next.href}>
-              Go to Lesson {next.number}: {next.title}
+              Go to {next.courseTitle}, Lesson {next.number}: {next.title}
             </a>
           )}
         </div>
@@ -165,6 +201,7 @@ export default function FlashcardDeck({ cards, lessons }: Props) {
     const next = nextDueDate(deck, state.cards, today);
     return (
       <div className="fc-deck" data-deck data-ready="true">
+        {filter}
         {counts}
         <div className="fc-empty" role="status" ref={doneRef} tabIndex={-1} data-deck-done>
           <p className="font-semibold">All caught up.</p>
@@ -182,13 +219,14 @@ export default function FlashcardDeck({ cards, lessons }: Props) {
 
   return (
     <div className="fc-deck" data-deck data-ready="true">
+      {filter}
       {counts}
       <article className="fc-card" aria-labelledby="fc-front-label">
         <p className="fc-meta">
           <span className="fc-kind">{KIND_LABEL[current.kind]}</span>
           {lesson && (
             <a href={lesson.href}>
-              Lesson {lesson.number}: {lesson.title}
+              {lesson.courseTitle}, Lesson {lesson.number}: {lesson.title}
             </a>
           )}
         </p>

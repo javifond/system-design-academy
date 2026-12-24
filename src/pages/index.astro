@@ -1,13 +1,8 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../components/layout/BaseLayout.astro';
-import Dashboard from '../islands/dashboard/Dashboard';
+import CourseCards from '../islands/dashboard/CourseCards';
 import SettingsPanel from '../islands/dashboard/SettingsPanel';
-import { LESSONS, WEEKS } from '../data/curriculum';
-
-const lessons = await getCollection('lessons');
-const writtenSlugs = lessons.map((lesson) => lesson.id);
-const milestones = Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson.data.milestone]));
+import { WRITTEN_SLUGS } from '../lib/written-lessons';
 ---
 
 <BaseLayout title="System Design Academy">
@@ -15,11 +10,14 @@ const milestones = Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson
     <header class="grid gap-3">
       <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">System Design Academy</h1>
       <p class="max-w-[40rem] font-serif text-lg text-muted">
-        {WEEKS.length} weeks, {LESSONS.length} lessons: from a single request to multi-region architecture. Built for HLD and LLD interviews
-        and for the design decisions you make at work.
+        Short, dense courses for designing systems and defending the design. Each has nine lessons over three
+        weeks, and each opens at its first lesson, so take them in any order.
       </p>
     </header>
-    <Dashboard client:load writtenSlugs={writtenSlugs} milestones={milestones} />
+    <section aria-labelledby="courses-heading" class="grid gap-4">
+      <h2 id="courses-heading" class="text-xl font-semibold">Courses</h2>
+      <CourseCards client:load writtenSlugs={WRITTEN_SLUGS} />
+    </section>
     <section id="settings" aria-labelledby="settings-heading" class="grid gap-5 border-t border-border pt-8">
       <h2 id="settings-heading" class="text-xl font-semibold">Settings</h2>
       <SettingsPanel client:load />

@@ -1,9 +1,11 @@
-import { LESSONS, WEEKS, lessonBySlug } from '../data/curriculum';
+import { COURSES, lessonBySlug } from '../data/curriculum';
 import type { Flashcard, GlossaryEntry, LessonFrontmatter, Quiz } from '../data/schemas';
 import { buildTermIndex, findTerms, type TermIndex } from './acronyms';
 
 export interface IntegrityLesson {
   id: string;
+  /** The folder its file is in, under src/content/lessons/. */
+  folder: string;
   fileNumber: number;
   data: LessonFrontmatter;
   body: string;
@@ -34,6 +36,11 @@ function checkLesson(
   const errors: string[] = [];
   const entry = lessonBySlug(lesson.id);
   if (!entry) return [`Lesson "${lesson.id}" is not in the curriculum (src/data/curriculum.ts).`];
+  if (lesson.folder !== entry.course) {
+    errors.push(
+      `Lesson "${lesson.id}" is in folder "${lesson.folder}" but belongs to course "${entry.course}".`,
+    );
+  }
   if (lesson.fileNumber !== entry.number) {
     errors.push(
       `Lesson "${lesson.id}": file number ${String(lesson.fileNumber)} does not match curriculum number ${String(entry.number)}.`,
@@ -130,16 +137,17 @@ export function checkIntegrity(input: IntegrityInput): string[] {
   const glossaryIds = new Set(input.glossary.map((entry) => entry.id));
   const errors = input.lessons.flatMap((lesson) => checkLesson(lesson, input, glossaryIds, index));
 
-  const written = new Set(input.lessons.map((lesson) => lessonBySlug(lesson.id)?.number));
-  const highest = Math.max(0, ...[...written].filter((n): n is number => n !== undefined));
-  const missing = LESSONS.filter((l) => l.number <= highest && !written.has(l.number)).map(
-    (l) => l.number,
-  );
-  if (missing.length > 0 && input.allowLessonGaps !== true) {
-    errors.push(`Written lessons must be a contiguous run from 1; missing: ${missing.join(', ')}.`);
+  const lessonIds = new Set(input.lessons.map((lesson) => lesson.id));
+  for (const course of COURSES) {
+    const highest = course.lessons.findLastIndex((l) => lessonIds.has(l.slug));
+    const missing = course.lessons.slice(0, highest + 1).filter((l) => !lessonIds.has(l.slug));
+    if (missing.length > 0 && input.allowLessonGaps !== true) {
+      errors.push(
+        `Course "${course.slug}": written lessons must be a contiguous run from 1; missing: ${missing.map((l) => l.number).join(', ')}.`,
+      );
+    }
   }
 
-  const lessonIds = new Set(input.lessons.map((lesson) => lesson.id));
   for (const slug of Object.keys(input.quizzes)) {
     if (!lessonIds.has(slug)) errors.push(`Quiz "${slug}" has no matching lesson.`);
   }
@@ -152,15 +160,21 @@ export function checkIntegrity(input: IntegrityInput): string[] {
 }
 
 /**
- * Lesson and week titles appear in the sidebar, dashboard and headers on every page, including
+ * Course, week and lesson titles appear in the sidebar, dashboard and headers on every page, including
  * lessons not written yet, so their acronyms need glossary entries from the start.
  */
 export function checkCurriculumAcronyms(glossary: readonly GlossaryEntry[]): string[] {
   const index = buildTermIndex(glossary);
-  const titles = [
-    ...WEEKS.map((week) => [`Week ${String(week.number)}`, week.title] as const),
-    ...LESSONS.map((lesson) => [`Lesson ${String(lesson.number)}`, lesson.title] as const),
-  ];
+  const titles = COURSES.flatMap((course) => [
+    [`${course.slug} course`, course.title] as const,
+    [`${course.slug} description of`, course.description] as const,
+    ...course.weeks.map(
+      (week) => [`${course.slug} Week ${String(week.number)}`, week.title] as const,
+    ),
+    ...course.lessons.map(
+      (lesson) => [`${course.slug} Lesson ${String(lesson.number)}`, lesson.title] as const,
+    ),
+  ]);
   return titles.flatMap(([label, title]) => {
     const unknown = new Set(
       findTerms(title, index)

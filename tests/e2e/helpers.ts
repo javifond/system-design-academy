@@ -1,6 +1,18 @@
 import type { Page } from '@playwright/test';
+import { lessonBySlug } from '../../src/data/curriculum';
 
 export const L1 = 'request-path';
+
+/** Dashboard of the foundations course; its plan, cheatsheet and mock pages sit below it. */
+export const FOUNDATIONS = '/courses/foundations';
+export const HARNESS = '/courses/harness-engineering';
+
+/** Path of a lesson. Written out here, not through `lessonHref`, which needs Astro's environment. */
+export function lessonPath(slug: string): string {
+  const lesson = lessonBySlug(slug);
+  if (!lesson) throw new Error(`Unknown lesson slug: ${slug}`);
+  return `/courses/${lesson.course}/lessons/${slug}`;
+}
 
 /** A saved progress state with the given lessons' quizzes submitted. */
 export function submittedState(

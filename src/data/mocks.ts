@@ -1,3 +1,4 @@
+import type { CourseSlug } from './curriculum';
 import { MOCKS_WEEK_3 } from './mocks-week-3';
 import { MOCKS_WEEK_4 } from './mocks-week-4';
 import { MOCKS_WEEK_5 } from './mocks-week-5';
@@ -233,3 +234,8 @@ export const MOCKS: readonly Mock[] = MockSchema.array()
     error: 'Mock ids must be unique',
   })
   .parse([...DRAFT, ...MOCKS_WEEK_3, ...MOCKS_WEEK_4, ...MOCKS_WEEK_5, ...MOCKS_WEEK_6]);
+
+/** A course's mock interviews. Only foundations has some; a course without any has no mock page. */
+export function mocksFor(course: CourseSlug): readonly Mock[] {
+  return course === 'foundations' ? MOCKS : [];
+}

@@ -11,7 +11,7 @@ import availabilityCards from '../flashcards/topics/availability-patterns';
 import resiliencyCards from '../flashcards/topics/resiliency-circuit-breakers';
 
 const LESSON = readFileSync(
-  new URL('../../content/lessons/07-availability-and-resiliency.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/07-availability-and-resiliency.mdx', import.meta.url),
   'utf8',
 );
 const card = (cards: { id: string; back: string }[], id: string): string =>

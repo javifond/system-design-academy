@@ -1,22 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, HARNESS, lessonPath, seed, submittedState } from './helpers';
 import { WRITTEN_SLUGS } from './written';
-import { LESSONS, lessonBySlug } from '../../src/data/curriculum';
+import { getCourse } from '../../src/data/curriculum';
 import { MOCKS } from '../../src/data/mocks';
 
-const L1 = '/lessons/request-path';
+const L1 = lessonPath('request-path');
 const ROUTES = [
   '/',
+  FOUNDATIONS,
+  HARNESS,
+  `${HARNESS}/plan`,
+  `${HARNESS}/cheatsheet`,
   L1,
   '/glossary',
-  '/cheatsheet',
+  `${FOUNDATIONS}/cheatsheet`,
   '/flashcards',
-  '/plan',
-  '/mock',
+  `${FOUNDATIONS}/plan`,
+  `${FOUNDATIONS}/mock`,
   '/offline',
   '/nope',
 ];
-const WRITTEN_LESSONS = WRITTEN_SLUGS.map((slug) => `/lessons/${slug}`);
+const WRITTEN_LESSONS = WRITTEN_SLUGS.map((slug) => lessonPath(slug));
 
 /** Scrolls to the bottom in steps so lazy content (islands, Mermaid) renders before measuring. */
 async function scrollThrough(page: Page): Promise<void> {
@@ -29,6 +33,13 @@ async function scrollThrough(page: Page): Promise<void> {
   }
   await page.waitForTimeout(500);
 }
+
+test('an old lesson address is not found, and the page links home', async ({ page }) => {
+  const response = await page.goto('/lessons/request-path');
+  expect(response?.status()).toBe(404);
+  await page.locator('main').getByRole('link', { name: 'Back to the home page' }).click();
+  await expect(page).toHaveURL('/');
+});
 
 test('home renders', async ({ page }) => {
   await page.goto('/');
@@ -67,12 +78,12 @@ test.describe('at 375 px', () => {
 });
 
 test('the cheatsheet collects each written lesson', async ({ page }) => {
-  await page.goto('/cheatsheet');
+  await page.goto(`${FOUNDATIONS}/cheatsheet`);
   await expect(
     page.getByText('Most of a first request’s latency is round trips', { exact: false }),
   ).toBeVisible();
-  for (const slug of WRITTEN_SLUGS) {
-    const title = lessonBySlug(slug)?.title ?? '';
+  for (const { slug, title } of getCourse('foundations').lessons) {
+    expect(WRITTEN_SLUGS).toContain(slug);
     await expect(
       page.locator('main').getByRole('link', { name: title, exact: true }),
     ).toBeVisible();
@@ -81,7 +92,7 @@ test('the cheatsheet collects each written lesson', async ({ page }) => {
 });
 
 test('the mock interview page lists a system design and a code design prompt', async ({ page }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   // Derived from the data, so each week's new mocks need no edit here.
   await expect(page.locator('[data-mock]')).toHaveCount(MOCKS.length);
   await expect(page.locator('main')).toContainText('System design interview');
@@ -132,9 +143,7 @@ test('corrupt storage: progress resets with a notice and a backup', async ({ con
   await expect(
     page.getByText('Your saved progress was unreadable', { exact: false }),
   ).toBeVisible();
-  await expect(page.locator('[data-overall-progress]')).toContainText(
-    `0/${String(LESSONS.length)}`,
-  );
+  await expect(page.locator('[data-course-progress]').first()).toContainText('0/9');
   const backups = await page.evaluate(() =>
     Object.keys(localStorage).filter((key) => key.startsWith('sda:v1:corrupt:')),
   );

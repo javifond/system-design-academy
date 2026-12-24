@@ -2,6 +2,7 @@
 // progress before anything trusts it), and the mini build tree-shakes to what these schemas use.
 import * as z from 'zod/mini';
 import { OPTION_IDS } from '../data/constants';
+import type { CourseSlug } from '../data/curriculum';
 
 export const STATE_KEY = 'sda:v1';
 
@@ -42,6 +43,8 @@ const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']),
 });
 
+const PlanDateSchema = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
+
 export const AppStateSchema = z.object({
   version: z.literal(1),
   lessons: z.record(z.string(), LessonProgressSchema),
@@ -59,7 +62,10 @@ export const AppStateSchema = z.object({
     }),
   ),
   plan: z.object({
-    startDate: z.optional(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
+    /** The foundations course's first day: the only course when version 1 shipped, so it stays here. */
+    startDate: z.optional(PlanDateSchema),
+    /** The first day of every other course, by course slug. Read both through `planStart`. */
+    startDates: z.optional(z.record(z.string(), PlanDateSchema)),
     manualChecked: z.array(z.string()),
   }),
   settings: SettingsSchema,
@@ -87,6 +93,11 @@ export function defaultState(): AppState {
     settings: { skipLock: false, theme: 'system' },
     lld: {},
   };
+}
+
+/** The first day of a course's plan (YYYY-MM-DD), if one is set. */
+export function planStart(state: AppState, course: CourseSlug): string | undefined {
+  return course === 'foundations' ? state.plan.startDate : state.plan.startDates?.[course];
 }
 
 /** zod/mini ships no English messages, so say what was expected here. */

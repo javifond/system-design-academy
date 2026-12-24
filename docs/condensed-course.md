@@ -1,4 +1,4 @@
-# The nine-lesson course
+# System design foundations: the nine-lesson course
 
 How the original 26 lessons were compressed to nine. The originals are in `archive/lessons-26/`, and
 `src/data/coverage.ts` maps every topic heading to its new section; its test fails if one is orphaned.

@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../../../components/layout/BaseLayout.astro';
+import { COURSES, lessonBySlug, type Course } from '../../../data/curriculum';
+import { PLAN_TASKS, planWeeks } from '../../../data/plan';
+import type { PlanTask } from '../../../data/schemas';
+import PlanChecklist, { type PlanWeekProps } from '../../../islands/plan/PlanChecklist';
+import { renderMarkdown } from '../../../lib/markdown';
+import { courseHref, lessonHref } from '../../../lib/routes';
+import { href } from '../../../lib/url';
+import { isWritten } from '../../../lib/written-lessons';
+
+export function getStaticPaths() {
+  return COURSES.map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+
+interface Props {
+  course: Course;
+}
+
+const { course } = Astro.props;
+
+/** Where a practice task links to, and the link's text. A lesson not written yet gets no link. */
+function taskLink(link: PlanTask['link']): { href: string | undefined; linkLabel: string } {
+  if ('lesson' in link) {
+    return {
+      href: isWritten(link.lesson) ? lessonHref(link.lesson) : undefined,
+      linkLabel: `Lesson ${String(lessonBySlug(link.lesson)?.number)}`,
+    };
+  }
+  if (link.page === 'flashcards') return { href: href('/flashcards'), linkLabel: 'Flashcards' };
+  const linkLabel = link.page === 'mock' ? 'Mock interviews' : 'Cheat sheet';
+  return { href: courseHref(course.slug, link.page), linkLabel };
+}
+
+const weeks: PlanWeekProps[] = await Promise.all(
+  planWeeks(course).map(async (week) => ({
+    number: week.number,
+    title: course.weeks.find((w) => w.number === week.number)?.title ?? '',
+    items: await Promise.all(
+      week.items.map(async (item) => {
+        if (item.kind === 'lesson') {
+          const lesson = lessonBySlug(item.id);
+          const text = `Lesson ${String(lesson?.number)}: ${lesson?.title ?? item.id}`;
+          return {
+            ...item,
+            html: await renderMarkdown(text, {
+              source: `plan/${item.id}`,
+              inline: true,
+              tooltips: false,
+            }),
+            href: isWritten(item.id) ? lessonHref(item.id) : undefined,
+            linkLabel: undefined,
+          };
+        }
+        const task = PLAN_TASKS.find((t) => t.id === item.id);
+        if (!task) throw new Error(`Unknown plan task: ${item.id}`);
+        return {
+          ...item,
+          html: await renderMarkdown(task.title, {
+            source: `plan/${item.id}`,
+            inline: true,
+            // Rows are links and checkbox labels: a focusable tooltip inside would tick the box.
+            tooltips: false,
+          }),
+          ...taskLink(task.link),
+        };
+      }),
+    ),
+  })),
+);
+---
+
+<BaseLayout
+  title={`Three-week plan: ${course.title}`}
+  description={`A three-week checklist for ${course.title}, with a day for every lesson and practice task.`}
+  course={course.slug}
+>
+  <div class="mx-auto grid max-w-[48rem] gap-6">
+    <header class="grid gap-2">
+      <h1 class="text-3xl font-semibold tracking-tight">Three-week plan</h1>
+      <p class="font-serif text-lg text-muted">
+        {course.title}: three lessons a week with a day between each, and practice at the end. Lessons tick themselves when
+        you submit their quiz; tick practice tasks yourself.
+      </p>
+    </header>
+    <PlanChecklist client:load course={course.slug} weeks={weeks} />
+  </div>
+</BaseLayout>

@@ -16,6 +16,8 @@ interface Result {
   url: string;
   title: string;
   type: string | undefined;
+  /** The course a lesson or cheatsheet belongs to; shared pages have none. */
+  course: string | undefined;
   heading: string | undefined;
   excerpt: string;
 }
@@ -115,6 +117,7 @@ export default function SearchPalette() {
             url: sub?.url ?? d.url,
             title: d.meta.title ?? d.url,
             type: d.meta.type,
+            course: d.meta.course,
             heading: sub?.title,
             excerpt: sub?.excerpt ?? d.excerpt,
           };
@@ -216,7 +219,11 @@ export default function SearchPalette() {
               <span className="search-result-body">
                 <span className="search-result-title">
                   {result.title}
-                  {result.type && <span className="search-result-type">{result.type}</span>}
+                  {result.type && (
+                    <span className="search-result-type">
+                      {[result.course, result.type].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </span>
                 {result.heading && <span className="search-result-heading">{result.heading}</span>}
                 <span

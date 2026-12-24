@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../../components/layout/BaseLayout.astro';
+import { COURSES, type Course } from '../../../data/curriculum';
+import { mocksFor } from '../../../data/mocks';
+import MockInterview from '../../../islands/mock/MockInterview';
+import { renderMock } from '../../../lib/render-mock';
+import { courseHref } from '../../../lib/routes';
+
+export function getStaticPaths() {
+  // A course without mock interviews has no page for them.
+  return COURSES.filter((course) => mocksFor(course.slug).length > 0).map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+
+interface Props {
+  course: Course;
+}
+
+const { course } = Astro.props;
+
+const mocks = await Promise.all(mocksFor(course.slug).map((mock) => renderMock(mock)));
+---
+
+<BaseLayout
+  title={`Mock interviews: ${course.title}`}
+  description="Timed 45-minute system design and code design mock interviews, with phases, notes and a rubric."
+  course={course.slug}
+>
+  <div class="mx-auto grid max-w-[60rem] gap-6">
+    <header class="grid max-w-[44rem] gap-2">
+      <h1 class="text-3xl font-semibold tracking-tight">Mock interviews</h1>
+      <p class="font-serif text-lg text-muted">
+        One prompt, 45 minutes, and a clock that keeps running if you close the tab. Answer out loud as if an
+        interviewer were listening and jot notes for each phase. Afterwards, tick the rubric and copy everything
+        for Claude to grade.
+      </p>
+    </header>
+    <MockInterview client:load mocks={mocks} pageUrl={courseHref(course.slug, 'mock')} />
+  </div>
+</BaseLayout>

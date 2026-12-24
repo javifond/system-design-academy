@@ -1,6 +1,8 @@
 import type { PlanWeekInput } from '../lib/plan-model';
-import { WEEKS } from './curriculum';
+import type { Course } from './curriculum';
 import { PlanTaskSchema, type PlanTask } from './schemas';
+
+type TaskDraft = Omit<PlanTask, 'course'>;
 
 const SAY_ALOUD =
   'Say each of this week’s “say it aloud” lines from memory, then check them on the cheat sheet';
@@ -9,65 +11,96 @@ const CARDS = 'Review flashcards on at least four days this week';
 const HLD = 'Timed mock interview: one HLD prompt, 45 minutes';
 const LLD = 'Timed mock interview: one LLD prompt, 45 minutes';
 
-const DRAFT: PlanTask[] = [
+const FOUNDATIONS: TaskDraft[] = [
   {
     id: 'm1-estimate',
     week: 1,
     day: 4,
-    path: '/lessons/capacity-and-scaling',
+    link: { lesson: 'capacity-and-scaling' },
     title:
       'Back-of-envelope drill: estimate peak requests per second, bandwidth and a year of storage for a photo-sharing app',
   },
-  { id: 'm1-mock-hld', week: 1, day: 6, path: '/mock', title: HLD },
-  { id: 'm1-mock-lld', week: 1, day: 7, path: '/mock', title: LLD },
-  { id: 'm1-say-aloud', week: 1, day: 7, path: '/cheatsheet', title: SAY_ALOUD },
-  { id: 'm1-cards', week: 1, day: 7, path: '/flashcards', title: CARDS },
-  { id: 'm2-mock-hld', week: 2, day: 6, path: '/mock', title: HLD },
-  { id: 'm2-mock-lld', week: 2, day: 7, path: '/mock', title: LLD },
-  { id: 'm2-say-aloud', week: 2, day: 7, path: '/cheatsheet', title: SAY_ALOUD },
-  { id: 'm2-cards', week: 2, day: 7, path: '/flashcards', title: CARDS },
+  { id: 'm1-mock-hld', week: 1, day: 6, link: { page: 'mock' }, title: HLD },
+  { id: 'm1-mock-lld', week: 1, day: 7, link: { page: 'mock' }, title: LLD },
+  { id: 'm1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'm1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  { id: 'm2-mock-hld', week: 2, day: 6, link: { page: 'mock' }, title: HLD },
+  { id: 'm2-mock-lld', week: 2, day: 7, link: { page: 'mock' }, title: LLD },
+  { id: 'm2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'm2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
   {
     id: 'm3-mock-hld',
     week: 3,
     day: 6,
-    path: '/mock',
+    link: { page: 'mock' },
     title: 'Final mock interview: HLD, 45 minutes, then copy it for review',
   },
-  { id: 'm3-cards', week: 3, day: 6, path: '/flashcards', title: CARDS },
+  { id: 'm3-cards', week: 3, day: 6, link: { page: 'flashcards' }, title: CARDS },
   {
     id: 'm3-mock-lld',
     week: 3,
     day: 7,
-    path: '/mock',
+    link: { page: 'mock' },
     title: 'Final mock interview: LLD, 45 minutes, then copy it for review',
   },
   {
     id: 'm3-cheatsheet',
     week: 3,
     day: 7,
-    path: '/cheatsheet',
+    link: { page: 'cheatsheet' },
     title: 'Print the cheat sheet and talk through every trade-off on it',
   },
+];
+
+const RUN_REVIEW =
+  'Take one agent run of your own from this week and say which part of the harness failed, or nearly did';
+
+const HARNESS_ENGINEERING: TaskDraft[] = [
+  {
+    id: 'h1-run-review',
+    week: 1,
+    day: 6,
+    link: { lesson: 'prompt-context-harness' },
+    title: RUN_REVIEW,
+  },
+  { id: 'h1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'h1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  { id: 'h2-run-review', week: 2, day: 6, link: { lesson: 'tools-and-mcp' }, title: RUN_REVIEW },
+  { id: 'h2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'h2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'h3-capstone',
+    week: 3,
+    day: 6,
+    link: { lesson: 'harness-iteration-and-capstone' },
+    title: 'Finish the capstone harness and run it on a real task in one of your own repositories',
+  },
+  { id: 'h3-say-aloud', week: 3, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'h3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
 ];
 
 /** Three lessons a week, on days 1, 3 and 5; the days between are for practice and review. */
 const lessonDay = (index: number): number => 2 * index + 1;
 
-export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse(DRAFT);
+/** Every course's practice tasks. Ticks are saved by task id, so ids are unique across courses. */
+export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse([
+  ...FOUNDATIONS.map((task) => ({ ...task, course: 'foundations' })),
+  ...HARNESS_ENGINEERING.map((task) => ({ ...task, course: 'harness-engineering' })),
+]);
 
 /** Each week's lessons in curriculum order, then its practice tasks. */
-export const PLAN_WEEKS: readonly PlanWeekInput[] = WEEKS.map((week) => ({
-  number: week.number,
-  items: [
-    ...week.lessons.map((lesson, i) => ({
-      id: lesson.slug,
-      kind: 'lesson' as const,
-      day: lessonDay(i),
-    })),
-    ...PLAN_TASKS.filter((task) => task.week === week.number).map((task) => ({
-      id: task.id,
-      kind: 'task' as const,
-      day: task.day,
-    })),
-  ],
-}));
+export function planWeeks(course: Course): PlanWeekInput[] {
+  return course.weeks.map((week) => ({
+    number: week.number,
+    items: [
+      ...week.lessons.map((lesson, i) => ({
+        id: lesson.slug,
+        kind: 'lesson' as const,
+        day: lessonDay(i),
+      })),
+      ...PLAN_TASKS.filter((task) => task.course === course.slug && task.week === week.number).map(
+        (task) => ({ id: task.id, kind: 'task' as const, day: task.day }),
+      ),
+    ],
+  }));
+}

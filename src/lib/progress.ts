@@ -1,5 +1,11 @@
 import { atom, type ReadableAtom, type WritableAtom } from 'nanostores';
-import { LESSONS, lessonBySlug, type WeekNumber } from '../data/curriculum';
+import {
+  getCourse,
+  lessonBySlug,
+  type CourseSlug,
+  type CurriculumLesson,
+  type WeekNumber,
+} from '../data/curriculum';
 import { activeAttempt, type MockAttempt } from './mock-model';
 import { schedule, type Grade } from './srs';
 import { createSafeStorage, type SafeStorage } from './storage';
@@ -95,21 +101,37 @@ export function isSubmitted(state: AppState, slug: string): boolean {
   return state.lessons[slug]?.submitted !== undefined;
 }
 
+/** Each course opens at its own first lesson; after that, a lesson needs the one before it. */
 export function isUnlocked(state: AppState, slug: string): boolean {
   const lesson = lessonBySlug(slug);
   if (!lesson) return false;
   if (state.settings.skipLock || lesson.number === 1) return true;
-  const previous = LESSONS[lesson.number - 2];
+  const previous = getCourse(lesson.course).lessons[lesson.number - 2];
   return previous !== undefined && isSubmitted(state, previous.slug);
 }
 
-export function nextLessonSlug(state: AppState): string | undefined {
-  return LESSONS.find((l) => !isSubmitted(state, l.slug))?.slug;
+export function nextLessonSlug(state: AppState, course: CourseSlug): string | undefined {
+  return getCourse(course).lessons.find((l) => !isSubmitted(state, l.slug))?.slug;
 }
 
-export function weekCompletion(state: AppState, week: WeekNumber): { done: number; total: number } {
-  const lessons = LESSONS.filter((l) => l.week === week);
+export interface Completion {
+  done: number;
+  total: number;
+}
+
+function completion(state: AppState, lessons: readonly CurriculumLesson[]): Completion {
   return { done: lessons.filter((l) => isSubmitted(state, l.slug)).length, total: lessons.length };
+}
+
+export function courseCompletion(state: AppState, course: CourseSlug): Completion {
+  return completion(state, getCourse(course).lessons);
+}
+
+export function weekCompletion(state: AppState, course: CourseSlug, week: WeekNumber): Completion {
+  return completion(
+    state,
+    getCourse(course).lessons.filter((l) => l.week === week),
+  );
 }
 
 // ---- mutations ----
@@ -150,13 +172,25 @@ export function reviewCard(cardId: string, grade: Grade, today: string): void {
   }));
 }
 
-/** Sets the plan's first day (YYYY-MM-DD), or clears it with undefined. Other text is ignored. */
-export function setPlanStart(date: string | undefined): void {
+/** Sets a course plan's first day (YYYY-MM-DD), or clears it with undefined. Other text is ignored. */
+export function setPlanStart(course: CourseSlug, date: string | undefined): void {
   if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
   update((s) => {
-    const plan: AppState['plan'] = { manualChecked: s.plan.manualChecked };
-    if (date !== undefined) plan.startDate = date;
-    return { ...s, plan };
+    const { startDate, startDates, ...plan } = s.plan;
+    const first = course === 'foundations' ? date : startDate;
+    const others = { ...startDates };
+    if (course !== 'foundations') {
+      if (date === undefined) Reflect.deleteProperty(others, course);
+      else others[course] = date;
+    }
+    return {
+      ...s,
+      plan: {
+        ...plan,
+        ...(first !== undefined && { startDate: first }),
+        ...(Object.keys(others).length > 0 && { startDates: others }),
+      },
+    };
   });
 }
 

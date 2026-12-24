@@ -5,7 +5,7 @@ import patternCards from '../flashcards/topics/structural-design-patterns';
 import quiz from '../quizzes/lld-and-case-studies';
 
 const L9 = readFileSync(
-  new URL('../../content/lessons/09-lld-and-case-studies.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/09-lld-and-case-studies.mdx', import.meta.url),
   'utf8',
 );
 const cards = [...patternCards, ...caseCards].map((c) => `${c.front}\n${c.back}`).join('\n');

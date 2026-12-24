@@ -1,20 +1,28 @@
 ---
-import { WEEKS } from '../../data/curriculum';
-import { href } from '../../lib/url';
+import { COURSES, getCourse, type CourseSlug } from '../../data/curriculum';
+import { courseHref, lessonHref } from '../../lib/routes';
 import { isWritten } from '../../lib/written-lessons';
 
 interface Props {
   /** Prefix for heading ids; the sidebar renders twice (desktop aside, mobile drawer). */
   idPrefix: string;
+  /** The course whose lessons to list; without one, the sidebar lists the courses. */
+  course?: CourseSlug | undefined;
   currentSlug?: string | undefined;
 }
 
-const { idPrefix, currentSlug } = Astro.props;
+const { idPrefix, course, currentSlug } = Astro.props;
+const current = course && getCourse(course);
 ---
 
-<div class="route">
+{
+  current ? (
+    <div class="route">
+      <p class="route-course">
+        <a href={courseHref(current.slug)}>{current.title}</a>
+      </p>
   {
-    WEEKS.map((week) => (
+    current.weeks.map((week) => (
       <section
         class="route-week"
         style={`--line: var(--line-${String(week.number)})`}
@@ -31,7 +39,7 @@ const { idPrefix, currentSlug } = Astro.props;
               <li>
                 <a
                   class="route-stop"
-                  href={written ? href(`/lessons/${lesson.slug}`) : href('/')}
+                  href={written ? lessonHref(lesson.slug) : courseHref(current.slug)}
                   data-lesson-slug={lesson.slug}
                   data-written={written ? 'true' : 'false'}
                   aria-current={lesson.slug === currentSlug ? 'page' : undefined}
@@ -54,3 +62,18 @@ const { idPrefix, currentSlug } = Astro.props;
     ))
   }
 </div>
+  ) : (
+    <nav aria-labelledby={`${idPrefix}-courses`}>
+      <h2 id={`${idPrefix}-courses`} class="course-list-heading">
+        Courses
+      </h2>
+      <ul class="course-list">
+        {COURSES.map((entry) => (
+          <li>
+            <a href={courseHref(entry.slug)}>{entry.title}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

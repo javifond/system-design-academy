@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, lessonPath, seed, submittedState } from './helpers';
 import { skipUntilWritten } from './written';
 
 const CACHING = 'consistency-and-caching';
@@ -16,7 +16,7 @@ async function hydrated(page: Page, widget: Locator): Promise<void> {
 
 async function evictionWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
   skipUntilWritten(CACHING);
-  await seed(page, unlocked(theme), `/lessons/${CACHING}`);
+  await seed(page, unlocked(theme), lessonPath(CACHING));
   const widget = page.locator('figure.ce');
   await hydrated(page, widget);
   return widget;
@@ -24,7 +24,7 @@ async function evictionWidget(page: Page, theme?: 'light' | 'dark'): Promise<Loc
 
 async function breakerWidget(page: Page, theme?: 'light' | 'dark'): Promise<Locator> {
   skipUntilWritten(RESILIENCY);
-  await seed(page, unlocked(theme), `/lessons/${RESILIENCY}`);
+  await seed(page, unlocked(theme), lessonPath(RESILIENCY));
   const widget = page.locator('figure.cb');
   await hydrated(page, widget);
   return widget;
@@ -169,7 +169,7 @@ test.describe('at 375 px with reduced motion', () => {
 });
 
 test('the mock interview page lists the URL shortener and LRU cache prompts', async ({ page }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   await expect(page.locator('[data-mock="url-shortener"]')).toContainText(
     'A URL shortener at scale',
   );

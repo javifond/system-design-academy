@@ -39,7 +39,7 @@ function state(opts: { start?: string; submitted?: string[]; checked?: string[] 
 
 describe('study plan', () => {
   test('without a start date there are no dates and nothing is overdue', () => {
-    const view = buildPlan(WEEKS, state(), '2026-12-10');
+    const view = buildPlan('foundations', WEEKS, state(), '2026-12-10');
     expect(view.started).toBe(false);
     expect(view.overdue).toBe(0);
     expect(view.weeks[0]?.items.every((item) => item.date === undefined)).toBe(true);
@@ -47,7 +47,7 @@ describe('study plan', () => {
   });
 
   test('each item is dated from the start date: week n starts 7(n − 1) days in, day d is d − 1 days after that', () => {
-    const view = buildPlan(WEEKS, state({ start: '2026-12-07' }), '2026-12-01');
+    const view = buildPlan('foundations', WEEKS, state({ start: '2026-12-07' }), '2026-12-01');
     const [w1, w2] = view.weeks;
     expect(w1?.start).toBe('2026-12-07');
     expect(w1?.end).toBe('2026-12-13');
@@ -64,6 +64,7 @@ describe('study plan', () => {
 
   test('lessons are done when their quiz is submitted; tasks when ticked; past undone items are overdue', () => {
     const view = buildPlan(
+      'foundations',
       WEEKS,
       state({ start: '2026-12-07', submitted: [L1], checked: ['w1-drill'] }),
       '2026-12-10',
@@ -78,20 +79,34 @@ describe('study plan', () => {
   });
 
   test('a start date in the future counts down and marks nothing overdue', () => {
-    const view = buildPlan(WEEKS, state({ start: '2026-12-20' }), '2026-12-10');
+    const view = buildPlan('foundations', WEEKS, state({ start: '2026-12-20' }), '2026-12-10');
     expect(view.startsIn).toBe(10);
     expect(view.currentWeek).toBeUndefined();
     expect(view.overdue).toBe(0);
   });
 
   test('after the last week there is no current week and every undone item is overdue', () => {
-    const view = buildPlan(WEEKS, state({ start: '2026-01-05' }), '2026-12-10');
+    const view = buildPlan('foundations', WEEKS, state({ start: '2026-01-05' }), '2026-12-10');
     expect(view.currentWeek).toBeUndefined();
     expect(view.overdue).toBe(7);
   });
 
   test('ticked ids that are no longer in the plan are ignored', () => {
-    const view = buildPlan(WEEKS, state({ checked: ['removed-task'] }), '2026-12-10');
+    const view = buildPlan(
+      'foundations',
+      WEEKS,
+      state({ checked: ['removed-task'] }),
+      '2026-12-10',
+    );
     expect(view.done).toBe(0);
+  });
+
+  test('dates come from the start date of the course asked for', () => {
+    const s = state({ start: '2026-12-07' });
+    s.plan.startDates = { 'harness-engineering': '2026-12-21' };
+    const start = (course: 'foundations' | 'harness-engineering') =>
+      buildPlan(course, WEEKS, s, '2026-12-22').weeks[0]?.start;
+    expect(start('foundations')).toBe('2026-12-07');
+    expect(start('harness-engineering')).toBe('2026-12-21');
   });
 });

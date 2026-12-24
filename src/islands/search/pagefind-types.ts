@@ -8,7 +8,7 @@ export interface PagefindSubResult {
 export interface PagefindResultData {
   url: string;
   excerpt: string;
-  meta: { title?: string; type?: string };
+  meta: { title?: string; type?: string; course?: string };
   sub_results: PagefindSubResult[];
 }
 

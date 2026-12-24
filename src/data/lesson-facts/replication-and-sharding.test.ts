@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 // Facts the original lessons 14 to 16 once had wrong or needed to state with care.
 const L5 = readFileSync(
-  new URL('../../content/lessons/05-replication-and-sharding.mdx', import.meta.url),
+  new URL('../../content/lessons/foundations/05-replication-and-sharding.mdx', import.meta.url),
   'utf8',
 );
 

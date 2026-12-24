@@ -1,11 +1,11 @@
 ---
 import { getCollection } from 'astro:content';
-import BaseLayout from '../components/layout/BaseLayout.astro';
-import { lessonBySlug, type CurriculumLesson } from '../data/curriculum';
-import type { LessonFrontmatter } from '../data/schemas';
-import { renderMarkdown } from '../lib/markdown';
-import { href } from '../lib/url';
-import '../styles/print.css';
+import BaseLayout from '../../../components/layout/BaseLayout.astro';
+import { COURSES, type Course, type CurriculumLesson } from '../../../data/curriculum';
+import type { LessonFrontmatter } from '../../../data/schemas';
+import { renderMarkdown } from '../../../lib/markdown';
+import { lessonHref } from '../../../lib/routes';
+import '../../../styles/print.css';
 
 interface Block {
   lesson: CurriculumLesson;
@@ -14,10 +14,20 @@ interface Block {
   sayAloud: string;
 }
 
+export function getStaticPaths() {
+  return COURSES.map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+
+interface Props {
+  course: Course;
+}
+
+const { course } = Astro.props;
+
 const entries = await getCollection('lessons');
 const blocks: Block[] = [];
 for (const entry of entries) {
-  const lesson = lessonBySlug(entry.id);
+  const lesson = course.lessons.find((l) => l.slug === entry.id);
   if (!lesson) continue;
   const source = `src/content/lessons/${entry.id} (cheatsheet)`;
   blocks.push({
@@ -42,18 +52,23 @@ const numbers = await Promise.all(
 );
 ---
 
-<BaseLayout title="Cheatsheet" description="Interview points and numbers from every written lesson, on one page.">
-  <div class="cheatsheet-page mx-auto grid max-w-[52rem] grid-cols-[minmax(0,1fr)] gap-10" data-pagefind-body data-pagefind-meta="type:Cheatsheet">
+<BaseLayout
+  title={`Cheatsheet: ${course.title}`}
+  description={`Points and numbers from every written lesson of ${course.title}, on one page.`}
+  course={course.slug}
+>
+  <div class="cheatsheet-page mx-auto grid max-w-[52rem] grid-cols-[minmax(0,1fr)] gap-10" data-pagefind-body data-pagefind-meta={`type:Cheatsheet, course:${course.title}`}>
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="grid gap-2">
         <h1 class="text-3xl font-semibold tracking-tight">Cheatsheet</h1>
         <p class="max-w-[38rem] font-serif text-lg text-muted">
-          The points to say in an interview and the numbers worth knowing, from every lesson.
+          The points to say aloud and the numbers worth knowing, from every lesson of {course.title}.
         </p>
       </div>
       <button type="button" class="print-button" data-print>Print</button>
     </header>
 
+    {blocks.length === 0 && <p class="text-muted">Each lesson adds its points here when it is written.</p>}
     {
       blocks.map(({ lesson, bullets, sayAloud }) => (
         <section class="cs-lesson" style={`--line: var(--line-${String(lesson.week)})`}>
@@ -61,7 +76,7 @@ const numbers = await Promise.all(
             Week {lesson.week}, Lesson {lesson.number}
           </p>
           <h2 class="cs-lesson-title">
-            <a href={href(`/lessons/${lesson.slug}`)}>{lesson.title}</a>
+            <a href={lessonHref(lesson.slug)}>{lesson.title}</a>
           </h2>
           <ul class="cheatsheet-list">
             {bullets.map((html) => (
@@ -110,7 +125,7 @@ const numbers = await Promise.all(
                             {n.source.title}
                           </a>
                         ) : (
-                          <a href={href(`/lessons/${n.lesson.slug}#sources`)} class="text-accent underline underline-offset-2">
+                          <a href={`${lessonHref(n.lesson.slug)}#sources`} class="text-accent underline underline-offset-2">
                             Lesson {n.lesson.number} sources
                           </a>
                         )}

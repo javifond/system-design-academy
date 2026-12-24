@@ -1,7 +1,7 @@
 {
   "name": "System Design Academy",
   "short_name": "SD Academy",
-  "description": "A three-week system design study path for HLD and LLD interviews.",
+  "description": "Nine-lesson courses on system design and harness engineering, with quizzes, flashcards and mock interviews.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

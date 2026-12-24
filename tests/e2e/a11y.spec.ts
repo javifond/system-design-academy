@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { L1, seed, submittedState } from './helpers';
+import { FOUNDATIONS, HARNESS, L1, lessonPath, seed, submittedState } from './helpers';
 import { WRITTEN_SLUGS, skipUntilWritten } from './written';
 
 /** WCAG 2.1 levels A and AA. */
@@ -10,11 +10,15 @@ type Theme = (typeof THEMES)[number];
 
 const ROUTES = [
   '/',
+  FOUNDATIONS,
+  HARNESS,
+  `${HARNESS}/plan`,
+  `${HARNESS}/cheatsheet`,
   '/glossary',
-  '/cheatsheet',
+  `${FOUNDATIONS}/cheatsheet`,
   '/flashcards',
-  '/plan',
-  '/mock',
+  `${FOUNDATIONS}/plan`,
+  `${FOUNDATIONS}/mock`,
   '/offline',
   '/nope',
 ];
@@ -93,7 +97,7 @@ test('two copy dialogs on one page keep unique ids, each named by its own headin
   await seed(
     page,
     submittedState([L9], { settings: { skipLock: true, theme: 'light' } }),
-    `/lessons/${L9}`,
+    lessonPath(L9),
   );
   await openQuiz(page);
   await expect(page.locator('[data-model-answer]').first()).toBeVisible();
@@ -130,8 +134,8 @@ for (const theme of THEMES) {
     }
 
     for (const slug of WRITTEN_SLUGS) {
-      test(`/lessons/${slug}`, async ({ page }) => {
-        await seed(page, unlocked(theme), `/lessons/${slug}`);
+      test(lessonPath(slug), async ({ page }) => {
+        await seed(page, unlocked(theme), lessonPath(slug));
         await scrollThrough(page);
         await expectNoViolations(page);
       });
@@ -142,7 +146,7 @@ for (const theme of THEMES) {
       await seed(
         page,
         submittedState([], { settings: { skipLock: false, theme } }),
-        '/lessons/capacity-and-scaling',
+        lessonPath('capacity-and-scaling'),
       );
       await expect(page.locator('[data-lock-overlay]')).toBeVisible();
       await expectNoViolations(page);
@@ -160,7 +164,7 @@ for (const theme of THEMES) {
 
     test('mobile navigation open', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await seed(page, unlocked(theme), `/lessons/${L1}`);
+      await seed(page, unlocked(theme), lessonPath(L1));
       await page.getByRole('button', { name: 'Menu' }).click();
       await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
       await expectNoViolations(page);
@@ -168,7 +172,7 @@ for (const theme of THEMES) {
 
     test('a quiz after submit', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-      await seed(page, unlocked(theme), `/lessons/${L1}`);
+      await seed(page, unlocked(theme), lessonPath(L1));
       await openQuiz(page);
       await answerQuiz(page);
       await page.getByRole('button', { name: 'Submit answers' }).click();
@@ -183,7 +187,7 @@ for (const theme of THEMES) {
           value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
         });
       });
-      await seed(page, unlocked(theme), `/lessons/${L1}`);
+      await seed(page, unlocked(theme), lessonPath(L1));
       await openQuiz(page);
       await answerQuiz(page);
       await page.getByRole('button', { name: 'Submit answers' }).click();
@@ -193,7 +197,7 @@ for (const theme of THEMES) {
     });
 
     test('a mock interview running, then its results', async ({ page }) => {
-      await seed(page, unlocked(theme), '/mock');
+      await seed(page, unlocked(theme), `${FOUNDATIONS}/mock`);
       await page
         .getByRole('button', { name: /^Start interview/ })
         .first()
@@ -250,7 +254,7 @@ for (const theme of THEMES) {
 
     test('a code exercise with its solution open', async ({ page }) => {
       skipUntilWritten('lld-and-case-studies');
-      await seed(page, unlocked(theme), '/lessons/lld-and-case-studies');
+      await seed(page, unlocked(theme), lessonPath('lld-and-case-studies'));
       const exercise = page.locator('[data-lld]').first();
       await hydrated(page, exercise);
       await exercise.locator('summary').click();
@@ -262,7 +266,7 @@ for (const theme of THEMES) {
     for (const [slug, figure] of WIDGETS) {
       test(`widget mid-interaction: ${slug} ${figure}`, async ({ page }) => {
         skipUntilWritten(slug);
-        await seed(page, unlocked(theme), `/lessons/${slug}`);
+        await seed(page, unlocked(theme), lessonPath(slug));
         const widget = page.locator(figure).first();
         await hydrated(page, widget);
         await interact(widget);

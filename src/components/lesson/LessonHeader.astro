@@ -1,8 +1,10 @@
 ---
-import { lessonPosition } from '../../data/curriculum';
+import { getCourse, lessonPosition, type CourseSlug } from '../../data/curriculum';
+import { courseHref } from '../../lib/routes';
 import MilestoneTracker from './MilestoneTracker.astro';
 
 interface Props {
+  course: CourseSlug;
   slug: string;
   title: string;
   summary: string;
@@ -10,17 +12,18 @@ interface Props {
   minutes: number;
 }
 
-const { slug, title, summary, milestone, minutes } = Astro.props;
+const { course, slug, title, summary, milestone, minutes } = Astro.props;
 const pos = lessonPosition(slug);
 ---
 
 <header data-lesson-header class="lesson-header" style={`--line: var(--line-${String(pos.week)})`}>
   <p class="lesson-position">
-    Week {pos.week} · Lesson {pos.index} of {pos.weekTotal} · {pos.overall}/{pos.overallTotal} overall
+    <a href={courseHref(course)}>{getCourse(course).title}</a> ·
+    Week {pos.week} · Lesson {pos.index} of {pos.weekTotal} · {pos.overall}/{pos.overallTotal}
   </p>
   <h1 class="lesson-title">{title}</h1>
   <p class="lesson-summary">{summary}</p>
-  <MilestoneTracker slug={slug} />
+  <MilestoneTracker course={course} slug={slug} />
   <div class="lesson-milestone">
     <p><span class="font-semibold">After this lesson you can:</span> {milestone}</p>
     <p class="text-muted">About {minutes} minutes, including the quiz.</p>

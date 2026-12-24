@@ -1,3 +1,4 @@
+import { GLOSSARY_HARNESS_ENGINEERING } from './glossary-harness-engineering';
 import { GLOSSARY_WEEK_3 } from './glossary-week-3';
 import { GLOSSARY_WEEK_4 } from './glossary-week-4';
 import { GLOSSARY_WEEK_5 } from './glossary-week-5';
@@ -757,6 +758,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = GlossaryEntrySchema.array().pa
   ...GLOSSARY_WEEK_4,
   ...GLOSSARY_WEEK_5,
   ...GLOSSARY_WEEK_6,
+  ...GLOSSARY_HARNESS_ENGINEERING,
 ]);
 
 export function glossaryEntry(id: string): GlossaryEntry | undefined {

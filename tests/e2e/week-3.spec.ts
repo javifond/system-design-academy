@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seed, submittedState } from './helpers';
+import { FOUNDATIONS, lessonPath, seed, submittedState } from './helpers';
 import { WRITTEN_SLUGS, skipUntilWritten } from './written';
 
 const SLUG = 'storage-and-transactions';
-const L4 = `/lessons/${SLUG}`;
+const L4 = lessonPath(SLUG);
 // Everything before Lesson 4 submitted, so it is unlocked.
 const beforeL4 = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf(SLUG));
 
@@ -18,7 +18,7 @@ async function openSimulator(page: Page, theme: 'light' | 'dark' = 'light') {
 
 test('the cheatsheet lists the storage lesson’s numbers', async ({ page }) => {
   skipUntilWritten(SLUG);
-  await page.goto('/cheatsheet');
+  await page.goto(`${FOUNDATIONS}/cheatsheet`);
   const numbers = page.getByRole('table', { name: 'Numbers to remember' });
   await expect(numbers).toContainText('16 KB');
   await expect(numbers).toContainText('400 KB');
@@ -26,7 +26,7 @@ test('the cheatsheet lists the storage lesson’s numbers', async ({ page }) => 
 });
 
 test('the mock interview page lists the seat reservations prompt', async ({ page }) => {
-  await page.goto('/mock');
+  await page.goto(`${FOUNDATIONS}/mock`);
   const mock = page.locator('[data-mock="seat-booking"]');
   await expect(mock).toContainText('Seat reservations for a concert on-sale');
   await expect(mock).toContainText(/week 2/i);
