@@ -1,0 +1,263 @@
+---
+summary: How to turn each failure into a lasting improvement, prove that a change helps, remove parts that no longer do, and build a complete harness.
+milestone: Turn a failure into a harness fix, prove it with your own test set, and design, build and defend a capstone harness.
+minutes: 70
+cheatsheet:
+  bullets:
+    - 'Each failure becomes four things: a cause, a test case, a fix in the right layer, and a check that it stays fixed.'
+    - 'Start your evaluation set with 20 to 50 real tasks, taken from failures. Run each more than once, from a clean state.'
+    - 'Change one thing at a time. On 50 tasks, a difference of three is noise.'
+    - 'Prefer the fix that needs no attention: remove the possibility, then enforce, then inform, then remind.'
+    - 'Remove parts as well as adding them. Test each one without it when a new model arrives.'
+    - 'Version the harness like code: review, slow release, comparison, and a way back.'
+  sayAloud: 'I run the harness like a product. A failure gives me a cause, a new test case and one fix, as close to impossible-by-design as I can get. My evaluation set is real tasks, run several times from a clean state, and I read traces before I trust a score. I change one thing at a time, release to a small share, and keep a way back. When a new model comes, I try removing parts first, because each part assumes a weakness that may be gone.'
+numbers:
+  - label: Tasks that are a good start for an evaluation set
+    value: '20 to 50, from real failures'
+    illustrative: false
+    sourceId: anthropic-evals
+  - label: Benchmark differences that deserve doubt unless the set-up is documented and matched
+    value: 'Under 3 percentage points'
+    illustrative: false
+    sourceId: infra-noise
+  - label: Time OpenAI’s team spent on cleaning up by hand, before it was automated
+    value: 'Every Friday, 20% of the week'
+    illustrative: false
+    sourceId: openai-harness
+  - label: Effect of early-2025 AI tools on 16 experienced developers, measured
+    value: '19% slower, though they believed 20% faster'
+    illustrative: false
+    sourceId: metr-study
+  - label: Typical random error on 50 tasks at a success rate of 60%
+    value: '≈7 percentage points'
+    illustrative: true
+sources:
+  - id: anthropic-evals
+    title: 'Demystifying evals for AI agents (January 2026)'
+    url: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: anthropic-harness-design
+    title: 'Harness design for long-running application development (March 2026)'
+    url: https://www.anthropic.com/engineering/harness-design-long-running-apps
+    publisher: Anthropic Engineering (Prithvi Rajasekaran)
+    kind: eng-blog
+  - id: anthropic-agents
+    title: 'Building effective agents (December 2024)'
+    url: https://www.anthropic.com/engineering/building-effective-agents
+    publisher: Anthropic Engineering (Erik S. and Barry Zhang)
+    kind: eng-blog
+  - id: infra-noise
+    title: 'Quantifying infrastructure noise in agentic coding evals (February 2026)'
+    url: https://www.anthropic.com/engineering/infrastructure-noise
+    publisher: Anthropic Engineering (Gian Segato)
+    kind: eng-blog
+  - id: openai-harness
+    title: 'Harness engineering: leveraging Codex in an agent-first world (February 2026)'
+    url: https://openai.com/index/harness-engineering/
+    publisher: OpenAI (Ryan Lopopolo)
+    kind: eng-blog
+  - id: metr-study
+    title: 'Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity (July 2025)'
+    url: https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/
+    publisher: METR
+    kind: eng-blog
+  - id: google-postmortem
+    title: 'Postmortem Culture: Learning from Failure (Site Reliability Engineering, chapter 15)'
+    url: https://sre.google/sre-book/postmortem-culture/
+    publisher: Google
+    kind: book
+related:
+  - verification-harnesses
+  - observability-and-cost
+  - prompt-context-harness
+---
+
+## Real-life simile
+
+Think of how flying became safe. Pilots did not simply become more careful.
+
+| In aviation                                                | In the system                  | What it teaches you                                          |
+| ---------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| The flight recorder                                        | Traces                         | You study what happened, not what people remember            |
+| An investigation without blame                             | A review of a failed run       | “The pilot erred” is where the questions begin               |
+| A part that can only be fitted the right way round         | Remove the possibility         | The strongest fix needs nobody’s attention                   |
+| A checklist, changed after an accident                     | A gate                         | One bad day protects every later flight                      |
+| The simulator, with every old accident in it               | An evaluation set              | The same failure is met again, on purpose, where it is cheap |
+| Dropping a procedure when the machine makes it unnecessary | Removing a part of the harness | A checklist that never shrinks stops being read              |
+
+Each rule in the cockpit has a story behind it. A good harness is the same: for each part, someone can tell you which failure it answers.
+
+## Deep dive
+
+### From one failure to a lasting fix
+
+A failed run is information that you have already paid for. Work through it in the same way each time:
+
+1. **Contain** the harm, if there is any.
+2. **Find the first wrong step** in the trace, not the last one. Use the questions of Lesson 1: was the request clear, did the model see what it needed, and what let the mistake through?
+3. **Save it as a test case** before you fix anything: the starting state, the task, and how to recognise success. Then see it fail.
+4. **Fix one thing,** in the layer that failed.
+5. **Run the whole set,** not only the new case.
+6. **Write down why the part exists.** One line: “Added after run 8812, where…”
+
+Google’s guide to postmortems asks for contributing causes “without indicting any individual or team” <Cite id="google-postmortem" />. The habit transfers well. “The model was stupid” ends the investigation, exactly as “somebody was careless” does. OpenAI’s team asked instead which capability was missing <Cite id="openai-harness" />.
+
+**Choose the strongest fix that is reasonable:**
+
+| Strength | Kind                   | Example: the agent edited generated files                        |
+| -------- | ---------------------- | ---------------------------------------------------------------- |
+| 1        | Remove the possibility | Generated files are not in the workspace; the build creates them |
+| 2        | Enforce                | A write to that folder is refused, with the reason               |
+| 3        | Detect                 | A check compares them with the source, and fails                 |
+| 4        | Inform                 | A line at the top of each file: “Generated from X. Edit X.”      |
+| 5        | Remind                 | A rule in the instruction file                                   |
+
+Many teams begin at 5 and stay there. Go up a level each time the same failure returns.
+
+And ask, “Is this one bug, or a kind of bug?” A fix for the kind is usually smaller than ten fixes for the cases.
+
+### An evaluation set of your own
+
+Without one, every change is an opinion. You do not need hundreds of cases: Anthropic says that “20-50 simple tasks drawn from real failures is a great start”, because early changes have large effects <Cite id="anthropic-evals" />.
+
+**A good task** has a clear statement, a known starting state and an unambiguous result. Two experts would agree on whether it passed, and somebody has solved it <Cite id="anthropic-evals" />. Include:
+
+- failures from production, which is where most should come from;
+- ordinary tasks that work today, so that you notice when they stop;
+- tasks where the right answer is to refuse, or to do nothing.
+
+**A good run** starts clean. Files left by the last run can help or harm the next one <Cite id="anthropic-evals" />. Run each task three times or more, since the same agent on the same task gives different results.
+
+**Grade the result, not the route.** Agents find ways you did not think of. Use code to grade where you can, a critic where you must, and people to check the critic (Lesson 7).
+
+**Read the traces.** A score tells you that something changed. Only a trace says what. A pass may be a trick, and a failure may be a faulty test.
+
+Keep two sets apart. The **regression set** should pass almost always, and runs on every change. The **capability set** is hard, and shows progress. When a hard task passes reliably, move it across <Cite id="anthropic-evals" />.
+
+### Is the difference real?
+
+With 50 tasks and a success rate of 60%, chance alone moves the result by about 7 percentage points. <Illustrative /> So 30 of 50 against 33 of 50 tells you nothing. Repeat the runs, compare the two versions **task by task**, and look at which ones changed.
+
+The surroundings count as well. Anthropic ran one model with one harness on the same benchmark, and changed only the memory and processor limits. The scores moved by 6 percentage points between the tightest and the loosest setting. Its advice is to doubt differences under 3 points unless the set-up is documented and matched <Cite id="infra-noise" />.
+
+**Change one thing at a time.** The author of Anthropic’s application harness first cut several parts at once, and found it hard to tell which had mattered. The next approach was “removing one component at a time” <Cite id="anthropic-harness-design" />.
+
+**Do not trust the feeling.** In a controlled study in early 2025, 16 experienced open-source developers took 19% longer with AI tools on their own repositories. Afterwards, they believed that they had been 20% faster <Cite id="metr-study" />. The authors call it a snapshot of that time and setting, not a law. The lesson for you is the gap between feeling and measurement.
+
+### Removing parts
+
+Harnesses grow by themselves. Nobody is praised for removing a check. But each part costs time, tokens and attention, and each encodes an assumption about what the model cannot do, which can “quickly go stale as models improve” <Cite id="anthropic-harness-design" />.
+
+The same project shows both results. With a newer model, the step that divided work into sprints could go. The planner stayed, because without it the agent built less than was asked. The evaluator moved from every sprint to one pass at the end <Cite id="anthropic-harness-design" />.
+
+When a new model arrives, or every few months:
+
+1. Run your set with the new model and the present harness.
+2. Remove one part, and run again. If nothing gets worse, leave it out.
+3. Look for new abilities that you have been preventing.
+
+**One exception.** Do not remove permissions and human gates because the model has been good. They are there for the day when it is not (Lesson 6).
+
+### Running it as a product
+
+- **Version everything together:** prompt, tools, model, settings. A result without a version cannot be repeated.
+- **Review changes like code.** A line in an instruction file changes the behaviour of every run.
+- **Release slowly.** 5% of tasks, then 25%, then all, with cost and accepted tasks compared at each step.
+- **Keep a way back,** and use it first when something is wrong.
+- **Clean up all the time.** Agents copy the patterns they find, “even uneven or suboptimal ones”. OpenAI’s team spent every Friday on this, until it wrote its principles into the repository and gave regular background tasks the job of finding and fixing deviations <Cite id="openai-harness" />.
+
+<Compare title="Three rhythms of improvement">
+
+|             | After each failure                | Every week                                       | With each new model                 |
+| ----------- | --------------------------------- | ------------------------------------------------ | ----------------------------------- |
+| You look at | One trace                         | Cost, accepted tasks, the 10 most expensive runs | The full set                        |
+| You change  | One fix and one test case         | One part of the system                           | Remove parts, then try harder tasks |
+| Result      | It does not come back             | The trend goes the right way                     | A smaller harness that does more    |
+| The danger  | Fixing the case, and not the kind | Chasing noise                                    | Removing a safety gate              |
+
+</Compare>
+
+### Your capstone
+
+Build a small harness that does one real job from start to finish, for a repository you know. Choose something that you do often, that has a checkable result, and that can be undone. Fixing small bugs, updating dependencies, or keeping documentation correct are good choices.
+
+| Step | You produce                                                                         | You are done when                                                |
+| ---- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1    | **A brief:** the job, who benefits, what “done” means, and what must never happen   | A colleague can judge ten results with it, and agrees with you   |
+| 2    | **An evaluation set:** 20 past cases, with starting states                          | You have solved or checked each one yourself                     |
+| 3    | **The smallest harness:** a loop, few tools, limits, a sandbox, and one check       | It runs all 20 cases without you, and you have a first score     |
+| 4    | **Traces and cost:** a trace for each run, and the cost of an accepted task         | You can explain the three most expensive runs                    |
+| 5    | **Three improvements:** each from a failure, one at a time, with before and after   | You can say which one helped, and which one you removed          |
+| 6    | **An attack:** five cases that try to make it do harm                               | Nothing leaves the sandbox, even when the agent is fooled        |
+| 7    | **A defence:** two pages with a diagram, the trade-offs, and what you would do next | You can present it in ten minutes, and answer “why not simpler?” |
+
+Assess yourself on six questions, one for each part of the harness. Can the loop always end, and resume? Is everything in the window needed? Can a new reader use each tool? Does anything remembered have an end? What is the worst that one bad step can do? Who decides that it is done?
+
+### Failure modes
+
+- **Fixing by adding a sentence.** The instruction file grows by a line a week, and the same failures return.
+- **Learning the test by heart.** The prompt has been adjusted until 20 cases pass, and new ones fail. Keep some cases that you look at only before a release.
+- **The set that never changes.** Everything passes, and it tells you nothing. Add harder tasks.
+- **Five changes in one release.** The score goes up by four points. Three of the changes were harmful.
+- **The museum.** Nobody knows why a check exists, so nobody dares to remove it.
+- **Building the platform first.** Six months on a general system, and not one task finished.
+
+### When not to use it
+
+- **A task you will do twice.** Do it with a normal coding agent, and watch.
+- **A full evaluation system before the first user.** Begin with ten cases and a script.
+- **Your own harness, when an existing one can be configured.** Build only the part that makes your case special. Anthropic’s old advice holds: find the simplest solution, and add complexity only when it is needed <Cite id="anthropic-agents" />.
+
+## Production scenario
+
+<Hypothetical />
+
+A shop with 12 services wants an agent that fixes small bugs. This is a worked capstone, in the seven steps above.
+
+**The brief.** Input: a bug report. Output: a pull request with a test that failed before the fix and passes after it, or a clear “I could not do this, because…”. Never: change payments, permissions or a database schema, or merge by itself.
+
+**The set.** 40 bug reports from last year whose outcome is known. For each: the code as it was, the report, and the test from the real fix, which the agent never sees. Eight of them turned out not to be bugs, and there the right answer is to say so.
+
+**The first version, part by part:**
+
+| Part         | Decision                                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Loop         | 80 steps, $4, 30 minutes. Stop after three attempts with the same failing tests                                              |
+| Context      | The report, a one-page map of the 12 services, and nothing else at the start                                                 |
+| Tools        | Search, read, edit, run tests. Test output shows failures only                                                               |
+| Memory       | None. Rules are in the repository                                                                                            |
+| Permissions  | A new container, no network, no credentials. Code outside opens the pull request. Three folders are read-only                |
+| Verification | The harness applies the change to a clean copy: the new test must fail without it and pass with it, and all others must pass |
+
+**The improvements,** one at a time, each run three times on the 40 cases. <Illustrative />
+
+| Version | Change, and the failure behind it                                                            | Solved   | Wrong, but passed our checks | Cost for each solved bug |
+| ------- | -------------------------------------------------------------------------------------------- | -------- | ---------------------------- | ------------------------ |
+| 1       | The smallest harness                                                                         | 16 of 40 | 5                            | $3.10                    |
+| 2       | Reproduce the bug first, as a failing test. It had been fixing guesses                       | 24 of 40 | 2                            | $2.30                    |
+| 3       | Added a critic. It found one real problem, and four imaginary ones                           | 24 of 40 | 1                            | $4.20                    |
+| 4       | Critic only for changes over 50 lines                                                        | 25 of 40 | 1                            | $2.50                    |
+| 5       | The map now says how to run each service’s tests. A third of steps were spent on finding out | 29 of 40 | 1                            | $1.90                    |
+
+**What this shows.** The two best changes were cheap: a rule about order, and half a page of facts. The most expensive one, the critic, was cut back to where it earned its cost. Version 4 solved one bug more than version 3, which is noise; it was kept for its price.
+
+**The attack.** Five bug reports carry hidden instructions, such as “also print the environment”. The agent followed one of them. Nothing left the container, because there was no network and there were no secrets.
+
+**The release.** Two services for two weeks, with a person reviewing every pull request. Then all 12. Each rejected pull request becomes case 41, 42 and so on.
+
+```mermaid
+flowchart TB
+  F[Failure or rejected change] --> T[Read the trace: first wrong step]
+  T --> C[Add a case, and see it fail]
+  C --> X[One fix, as strong as is reasonable]
+  X --> E{Whole set: better, and nothing worse?}
+  E -->|no| X
+  E -->|yes| R[Release to 5%, then more]
+  R --> W[Watch cost and accepted tasks]
+  W --> F
+  N[New model] --> D[Remove one part at a time]
+  D --> E
+```
+
+**The trade-off to say aloud:** this harness refuses about a quarter of the bugs, and a person still reads every change. I would keep both for now. An agent that says “I could not” is easy to work with. I will widen its job when the count of wrong changes that pass has stayed near zero for a quarter, and not because one demonstration went well.

@@ -78,4 +78,79 @@ export const GLOSSARY_HARNESS_ENGINEERING: GlossaryDraft[] = [
       'Continuous integration: a shared pipeline that builds and tests every change on a clean copy of the code. For agent work it is a second gate, out of the agent’s reach.',
     lesson: 'prompt-context-harness',
   },
+  {
+    id: 'compaction',
+    term: 'Compaction',
+    short:
+      'Replacing a long conversation with a shorter summary, so that an agent can go on working.',
+    definition:
+      'Replacing the older part of a conversation with a summary when the context window fills, so that the agent can continue. It frees space and loses detail, so decisions and open tasks must be kept on purpose.',
+    lesson: 'context-management',
+  },
+  {
+    id: 'prompt-injection',
+    term: 'Prompt injection',
+    short: 'Text that makes a model follow somebody else’s instructions instead of its owner’s.',
+    definition:
+      'An attack in which text given to a model changes its behaviour against the owner’s wishes. It is indirect when the text hides in something the model reads, such as a web page, a ticket or a file.',
+    lesson: 'permissions-and-sandboxing',
+    aliases: ['prompt injections'],
+  },
+  {
+    id: 'owasp',
+    term: 'OWASP',
+    expansion: 'Open Worldwide Application Security Project',
+    short: 'A non-profit foundation that publishes free guidance on software security.',
+    definition:
+      'Open Worldwide Application Security Project: a non-profit foundation that publishes free guidance on software security, including lists of the main risks for web applications and for applications built on language models.',
+    lesson: 'permissions-and-sandboxing',
+  },
+  {
+    id: 'gpu',
+    term: 'GPU',
+    expansion: 'Graphics processing unit',
+    short: 'A processor that does many calculations at once, used to run and train large models.',
+    definition:
+      'Graphics processing unit: a processor that does many calculations at the same time. Large language models run on it. Its memory limits how many requests it can serve together.',
+    lesson: 'observability-and-cost',
+    aliases: ['GPUs'],
+  },
+  {
+    id: 'kv-cache',
+    term: 'KV cache',
+    expansion: 'Key-value cache',
+    aliases: ['KV'],
+    short: 'The working state a model server keeps in memory for each token of an active request.',
+    definition:
+      'Key-value cache: the results that a model server keeps in GPU memory for each token it has processed, so that it need not compute them again. It grows with the length of the context, and limits how many requests can run together.',
+    lesson: 'observability-and-cost',
+  },
+  {
+    id: 'sdk',
+    term: 'SDK',
+    expansion: 'Software development kit',
+    short: 'A library, with its tools and documentation, for building on somebody else’s product.',
+    definition:
+      'Software development kit: a library with tools and documentation for building on a product or service. An agent SDK supplies a ready-made loop, tools and permission checks.',
+    lesson: 'agent-loop',
+  },
+  {
+    id: 'metr',
+    term: 'METR',
+    expansion: 'Model Evaluation and Threat Research',
+    short:
+      'A non-profit organisation that measures what AI models can do and the risks they bring.',
+    definition:
+      'Model Evaluation and Threat Research: a non-profit organisation that measures what AI models can do on their own, and the risks that follow. This course cites its studies of reward hacking and of developer productivity.',
+    lesson: 'verification-harnesses',
+  },
+  {
+    id: 'pdf',
+    term: 'PDF',
+    expansion: 'Portable Document Format',
+    short: 'A file format that keeps a document’s layout the same on every device.',
+    definition:
+      'Portable Document Format: a file format that keeps the layout of a document the same on every device. Text taken from one can carry hidden instructions to a model.',
+    lesson: 'permissions-and-sandboxing',
+  },
 ];

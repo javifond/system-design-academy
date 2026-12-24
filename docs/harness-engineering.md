@@ -2,7 +2,7 @@
 
 How to build and run the software around a model, so that an agent's good work is easy, its bad steps are contained and "done" is proven. It opens at its own Lesson 1 and does not depend on the foundations course.
 
-Lessons are written one at a time. `docs/design.md` has the authoring workflow; the lesson format is the same as in foundations.
+All nine lessons are written. `docs/design.md` has the authoring workflow; the lesson format is the same as in foundations.
 
 ## Syllabus and milestones
 

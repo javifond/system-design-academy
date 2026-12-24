@@ -1,0 +1,270 @@
+---
+summary: The window is a budget, not a store. What to load, what to fetch on demand, and what to drop, clear or summarise as a run grows.
+milestone: Set a window budget for a run, and choose what to retrieve, clear, compact or hand to a subagent.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'The window holds everything: instructions, tool definitions, history, tool results and the reply. A bigger window delays the problem; recall still falls as it fills.'
+    - 'Load what every step needs. Give references to the rest, such as paths and queries, and let the agent fetch it when needed.'
+    - 'Shrink in this order: return less from tools, clear old tool results, compact the history, hand noisy work to a subagent.'
+    - 'Compaction loses detail. Keep the goal, limits, decisions and current state outside the conversation, and load them again afterwards.'
+    - 'Put what never changes first and what changes last. One changed character near the start makes the cache useless for everything after it.'
+    - 'Whoever can write to the context can steer the agent. Mark where each piece came from, and trust it accordingly.'
+  sayAloud: 'I treat the window as a budget. Instructions and tools take a fixed share, I reserve room for the reply, and the rest is working space. I load what every step needs and fetch the rest on demand. When it fills, I clear old tool results first and compact second, with the goal and limits kept in a file that is loaded again. I keep the start of the prompt identical between calls, because that is what makes a long run affordable.'
+numbers:
+  - label: Context window of the largest Claude models, December 2026
+    value: '1 million tokens'
+    illustrative: false
+    sourceId: claude-windows
+  - label: Tokens saved by clearing old tool results in a 100-turn web search test
+    value: '84%'
+    illustrative: false
+    sourceId: claude-context-mgmt
+  - label: Improvement in Anthropic’s agentic search test from clearing alone
+    value: '29%, or 39% with a memory tool as well'
+    illustrative: false
+    sourceId: claude-context-mgmt
+  - label: Typical size of a subagent’s summary
+    value: '1,000 to 2,000 tokens'
+    illustrative: false
+    sourceId: anthropic-context
+  - label: Default lifetime of a Claude prompt cache entry
+    value: '5 minutes, renewed each time it is used'
+    illustrative: false
+    sourceId: claude-caching
+  - label: Price of a cached read against normal input, for most Claude models
+    value: 'A tenth, or less on some newer models'
+    illustrative: false
+    sourceId: claude-caching
+sources:
+  - id: anthropic-context
+    title: 'Effective context engineering for AI agents (September 2025)'
+    url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+    publisher: Anthropic Engineering
+    kind: eng-blog
+  - id: claude-windows
+    title: 'Context windows'
+    url: https://platform.claude.com/docs/en/build-with-claude/context-windows
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-compaction
+    title: 'Compaction overview'
+    url: https://platform.claude.com/docs/en/build-with-claude/compaction
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-context-editing
+    title: 'Context editing'
+    url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-context-mgmt
+    title: 'Managing context on the Claude Developer Platform (September 2025)'
+    url: https://claude.com/blog/context-management
+    publisher: Anthropic
+    kind: eng-blog
+  - id: claude-caching
+    title: 'Prompt caching'
+    url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    publisher: Anthropic, Claude Platform documentation
+    kind: official-docs
+  - id: claude-code-window
+    title: 'Explore the context window'
+    url: https://code.claude.com/docs/en/context-window
+    publisher: Anthropic, Claude Code documentation
+    kind: official-docs
+  - id: codex-loop
+    title: 'Unrolling the Codex agent loop (January 2026)'
+    url: https://openai.com/index/unrolling-the-codex-agent-loop/
+    publisher: OpenAI (Michael Bolin)
+    kind: eng-blog
+  - id: manus-context
+    title: 'Context Engineering for AI Agents: Lessons from Building Manus (July 2025)'
+    url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
+    publisher: Manus (Yichao Ji)
+    kind: eng-blog
+  - id: lost-middle
+    title: 'Lost in the Middle: How Language Models Use Long Contexts (2023)'
+    url: https://arxiv.org/abs/2307.03172
+    publisher: Liu, Lin, Hewitt, Paranjape, Bevilacqua, Petroni and Liang
+    kind: paper
+  - id: chroma-rot
+    title: 'Context Rot: How Increasing Input Tokens Impacts LLM Performance (July 2025)'
+    url: https://www.trychroma.com/research/context-rot
+    publisher: Chroma
+    kind: eng-blog
+  - id: compiler-team
+    title: 'Building a C compiler with a team of parallel Claudes (February 2026)'
+    url: https://www.anthropic.com/engineering/building-c-compiler
+    publisher: Anthropic Engineering (Nicholas Carlini)
+    kind: eng-blog
+related:
+  - agent-loop
+  - cross-session-memory
+  - observability-and-cost
+---
+
+## Real-life simile
+
+Think of a cook working on one small counter, with a large pantry down the hall.
+
+| In the kitchen                                        | In the system                       | What it teaches you                                           |
+| ----------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------- |
+| The counter                                           | The context window                  | You can only work with what is on it                          |
+| The pantry                                            | Files, databases, the web           | Knowing where things are is nearly as good as having them out |
+| Salt, knife and board, always in the same place       | Instructions and tools at the start | Fixed things in fixed places make every dish faster           |
+| Fetching the cream when the sauce needs it            | Retrieval on demand                 | Late enough to be needed, early enough not to stop you        |
+| Throwing away the peelings                            | Clearing old tool results           | You used them; you do not need to look at them again          |
+| Wiping down, and writing the next steps on a card     | Compaction                          | What is not on the card is forgotten                          |
+| Asking someone else to make the stock in another room | A subagent                          | Their mess stays on their counter; you get the stock          |
+
+A bigger counter helps for a while. Then it fills too, and now you have further to look for the salt.
+
+## Deep dive
+
+### What fills the window
+
+Everything the model can use in one call shares the <Term id="context-window">context window</Term>: instructions, tool definitions, every earlier message, tool results, and the reply being written <Cite id="claude-windows" />. The largest Claude models have a window of a million tokens <Cite id="claude-windows" />.
+
+It fills before you type anything. An example session in Claude Code’s documentation spends almost 8,000 tokens on the system prompt, memory, tool names and project instructions first <Cite id="claude-code-window" />. After that, tool results usually dominate: one long log can outweigh the whole conversation.
+
+**More is not better.** Three findings, from different years:
+
+- In 2023, researchers moved the one useful document around in a long input. Models did best when it was near the start or the end, and clearly worse in the middle <Cite id="lost-middle" />.
+- In 2025, Chroma tested 18 models on simple tasks, and found results “increasingly unreliable as input length grows”. Text that is related but wrong did extra damage <Cite id="chroma-rot" />. (Chroma sells a search database, so it benefits from this conclusion.)
+- Claude’s documentation says the same of its own models: as tokens grow, “accuracy and recall degrade” <Cite id="claude-windows" />.
+
+The exact shape changes with each model. The advice does not: **every token should earn its place.**
+
+### Setting a budget
+
+Decide shares before the run. For a window of 200,000 tokens:
+
+| Share                          | Tokens  | Rule                                               |
+| ------------------------------ | ------- | -------------------------------------------------- |
+| Instructions and project rules | 6,000   | Fixed. Review it like code                         |
+| Tool definitions               | 10,000  | Fixed. Load rare tools only when needed (Lesson 4) |
+| Task and acceptance criteria   | 4,000   | Always present, in full                            |
+| Reserve for the reply          | 20,000  | Never fill it                                      |
+| Working space                  | 160,000 | History and results. Act at 70%, which is 112,000  |
+
+<Illustrative block />
+
+Three rules make a budget real:
+
+1. **Cap each tool result**, for example at 10,000 tokens, and tell the model how to get the rest.
+2. **Act before the edge.** Making a summary also needs room. At 99% it is too late.
+3. **Measure it.** Record the size of each share in every trace. A budget nobody looks at is a wish.
+
+### Load now or fetch later
+
+There are two ways to get a fact into the window.
+
+**Load it first.** Search in advance and put the results in. It is fast, and the model cannot forget to look. But you must guess what will matter, and the search index can be out of date.
+
+**Fetch it when needed.** Give “lightweight identifiers” such as paths, links and saved queries, and let the agent load them with tools <Cite id="anthropic-context" />. The agent sees current data and only what it asks for. It costs extra steps, and the agent can miss something it did not know existed.
+
+Most good harnesses do both. Claude Code loads its instruction file at the start, and then searches files on demand, which avoids stale indexes <Cite id="anthropic-context" />. As a rule: **load what every step needs, and give a map to the rest.** A map is one line for each item: what it is, where it is, and when to read it.
+
+### Making room
+
+Use the gentlest method that works.
+
+<Compare title="Four ways to make room">
+
+|               | Return less                      | Clear old results                     | Compact                                   | Use a subagent                              |
+| ------------- | -------------------------------- | ------------------------------------- | ----------------------------------------- | ------------------------------------------- |
+| What it does  | Tools give summaries and filters | Old tool output becomes a placeholder | The history becomes a summary             | Noisy work happens in another window        |
+| What you lose | Detail the agent can ask for     | Raw output it already used            | Anything the summary leaves out           | The reasoning behind the answer             |
+| Cost          | Design work, once                | Cached prefix from that point on      | A model call, and the cached history      | A second run, with its own tokens           |
+| Use it when   | Always                           | Many large reads or searches          | A long conversation nears its limit       | Search, logs, broad reading                 |
+| Danger        | Hiding the one important line    | It needs an old result again          | A limit from the first message disappears | A confident summary of an incomplete search |
+
+</Compare>
+
+**Return less.** An Anthropic researcher who ran 16 agents on one compiler made the tests print only a few lines, wrote the rest to log files, and put each error on one line so that a search would find it <Cite id="compiler-team" />. Design output for the reader you have.
+
+**Clear.** “Once a tool has been called deep in the message history, why would the agent need to see the raw result again?” Anthropic calls this one of the safest forms of compaction <Cite id="anthropic-context" />. In its own 100-turn web search test, clearing cut token use by 84%, and runs finished that would otherwise have run out of room <Cite id="claude-context-mgmt" />. Prefer losses you can undo: Manus drops a page’s text only while it keeps the link <Cite id="manus-context" />.
+
+**Compact.** <Term id="compaction">Compaction</Term> replaces older turns with a summary. The risk is losing “subtle but critical context whose importance only becomes apparent later” <Cite id="anthropic-context" />. So:
+
+- Tell the summariser what must survive: the goal, the limits, decisions with reasons, files changed, what failed, and the next step.
+- Keep the last few turns word for word.
+- **Do not rely on the summary for rules.** Keep the task and its limits in a file or a fixed block, and load them again after each compaction.
+- Compact between pieces of work, not in the middle of one.
+
+**Use a subagent.** It works in its own window, perhaps through tens of thousands of tokens, and returns a summary of 1,000 to 2,000 <Cite id="anthropic-context" />. It knows only what you tell it, so state the question, what has been ruled out, and what evidence to bring back.
+
+### Order, and the cache
+
+A provider can store the work of reading the start of a prompt and reuse it. Cached reads cost a tenth of normal input for most Claude models, and less for some newer ones <Cite id="claude-caching" />. An agent sends the same history at each step, so this decides whether long runs are affordable. Manus calls the cache hit rate “the single most important metric for a production-stage AI agent” <Cite id="manus-context" />.
+
+The rule is strict: hits need an **exact match from the beginning** <Cite id="codex-loop" />. Anything that changes makes everything after it new. So order the prompt from most stable to least: tools, instructions, project rules, task, history, newest result.
+
+Common ways to break it:
+
+- The current time in the system prompt.
+- Tools listed in a different order on each call. Codex had this bug when it first added <Term id="mcp">MCP</Term> tools <Cite id="codex-loop" />.
+- Adding or removing tools in the middle of a run.
+- Editing old messages. Clearing and compaction do this too, so do them rarely and in large steps.
+- Long pauses. A Claude cache entry lives five minutes by default, renewed on each use <Cite id="claude-caching" />.
+
+Order helps the model as well as the bill. Manus has its agent rewrite a to-do list as it works, which repeats the goal at the end of the window, where it is less likely to be overlooked <Cite id="manus-context" />.
+
+### Trust is part of context
+
+The model reads one stream of text. A web page, a ticket and your instructions all arrive as tokens, and a sentence in the page can read like an order. Label where each piece came from, keep outside text out of the instructions, and **never rely on labels alone** to stop a harmful action. That is the job of permissions (Lesson 6).
+
+### Failure modes
+
+- **The kitchen sink.** Every document is loaded “to be safe”. The right one is there, among forty similar ones.
+- **The forgotten limit.** “Do not change the public API” was said once, in message 1. The summary at message 200 left it out.
+- **Compacting a mistake.** The summary records a wrong assumption as a fact, and its evidence is now gone. Ask summaries to separate what was checked from what was assumed.
+- **Two versions of one file.** The window holds the file from step 3 and from step 40. The model edits from the old one. Read again before editing, and clear the older copy.
+- **Clearing all the time.** Each small clear breaks the cache, and the run costs more than before.
+- **The silent cut.** A tool returns the first 200 lines and does not say so. The model concludes that the function does not exist.
+
+### When not to use it
+
+- **Short runs.** If a task takes ten steps and ends at a tenth of the window, a compaction system only adds bugs. Cap tool results, and stop there.
+- **A search index for a small, tidy repository.** File search is simpler and never out of date. Add an index when you can show that search misses things.
+- **Subagents for connected work.** If the parts must agree with each other, splitting them loses the shared picture. Anthropic makes the same point about tasks where agents need the same context: they are “not a good fit”. Use them for reading, and keep the writing in one place.
+
+## Production scenario
+
+<Hypothetical />
+
+An agent is moving a service from one payment library to another. It is a long job: 60 files and about 300 steps. The first message has the task and one limit: “Do not change the public functions in `billing/api`. Three other teams call them.”
+
+At step 210 the agent renames two of those functions. The build passes, and the change is merged. The next morning, three teams cannot deploy.
+
+**What the trace showed:**
+
+- Compaction ran at step 140. The summary listed the files changed and the next steps, in detail. It did not mention the limit.
+- Test output took 61% of the working space. Each run printed all 2,400 passing tests.
+- The harness had been compacting at 97% of the window. There was so little room left that the summary was cut short.
+- The window held three versions of `billing/client.ts`.
+
+**The fix, in order:**
+
+1. **Repair.** Restore the two names, and release.
+2. **Enforce the limit.** A check compares the public functions with the main branch, and fails if they changed. This is the only fix that would have been certain to stop the merge.
+3. **Move the task out of the conversation.** The goal, the limits and the checklist go in `TASK.md`. The harness loads it at the start and again after each compaction.
+4. **Return less.** The test tool prints failures and a count. Full logs go to a file whose path is in the result.
+5. **Clear, then compact.** Clear old file reads and test results at 60%. Compact at 75%, with a prompt that names what must survive.
+6. **Test the summary.** Take ten real traces, compact them, and ask whether each limit is still there. Run it whenever the summary prompt changes.
+
+```mermaid
+flowchart TB
+  A[New tool result] --> B{Over the cap?}
+  B -->|yes| C[Trim it, save the rest to a file]
+  B -->|no| D[Add to the window]
+  C --> D
+  D --> E{Working space used}
+  E -->|under 60%| F[Next step]
+  E -->|60% to 75%| G[Clear old tool results]
+  E -->|over 75%| H[Compact, then load the task file again]
+  G --> F
+  H --> F
+```
+
+**The trade-off to say aloud:** clearing at 60% breaks the cache sooner than I would like, and the agent sometimes has to read a file twice. I accept both, because a smaller window with the right facts gives better work than a full one. And for the limit that really mattered, I stopped relying on memory at all.
