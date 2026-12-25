@@ -41,7 +41,9 @@ const submittedWritten = {
 const progress = (page: Page) => page.locator('[data-overall-progress]');
 /** A course's card on the academy home page. */
 const card = (page: Page, course: string) => page.locator(`[data-course="${course}"]`);
-const skipLock = (page: Page) => page.getByRole('switch', { name: 'Skip lock' });
+const strictOrder = (page: Page) => page.getByRole('switch', { name: 'Strict order' });
+/** Lesson 1 done, by a learner who has turned strict order on. */
+const strictL1 = { ...submittedL1, settings: { ...submittedL1.settings, strictOrder: true } };
 
 test('a fresh visit shows no progress and Continue goes to lesson 1', async ({ page }) => {
   await page.goto(FOUNDATIONS);
@@ -85,7 +87,7 @@ test('when the next lesson is not written yet, Continue is disabled and says so'
 });
 
 test('the milestone map shows each lesson state', async ({ page }) => {
-  await seed(page, submittedL1);
+  await seed(page, strictL1);
   const map = page.getByRole('region', { name: 'Your route' });
   await expect(map.locator(`[data-map-lesson="${L1}"]`)).toHaveAttribute('data-state', 'done');
   await expect(map.locator(`[data-map-lesson="${L2}"]`)).toHaveAttribute(
@@ -110,17 +112,24 @@ test('with every lesson submitted, the dashboard says the course is finished', a
   await expect(page.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
 });
 
-test('Skip lock, set on the home page, opens lesson 2 in the course sidebar', async ({ page }) => {
+test('Strict order, set on the home page, locks lesson 2 until it is turned off again', async ({
+  page,
+}) => {
   const lesson2 = page
     .getByRole('complementary', { name: 'Curriculum' })
     .locator(`[data-lesson-slug="${L2}"]`);
   await page.goto(FOUNDATIONS);
-  await expect(lesson2).toHaveAttribute('data-status', 'locked');
-  await page.goto('/#settings');
-  await skipLock(page).click();
-  await expect(skipLock(page)).toHaveAttribute('aria-checked', 'true');
-  await page.goto(FOUNDATIONS);
   await expect(lesson2).toHaveAttribute('data-status', 'open');
+  for (const [checked, status] of [
+    ['true', 'locked'],
+    ['false', 'open'],
+  ] as const) {
+    await page.goto('/#settings');
+    await strictOrder(page).click();
+    await expect(strictOrder(page)).toHaveAttribute('aria-checked', checked);
+    await page.goto(FOUNDATIONS);
+    await expect(lesson2).toHaveAttribute('data-status', status);
+  }
 });
 
 test('the home page shows each course’s own progress and next lesson', async ({ page }) => {
@@ -132,12 +141,14 @@ test('the home page shows each course’s own progress and next lesson', async (
   await expect(card(page, 'harness-engineering')).toContainText('0/9 lessons done');
 });
 
-test('finishing a lesson unlocks the next one in its own course only', async ({ page }) => {
+test('in strict order, finishing a lesson unlocks the next one in its own course only', async ({
+  page,
+}) => {
   await page.goto('/courses/harness-engineering');
   const status = (slug: string) =>
     page.getByRole('complementary', { name: 'Curriculum' }).locator(`[data-lesson-slug="${slug}"]`);
   await expect(status('prompt-context-harness')).toHaveAttribute('data-status', 'open');
-  await seed(page, submittedL1, '/courses/harness-engineering');
+  await seed(page, strictL1, '/courses/harness-engineering');
   await expect(status('prompt-context-harness')).toHaveAttribute('data-status', 'open');
   await expect(status('agent-loop')).toHaveAttribute('data-status', 'locked');
   await page.goto(FOUNDATIONS);
@@ -152,13 +163,15 @@ for (const course of [
   'performance-finops',
   'security-testing',
 ] as const) {
-  test(`${course} opens at its own lesson 1, whatever is done elsewhere`, async ({ page }) => {
+  test(`in strict order, ${course} opens at its own lesson 1, whatever is done elsewhere`, async ({
+    page,
+  }) => {
     const [first, second] = getCourse(course).lessons.map((l) => l.slug) as [string, string];
     const status = (slug: string) =>
       page
         .getByRole('complementary', { name: 'Curriculum' })
         .locator(`[data-lesson-slug="${slug}"]`);
-    await seed(page, submittedL1, `/courses/${course}`);
+    await seed(page, strictL1, `/courses/${course}`);
     await expect(progress(page)).toContainText(`0/${TOTAL}`);
     await expect(status(first)).toHaveAttribute('data-status', 'open');
     await expect(status(second)).toHaveAttribute('data-status', 'locked');

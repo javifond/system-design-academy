@@ -36,7 +36,7 @@ test('lesson 1 shows the template sections in order', async ({ page }) => {
   ]);
 });
 
-test('quiz hides answers until all three are submitted, then reveals and unlocks', async ({
+test('quiz hides answers until all three are submitted, then reveals them and names the next lesson', async ({
   page,
   context,
 }) => {
@@ -82,7 +82,7 @@ test('quiz hides answers until all three are submitted, then reveals and unlocks
   await page.reload();
   await openQuiz(page);
   await expect(page.locator('[data-quiz-state="submitted"]')).toBeVisible();
-  await expect(page.locator('[data-unlock-banner]')).toContainText('Lesson 2 unlocked');
+  await expect(page.locator('[data-next-lesson]')).toContainText('Next, Lesson 2');
   await expect(
     page
       .getByRole('complementary', { name: 'Curriculum' })
@@ -90,12 +90,12 @@ test('quiz hides answers until all three are submitted, then reveals and unlocks
   ).toHaveAttribute('data-status', 'open');
 });
 
-test('lesson 2 is locked in the sidebar on a fresh visit', async ({ page }) => {
+test('lesson 2 is open in the sidebar on a fresh visit', async ({ page }) => {
   await page.goto(L1);
   const sidebar = page.getByRole('complementary', { name: 'Curriculum' });
   await expect(sidebar.locator('[data-lesson-slug="capacity-and-scaling"]')).toHaveAttribute(
     'data-status',
-    'locked',
+    'open',
   );
   await expect(sidebar.locator('[data-lesson-slug="request-path"]')).toHaveAttribute(
     'data-status',

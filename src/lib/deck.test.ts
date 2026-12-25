@@ -36,7 +36,7 @@ describe('deck', () => {
     expect(cardsForState(all, submitted(L1)).map((c) => c.id)).toEqual(['a']);
   });
 
-  test('skip lock does not add cards: they still need a submitted quiz', () => {
+  test('an open lesson does not add its cards: they still need a submitted quiz', () => {
     const state = defaultState();
     state.settings.skipLock = true;
     expect(cardsForState([card('a')], state)).toEqual([]);

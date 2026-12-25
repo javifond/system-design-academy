@@ -188,16 +188,19 @@ test('hash ring: keyboard focus survives Remove and the last Add, and each chang
   await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^Remove node-/);
 });
 
-test('submitting Lesson 4’s quiz unlocks Lesson 5, without skip lock', async ({
-  page,
-  context,
-}) => {
+test('in strict order, submitting Lesson 4’s quiz unlocks Lesson 5', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   skipUntilWritten(SLUG);
   const L4 = 'storage-and-transactions';
   const before = WRITTEN_SLUGS.slice(0, WRITTEN_SLUGS.indexOf(L4));
   expect(before).toHaveLength(3);
-  await seed(page, submittedState(before), L5);
+  await seed(
+    page,
+    submittedState(before, {
+      settings: { skipLock: false, strictOrder: true, theme: 'system' },
+    }),
+    L5,
+  );
   await expect(page.locator('[data-lock-overlay]')).toBeVisible();
   await expect(page.locator('[data-lock-overlay]')).toContainText('Lesson 4');
 
@@ -209,7 +212,7 @@ test('submitting Lesson 4’s quiz unlocks Lesson 5, without skip lock', async (
   await page.getByRole('textbox', { name: 'Your answer' }).nth(0).fill('Find the hot query first.');
   await page.getByRole('textbox', { name: 'Your answer' }).nth(1).fill('Pick by access pattern.');
   await page.getByRole('button', { name: 'Submit answers' }).click();
-  await expect(page.locator('[data-unlock-banner]')).toContainText('Lesson 5 unlocked');
+  await expect(page.locator('[data-next-lesson]')).toContainText('Next, Lesson 5');
 
   await page.goto(L5);
   await expect(page.locator('main h1').first()).toBeVisible();

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { LESSONS, courseBySlug } from '../data/curriculum';
 import { createSafeStorage } from './storage';
-import { STATE_KEY, defaultState, planStart } from './state-schema';
+import { STATE_KEY, defaultState, parseStored, planStart } from './state-schema';
 import { FakeStorage } from './test-utils';
 
 type ProgressModule = typeof import('./progress');
@@ -35,41 +35,58 @@ beforeEach(async () => {
 });
 
 describe('unlock rules', () => {
-  test('lesson 1 is unlocked on a fresh state', () => {
-    expect(progress.isUnlocked(defaultState(), L1)).toBe(true);
+  test('every lesson is open on a fresh state', () => {
+    expect(LESSONS.every((l) => progress.isUnlocked(defaultState(), l.slug))).toBe(true);
   });
 
-  test('lesson 2 is locked until lesson 1 is submitted', () => {
-    progress.initProgress(createSafeStorage(() => backing));
-    expect(progress.isUnlocked(progress.$state.get(), L2)).toBe(false);
-    progress.submitQuiz(L1, answers);
-    expect(progress.isUnlocked(progress.$state.get(), L2)).toBe(true);
-    expect(progress.isUnlocked(progress.$state.get(), L3)).toBe(false);
+  // [inv:PROGRESS-old-saves]
+  test('a save from before strict order opens every lesson, whatever its skipLock says', () => {
+    for (const skipLock of [true, false]) {
+      const { state, corrupt } = parseStored(
+        JSON.stringify({ ...defaultState(), settings: { skipLock, theme: 'dark' } }),
+      );
+      expect(corrupt).toBe(false);
+      expect(state.settings).toEqual({ skipLock, theme: 'dark' });
+      expect(LESSONS.every((l) => progress.isUnlocked(state, l.slug))).toBe(true);
+    }
   });
 
-  test('each course opens at its own lesson 1 and unlocks on its own', () => {
-    progress.initProgress(createSafeStorage(() => backing));
-    expect(progress.isUnlocked(progress.$state.get(), H1)).toBe(true);
-    progress.submitQuiz(L1, answers);
-    expect(progress.isUnlocked(progress.$state.get(), H2)).toBe(false);
-    progress.submitQuiz(H1, answers);
-    expect(progress.isUnlocked(progress.$state.get(), H2)).toBe(true);
-    expect(progress.isUnlocked(progress.$state.get(), L3)).toBe(false);
-  });
+  describe('in strict order', () => {
+    beforeEach(() => {
+      progress.initProgress(createSafeStorage(() => backing));
+      progress.updateSettings({ strictOrder: true });
+    });
+    const open = (slug: string) => progress.isUnlocked(progress.$state.get(), slug);
 
-  test('finishing a course does not carry over into the next one', () => {
-    progress.initProgress(createSafeStorage(() => backing));
-    for (const lesson of courseBySlug('foundations')?.lessons ?? [])
-      progress.submitQuiz(lesson.slug, answers);
-    expect(progress.nextLessonSlug(progress.$state.get(), 'foundations')).toBeUndefined();
-    expect(progress.nextLessonSlug(progress.$state.get(), 'harness-engineering')).toBe(H1);
-    expect(progress.isUnlocked(progress.$state.get(), H2)).toBe(false);
-  });
+    test('lesson 2 is locked until lesson 1 is submitted', () => {
+      expect(open(L1)).toBe(true);
+      expect(open(L2)).toBe(false);
+      progress.submitQuiz(L1, answers);
+      expect(open(L2)).toBe(true);
+      expect(open(L3)).toBe(false);
+    });
 
-  test('skipLock unlocks every lesson', () => {
-    const state = defaultState();
-    state.settings.skipLock = true;
-    expect(LESSONS.every((l) => progress.isUnlocked(state, l.slug))).toBe(true);
+    test('each course opens at its own lesson 1 and unlocks on its own', () => {
+      expect(open(H1)).toBe(true);
+      progress.submitQuiz(L1, answers);
+      expect(open(H2)).toBe(false);
+      progress.submitQuiz(H1, answers);
+      expect(open(H2)).toBe(true);
+      expect(open(L3)).toBe(false);
+    });
+
+    test('finishing a course does not carry over into the next one', () => {
+      for (const lesson of courseBySlug('foundations')?.lessons ?? [])
+        progress.submitQuiz(lesson.slug, answers);
+      expect(progress.nextLessonSlug(progress.$state.get(), 'foundations')).toBeUndefined();
+      expect(progress.nextLessonSlug(progress.$state.get(), 'harness-engineering')).toBe(H1);
+      expect(open(H2)).toBe(false);
+    });
+
+    test('turning it off opens everything again', () => {
+      progress.updateSettings({ strictOrder: false });
+      expect(LESSONS.every((l) => open(l.slug))).toBe(true);
+    });
   });
 });
 

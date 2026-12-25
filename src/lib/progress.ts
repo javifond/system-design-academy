@@ -101,11 +101,14 @@ export function isSubmitted(state: AppState, slug: string): boolean {
   return state.lessons[slug]?.submitted !== undefined;
 }
 
-/** Each course opens at its own first lesson; after that, a lesson needs the one before it. */
+/**
+ * Every lesson is open, so that a reader can start anywhere. In strict order, each course opens at
+ * its own first lesson, and after that a lesson needs the one before it.
+ */
 export function isUnlocked(state: AppState, slug: string): boolean {
   const lesson = lessonBySlug(slug);
   if (!lesson) return false;
-  if (state.settings.skipLock || lesson.number === 1) return true;
+  if (!state.settings.strictOrder || lesson.number === 1) return true;
   const previous = getCourse(lesson.course).lessons[lesson.number - 2];
   return previous !== undefined && isSubmitted(state, previous.slug);
 }

@@ -63,26 +63,26 @@ export default function SettingsPanel() {
     <div className="grid gap-8">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-4">
-          <span id={`${id}-skip`} className="font-medium">
-            Skip lock
+          <span id={`${id}-strict`} className="font-medium">
+            Strict order
           </span>
           <button
             type="button"
             role="switch"
             disabled={!hydrated}
-            aria-checked={state.settings.skipLock}
-            aria-labelledby={`${id}-skip`}
-            aria-describedby={`${id}-skip-help`}
+            aria-checked={state.settings.strictOrder ?? false}
+            aria-labelledby={`${id}-strict`}
+            aria-describedby={`${id}-strict-help`}
             onClick={() => {
-              updateSettings({ skipLock: !state.settings.skipLock });
+              updateSettings({ strictOrder: !state.settings.strictOrder });
             }}
             className="switch"
           >
             <span className="switch-thumb" aria-hidden="true" />
           </button>
         </div>
-        <p id={`${id}-skip-help`} className="text-muted text-sm">
-          Open every lesson without finishing the previous quiz first.
+        <p id={`${id}-strict-help`} className="text-muted text-sm">
+          Lock each lesson until you have finished the quiz of the one before it.
         </p>
       </div>
 

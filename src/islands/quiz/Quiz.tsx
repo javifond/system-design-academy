@@ -181,14 +181,14 @@ export default function Quiz({ slug, lessonTitle, lessonUrl, quiz, next }: Props
         </div>
 
         {next && (
-          <p className="bg-accent-soft rounded-md p-4 text-sm" data-unlock-banner>
+          <p className="bg-accent-soft rounded-md p-4 text-sm" data-next-lesson>
             {next.href ? (
               <a href={next.href} className="text-accent font-medium underline underline-offset-2">
-                Lesson {next.number} unlocked: {next.title}
+                Next, Lesson {next.number}: {next.title}
               </a>
             ) : (
               <>
-                Lesson {next.number} unlocked: {next.title}. It arrives in a later phase.
+                Next, Lesson {next.number}: {next.title}. It arrives in a later phase.
               </>
             )}
           </p>
