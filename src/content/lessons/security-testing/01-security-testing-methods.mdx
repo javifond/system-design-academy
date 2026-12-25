@@ -1,0 +1,398 @@
+---
+summary: How a test knows that something is wrong, what people, scanners and agents each miss, and what you may say when a report is clean.
+milestone: Say which kind of test can find a flaw, and what a clean result does not prove.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'Ask of every test: how would it know that something is wrong? If nobody can say, it finds crashes and known patterns.'
+    - 'Write the rules of money and rights down before the test. A flaw that breaks no written rule looks like normal use.'
+    - 'False alarms stand in the list. Misses do not. Keep a second list of flaws that came to light later, and how.'
+    - 'Choose the next method by what it adds, and count the hours of checking in its price.'
+    - 'A clean report has a scope, a version, a date, accounts and hours. Without them it is an opinion.'
+    - 'Read the part “not tested” first, and give every line an owner.'
+  sayAloud: 'For each test I ask how it knows what is wrong. A scanner knows patterns, an agent knows what is written down, and a person can ask what was meant. So I run the cheap one on every change, the agent often, and people where a mistake costs most. A clean report tells me that these methods found nothing, in this scope, on this version. It does not tell me that nothing is there. Scope, possible harm and accepted risk are decided by people, with a name.'
+numbers:
+  - label: Of 71 vulnerabilities reported in curl after its 2016 audit, those that were already in the audited version
+    value: '42'
+    illustrative: false
+    sourceId: curl-audit
+  - label: Share of security reports to curl that were confirmed, in 2025 and in April 2026
+    value: 'below 5%, then 15 to 16%'
+    illustrative: false
+    sourceId: curl-chaos
+  - label: Time that a serious flaw stayed undiscovered in curl’s released code
+    value: '1,315 days'
+    illustrative: false
+    sourceId: curl-overflow
+  - label: Alerts that were real in one study, for two dynamic scanners on the same application
+    value: '95% and 9%'
+    illustrative: false
+    sourceId: elder
+  - label: Hours to check 40 results at 6 minutes each, and 20 candidates at 30 minutes each
+    value: '4 and 10'
+    illustrative: true
+sources:
+  - id: barr
+    title: 'The Oracle Problem in Software Testing: A Survey (2015)'
+    url: https://discovery.ucl.ac.uk/1471263/1/06963470.pdf
+    publisher: Earl Barr, Mark Harman, Phil McMinn, Muzammil Shahbaz and Shin Yoo
+    kind: paper
+  - id: elder
+    title: 'Do I really need all this work to find vulnerabilities? (2022)'
+    url: https://arxiv.org/abs/2208.01595
+    publisher: Sarah Elder and colleagues, North Carolina State University
+    kind: paper
+  - id: nist-115
+    title: 'SP 800-115: Technical Guide to Information Security Testing and Assessment (2008)'
+    url: https://csrc.nist.gov/pubs/sp/800/115/final
+    publisher: NIST
+    kind: official-docs
+  - id: nist-ssdf
+    title: 'SP 800-218: Secure Software Development Framework, version 1.1 (2022)'
+    url: https://csrc.nist.gov/pubs/sp/800/218/final
+    publisher: NIST
+    kind: official-docs
+  - id: ssdf-status
+    title: 'Secure Software Development Framework: publications and their status'
+    url: https://csrc.nist.gov/projects/ssdf/publications
+    publisher: NIST
+    kind: official-docs
+  - id: wstg
+    title: 'Web Security Testing Guide 4.2: Introduction'
+    url: https://github.com/OWASP/wstg/blob/v4.2/document/2-Introduction/README.md
+    publisher: OWASP
+    kind: official-docs
+  - id: asvs-assessment
+    title: 'Application Security Verification Standard 5.0.0: Assessment and Certification'
+    url: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x04-Assessment_and_Certification.md
+    publisher: OWASP
+    kind: spec
+  - id: asvs-what
+    title: 'Application Security Verification Standard 5.0.0: What is the ASVS?'
+    url: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x03-What-is-the-ASVS.md
+    publisher: OWASP
+    kind: spec
+  - id: asvs-logic
+    title: 'Application Security Verification Standard 5.0.0: Validation and Business Logic'
+    url: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md
+    publisher: OWASP
+    kind: spec
+  - id: curl-audit
+    title: 'The 2022 curl security audit'
+    url: https://daniel.haxx.se/blog/2022/12/21/the-2022-curl-security-audit/
+    publisher: Daniel Stenberg, curl
+    kind: eng-blog
+  - id: curl-overflow
+    title: 'How I made a heap overflow in curl (2023)'
+    url: https://daniel.haxx.se/blog/2023/10/11/how-i-made-a-heap-overflow-in-curl/
+    publisher: Daniel Stenberg, curl
+    kind: eng-blog
+  - id: curl-advisory
+    title: 'SOCKS5 heap buffer overflow: CVE-2023-38545 (2023)'
+    url: https://curl.se/docs/CVE-2023-38545.html
+    publisher: curl
+    kind: official-docs
+  - id: curl-bounty
+    title: 'The end of the curl bug-bounty (2026)'
+    url: https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/
+    publisher: Daniel Stenberg, curl
+    kind: eng-blog
+  - id: curl-chaos
+    title: 'High-Quality Chaos (2026)'
+    url: https://daniel.haxx.se/blog/2026/04/22/high-quality-chaos/
+    publisher: Daniel Stenberg, curl
+    kind: eng-blog
+  - id: curl-ai
+    title: 'Mythos finds a curl vulnerability (2026)'
+    url: https://daniel.haxx.se/blog/2026/05/11/mythos-finds-a-curl-vulnerability/
+    publisher: Daniel Stenberg, curl
+    kind: eng-blog
+related:
+  - threat-modelling
+  - testing-pyramid
+  - authorisation-and-access-control
+  - monitoring-and-incident-response
+---
+
+## Real-life simile
+
+A museum wants to know whether it is safe at night. It asks for three checks.
+
+A panel in the office has a lamp for each door. A locksmith spends two evenings in the building, tries things, and asks questions. A student gets the book of house rules and a week, and compares every page with what she sees.
+
+The panel shows a door that does not close. The locksmith finds that a former guard still has a key. The student finds that the book asks for two signatures when a painting leaves, and the form has room for one. All three problems are repaired, and the director writes: “The museum has been tested and is safe.”
+
+A month later a vase is missing. Every morning from six to eight, the door of the café is open for the baker. That is in the book of rules. The panel shows a green lamp, because at that hour the door may be open.
+
+| In the museum                            | In the system                        | What it teaches you                                                |
+| ---------------------------------------- | ------------------------------------ | ------------------------------------------------------------------ |
+| The panel with lamps                     | A scanner                            | Fast, every night, and only for what has a lamp                    |
+| The locksmith, who asks “is this meant?” | A person who tests                   | Can discover a rule that nobody wrote down. Two evenings are short |
+| The student with the book                | An agent                             | Compares everything with what is written, and with nothing else    |
+| The green lamp at the café door          | A normal answer to a harmful request | If the rule is wrong, every check agrees with it                   |
+| “Tested and safe”                        | A clean report                       | It leaves out who looked, where, and for how long                  |
+
+**Nobody had a rule that said the open door was wrong.**
+
+## Deep dive
+
+### A test needs to know what wrong is
+
+A test does two things. It makes the system do something, and it judges the answer. The second part is called the <Term id="test-oracle">test oracle</Term>. Barr and his colleagues define it as “a procedure that distinguishes between the correct and incorrect behaviors” of the system under test <Cite id="barr" />.
+
+An ordinary test has its oracle built in: the price should be 20, and the test expects 20. A security test asks “can anybody do something that they should not?”, and the system cannot say what “should” means.
+
+```mermaid
+flowchart TD
+  T[The test does something] --> A[The system answers]
+  A --> O{Does a rule say<br/>that this is wrong?}
+  O -->|yes| R[A result, to be checked]
+  O -->|no| N[Nothing is reported]
+  N --> G[It was right]
+  N --> M[It was wrong, and<br/>no rule knew it]
+```
+
+In a report, the two boxes at the bottom look the same. **Silence means that no rule was broken that the test knew.**
+
+### Four places where an oracle comes from
+
+The survey sorts oracles by their origin: implicit, derived, specified, and a human who judges <Cite id="barr" />. For security tests they look like this:
+
+<Compare title="Where a security test gets its rule from">
+
+| Origin        | The rule                           | Example                                                                                             | What it cannot know                              |
+| ------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| **Implicit**  | “This is nearly always wrong”      | A crash. An error page with a table name in it. A pattern in the code that is known to be dangerous | Anything that is wrong only in your company      |
+| **Derived**   | “This should match something else” | The new version answers differently from the old one. The code does not do what its comment says    | A mistake that is in both                        |
+| **Specified** | “We wrote down what must hold”     | “Every change of a bank account asks for the password again”                                        | What nobody wrote, and a rule that is wrong      |
+| **Human**     | “That cannot be what you want”     | A tester asks the product owner what should happen to a dismissed clerk                             | What the person does not see, or has no time for |
+
+</Compare>
+
+Implicit oracles are cheap, because they need “neither domain knowledge nor a formal specification” <Cite id="barr" />. So every tool starts there. **A test without an oracle of its own still finds crashes and known patterns, and nothing else.**
+
+The most valuable step needs no tool: move rules from the last row to the third. The current version of OWASP’s Application Security Verification Standard, 5.0.0 from May 2025, asks for this. Some of its requirements are only that a decision is documented, so that “the actual implementation can be compared to the documentation” <Cite id="asvs-what" />. Requirement 2.3.2, for example, wants limits in business logic to be implemented “per the application’s documentation” <Cite id="asvs-logic" />. Without documentation, there is nothing to verify.
+
+### Three ways to test
+
+- **Manual:** a person tries, thinks and asks.
+- **Automated:** a program with fixed rules runs without a person. Scanners belong here, and so do your own tests for “a clerk may not do this”.
+- **Autonomous:** an agent built on a language model chooses its next step from what it has seen.
+
+<Compare title="Manual, automated and autonomous testing">
+
+|                        | Manual                                                       | Automated                                               | Autonomous                                                                   |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Usual oracle           | Judgement, and the answer of whoever knows                   | Patterns, or a rule that you programmed                 | Texts: code, comments, documentation, what it learnt in training             |
+| Price of the first run | Days of a specialist, and of your people who answer          | Setting it up, signing it in, sorting the first results | Setting it up and limiting it, then computing time                           |
+| Price of the next run  | Almost the same again                                        | Minutes, if old results are remembered                  | Computing time, and a person who checks each candidate                       |
+| Same result next time? | No                                                           | Mostly yes                                              | No. It may take another path                                                 |
+| Finds best             | Weaknesses that work together, rules that were never written | Known mistakes, and old flaws that come back            | Places where code and text disagree, across a lot of code                    |
+| Misses                 | What does not fit into the time                              | Everything without a pattern or a rule                  | Rules that are in no text. It may also state something wrong with confidence |
+| Use it                 | Before something new and dangerous, then from time to time   | On every change                                         | Often, where somebody has time to check                                      |
+
+</Compare>
+
+A rule that you program yourself can cover what an ordinary scanner never will. OWASP puts it in half a line: “testable using automation != running an off the shelf tool” <Cite id="asvs-assessment" />.
+
+What agents see is described well by somebody who receives their reports. Daniel Stenberg leads curl, a program for transfers that is installed in billions of copies <Cite id="curl-overflow" />. He writes that the new tools “can spot when the comment says something about the code and then conclude that the code does not work as the comment says”. He also writes in May 2026 that he had not seen one report “a vulnerability that would somehow be of a novel kind” <Cite id="curl-ai" />. So think of a very good reader. How such testers are built and checked is the subject of “AI security testing agents”.
+
+**Does one method replace another?** In a study from 2022, one medical records application was tested in four ways. <Cite id="elder" /> This many vulnerabilities were found by one way only:
+
+| Way                                                 | Found by no other way |
+| --------------------------------------------------- | --------------------- |
+| Static analysis: tools that read the code           | 822                   |
+| People who explore freely                           | 157                   |
+| Dynamic scanning: tools that use the running system | 13                    |
+| People who follow a prepared list of tests          | 11                    |
+
+Only **one** vulnerability was found by all four. Static analysis found the most, but over half of them were of low severity. Exploring people found the largest number of severe ones. Do not carry the numbers over to your system: this was one Java application, and students did much of the testing. Remember the small overlap.
+
+### What a list shows, and what it hides
+
+A test can be wrong in two ways:
+
+- **A false alarm** (<Term id="false-positive">false positive</Term>): it reports something, and nothing is wrong.
+- **A miss** (<Term id="false-negative">false negative</Term>): something is wrong, and it reports nothing.
+
+They are not equally visible. False alarms are in your list, and you can count them. Misses are in no list. So teams talk for hours about the noise of a scanner, and never about what it did not say.
+
+The share of false alarms belongs to a tool and its settings, not to a kind of tool. In the study above, two dynamic scanners tested the same application. Of the first one’s alerts, 95% were real. Of the second one’s, 9% <Cite id="elder" />. It also changes with time. Of the security reports that people sent to curl in 2025, fewer than 5% were confirmed, and the project stopped paying rewards <Cite id="curl-bounty" />. In April 2026 it was 15 to 16%, with reports coming in twice as fast <Cite id="curl-chaos" />.
+
+**Now the sum that decides what you run.** Suppose that a release contains 10 flaws. In real life nobody knows that number. <Illustrative />
+
+<Compare title="Ten flaws, three methods">
+
+| Method  | Entries in its list | Real | False alarms | Misses | Hours of people                         | Hours for each flaw |
+| ------- | ------------------- | ---- | ------------ | ------ | --------------------------------------- | ------------------- |
+| Scanner | 40                  | 4    | 36           | 6      | 4: sorting, 6 minutes for each entry    | 1.0                 |
+| Agent   | 20                  | 4    | 16           | 6      | 10: checking, 30 minutes for each entry | 2.5                 |
+| Person  | 8                   | 6    | 2            | 4      | 32: testing                             | 5.3                 |
+
+</Compare>
+
+90% of the scanner’s entries are false alarms, and it is still the cheapest way to a flaw, because an entry takes only six minutes. The person’s list is the cleanest, and it misses four. **Judge a method by the hours for each real flaw, not by the share of false alarms alone.**
+
+What matters for the second method is not how much it finds, but how much it adds:
+
+```ts
+// Ten flaws, numbered 1 to 10. No method finds number 10.
+const methods = {
+  scanner: { real: [1, 2, 3, 4], falseAlarms: 36, hours: 4 },
+  person: { real: [3, 4, 5, 6, 7, 8], falseAlarms: 2, hours: 32 },
+  agent: { real: [2, 3, 5, 9], falseAlarms: 16, hours: 10 },
+};
+
+function plan(...names: (keyof typeof methods)[]) {
+  const found = new Set(names.flatMap((name) => methods[name].real));
+  const hours = names.reduce((sum, name) => sum + methods[name].hours, 0);
+  return `${names.join(' + ')}: ${found.size} flaws in ${hours} hours`;
+}
+```
+
+Run with Node.js 24, the plans compare like this:
+
+```text
+scanner: 4 flaws in 4 hours
+person: 6 flaws in 32 hours
+scanner + agent: 6 flaws in 14 hours
+scanner + person: 8 flaws in 36 hours
+person + agent: 8 flaws in 42 hours
+scanner + person + agent: 9 flaws in 46 hours
+```
+
+Read it in three steps:
+
+1. **Start with the cheap one.** If a person is coming anyway, the scanner adds two flaws for four hours.
+2. **“Same number” is not “same flaws”.** The scanner with the agent finds six flaws in 14 hours, and the person alone finds six in 32. That looks like a bargain, until you ask which six. If numbers 6, 7 and 8 are about money, only the person finds them. Weigh flaws by harm, not by count.
+3. **All three together miss one.** Nothing in the output says so.
+
+So keep two records. The first has, for each method, the entries, the real ones and the hours. The second is a list of **flaws that came to light later**: when, through whom, and which rule would have known. It is your regular view of the misses. You can also put a flaw in on purpose and see who finds it, as “Static and dynamic scanning” does.
+
+### What a clean report proves
+
+It proves that certain methods, in certain hours, with certain accounts, found nothing in a certain part of a certain version. So ask:
+
+<Compare title="The limits of a clean report">
+
+| Limit        | Question                                     | What is easily left out                                                    |
+| ------------ | -------------------------------------------- | -------------------------------------------------------------------------- |
+| **Scope**    | Which parts were tested, and which were not? | A job at the end of the month, the internal tool, the partner’s connection |
+| **Time**     | How many hours, for which part?              | Three days for 200 routes is a few minutes for each                        |
+| **Version**  | Which build, with which settings?            | All that has been released since then                                      |
+| **Accounts** | Signed in as whom?                           | The role that was not given to the testers                                 |
+| **Oracle**   | Which rules did they check against?          | Your own rules, if nobody told them                                        |
+
+</Compare>
+
+NIST’s guide has said so since 2008. An assessment “provides a snapshot of security at a given point in time”. Testing “does not provide a comprehensive evaluation of the security posture of an organization”. It has little time, while attackers “can take whatever time they need” <Cite id="nist-115" />.
+
+The version grows old quickly. With 20 releases a week and one test a year, the report on your desk is on average half a year old, which is 520 releases. <Illustrative />
+
+**curl shows how much a good test can leave behind.**
+
+- Specialists audited curl in 2016, and again in 2022, with 380 hours planned for the second audit. Between the two, 71 more vulnerabilities were reported. Stenberg adds: “42 of those even existed in the version that was audited in 2016 but were obviously not detected” <Cite id="curl-audit" />.
+- While the 2022 audit was running, other people sent in “no less than three additional security reports” about problems that the experts had not found <Cite id="curl-audit" />.
+- In October 2023 a serious flaw became known, a write beyond the end of a buffer. It had been in every release since early 2020, for 1,315 days. curl’s advisory lists every version from 7.69.0 to 8.3.0 as affected, so it was there while the auditors worked in 2022 <Cite id="curl-advisory" />. Stenberg notes that several static analysers ran regularly and none of them saw it, and that “a better set of tests” could have <Cite id="curl-overflow" />.
+
+This is no argument against audits: the second one led to two fixed vulnerabilities and about twenty other remarks. It is an argument about the sentence that you write afterwards. Not “tested and secure”, but one that can be checked: **“Two people tested the customer portal, build 1874, for 60 hours in May, signed in as customer and as support. All reported findings are fixed. The import of old invoices was not tested.”**
+
+### When to buy a penetration test
+
+A <Term id="penetration-test">penetration test</Term> is a manual test with a story: people behave as an attacker would. NIST describes most of them as a search for “combinations of vulnerabilities” that together give more access than one alone <Cite id="nist-115" />. It is worth the money when:
+
+- **something new can do great harm:** the first payments, the first health data, a new way to sign in. NIST’s Secure Software Development Framework names it for “high-risk scenarios”, if you have the resources <Cite id="nist-ssdf" />. Version 1.1 is the valid one. In December 2026, version 1.2 is still a draft <Cite id="ssdf-status" />;
+- **you need eyes that did not build it.** Your team shares its assumptions with the code;
+- **you want to see whether anybody notices.** Then only a few people know the dates;
+- **a customer or an auditor asks for it.** That is a fair reason, but a different one. Know which one you have.
+
+It is a poor purchase while a list of known results is still open, when nobody has time for repairs afterwards, or when it would be your only test. OWASP’s testing guide calls it “too little too late” in that role <Cite id="wstg" />. The guide is from 2020, and version 4.2 is still its newest numbered release in December 2026.
+
+**Give the testers the source code, the documentation and accounts.** “An attacker would not have them either” is true, but an attacker has months, and you pay for days. OWASP’s standard says that testing without this information “is not an effective assurance activity and should be actively discouraged” <Cite id="asvs-assessment" />.
+
+What to ask of the report, before you sign:
+
+1. **The scope, and what was not tested,** on the first page, with the reason.
+2. **Build, dates, accounts, hours,** for each area.
+3. **What was checked and held,** not only what failed. Ordinary reports list issues “by exception”. OWASP asks for “a summary of all requirements checked” <Cite id="asvs-assessment" />.
+4. **For each finding:** the steps to repeat it, the cause, who could do it, what they would reach, and a fix. A score alone is not enough.
+5. **Which defences stopped them, and when.** Then look in your own logs, to see whether you noticed.
+6. **A second look at the fixes,** included in the price.
+7. **Who tested, and by hand or with which tool.** Otherwise you may receive the output of a scanner with a cover page.
+
+After that, keep what you paid for. NIST’s framework recommends tests for flaws that were reported before, so that they do not come back <Cite id="nist-ssdf" />. A finding that becomes an automated test is bought once. A finding in a PDF file is bought every year.
+
+### What stays with people
+
+A tool can find, sort and suggest. Three decisions need a person with a name:
+
+- **Scope.** What may be touched, when, and by whom. The owner of the system says so in writing, and the owner of anything that it is connected to must agree as well. Laws differ by country, so ask your legal team. “Scope and rules of engagement” shows how.
+- **Harm.** A tool gives a severity from a table. It does not know that this field holds the address of somebody who is hiding from a violent partner. Nor can it say whether a test is worth its danger.
+- **Accepting a risk.** “We do not fix this now” is a decision about somebody else’s money or data. It belongs to the person who answers for the product, with a reason and an end date. To close the ticket is not to accept the risk. It hides it.
+
+### What coding agents change here
+
+When the same agent writes the code and its security test, both come from one understanding of the task. If it understood the rule wrongly, the test agrees with the mistake. The oracle must come from somewhere else: a rule that a person wrote before the code, or a test by another party. In review, ask where the expected answer came from, not only whether the test is green.
+
+An agent also makes candidates cheap and leaves the checking to you. Decide who reads the list in the morning before you run one every night. And an agent that is told to “reduce the number of findings” may do so by closing them.
+
+### Failure modes
+
+- **“No findings” is read as “no flaws”.** Everybody looks at the number, and nobody at the scope.
+- **Only the easy oracle is used.** The list is full of missing headers, and says nothing about who may approve a payment.
+- **The noisy tool is switched off,** although it was the cheapest way to a real flaw. Or it stays on, and nobody reads it, which is the same.
+- **The rule was wrong.** Code, test and documentation agree with each other, and all of them allow the harm.
+- **A test that cannot fail.** Nobody ever saw it report anything. Make it fail once on purpose before you believe its silence.
+
+### When not to use it
+
+- **You already know what is broken.** Repair first. Another test makes the list longer, not the system safer.
+- **The design is not decided.** Draw it and look for threats on paper. “Shift-left security and threat modelling”, in the application security course, shows how, and a change of a drawing is cheap.
+- **A small internal tool without valuable data.** Updates, a scanner and a proper sign-in are enough.
+- **You have no permission.** Then there is no test at all, however good the intention. This is also true for a supplier’s system that your product uses.
+
+## Production scenario
+
+<Hypothetical />
+
+A car-sharing service has 300,000 members and 6,000 cars in 12 cities. 80 partner companies lend some of the cars and manage them in a portal. The next release of the portal has three new things: managers invite and remove their own clerks, cars can be imported from a file, and there is a **guarantee**. A partner receives at least 18 euros for each day on which a car is offered. <Illustrative />
+
+**What was allowed.** The head of engineering signed one page. Staging only, with its invented partners, from Monday 7 to Friday 11 September 2026. At most 50 requests a second. Two accounts for managers and two for clerks, of two partners. The testers got the source code of the portal and the `partners` service.
+
+**Monday: the scanner,** on trial for this portal only. It read the code and used the running portal, signed in as a manager. It reported nine results, on nine routes. All were the same: if an import went wrong, the answer contained the name of a database table and of an internal machine. The new import did not use the common function for errors. One finding, low severity, one hour to sort. _Its oracle was a pattern:_ no answer should look like that, in any company.
+
+**Monday to Thursday: a person.** She removed a clerk while he was still signed in, and his open session went on working. First she ruled out a copy in the browser: she added a car as manager, and the removed clerk could see it. So the answer was new, and came from the service. The session would have ended by itself after 12 hours. Was that wrong? Nothing in the documentation said so. She asked the product owner, who answered: “He has to be out at once. People are removed when there has been an argument.” _Her oracle was that sentence._ Removing a clerk now ends his sessions, and the sentence is in the rules.
+
+**Wednesday night: an agent.** It had the code and the team’s documents. In the morning there were two candidates.
+
+- _“The import can change a bank account without asking for the password.”_ The rules said that every such change asks again. The page for settings did. The import accepted a column for the account, and did not. An engineer repeated it with an invented partner, and it was true. _The oracle was a written rule, compared with the code._ The import no longer accepts that column, and `partners` now checks the rule in one place, whatever the request comes from.
+- _“Invoices can be opened without signing in.”_ This was seen correctly and understood wrongly. The link in the portal carries a signature and is valid for five minutes, so that an accountant can open it. The engineer waited six minutes, and it was refused. She changed one character, and it was refused. The decision was written down in another repository, which the agent could not read. A false alarm, and 40 minutes. The rule now stands beside the code.
+
+**The release.** Three findings were fixed and tested again. On Tuesday 15 September the release went out, with a line in the minutes: “Partner portal tested, all findings fixed.” Every word was true.
+
+**What nobody found.** On Monday 5 October somebody in finance compared the first payments of the guarantee with the trips. One partner had 25 vans. For the 16 days in September, each van had received the guarantee every day, and together they had made three trips. She asked: “Does nobody want these vans, or can nobody see them?”
+
+25 vans × 18 euros × 16 days is **7,200 euros**. The log of `partners` gave the answer. The vans were offered every evening at 23:40, and taken back at 23:55. During the day the partner used them for its own deliveries.
+
+Had an error moved the times? Then other partners would show the same gap, and none did. The changes had been sent by one clerk’s account. She had read the help page, “18 euros for each day on which a car is offered”, and had done what it said. The code asked whether the car was offered at any moment of the day, which is the same sentence.
+
+**Why three methods were silent.**
+
+| Tester  | What it saw          | Why it said nothing                                                               |
+| ------- | -------------------- | --------------------------------------------------------------------------------- |
+| Scanner | Only correct answers | No pattern for “too generous”                                                     |
+| Agent   | Code and help page   | They agreed. Its oracle was the text, and the text was the mistake                |
+| Person  | Nothing of it        | The guarantee is calculated on the first of the month. The test ended on the 11th |
+
+And the report had said so. On page nine stood: “Not tested: the calculation of the guarantee. It did not run during the test.” Everybody had read the findings, and nobody the gaps.
+
+**What changed.**
+
+1. **The rule.** The product owner decided what “offered” means: at least eight hours between 07:00 and 22:00. The help page, the code and a test say the same. The head of partnerships decided not to ask for the money back, since the partner had followed the text. No engineer could have decided either.
+2. **Rules for money come before the test.** For each new payment, product and finance write down in three sentences what must never be paid.
+3. **“Not tested” stands on the first page,** and each line gets a name before the release.
+4. **A comparison every week, not every month:** cars with a guarantee and almost no trips. Two numbers that should fit are an oracle too.
+5. **A rhythm.** The scanner on every merge, the agent once a week on what has changed, and a person for each new way in which money moves.
+6. **A list of flaws that came to light later.** This was its first line, with the column “which rule would have known it?”.
+
+**The trade-off to say aloud:** I pay for three methods that partly find the same, because the parts that differ are what I need. I still accept misses, and I say where they may be. The hour with finance, writing three sentences, would have been the cheapest test of all. It does not show in any report, so I have to ask for it.

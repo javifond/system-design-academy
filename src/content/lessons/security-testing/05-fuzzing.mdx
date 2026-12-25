@@ -1,0 +1,587 @@
+---
+summary: How to write a rule that must hold for every input, let random input look for the exception, and keep what it finds as an ordinary test.
+milestone: Write a rule that must always hold, and let random input look for the exception.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Write the rule before the generator: round trip, never more than, order does not matter, same as a slow version, only declared errors.'
+    - 'Count how many generated values reach the awkward place. If it is none, a green run says nothing about it.'
+    - 'Print the seed, shrink the input, and add what was found as an ordinary test before you fix the code.'
+    - 'A failing property accuses three: the code, the rule and the generator. Find out which before you change one.'
+    - 'Without a rule of your own, a fuzzer in a memory-safe language finds only errors and hangs.'
+    - 'Seconds in each change, hours at night. A found input never waits for the next night to be tested again.'
+  sayAloud: 'An example checks the inputs that I thought of. So for code with rules, such as prices and parsers, I also write a property that must hold for every input. I decide how the values are spread and I measure it, because chance alone rarely hits the hour when the clocks change. Each run has a new seed, which it prints. A short run belongs to every change and a long one to the night. When something is found, I shrink it, keep it as an ordinary test, and look for the same cause elsewhere. A clean run covers only the values that my generator makes, and only the rules that I wrote.'
+numbers:
+  - label: Inputs that fast-check tries for each property if you set nothing
+    value: '100'
+    illustrative: false
+    sourceId: fc-what
+  - label: Least time that OSS-Fuzz advises for fuzzing in a pull request
+    value: '600 s'
+    illustrative: false
+    sourceId: cifuzz
+  - label: Time after which Go’s fuzzer calls one input too slow
+    value: '1 s'
+    illustrative: false
+    sourceId: go-fuzz
+  - label: Vulnerabilities and bugs that OSS-Fuzz helped to find and fix, in 1,000 projects, by August 2023
+    value: 'over 10,000 and 36,000'
+    illustrative: false
+    sourceId: oss-fuzz
+  - label: Chance that 900 evenly spread trips all miss the autumn clock change, in this lesson’s scenario
+    value: '81%'
+    illustrative: true
+sources:
+  - id: quickcheck
+    title: 'QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs (2000)'
+    url: https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf
+    publisher: Koen Claessen and John Hughes, Chalmers University of Technology
+    kind: paper
+  - id: fuzz-1989
+    title: 'An Empirical Study of the Reliability of Operating System Utilities (1989)'
+    url: https://minds.wisc.edu/items/34b8a021-a5f9-441e-baaf-4dacde5602a2
+    publisher: Barton Miller, Lars Fredriksen and Bryan So, University of Wisconsin
+    kind: paper
+  - id: fc-what
+    title: 'What is property-based testing?'
+    url: https://fast-check.dev/docs/introduction/what-is-property-based-testing/
+    publisher: fast-check
+    kind: official-docs
+  - id: fc-why
+    title: 'Why property-based testing?'
+    url: https://fast-check.dev/docs/introduction/why-property-based/
+    publisher: fast-check
+    kind: official-docs
+  - id: fc-reports
+    title: 'Read test reports'
+    url: https://fast-check.dev/docs/get-started/quick-start/read-test-reports/
+    publisher: fast-check
+    kind: official-docs
+  - id: fc-runners
+    title: 'Runners: assert, sample and statistics'
+    url: https://fast-check.dev/docs/reference/runners/
+    publisher: fast-check
+    kind: official-docs
+  - id: fc-migration
+    title: 'Migration guide: from 4.x to 5.x'
+    url: https://fast-check.dev/docs/migration-guide/from-4.x-to-5.x/
+    publisher: fast-check
+    kind: official-docs
+  - id: libfuzzer
+    title: 'libFuzzer: a library for coverage-guided fuzz testing'
+    url: https://llvm.org/docs/LibFuzzer.html
+    publisher: LLVM
+    kind: official-docs
+  - id: go-fuzz
+    title: 'Go Fuzzing'
+    url: https://go.dev/doc/security/fuzz/
+    publisher: Go
+    kind: official-docs
+  - id: jazzer
+    title: 'Jazzer.js'
+    url: https://github.com/CodeIntelligenceTesting/jazzer.js
+    publisher: Code Intelligence
+    kind: official-docs
+  - id: oss-fuzz
+    title: 'OSS-Fuzz: project history and results'
+    url: https://google.github.io/oss-fuzz/
+    publisher: Google
+    kind: official-docs
+  - id: oss-fuzz-ideal
+    title: 'OSS-Fuzz: ideal integration'
+    url: https://google.github.io/oss-fuzz/advanced-topics/ideal-integration/
+    publisher: Google
+    kind: official-docs
+  - id: cifuzz
+    title: 'OSS-Fuzz: continuous integration'
+    url: https://google.github.io/oss-fuzz/getting-started/continuous-integration/
+    publisher: Google
+    kind: official-docs
+  - id: schemathesis-checks
+    title: 'Checks'
+    url: https://schemathesis.readthedocs.io/en/stable/reference/checks/
+    publisher: Schemathesis
+    kind: official-docs
+  - id: schemathesis-paper
+    title: 'Deriving Semantics-Aware Fuzzers from Web API Schemas (2021)'
+    url: https://arxiv.org/abs/2112.10328
+    publisher: Zac Hatfield-Dodds and Dmitry Dygalo
+    kind: paper
+  - id: node-26
+    title: 'Node.js 26.0.0 (May 2026)'
+    url: https://nodejs.org/en/blog/release/v26.0.0
+    publisher: Node.js
+    kind: official-docs
+  - id: boe-clocks
+    title: 'Orden PCM/186/2022: calendar of summer time in Spain, 2022 to 2026'
+    url: https://www.boe.es/buscar/doc.php?id=BOE-A-2022-4026
+    publisher: Boletín Oficial del Estado
+    kind: official-docs
+related:
+  - security-testing-methods
+  - monkey-testing
+  - testing-pyramid
+  - deterministic-tests
+  - input-validation-and-injection
+---
+
+## Real-life simile
+
+A theatre has a new cloakroom machine. You hand in your things, and it gives you a ticket. The manager tries it with his coat, his hat and his umbrella. All three come back. “It works,” he says.
+
+His sister does not try three things of her own. She writes one sentence on a card: **what comes back is what was handed in.** Then she stands at the door and asks the first hundred people of a full house to hand in whatever they carry.
+
+One bag with 14 things comes back with 13. She does not write a report about a bag. She takes things out one by one, and tries again after each, until one glove is left. The machine loses single gloves.
+
+| In the cloakroom                                     | In the test   | What it teaches you                                    |
+| ---------------------------------------------------- | ------------- | ------------------------------------------------------ |
+| The manager’s coat, hat and umbrella                 | Example tests | They check what he thought of                          |
+| The sentence on the card                             | A property    | It says when something is wrong, whatever is handed in |
+| The people at the door                               | A generator   | On a warm evening nobody brings gloves                 |
+| The list of who came, in order                       | A seed        | The evening can be repeated                            |
+| Taking things out until one glove is left            | Shrinking     | Thirteen of the 14 things had nothing to do with it    |
+| A shelf of odd things that once confused the machine | The corpus    | The next test starts from there                        |
+
+The manager was not careless. **He could only test what he could imagine.**
+
+## Deep dive
+
+### An example and a rule
+
+An example test says: for this input, I expect that output. It is clear, quick, and limited to the inputs that somebody thought of. If the same person, or the same agent, forgot a case in the code, the case is usually missing in the tests as well.
+
+A **property** says something about every input. “The parts add up to the total.” “What you save is what you read back.” You no longer write the inputs. You write how to make them, and what must be true. This is <Term id="property-based-testing">property-based testing</Term>, and in the words of “What a security test can prove”, the property is the <Term id="test-oracle">oracle</Term>.
+
+It needs four parts:
+
+1. A **generator** makes a random input of the right kind.
+2. The **property** is checked for it.
+3. A <Term id="seed">seed</Term> starts the random numbers, so the same run can be repeated.
+4. <Term id="shrinking">Shrinking</Term> makes the input that failed simpler, while it still fails.
+
+### The whole idea in one file
+
+Friends share the price of a trip. The function rounds each part to a cent. This runs as it is, without a library:
+
+```ts
+type Bill = { total: number; people: number };
+
+// The code under test: friends share the price of a trip, in cents.
+const split = ({ total, people }: Bill): number[] =>
+  Array<number>(people).fill(Math.round(total / people));
+
+// The property: the parts add up to the total.
+const addsUp = (bill: Bill): boolean => split(bill).reduce((a, b) => a + b, 0) === bill.total;
+
+// Random numbers that can be repeated. Good enough for a test, never for a secret.
+function randomFrom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+// The generator: makes a bill out of random numbers.
+const bill = (random: () => number): Bill => ({
+  total: Math.floor(random() * 100_000),
+  people: 1 + Math.floor(random() * 8),
+});
+
+// Shrinking: simpler bills to try next. The smallest value, half the way, one less.
+const less = (min: number, n: number): number[] =>
+  n > min ? [min, Math.floor((min + n) / 2), n - 1] : [];
+const simpler = (b: Bill): Bill[] => [
+  ...less(0, b.total).map((total) => ({ ...b, total })),
+  ...less(1, b.people).map((people) => ({ ...b, people })),
+];
+
+function check(holds: (b: Bill) => boolean, seed: number, runs = 100): string {
+  const random = randomFrom(seed);
+  for (let run = 1; run <= runs; run++) {
+    const first = bill(random);
+    if (holds(first)) continue;
+    let smallest = first;
+    for (;;) {
+      const next = simpler(smallest).find((b) => !holds(b));
+      if (!next) break; // every simpler bill passes
+      smallest = next;
+    }
+    const [a, b] = [first, smallest].map((x) => JSON.stringify(x));
+    return `seed ${seed}, run ${run}: ${a} fails, shrunk to ${b}`;
+  }
+  return `seed ${seed}: ${runs} bills, no failure`;
+}
+
+console.log(check(addsUp, 5));
+console.log(check(addsUp, 5));
+console.log(check(addsUp, 4127));
+```
+
+```text
+seed 5, run 1: {"total":23800,"people":6} fails, shrunk to {"total":1,"people":2}
+seed 5, run 1: {"total":23800,"people":6} fails, shrunk to {"total":1,"people":2}
+seed 4127, run 1: {"total":83549,"people":5} fails, shrunk to {"total":5221,"people":2}
+```
+
+A bill of €238 for six people is hard to think about. One cent for two people is not: each part is rounded up to 1, and together they pay 2.
+
+Look at the last line. Its smallest bill is €52.21, not one cent. The shrinker tried half, which is €26.10, and one cent less, which is €52.20. Both are even, so both pass, and it stopped. **Shrunk means that none of the simpler inputs it tried still fails. It does not mean the smallest of all.** The hint is still good: two people, and an odd number.
+
+The repair gives the spare cents to some of the friends:
+
+```ts
+const split = ({ total, people }: Bill): number[] =>
+  Array.from({ length: people }, (_, i) => Math.floor((total + i) / people));
+```
+
+A million bills now pass. Is the function right? A version that lets the first friend pay everything passes too. It needs a second property: no two parts differ by more than a cent. **A property tells you what is wrong. It never says that this was all.**
+
+### The same with a library
+
+You would not keep your own shrinker. For TypeScript there is fast-check. This is version 5.0.1, run with Vitest 5.1:
+
+```ts
+import * as fc from 'fast-check';
+import { expect, test } from 'vitest';
+import { split } from './split';
+
+test('the parts add up to the total', async () => {
+  const total = fc.nat(100_000);
+  const people = fc.integer({ min: 1, max: 8 });
+  await fc.assert(
+    fc.property(total, people, (total, people) => {
+      const parts = split({ total, people });
+      expect(parts.reduce((a, b) => a + b, 0)).toBe(total);
+    }),
+  );
+});
+```
+
+With the old `split`, it reports:
+
+```text
+Error: Property failed after 1 tests
+{ seed: -1646940457, path: "0:2:0:0:2:0:1:0:0:1:1", endOnFailure: true }
+Counterexample: [1,2]
+Shrunk 10 time(s)
+```
+
+The second line is the most important. Put it behind the property, as the second argument of `assert`, and the run goes straight to the shrunk input <Cite id="fc-reports" />. It works as long as the generators stay as they are. A changed generator makes other values from the same seed, so a seed is a tool for today, and not a record for next year.
+
+By default, 100 inputs are tried <Cite id="fc-what" />. QuickCheck, the library that started all this in 2000, also used 100, and its authors called the number “rather arbitrary” <Cite id="quickcheck" />.
+
+**Do not forget `await`.** Since version 5, `assert` always returns a promise <Cite id="fc-runners" />. Without `await`, Vitest showed our failing test as passed, and reported a loose error beside it. Older examples, and agents that learned from them, leave it out.
+
+### Five kinds of property
+
+“What is always true here?” is a hard question in front of an empty file. These five answer it in most cases.
+
+<Compare title="Five kinds of property">
+
+| Kind                                 | In the car-sharing service                                                        | What it does not see                              |
+| ------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Round trip**                       | A booking that is written to the queue and read again is the same booking         | The same mistake in both directions               |
+| **Never more than, never less than** | No trip costs less than all its minutes at the cheapest rate                      | Every wrong value between the limits              |
+| **Order does not matter**            | The month’s bill is the same, whichever trip is added first                       | A sum that is wrong in every order                |
+| **Same as a slow, simple version**   | The price equals that of a loop which looks at the clock every minute             | A rule that both versions misunderstand           |
+| **Nothing but the declared error**   | Reading a partner’s file gives trips or an `ImportError`, and never anything else | A file that is read without an error, and wrongly |
+
+</Compare>
+
+The fourth is the strongest, and people forget it. The QuickCheck paper describes it: compare with an older version, or with “a simpler, slower” one <Cite id="quickcheck" />. When you make code faster, you have the slow version already. Keep it in the test folder.
+
+The fifth is the cheapest. You need no idea of the right result.
+
+**When a property fails, the code is only one suspect.** The authors of QuickCheck found that the errors were divided “roughly evenly” between the generators, the specification and the program <Cite id="quickcheck" />. A wrong generator teaches you nothing about the program. A wrong rule does: somebody had misunderstood what the code is for.
+
+### Chance does not find the interesting values
+
+Spread trips of up to four hours evenly over a year, and ask how many contain the moment when the clocks go back. A year has 525,600 minutes. A trip lasts 120.5 minutes on average, if its length is between 1 and 240. So one trip in 4,362 contains it.
+
+| Trips tried | Chance that at least one contains the moment |
+| ----------- | -------------------------------------------- |
+| 100         | 2.3%                                         |
+| 900         | 19%                                          |
+| 13,100      | 95%                                          |
+
+So say where the danger is. If one trip in four starts within four hours before one of the two clock changes, one in 16 contains the autumn one, and a run of 100 trips finds it with 99.8%.
+
+Libraries help a little. fast-check deliberately produces values close to the edges of a range, and lists with duplicates <Cite id="fc-why" />. But it does not know that your prices change at 22:00, or that a member can have two accounts. **The interesting values of your domain are your part of the work:** limits, changes of rate, the end of a month, an empty list, two equal things.
+
+**Then measure.** `fc.statistics` counts how often a generator produces what you care about <Cite id="fc-runners" />. A condition in the property needs this most. The QuickCheck paper has the classic example: a property about sorted lists throws away every list that is not sorted. Of the 100 lists that were left, 49 were empty and 32 had one element <Cite id="quickcheck" />. Hardly anything was tested. The cure is to **make** what you need, a sorted list, and not to filter for it.
+
+### Fuzzing that learns the way
+
+The idea of <Term id="fuzzing">fuzzing</Term> is older than QuickCheck. In 1989, researchers fed “unusual input streams” to almost 90 utilities, on six versions of Unix, and 24 to 33% of them crashed or hung <Cite id="fuzz-1989" />. The rule was the simplest possible: do not crash, and do not hang.
+
+Pure chance has a limit. Say that a partner’s file must begin with the four letters `TRIP`. A random file has a chance of 1 in 256⁴, about 4.3 billion. Everything behind that check stays untested.
+
+A tool for <Term id="coverage-guided-fuzzing">coverage-guided fuzzing</Term> gets through, because the program tells the fuzzer how far each input came. It builds in counters that report which code was reached:
+
+```mermaid
+flowchart TD
+  C[(Corpus)] --> M[Take a saved input,<br/>change it a little]
+  M --> R[Run the code]
+  R -->|new code reached| C
+  R -->|nothing new| M
+  R -->|a rule is broken| F[Shrink, save, report]
+```
+
+A small model of it, which uses `randomFrom` from above:
+
+```ts
+// The code under test: a partner's file must begin with "TRIP". `reached` hears of
+// every step that succeeds. A real tool builds these reports into the program itself.
+function readFile(file: number[], reached: (step: number) => void): boolean {
+  const start = [84, 82, 73, 80]; // T, R, I, P
+  for (const [step, byte] of start.entries()) {
+    if (file[step] !== byte) return false;
+    reached(step);
+  }
+  return true; // the interesting part begins only here
+}
+
+function guided(seed: number): number {
+  const random = randomFrom(seed);
+  const below = (n: number) => Math.floor(random() * n);
+  const corpus = [[0, 0, 0, 0]];
+  const seen = new Set<number>();
+  for (let run = 1; ; run++) {
+    const file = [...corpus[below(corpus.length)]!]; // take a saved file
+    file[below(4)] = below(256); // change one byte
+    const before = seen.size;
+    if (readFile(file, (step) => seen.add(step))) return run;
+    if (seen.size > before) corpus.push(file); // new ground: keep it
+  }
+}
+
+console.log([1, 2, 3].map(guided));
+```
+
+```text
+[ 13153, 5337, 3983 ]
+```
+
+The first correct letter is worth keeping, the second is built on it, and so on. Thousands of attempts are enough, about 10,000 on average, where chance needs billions.
+
+The saved inputs are the <Term id="corpus">corpus</Term>. libFuzzer, a well-known fuzzer for C and C++, works like this model: if a changed input triggers “a previously-uncovered path”, it is saved for further changes <Cite id="libfuzzer" />. Three things decide whether it gets anywhere:
+
+- **Good first inputs.** Small files of every type, with invented content. OSS-Fuzz, Google’s fuzzing service for open source projects, says that their quality “has a huge impact on fuzzing efficiency” <Cite id="oss-fuzz-ideal" />.
+- **A dictionary:** the words of the format, such as field names.
+- **Speed.** Call a function, thousands of times a second. Do not start a server for each input.
+
+For tools: libFuzzer still gets important repairs, but its first authors have stopped active work on it <Cite id="libfuzzer" />. Go has fuzzing in its own test command <Cite id="go-fuzz" />. Jazzer.js brings libFuzzer’s method to Node.js <Cite id="jazzer" />.
+
+### Your language is memory-safe. Why fuzz?
+
+In C, a fuzzer’s greatest prize is code that reads or writes memory outside its own. Heartbleed was a flaw of this kind in OpenSSL. OSS-Fuzz was started in answer to it, and says that the bug “could have been detected by fuzzing” <Cite id="oss-fuzz" />. By August 2023, it had helped to find and fix over 10,000 vulnerabilities and 36,000 bugs in 1,000 projects.
+
+TypeScript, Go and Java prevent that kind. Three others are left:
+
+- **Hangs.** One long line sends a text pattern into minutes of work, or a loop never moves forward. In Node.js, that stops the whole process, for all members. Go’s fuzzer reports an input that takes longer than a second <Cite id="go-fuzz" />.
+- **Errors that nobody expected.** The parser throws a `TypeError` from its depths, the caller waits for an `ImportError`, and the worker dies. With a queue, it takes the same message again, and dies again.
+- **Wrong results.** Nothing crashes. A price is too low. A fuzzer without a property walks past it.
+
+So the safer your language, the more depends on the rule that you bring. In a language like TypeScript, coverage feedback finds the way, and a property says what is wrong there. Use both: put the property into the function that the fuzzer calls.
+
+### Fuzzing an API from its schema
+
+An OpenAPI description lists routes, fields and types. A tool can make requests from it, valid ones and invalid ones. Schemathesis is one that is built on a property-based testing library <Cite id="schemathesis-paper" />. From outside there are no counters in the code: feedback is “usually limited to a response code”, its authors write. So what is the oracle? The schema itself, and the rules of HTTP <Cite id="schemathesis-checks" />:
+
+<Compare title="What the schema can judge">
+
+| The answer                                   | Why it is wrong                         | What it often means                     |
+| -------------------------------------------- | --------------------------------------- | --------------------------------------- |
+| Any `5xx`                                    | The server should not fail on any input | An error that nobody expected           |
+| A status that is not in the schema           | The description promises a list         | Old documentation, or a forgotten case  |
+| A body that does not fit the schema          | Clients rely on it                      | A field that is sometimes missing       |
+| A `2xx` for a request that breaks the schema | It should have been refused             | Validation that is missing, or too kind |
+| A `4xx` for a request that fits the schema   | It should have been accepted            | A rule that the schema does not mention |
+
+</Compare>
+
+The last two find real gaps, and also false alarms: many rules, such as “the end is after the start”, cannot be written in a schema. And one row is missing. A `200` with the right shape and the wrong price is a perfect answer for this oracle. So is the trip of another member, unless the tool knows who owns what. Schemathesis can check that for reads, if you give it at least two accounts <Cite id="schemathesis-checks" />. “Testing access rules and business logic” does it for every route and role.
+
+In the authors’ own comparison of eight tools and 16 services, Schemathesis was the only one to handle more than two thirds of the services without breaking down itself <Cite id="schemathesis-paper" />. That is from 2021, and by its makers.
+
+**This kind needs permission.** A property that calls a function in memory hurts nobody. A schema fuzzer writes thousands of odd records, sends messages, and keeps a system busy. Run it on staging, with invented accounts, inside the request limit, and with the agreement of the people who run staging. “Scope and rules of engagement” has the rules.
+
+### How long to run it
+
+| When                                       | What runs                                                                  | Seed         | A failure means                     |
+| ------------------------------------------ | -------------------------------------------------------------------------- | ------------ | ----------------------------------- |
+| In each change                             | All found inputs, then 100 values for each property. Seconds               | New, printed | Stop the merge                      |
+| Each night                                 | The same properties for minutes or hours, the fuzzer with its saved corpus | New, printed | A task for the owner in the morning |
+| Before a big change to a parser or a price | The night’s run, on the branch                                             | New, printed | Stop the merge                      |
+
+For fuzzing in a pull request, OSS-Fuzz advises at least 600 seconds <Cite id="cifuzz" />. That suits a C library. For 60 properties in a team that merges all day, seconds are right.
+
+A new seed in each change has a price: one day a colleague’s harmless change turns red, because chance found something old. Some teams fix the seed for the merge check, and let only the night choose freely. That is a fair choice, as long as the night exists and somebody reads it. With a fixed seed and no night, you own 100 examples that nobody has looked at.
+
+**A found input becomes an ordinary test.** Write it down with its date and its expected value. It then runs every time and needs no luck. Go does it for you: its fuzzer writes the failing input to the folder of the first inputs, and the normal test command runs it from then on <Cite id="go-fuzz" />.
+
+**What does a clean night prove?** If 200,000 values pass, then with 95% confidence fewer than 3 in 200,000 fail, which is 1 in about 67,000. But that is a share of _the values that your generator makes_, judged by _the rules that you wrote_. If it makes no trips in the night of the clock change, 200,000 is worth as much as zero.
+
+### What coding agents change here
+
+Agents make this cheap. They write a generator, a slow version and five candidates for a property in a minute. Two habits need a person. An agent that reads the code first writes the property **from the code**: it copies the formula, and both share the mistake. Give it the rule in words, without the implementation. And an agent that is told to make the pipeline green can weaken the rule, narrow the generator or skip the input that failed. All three look like tidying. So a change to a property or a generator needs the same review as a change to the price itself.
+
+### Failure modes
+
+- **The property repeats the implementation.** It passes, always, together with the bug.
+- **The generator avoids the problem.** Somebody excluded empty names in spring, because they “made noise”.
+- **Everything is refused at the door.** The fuzzer makes millions of attempts, and the first check rejects them. Coverage that stops growing after seconds is the sign.
+- **The error is swallowed.** The code under test catches everything and returns `null`, so there is nothing to see.
+- **A hang gives no report.** The library cannot stop a loop that never lets go: fast-check’s own time limit speaks only “once the predicate returns” <Cite id="fc-migration" />. The limit must come from another process.
+- **The seed was not printed,** or the log is deleted after a day.
+
+### When not to use it
+
+- **A few cases, all known.** Five states and three roles make 15 tests. Write all of them.
+- **No rule that you can say.** “The page looks good” is not a property. If only a copy of the code could judge the code, write examples.
+- **Slow or shared targets.** At two seconds for each input, 100 inputs take more than three minutes. Move the logic into a function first.
+- **Order and timing.** If the flaw needs three actions in a certain order, vary the actions. That is the next lesson, “Monkey testing under failure”.
+
+## Production scenario
+
+<Hypothetical />
+
+The car-sharing service has 300,000 members and 6,000 cars. All its cities use the time of Madrid. A trip costs 30 cents a minute, and 20 cents between 22:00 and 06:00. <Illustrative /> A coding agent wrote the new `price` function in February, and twelve example tests pass.
+
+On Monday 5 October 2026, an engineer adds a property: _no trip costs less than all its minutes at the cheapest rate._ The generator makes trips of up to four hours, anywhere in the year. Everything runs in memory with invented trips, so nobody has to be asked. By Tuesday 13 October it has run in nine changes, with 900 trips, and has always passed.
+
+**1. A question in the review.** “Which of the 900 are on the road when the clocks go back?” In Spain, this happens next on Sunday 25 October: at 03:00 the clocks go back to 02:00, and the day has 25 hours <Cite id="boe-clocks" />. They count with the same seeds. **None.** That is no surprise: 900 evenly spread trips miss that moment with a chance of 81%. The green result was true, and said nothing about that night.
+
+**2. The generator learns where the danger is.** One trip in four now starts shortly before a clock change.
+
+The code uses `Temporal`, JavaScript’s newer types for dates and times. Node.js has it switched on since version 26, of May 2026 <Cite id="node-26" />. Node.js 24 has it only behind a flag, so in February the service loaded it from a package, `temporal-polyfill`.
+
+```ts
+const CLOCK_CHANGES = ['2026-03-29T01:00Z', '2026-10-25T01:00Z'].map((t) =>
+  Temporal.Instant.from(t),
+);
+
+const beforeChange = fc
+  .tuple(fc.constantFrom(...CLOCK_CHANGES), fc.integer({ min: 1, max: 240 }))
+  .map(([change, before]) => change.subtract({ minutes: before }));
+
+export const trip = fc.record({
+  start: fc.oneof(
+    { arbitrary: anyStart, weight: 3 },
+    { arbitrary: beforeChange, weight: 1 }, // one trip in four
+  ),
+  minutes: fc.integer({ min: 1, max: 240 }),
+});
+```
+
+The next run needs 16 trips (Node.js 26, fast-check 5.0.1):
+
+```text
+Error: Property failed after 16 tests
+{ seed: 1013, path: "15:1:1:1", endOnFailure: true }
+Counterexample: [{"start":2026-10-25T00:59:00Z,"minutes":1}]
+Shrunk 3 time(s)
+Caused by: AssertionError: expected 0 to be greater than or equal to 20
+```
+
+**One minute, and the trip is free.**
+
+**3. Three suspects.** The rule? One minute at night costs 20 cents. It is right. The generator? The start is 02:59 in Madrid, a real minute in which somebody can drive. So it is the code:
+
+```ts
+const inMadrid = (t: Temporal.Instant) => t.toZonedDateTimeISO('Europe/Madrid').toPlainDateTime();
+
+const isNight = (hour: number): boolean => hour < 6 || hour >= 22;
+
+const nextChange = (t: Temporal.PlainDateTime): Temporal.PlainDateTime =>
+  t
+    .round({ smallestUnit: 'day', roundingMode: 'floor' }) // midnight
+    .add({ hours: t.hour < 6 ? 6 : t.hour < 22 ? 22 : 30 });
+
+/** The price in cents: 30 a minute by day, 20 a minute from 22:00 to 06:00. */
+export function price(start: Temporal.Instant, end: Temporal.Instant): number {
+  const to = inMadrid(end);
+  let t = inMadrid(start);
+  let cents = 0;
+  while (Temporal.PlainDateTime.compare(t, to) < 0) {
+    const change = nextChange(t);
+    const next = Temporal.PlainDateTime.compare(change, to) < 0 ? change : to;
+    cents += t.until(next).total('minutes') * (isNight(t.hour) ? 20 : 30);
+    t = next;
+  }
+  return cents;
+}
+```
+
+`toPlainDateTime()` keeps what the clock on the wall shows, and forgets which night it was. The trip starts at 02:59 and ends at 02:00. The end is before the start, the loop never runs, and the price stays 0. A trip of 90 minutes from 02:50 pays for 30.
+
+**4. The first repair hangs.** They keep the zone: `ZonedDateTime` in place of `PlainDateTime`, everywhere. They start the tests, and the run does not end. Vitest’s limit does not help, because the loop never gives it a turn. Somebody adds one line to the loop, which stays there for good:
+
+```ts
+if (Temporal.ZonedDateTime.compare(change, t) <= 0) throw new Error(`stuck at ${t}`);
+```
+
+Now the hang is an error, and an error can be shrunk:
+
+```text
+Counterexample: [{"start":2026-10-25T00:59:00Z,"minutes":182}]
+Caused by: Error: stuck at 2026-10-25T05:00:00+01:00[Europe/Madrid]
+```
+
+`nextChange` adds six hours to midnight. In a night with 25 hours, that is 05:00 and not 06:00. At 05:00 the next change is 05:00, for ever. **The repair would have stopped the `payments` process with the first trip that lasted until after five.** The free minutes were cheaper than that.
+
+**5. A second property.** The first one says “not too cheap”. Nobody has asked about “too dear”. So they write the slow version, which looks at the clock every minute, and compare. For the first repair, it fails with a trip in the night when the clocks go **forward**: 3,640 cents, and 3,650 would be right. Six hours after that midnight, it is already 07:00. And the version that is in production? One minute on 29 March, from 01:59 to 03:00 on the wall, costs **€12.20** and not €0.20.
+
+**6. The repair that stays** says what is meant, six o’clock, and not how long the way there is:
+
+```ts
+const inMadrid = (t: Temporal.Instant) => t.toZonedDateTimeISO('Europe/Madrid');
+
+/** When the clock in Madrid shows 06:00 or 22:00 next. */
+const nextChange = (t: Temporal.ZonedDateTime): Temporal.ZonedDateTime =>
+  t
+    .toPlainDate()
+    .add({ days: t.hour < 22 ? 0 : 1 })
+    .toZonedDateTime({
+      timeZone: 'Europe/Madrid',
+      plainTime: isNight(t.hour) ? '06:00' : '22:00',
+    });
+```
+
+**7. The tests that stay.** Both properties, with the new generator, run in each change and all night. The four found trips stand beside them:
+
+```ts
+function slowPrice(start: Temporal.Instant, minutes: number): number {
+  let cents = 0;
+  for (let m = 0; m < minutes; m++) {
+    const { hour } = start.add({ minutes: m }).toZonedDateTimeISO('Europe/Madrid');
+    cents += hour < 6 || hour >= 22 ? 20 : 30;
+  }
+  return cents;
+}
+
+test('the same as the slow version', async () => {
+  await fc.assert(
+    fc.property(trip, ({ start, minutes }) => {
+      expect(price(start, start.add({ minutes }))).toBe(slowPrice(start, minutes));
+    }),
+  );
+});
+
+test.each([
+  ['one minute, clocks go back', '2026-10-25T00:59Z', 1, 20],
+  ['until after 05:00, clocks go back', '2026-10-25T00:59Z', 182, 3_640],
+  ['one minute, clocks go forward', '2026-03-29T00:59Z', 1, 20],
+  ['until after 06:00, clocks go forward', '2026-03-29T00:59Z', 182, 3_650],
+])('%s', (_name, from, minutes, cents) => {
+  const start = Temporal.Instant.from(from);
+  expect(price(start, start.add({ minutes }))).toBe(cents);
+});
+```
+
+With the final version all of them pass, and so do 200,000 generated trips, in half a minute on a laptop.
+
+**8. Look back.** The flaw has been in production since February, and the clocks went forward in March. The database has 37 trips that were on the road at that moment. Each paid for an hour that did not exist: 37 × €12 = **€444**. <Illustrative /> No member had written. The service pays it back, and repairs the function twelve days before the 25th.
+
+**The trade-off to say aloud:** I write each important price rule twice, once fast and once slow, and I decide by hand where the awkward hours are. That is more work than twelve examples, and it still knows nothing about a danger that I did not name. In return, a machine compares the two versions in a hundred new places with every change. I do this for money, permissions and parsers. For a page that shows a list of cars, a few examples are enough.

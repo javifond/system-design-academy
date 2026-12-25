@@ -1,0 +1,573 @@
+---
+summary: How to prove that somebody would notice an attack, and how a finding becomes a fix, a test, a gate and a detection rule that still works next year.
+milestone: Prove that an attack is recorded, noticed, fixed and kept fixed.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Follow each sign through six links: happened, recorded, stored, matched, alerted, seen. Report the first one that broke.'
+    - 'Look up every link in its own system. An alert that arrived does not prove how it got there.'
+    - 'A refused request is not an error for OpenTelemetry. Put the decision on the span, and keep traces by the decision.'
+    - 'Copy the run ID to spans in staging only, from a list of allowed keys. Never make it a metric label.'
+    - 'Traces explain. Security events prove. Give the events a path and a queue of their own.'
+    - 'A finding is closed when a test fails without the fix, a gate runs that test, and a rule watches production.'
+  sayAloud: 'I ask two questions. Can somebody do it, and would we notice? For the second one I let something harmless happen that looks like an attack, and I follow it from the event to the person. The result is not pass or fail. It is the name of the link that broke. When a test finds a real flaw, I fix the cause, keep the smallest test that shows it, block the merge on that test, and write a rule for the sign that would remain in production. Then I run the same test again. And because rules die silently, the simulation runs every week, and something else tells me when it does not.'
+numbers:
+  - label: Span status of a server that refused a request with a 4xx answer
+    value: 'Unset, not Error'
+    illustrative: false
+    sourceId: otel-http
+  - label: ATT&CK version that was current in December 2026
+    value: 'v20.2, since 13 October 2026'
+    illustrative: false
+    sourceId: attack-versions
+  - label: Unexpected answers of run-0412 that an errors-only sampler would have lost
+    value: '24 of 1,300, and they were the serious ones'
+    illustrative: true
+  - label: Signs that reached a person in this lesson’s first simulation
+    value: '1 of 6'
+    illustrative: true
+sources:
+  - id: otel-http
+    title: 'Semantic conventions for HTTP spans: status (version 1.46)'
+    url: https://opentelemetry.io/docs/specs/semconv/http/http-spans/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-user-agent
+    title: 'User agent attributes: synthetic type'
+    url: https://opentelemetry.io/docs/specs/semconv/registry/attributes/user-agent/
+    publisher: OpenTelemetry
+    kind: spec
+  - id: otel-baggage
+    title: 'Baggage: security considerations'
+    url: https://opentelemetry.io/docs/concepts/signals/baggage/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: baggage-processor
+    title: 'Baggage span processor for Node.js'
+    url: https://github.com/open-telemetry/opentelemetry-js-contrib/blob/main/packages/baggage-span-processor/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: tail-sampling
+    title: 'Tail sampling processor'
+    url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/tailsamplingprocessor/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: collector-architecture
+    title: 'Architecture of the Collector'
+    url: https://opentelemetry.io/docs/collector/architecture/
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: exporter-helper
+    title: 'Exporter helper: queues, on disk and in memory'
+    url: https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md
+    publisher: OpenTelemetry
+    kind: official-docs
+  - id: prometheus-naming
+    title: 'Metric and label naming'
+    url: https://prometheus.io/docs/practices/naming/
+    publisher: Prometheus
+    kind: official-docs
+  - id: sigma-rules
+    title: 'Sigma rules specification, version 2.1.0 (August 2025)'
+    url: https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md
+    publisher: Sigma project
+    kind: spec
+  - id: sigma-correlation
+    title: 'Sigma correlation rules specification, version 2.1.0 (August 2025)'
+    url: https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md
+    publisher: Sigma project
+    kind: spec
+  - id: attack-faq
+    title: 'ATT&CK: frequently asked questions'
+    url: https://attack.mitre.org/resources/faq/
+    publisher: MITRE
+    kind: official-docs
+  - id: attack-versions
+    title: 'ATT&CK: version history'
+    url: https://attack.mitre.org/resources/versions/
+    publisher: MITRE
+    kind: official-docs
+  - id: attack-v19
+    title: 'ATT&CK: updates, April 2026'
+    url: https://attack.mitre.org/resources/updates/updates-april-2026/
+    publisher: MITRE
+    kind: official-docs
+  - id: nist-red-team
+    title: 'Glossary: red team exercise, from SP 800-53 Revision 5'
+    url: https://csrc.nist.gov/glossary/term/red_team_exercise
+    publisher: NIST
+    kind: official-docs
+  - id: ecb-purple
+    title: 'TIBER-EU Purple Teaming Guidance (January 2025)'
+    url: https://www.ecb.europa.eu/pub/pdf/annex/ecb.tiber_eu_purple_best_practices_2025.en.pdf
+    publisher: European Central Bank
+    kind: official-docs
+  - id: gitlab-watch
+    title: 'Build an automated detection testing framework with GitLab CI/CD and Duo (April 2026)'
+    url: https://about.gitlab.com/blog/automated-detection-testing-framework/
+    publisher: GitLab, about its own security team
+    kind: eng-blog
+  - id: target-synthetics
+    title: 'Synthetics: Continuous Assurance of Detection Components'
+    url: https://tech.target.com/blog/synthetics-assurance-of-detection-components
+    publisher: Target, about its own detection system
+    kind: eng-blog
+related:
+  - monitoring-and-incident-response
+  - distributed-tracing
+  - telemetry-pipelines
+  - actionable-alerting
+  - monkey-testing
+---
+
+## Real-life simile
+
+A museum has guards, cameras and an alarm. The director wants to know whether they work. She asks a colleague to carry an empty frame out of room 4 on a Tuesday, with a letter of permission in his pocket.
+
+He reaches the street, and nobody stops him. “The alarm does not work,” says the director. The head of security disagrees, and they walk back through the evening together.
+
+| In the museum                                 | In the system                    | What it teaches you                                  |
+| --------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
+| An empty frame                                | A harmless marker                | It looks like a theft, and nothing can be lost       |
+| The letter in his pocket                      | Written permission, and a run ID | Everybody can prove afterwards that it was a test    |
+| The camera saw him                            | The event was recorded           | Good. But a camera does not act                      |
+| The film was on the disk                      | The event was stored             | You can find it later, if you know that you must     |
+| No rule said “a frame leaves after closing”   | No detection rule matched        | **Here the chain broke**                             |
+| Next month, the same walk with the same frame | The simulation is repeated       | A repair that nobody has tested again is only a plan |
+
+The true answer was one missing sentence in the instructions, not a new alarm. **Do not ask whether the defence works. Ask which link broke.**
+
+## Deep dive
+
+### Two questions, not one
+
+The first eight lessons asked: **can somebody do it?** This one also asks: **would we notice?** The answers are independent.
+
+|                     | We would notice                                  | We would not notice                              |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------ |
+| **It is possible**  | An incident that is found in minutes             | The dangerous corner. Customers tell you         |
+| **It is prevented** | You see who is trying, before they find a way in | You learn nothing from a hundred failed attempts |
+
+A fix moves you down one row. Only a detection moves you to the left, and it also covers flaws that you have not found yet.
+
+### Four ways to ask, and what each leaves open
+
+The names are used loosely, so say what you mean.
+
+<Compare title="Ways to test whether you would notice">
+
+|                    | <Term id="bas">BAS</Term>, breach and attack simulation | Red team exercise                                  | <Term id="purple-team">Purple team</Term>                | Synthetic traffic                                   | Checks in the pipeline                    |
+| ------------------ | ------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
+| It asks            | Do these known signs still lead to an alert?            | Can a determined group reach a goal?               | Why did we not see this step, and what repairs it today? | Does the normal path work, and is it measured?      | Is this known flaw back? Is a rule valid? |
+| Do defenders know? | They know that it exists, not when it runs              | No. A few people do                                | Yes, they sit at the same table                          | Yes                                                 | Yes                                       |
+| How often          | Every week, by a program                                | Once a year or less                                | A few days, after an exercise or a new system            | Every minute                                        | Every change                              |
+| It cannot tell you | Anything about a sign that is not on its list           | How often you would notice. It was one try         | How people act when nobody warned them                   | Anything about attacks                              | Whether production behaves the same       |
+| Choose it when     | You have rules, and fear that they decay                | The basics work, and leaders need an honest answer | You know the gaps, and want to close them quickly        | A rare path must be seen to work, or traffic is low | Always                                    |
+
+</Compare>
+
+- NIST describes a red team exercise as “a simulated adversarial attempt to compromise organizational missions or business processes” <Cite id="nist-red-team" />. Usually, the defenders are not told until it is over.
+- In a purple team they do. The European Central Bank’s guidance calls it “a collaborative activity” of both teams, in which the defenders are “fully aware”. It also says that this is “not intended to replace” the secret exercise <Cite id="ecb-purple" />. It teaches more in a day, and it cannot show a surprise.
+- BAS names a kind of product, and an idea that you can build. GitLab’s security team looked at the products, found them “expensive, generic, and not tailored to our specific detection stack”, and wrote its own <Cite id="gitlab-watch" />. For a product with its own business rules, that is often right: no supplier has a test for a car that opens after a cancellation.
+
+### Harmless markers
+
+A simulation does not attack. It makes something happen that **looks like the sign** of an attack and does nothing. Good markers are:
+
+- **Forty failed sign-ins** to forty invented accounts, from one address.
+- **An account that opens sixty records** of invented members.
+- **A <Term id="canary-event">canary event</Term>:** a single event, made only to be noticed, such as a new key for a partner that does not exist.
+
+Five rules keep it harmless:
+
+1. **Permission in writing,** from whoever owns the system and whoever owns the alerts. In a cloud, the provider has rules too. Ask your legal team, because laws differ.
+2. **Invented accounts and data only,** and a clean-up that is part of the test.
+3. **An ID on everything,** so that each trace, event and alert can be recognised.
+4. **One person who may stop it,** and who tells the people on call, or decides not to.
+5. **An alert from a simulation takes the same way as a real one,** and is recognised at the end of it. Filter it out at the beginning, and you have tested the filter.
+
+GitLab’s framework shows how to do the last one. It registers each test before it runs. An arriving alert counts as a test only if three things agree: the time window, the account or address, and the rule that fired <Cite id="gitlab-watch" />. **One flag is not enough.** A real intruder’s event with a copied test ID would otherwise be put aside as an exercise.
+
+OpenTelemetry has an attribute for such traffic, `user_agent.synthetic.type`, with the value `test`. Its status was still “Development” in December 2026 <Cite id="otel-user-agent" />. It keeps tests out of business figures. It is a note, not a proof.
+
+### Where the ideas come from
+
+<Term id="attack">ATT&CK</Term> is a public list of what attackers have been seen to do. A
+**tactic** is why, such as access to credentials. A **technique** is how <Cite id="attack-faq" />.
+Use it as a list of questions: which of these could happen to us, and would we see it? Three limits:
+
+- **It does not know your business.** It has a technique for stolen passwords. It has none for free cancellations, or for a member who cancels while a car is opening. Your own threat model comes first.
+- **It is not a score.** A technique counts as covered even if its one rule has never fired.
+- **It moves.** Two versions come out in a year. The one of April 2026 split the tactic “Defense Evasion” into “Stealth” and “Defense Impairment” <Cite id="attack-v19" />, and in December 2026 the current version was v20.2 <Cite id="attack-versions" />. Write the version beside each number.
+
+### The chain, link by link
+
+```mermaid
+flowchart TD
+  A[1 Happened] --> B[2 Recorded<br/>by the service]
+  B --> C[3 Stored<br/>and searchable]
+  C --> D[4 Matched<br/>by a rule]
+  D --> E[5 Alerted<br/>a message was sent]
+  E --> F[6 Seen<br/>a person acted]
+```
+
+<Compare title="How each link breaks">
+
+| Link     | How it breaks                                                                         | Where you look, for this run ID                      | The usual repair                             |
+| -------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------- |
+| Happened | The simulator was signed out, or its request never left                               | The answer to the request, and the state it changed  | Repair the simulation. This is no finding    |
+| Recorded | Nobody wrote code for this event, or only the success is written                      | The output of the service itself                     | Write the event where the decision is made   |
+| Stored   | A full queue, a sampler, or a store that refuses the entry because of its form        | The store, by run ID. Then the counters for refusals | A path of its own, and an alert for refusals |
+| Matched  | No rule, or a rule with other field names, another place, or a limit that is too high | The rule, run by hand over the stored event          | A rule, with an example event as its test    |
+| Alerted  | The rule is switched off, muted, or grouped into an older alert                       | The history of the alerting system                   | An end date for every exception              |
+| Seen     | It went to a channel that nobody reads, or was closed without a look                  | The time of the first action by a person             | An owner, and a first action                 |
+
+</Compare>
+
+**Look up each link in its own system.** If an alert arrived, it is tempting to tick everything before it. But it may have come from another event, or from another rule. The report of a simulation is then one small function:
+
+```ts
+const CHAIN = ['happened', 'recorded', 'stored', 'matched', 'alerted', 'seen'] as const;
+type Link = (typeof CHAIN)[number];
+
+/** Each link is looked up in its own system. None is concluded from the next one. */
+export const brokenLink = (evidence: ReadonlySet<Link>): Link | 'none' =>
+  CHAIN.find((link) => !evidence.has(link)) ?? 'none';
+
+brokenLink(new Set(['happened', 'recorded', 'stored'])); // 'matched'
+brokenLink(new Set()); // 'happened': the simulation itself is broken
+```
+
+The last line matters most. A simulation that did nothing finds no gap. Without the first link, it would look like a quiet, healthy week.
+
+**Where to put the marker in.** You can write an invented event straight into the store. Target’s engineers describe this, at a set frequency: such an event tests a rule and its alert, without a possibly malicious action on a real system <Cite id="target-synthetics" />. GitLab chose to perform the action in staging, because an inserted log entry skips “one of the most error-prone stages of the alert lifecycle, log ingestion” <Cite id="gitlab-watch" />. An inserted event begins at link 4. A performed action begins at link 1. Insert for every change of a rule, and perform every week.
+
+### The run ID: carry it, copy it, and stop it
+
+A run touches six services and leaves 800,000 spans. To find them all, they need one common value. “Distributed tracing and OpenTelemetry”, in the debugging and observability course, explains `baggage`, the header whose values travel with a request. Here is what a test adds. The random user sends `baggage: carshare.test.run_id=run-0412`, and each service copies the value to its spans:
+
+```ts
+import { BaggageSpanProcessor } from '@opentelemetry/baggage-span-processor';
+
+const COPIED = new Set(['carshare.test.run_id']);
+
+// Goes into `spanProcessors` of the SDK, in front of the one that exports.
+export const copyRunId =
+  process.env.DEPLOY_ENV === 'staging' ? [new BaggageSpanProcessor((key) => COPIED.has(key))] : [];
+```
+
+We ran this with version 0.6.1 of the processor and two small services. The request carried a second value, `member.note`. In staging, all spans of both services had the run ID and none had the note. With `DEPLOY_ENV=production`, no span had either. **But the second service still received the whole header, in both cases.** Copying and carrying are separate, so there are two more things to do:
+
+- **At the entrance.** OpenTelemetry’s documentation says to treat arriving baggage like any other input, to read only expected keys, and to check the values <Cite id="otel-baggage" />. The processor decides by the key and does not see the value. So the gateway checks the value, and in production it deletes the header. Otherwise strangers write into your telemetry.
+- **At the exit.** The processor’s own documentation warns that keys and values “will appear in all outgoing HTTP headers” <Cite id="baggage-processor" />. An outside provider can read them. Remove the header before such a call:
+
+```ts
+import { context, propagation } from '@opentelemetry/api';
+
+/** For calls to anybody outside. The trace goes on, and the baggage stays here. */
+export const withoutBaggage = <T>(call: () => T): T =>
+  context.with(propagation.deleteBaggage(context.active()), call);
+```
+
+**Never make the run ID a metric label.** Prometheus advises against labels with an unbounded set of values <Cite id="prometheus-naming" />, because each new value starts new time series. If a service has 2,000 series, each run would add another 2,000 that are used for 40 minutes and then never again. <Illustrative /> Give metrics the label `env="staging"`, and find a run by its time.
+
+### The decision belongs on the span
+
+When a request is refused, a `403` says that it happened. It does not say why. And some refusals answer `404` on purpose, so that a stranger does not learn what exists. So write the decision where it is made:
+
+```ts
+trace.getActiveSpan()?.setAttributes({
+  'carshare.authz.decision': allowed ? 'allow' : 'deny',
+  'carshare.authz.rule': 'partner-own-trips', // the name of the rule, never a person
+});
+```
+
+Record `allow` too. After an attack, you ask which rule let it through. Names, telephone numbers and positions stay out: many people can read traces.
+
+### Refused requests disappear in the sampler
+
+Now a trap. Many teams keep all failed traces and a small share of the rest (“Telemetry pipelines and cost”, in the same course, explains tail sampling). It is easy to believe that refusals are among the failures. They are not.
+
+OpenTelemetry’s conventions say that for answers in the 4xx range, the span status “MUST be left unset” on the server’s side. On the side of the client that made the call, it should be `Error` <Cite id="otel-http" />. We sent three requests through a small gateway and a service behind it, with the HTTP instrumentation 0.303 for Node.js and Collector 0.167:
+
+<Compare title="What the sampler kept">
+
+| Request                              | Spans, and their status                                          | Policy: only errors | Policy: errors and denials |
+| ------------------------------------ | ---------------------------------------------------------------- | ------------------- | -------------------------- |
+| Refused at the gateway, `403`        | Gateway, server: unset                                           | **Lost**            | Kept                       |
+| Refused in the service behind, `403` | Gateway, server: unset. Its client span: `Error`. Service: unset | Kept, by accident   | Kept                       |
+| The service fails, `500`             | All three: `Error`                                               | Kept                | Kept                       |
+
+</Compare>
+
+The second row is the dangerous one. A developer tests one refusal, finds its trace, and concludes that all are kept. This one was kept only because another service of yours was the client. **Refusals at the front door, where strangers knock, have no such client.** So keep them by the decision:
+
+```yaml
+# Collector 0.167.0, image otel/opentelemetry-collector-contrib
+processors:
+  tail_sampling:
+    decision_wait: 30s
+    policies: # one yes is enough to keep the trace
+      - name: failures
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: denials
+        type: string_attribute
+        string_attribute: { key: carshare.authz.decision, values: [deny] }
+      - name: test-runs # only in staging
+        type: string_attribute
+        string_attribute:
+          key: carshare.test.run_id
+          values: ['^(run|sim)-[0-9]{4}$']
+          enabled_regex_matching: true
+```
+
+`string_attribute` compares the value of one attribute, exactly or with a pattern <Cite id="tail-sampling" />. Count your refusals before you switch this on. Do not mark refusals as `Error` instead: your error rate would then rise each time that a defence works.
+
+**A trace is still not the evidence.** It helps you to understand a refusal. That it happened must be in a security event, which is never sampled. “Security monitoring and incident response”, in the application security course, shows what such an entry contains.
+
+**Two readers, two queues.** Security events go to the <Term id="siem">SIEM</Term>, and usually to the operations team’s store as well. If both share one pipeline, they share its troubles. The Collector’s documentation warns that if two pipelines use the same receiver and a processor in one of them blocks, the other gets no data either <Cite id="collector-architecture" />. A queue in an exporter separates them only until it is full. Then new data is typically dropped, or, with `block_on_overflow`, the sender waits <Cite id="exporter-helper" />. So choose for each reader. The path to the SIEM is a Collector of its own with a queue on disk: it may be late, and it may not lose anything. The path to operations may lose data, and it may never wait. Neither can then hold up the other, and a refused or dropped security event raises an alert.
+
+### The loop: from a finding to something that lasts
+
+Seven steps make a finding last:
+
+| Step              | What it leaves behind                               | It is done when                                          |
+| ----------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| 1. Finding        | A run ID, a seed, a trace, the rule that was broken | Somebody else can repeat it                              |
+| 2. Cause          | One sentence that also explains why it is rare      | It predicts how to make it happen more often             |
+| 3. Fix            | A small change at the cause                         | The rule holds, not only this case                       |
+| 4. Test           | The smallest case, plus the seed of the long run    | It **fails without the fix**                             |
+| 5. Gate           | The test runs before each merge                     | Nobody can merge without it                              |
+| 6. Detection rule | A rule for the sign that would remain in production | An invented event and a real action both raise the alert |
+| 7. Same run again | The numbers before and after, side by side          | The dangerous moment occurred again, and was handled     |
+
+**Step 6 is the one that teams leave out.** The fix covers the way that you found. The sign covers every way to the same result, also the one that a colleague opens next spring. Ask: if this rule were broken in production tomorrow, by any cause, what would we see?
+
+A <Term id="detection-rule">detection rule</Term> can be written in Sigma, an open format that is translated for different SIEMs. A correlation of the type `temporal_ordered` asks for events in a given order, with a common field, within a period <Cite id="sigma-correlation" />:
+
+```yaml
+title: Booking cancelled
+name: booking_cancelled
+logsource:
+  product: carshare
+  service: bookings
+detection:
+  selection:
+    event: 'booking.cancelled'
+  condition: selection
+---
+title: Car opened
+name: car_opened
+logsource:
+  product: carshare
+  service: vehicles
+detection:
+  selection:
+    event: 'car.opened'
+  condition: selection
+---
+title: Car opened after its booking was cancelled
+id: 5b0f6d1e-3c1b-4c0a-9a57-7f2f1f0f4c12
+status: test
+correlation:
+  type: temporal_ordered
+  rules:
+    - booking_cancelled
+    - car_opened
+  group-by:
+    - booking_id
+  timespan: 10m
+falsepositives:
+  - The weekly simulation. Its run ID starts with sim-
+level: critical
+```
+
+This is a good rule, because an honest member never causes it. A cancelled booking is finished, so no later opening can belong to it. But the rule looks back only ten minutes. A car that opens later passes unseen, so choose the period on purpose. The specification reserves `critical` for cases where “probability borders certainty” <Cite id="sigma-rules" />. Most signs are weaker, and need a lower level.
+
+We translated it with `sigma-cli` 4.2 for SQLite and gave it invented events. Three honest bookings, one of them cancelled: no alert. A cancellation and an opening three seconds later: one alert. Then the same two events, but with an empty `booking_id` in the second one, as after a careless rename: **no alert, and no error.** That is how rules die.
+
+### Will the rule still work in a year?
+
+Nobody notices that a rule stopped, because a rule that never fires is also what you hope for. GitLab names the problem: detections that rarely fire and have “simply broken completely without anybody noticing” <Cite id="gitlab-watch" />. Four things answer the question:
+
+1. **An example event is part of the rule.** It is captured from the real service, not typed by hand. The rule’s test expects an alert for it, and silence for an honest trip.
+2. **The names of the fields are a contract.** A test in `bookings` and `vehicles` fails if `booking_id` changes. The people who rename a field never read the security team’s rules.
+3. **The simulation runs every week,** at random times, and performs the action. Each rule shows a date: _last seen to work_. If it is older than 30 days, the rule counts as broken. <Illustrative />
+4. **Something watches the simulation.** It expects a fixed number of results. Four of six is a finding. None of six is an alarm: the simulation has died, and the last green report is only old.
+
+### What coding agents change here
+
+An agent that adds a route writes tidy logs, but nobody told it that a refusal there is a security event. Put the event into the shared function that decides about access, so that no route can forget it. When an agent writes a rule and its test together, both can contain the same wrong field name, and the test is green. So the example event must come from a run, not from the agent. Check any ATT&CK number that it adds against the site. In exchange, agents are good at the dull part: GitLab describes how its assistant drafts new simulations from a base class, with setting up, acting and cleaning up as separate steps <Cite id="gitlab-watch" />.
+
+### Failure modes
+
+- **The green simulation that did nothing.** Its account had expired. Check the first link first.
+- **The announced exercise.** Everybody watched the screen at 14:00. Now you know how fast people are when they are waiting.
+- **The exception that stayed.** Somebody muted a rule for the test, without an end date.
+- **The list of gaps without owners.** The same four links are broken in the next report.
+- **Counting rules.** 300 rules, of which 40 have been seen to work, are 40 rules. <Illustrative />
+
+### When not to use it
+
+- **Before you record anything.** You know the result already. Write the security events for sign-ins, rights, money and exports first.
+- **When nobody receives alerts.** Give one alert an owner before you test twenty. A <Term id="soc">SOC</Term> is not needed, but a name is.
+- **In production, as a first step.** Begin in staging, with the same rules and the same kind of path. Later, one harmless canary event in production, with permission, shows that its own last links work.
+- **A product for a small team.** Six signs and one afternoon each quarter are a good start.
+
+## Production scenario
+
+<Hypothetical />
+
+A car-sharing service has 300,000 members, 6,000 cars and 45 engineers. A booking goes from `reserved` to `unlocked`, `driving`, `returned` and `paid`. It can be cancelled only while it is `reserved`. All numbers are made up. <Illustrative />
+
+**What was allowed.** The head of engineering signed a plan for October: staging only, 2,000 invented members, 50 simulated cars, at most 50 requests a second. The engineer on call can stop everything with one switch.
+
+**The run.** On Wednesday 14 October 2026, from 02:00 to 02:40, 50 simulated members sent 100,000 requests, with `payments` slowed down from 0.2 to 3 seconds. The run ID is `run-0412`, the seed is 4127. In staging, the sampler keeps every trace of a test run: 800,000 spans, 0.8 GB.
+
+### From 1,300 answers to three causes
+
+In the morning there is a list of 1,300 unexpected answers. For each trace, Rui takes the span that **failed first**, and counts:
+
+```sql
+WITH first_failure AS (
+  SELECT DISTINCT ON (trace_id) trace_id, service, error_type
+  FROM spans
+  WHERE run_id = 'run-0412' AND status = 'Error'
+  ORDER BY trace_id, ended_at
+)
+SELECT u.status, f.service AS failed_first, f.error_type, u.broken_rule, count(*) AS answers
+FROM unexpected u
+LEFT JOIN first_failure f USING (trace_id)
+GROUP BY 1, 2, 3, 4
+ORDER BY answers DESC;
+```
+
+```text
+status  failed_first  error_type        broken_rule        answers
+503     bookings      pool_timeout      -                    1,180
+500     vehicles      position_missing  -                       96
+200     -             -                 cancelled_unlocked      24
+```
+
+All 1,300 answers came from `bookings`. The first failed span says more:
+
+- **1,180: expected.** All connections to `payments` were waiting, and `bookings` refused quickly and honestly. Nothing to repair.
+- **96: a flaw.** `vehicles` raises an error when a returned car has no position, as in an underground car park. The member sees an error, and the car stays blocked. The fix is to accept “position unknown”, with a test for it. The normal alert on `500` answers covers production.
+- **24: the serious one, and nothing failed.** The answers were `200`, and no span has the status `Error`. Only the random user’s rule, “a booking moves only along the arrows”, noticed them. A sampler that keeps only errors would have kept 1,276 of the 1,300 traces, and lost exactly these 24.
+
+### The trace of one of the 24
+
+```text
+trace 7c1e   POST /bookings/:id/unlock           200
+  bookings   authz: allow, member-own-booking    0.01 s
+  bookings   SELECT booking: reserved            0.02 s
+  payments   POST /holds                         0.03 to 3.04 s
+  bookings   UPDATE booking: unlocked            3.05 s
+  vehicles   POST /cars/:id/open                 3.06 to 3.20 s
+```
+
+Rui finds nothing wrong with it, and he is right: this trace is fine. **One trace shows one request, and this flaw needs two.** So he searches for the same booking in the same run, and finds a second trace:
+
+```text
+trace 91ab   POST /bookings/:id/cancel           200
+  bookings   authz: allow, member-own-booking    1.41 s
+  bookings   UPDATE booking: cancelled           1.43 s
+```
+
+The times count from the start of the first request. While the unlock waited for the deposit, the member cancelled. Then the unlock wrote its result over the cancellation. The row in `bookings` now says only `unlocked`. The history of the booking and the two traces still have both steps. (“Monkey testing under failure” tells how the case was shrunk to three steps: reserve, start to unlock, cancel before the deposit answers.)
+
+### Fix, test and gate
+
+**The fix** looks again at the moment of writing, and gives the deposit back if it came too late:
+
+```ts
+const { changes } = db
+  .prepare(`UPDATE bookings SET state = 'unlocked' WHERE id = ? AND state = 'reserved'`)
+  .run(id);
+if (changes === 0) {
+  payments.release(id);
+  return 'refused';
+}
+vehicles.open(id); // only after the state has changed
+```
+
+**The test** is the three steps. Its fake `payments` answers only when the test says so, so nothing depends on speed:
+
+```ts
+test('a booking that is cancelled during the unlock never opens a car', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE bookings (id TEXT PRIMARY KEY, state TEXT NOT NULL)');
+  db.exec(`INSERT INTO bookings VALUES ('b-1', 'reserved')`); // step 1
+  const did: string[] = [];
+  const deposit = Promise.withResolvers<void>();
+
+  const unlocking = unlock('b-1', {
+    db,
+    payments: { hold: () => deposit.promise, release: () => did.push('released') },
+    vehicles: { open: () => did.push('opened') },
+  }); // step 2
+  db.exec(`UPDATE bookings SET state = 'cancelled' WHERE id = 'b-1' AND state = 'reserved'`); // step 3
+  deposit.resolve(); // the slow answer arrives last
+
+  assert.equal(await unlocking, 'refused');
+  assert.deepEqual(did, ['released']);
+});
+```
+
+It passes with the fix, and fails without `AND state = 'reserved'`: the answer is then `'unlocked'`. We ran both with Node.js 24.
+
+**The gate.** This test takes milliseconds and blocks every merge. The long run takes 40 minutes, so it runs each night, with a new seed that it prints. Before a release it also runs with seed 4127.
+
+**The same run again.** On Friday night, `run-0413` uses the same seed and the same slow `payments`. No car opens for a cancelled booking. Is that proof? Only with one more number: **26 times, the member cancelled while the deposit was pending, and the unlock was refused.** It is not exactly 24, because 50 members never line up twice in the same way. The dangerous moment came, and was handled. Without those 26, zero findings could mean that it never came.
+
+### The rule, first backwards and then forwards
+
+The sign that would remain is an opened car after a cancelled booking. That is the Sigma rule from above. Its first use is on the past: the security team runs it over 90 days of events from production, and gets **two** hits. Both are from an evening in September when `payments` was slow for eleven minutes. Support calls the two members. One car had stood open until the morning. Nothing was taken, and nobody had reported it. So the flaw was not a theory.
+
+### Six harmless signs
+
+On Thursday 22 October, `sim-0001` performs six harmless signs in staging, within 45 minutes. The people on call know that October has a simulation, and not the day.
+
+<Compare title="sim-0001: six signs, and the link that broke">
+
+| #   | The harmless sign                                                                       | ATT&CK v20.2 | Recorded | Stored | Matched | Alerted | Seen        | Broken link  |
+| --- | --------------------------------------------------------------------------------------- | ------------ | -------- | ------ | ------- | ------- | ----------- | ------------ |
+| 1   | 40 failed sign-ins to 40 invented members, each with another password, from one address | `T1110.004`  | Yes      | Yes    | Yes     | Yes     | After 4 min | None         |
+| 2   | A simulated car reports “opened” after its booking was cancelled                        | None         | Yes      | Yes    | Yes     | Yes     | **No**      | **Seen**     |
+| 3   | A new access key for an invented partner, made at night by a clerk                      | `T1098`      | Yes      | Yes    | **No**  | No      | No          | **Matched**  |
+| 4   | A support account opens the trips of 60 invented members in ten minutes                 | `T1213`      | Yes      | **No** | No      | No      | No          | **Stored**   |
+| 5   | A partner clerk asks 30 times for trips of another partner, and is refused              | None         | **No**   | No     | No      | No      | No          | **Recorded** |
+| 6   | The security log of an empty test service is switched off for ten minutes               | `T1685.002`  | **No**   | No     | No      | No      | No          | **Recorded** |
+
+</Compare>
+
+**All six happened, four were recorded, three stored, two alerted, and one was seen.** No two repairs are the same:
+
+- **2, seen.** The new rule still sent its alerts to the channel from its trial week. It now goes to the phone of the person on call.
+- **3, matched.** A rule for new keys existed, but only for administrators. It now includes partners.
+- **4, stored.** The store expects a number in the field `records`, and `accounts` sent text. The store refused the entries, and counted them where nobody looks. The field is corrected, and refused entries now raise an alert.
+- **5, recorded.** The gateway refused correctly and answered `403`. It wrote a span, but no security event. In staging the trace was kept only because of its run ID. In production, where the sampler keeps errors, a real refusal would have left nothing. The shared access function now writes an event, and the sampler keeps `deny`.
+- **6, recorded.** Nobody records a change to the logging itself, and nobody notices silence. This needs the platform team, so it gets an owner and a date: 20 November.
+
+On Thursday 29 October the same six run again, as `sim-0002`. Five reach a person. The sixth is still red, as agreed. From now on a program performs them every week, and a missing report is an alarm.
+
+### The review, with all nine lessons
+
+Before the plan for the next quarter, the team asks one question from each lesson:
+
+| Lesson                                  | Question for the review                                                                     | October’s answer                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| What a security test can prove          | For each clean result: what could this method not see?                                      | Written under each report                           |
+| Scope and rules of engagement           | Who signed, what was forbidden, who could stop it, and is everything cleaned up?            | Yes. Six markers removed                            |
+| Static and dynamic scanning             | Does the scanner still find the flaw that we put in on purpose?                             | Yes, signed in, on all routes                       |
+| Testing access rules and business logic | Is every new route in the access matrix, and does each rule about money have an abuse case? | The export route is in                              |
+| Fuzzing and property-based tests        | Which rules hold for every input, and are the seeds of old failures kept?                   | Prices are covered. “Position unknown” is new       |
+| Monkey testing under failure            | Which rule about state was checked after each step, and with which dependency slow?         | `run-0412`: `payments` was slow. `vehicles` is next |
+| AI security testing agents              | Was each candidate confirmed by a separate step, and who signed?                            | Yes, by a person                                    |
+| Testing your own AI features            | Did the new version break its rules more often than the old one?                            | Measured before each release                        |
+| Attack simulation and the evidence loop | For each finding: a test, a gate and a rule? For each rule: when was it last seen to work?  | Five of six. The sixth has a date                   |
+
+**What October did not show.** Six signs are not all signs. And the person who saw an alert after four minutes in October may be on holiday in March.
+
+**The trade-off to say aloud:** “I spent two weeks on one flaw and six signs, and not on finding ten more flaws. For the flaw, I can show that we would notice if it came back. For the signs, I know which link broke, so each repair was small. The price is work that never ends: a weekly run, an example event for each rule, and an owner for each gap. I would rather have ten rules that were seen to work this month than three hundred that were once switched on.”

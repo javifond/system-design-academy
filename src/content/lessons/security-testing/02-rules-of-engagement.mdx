@@ -1,0 +1,516 @@
+---
+summary: Turn written permission into controls that the network enforces, prove a flaw with the least evidence, and count what a test leaves behind.
+milestone: Write rules that the network enforces, not the tester’s goodwill.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'No test without written permission from everybody who owns a part of the target, suppliers included.'
+    - 'Next to each rule, name the control that enforces it when the tester makes a mistake. If there is none, it is a wish.'
+    - 'Scope is a list of exact origins and of the networks they may lead to. Everything else is refused, and so is every redirect until it is checked again.'
+    - 'Start each run with one request that must be refused. A log with no refusals proves nothing until you have seen it record one.'
+    - 'Stop at the first evidence that answers the question. Use invented records, and change nothing that you cannot count.'
+    - 'Count every store before and after: rows, queues, files, sessions, accounts. A clean-up script only removes what it knows.'
+  sayAloud: 'I start with a signed page: which targets, which actions, which hours, who can stop it. Then I go through it line by line and ask what enforces this if the tester is wrong. The targets are a list that code and the network both check, and both refuse by default. Accounts end with the test, and the people in the data are invented. Every request carries a run ID, so that anybody can tell our traffic from an attack and stop it. Afterwards I count what is left, in every place, and compare it with the count from before.'
+numbers:
+  - label: Notice that AWS wants for a simulated event, such as invented phishing mail
+    value: 'at least 2 weeks'
+    illustrative: false
+    sourceId: aws-pentest
+  - label: How far ahead the end date of a security.txt file should be
+    value: 'less than a year'
+    illustrative: false
+    sourceId: rfc-9116
+  - label: Time after which one coordination centre publishes a reported flaw, fixed or not
+    value: '45 days'
+    illustrative: false
+    sourceId: certcc-policy
+  - label: Time within which CISA’s template promises to confirm that a report has arrived
+    value: '3 business days'
+    illustrative: false
+    sourceId: cisa-template
+  - label: Connections refused in this lesson’s scenario, from 103 messages
+    value: '412'
+    illustrative: true
+sources:
+  - id: nist-800-115
+    title: 'SP 800-115: Technical Guide to Information Security Testing and Assessment (2008)'
+    url: https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-115.pdf
+    publisher: NIST
+    kind: official-docs
+  - id: aws-pentest
+    title: 'Penetration testing'
+    url: https://aws.amazon.com/security/penetration-testing/
+    publisher: AWS
+    kind: official-docs
+  - id: google-pentest
+    title: 'Cloud Security FAQ'
+    url: https://support.google.com/cloud/answer/6262505
+    publisher: Google Cloud
+    kind: official-docs
+  - id: azure-pentest
+    title: 'Penetration testing'
+    url: https://learn.microsoft.com/en-us/azure/security/fundamentals/pen-testing
+    publisher: Microsoft
+    kind: official-docs
+  - id: k8s-network-policies
+    title: 'Network Policies'
+    url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+    publisher: Kubernetes
+    kind: official-docs
+  - id: cilium-l3
+    title: 'Layer 3 policies: DNS based'
+    url: https://docs.cilium.io/en/stable/security/policy/layer3/
+    publisher: Cilium
+    kind: official-docs
+  - id: fetch-standard
+    title: 'Fetch: redirect mode of a request'
+    url: https://fetch.spec.whatwg.org/
+    publisher: WHATWG
+    kind: spec
+  - id: node-net
+    title: 'Net: BlockList, and the lookup option of a connection'
+    url: https://nodejs.org/docs/latest-v24.x/api/net.html
+    publisher: Node.js
+    kind: official-docs
+  - id: rfc-6761
+    title: 'RFC 6761: Special-Use Domain Names'
+    url: https://www.rfc-editor.org/rfc/rfc6761
+    publisher: IETF
+    kind: rfc
+  - id: twilio-test
+    title: 'Test credentials'
+    url: https://www.twilio.com/docs/iam/test-credentials
+    publisher: Twilio
+    kind: official-docs
+  - id: stripe-testing
+    title: 'Testing use cases'
+    url: https://docs.stripe.com/testing-use-cases
+    publisher: Stripe
+    kind: official-docs
+  - id: rfc-9116
+    title: 'RFC 9116: A File Format to Aid in Security Vulnerability Disclosure'
+    url: https://www.rfc-editor.org/rfc/rfc9116
+    publisher: IETF
+    kind: rfc
+  - id: cisa-template
+    title: 'Vulnerability Disclosure Policy Template'
+    url: https://www.cisa.gov/vulnerability-disclosure-policy-template
+    publisher: CISA
+    kind: official-docs
+  - id: cvd-guide
+    title: 'CERT Guide to Coordinated Vulnerability Disclosure: in a nutshell'
+    url: https://certcc.github.io/CERT-Guide-to-CVD/tutorials/cvd_in_a_nutshell/
+    publisher: CERT/CC
+    kind: official-docs
+  - id: certcc-policy
+    title: 'Vulnerability Disclosure Policy'
+    url: https://certcc.github.io/certcc_disclosure_policy/
+    publisher: CERT/CC
+    kind: official-docs
+related:
+  - security-testing-methods
+  - permissions-and-sandboxing
+  - chaos-engineering
+  - monitoring-and-incident-response
+  - api-and-service-security
+---
+
+## Real-life simile
+
+The owner of a block of flats asks a locksmith: “Try the doors on Saturday. I want to know which ones open without a key.”
+
+The locksmith asks for a signed letter first. It names 14 doors, and the hours from ten to four. Her pass for the stairs stops working at four. When a door opens, she takes a photo of it. She does not carry out a television to prove that she could.
+
+At noon she opens a door in the cellar. Behind it is the cellar of the house next door. It was on nobody’s plan.
+
+| In the house                                    | In the system                     | What it teaches you                                            |
+| ----------------------------------------------- | --------------------------------- | -------------------------------------------------------------- |
+| The signed letter                               | Written permission                | Without it, the same work is a burglary                        |
+| 14 doors, by number                             | A list of exact targets           | “The house” is not a list                                      |
+| A pass that stops at four                       | Credentials that end              | Nobody has to remember to hand it back                         |
+| A photo of the open door                        | Proof without damage              | The question was whether it opens, and that is now answered    |
+| The caretaker can call her out at any time      | A stop that anybody can use       | The person who sees the trouble is rarely the person who tests |
+| Counting the keys on the board before and after | Counting what a run leaves behind | “I put everything back” is a memory. A count is evidence       |
+| The cellar door to the neighbour                | A test system tied to a real one  | The owner cannot give permission for somebody else’s cellar    |
+
+**Good intentions do not know where the walls are.**
+
+## Deep dive
+
+### Permission first, in writing
+
+A security test and an attack send the same requests. What separates them is permission, given before the first request, by somebody who may give it.
+
+The document is called the <Term id="rules-of-engagement">rules of engagement</Term>. NIST’s guide says that it “gives the test team authority to conduct defined activities without the need for additional permissions” <Cite id="nist-800-115" />. So it also protects the tester. One page is enough if it answers eight questions:
+
+1. **Who allows it?** A name and a signature from each side. NIST wants at least the test team’s leader and senior management <Cite id="nist-800-115" />.
+2. **Which targets?** Exact names. And a list of what is near them and is **not** allowed.
+3. **Which actions are forbidden?** For example overload, messages to real people, and changes to data that the test did not create.
+4. **When?** A start and an end, with the time zone.
+5. **Who can stop it, and how?** Plus what makes it stop on its own.
+6. **What counts as proof?** Where the tester ends, even if more is possible.
+7. **What happens to data?** What may be copied, where it is kept, when it is deleted.
+8. **Who hears about a finding, and how fast?** And what the tester does on meeting signs of a real attacker. NIST recommends that you stop testing the systems involved <Cite id="nist-800-115" />.
+
+**You can only permit what is yours.** If a part of the target runs in somebody else’s network, NIST notes that its owner “usually must also consent in writing” <Cite id="nist-800-115" />. Laws differ by country, so ask your legal team before the first test of each new kind.
+
+### Every rule needs a control outside the tester
+
+“The tester will not touch production” is a promise. People mistype a host name, and tools follow links. So ask of each line: **if the tester does it anyway, by mistake, what refuses?**
+
+<Compare title="From a sentence to a control">
+
+| The rule                     | The control, outside the tester                                                            | What it does not see                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Only these targets           | A list of exact origins, checked before each request, and again by a proxy                 | What the target does next: calls to suppliers, messages, files    |
+| Nothing leaves staging       | An egress rule for the whole environment                                                   | Harm inside staging                                               |
+| At most 50 requests a second | A limit at the gateway, counted for the run and not for each process                       | One slow request that costs a minute of database time             |
+| Only this week               | Accounts and keys with an end date, set when they are made                                 | Sessions and tokens that were made from them, if they live longer |
+| No personal data             | Invented records. Production data was never copied in                                      | A real person who happens to have the invented telephone number   |
+| Stop when somebody says so   | A switch that every worker reads before each request, and that closes the way at the proxy | Work that already waits in a queue                                |
+| Everything is recorded       | The proxy’s log and the tester’s log, both append-only                                     | What was never sent through them                                  |
+
+</Compare>
+
+The last column says which second control you need.
+
+Limits are often counted in the wrong place. Four workers that may each send 50 requests a second send 200. Count at one point that all of them pass. “API and service security”, in the application security course, shows how.
+
+### A scope check that says no by default
+
+The first control sits in the test tool itself, and catches honest mistakes early. Three details decide whether it works:
+
+- **Compare whole origins, not pieces of text.** `bookings.staging.example.com` is on the list. A name that only contains it, or ends with it, is another machine. No wildcards: a host that somebody creates tomorrow has not been agreed.
+- **Check where the name leads.** A name in staging can lead to an address outside staging. And the answer can change between your check and your connection. So connect to the address that you checked.
+- **Do not follow redirects.** The standard for `fetch` follows them unless you say otherwise <Cite id="fetch-standard" />. A redirect is a new target, chosen by the system under test. It goes through the same check, or nowhere.
+
+```ts
+// scope.ts, run with Node 24.19
+import { BlockList, isIP } from 'node:net';
+import { lookup } from 'node:dns/promises';
+import { request, type RequestOptions } from 'node:https';
+import type { IncomingMessage } from 'node:http';
+
+export type Scope = {
+  runId: string;
+  origins: string[]; // exact: scheme, host and port, no wildcards
+  networks: [address: string, prefix: number][]; // where those names may lead
+  from: Date;
+  until: Date;
+};
+type Address = { address: string; family: number };
+type Verdict = { allowed: boolean; reason: string };
+const no = (reason: string): Verdict => ({ allowed: false, reason });
+
+export function check(scope: Scope, target: string, addresses: Address[], now: Date): Verdict {
+  if (!(now >= scope.from && now < scope.until)) return no('outside the agreed time');
+  if (!URL.canParse(target)) return no('not a URL');
+  if (!scope.origins.includes(new URL(target).origin)) return no('origin is not on the list');
+
+  const inside = new BlockList(); // only a set of ranges; here it holds what is allowed
+  for (const [address, prefix] of scope.networks)
+    inside.addSubnet(address, prefix, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+  const known = addresses.filter((a) => inside.check(a.address, a.family === 6 ? 'ipv6' : 'ipv4'));
+  if (known.length === 0 || known.length < addresses.length)
+    return no('the name leads outside the agreed networks');
+
+  return { allowed: true, reason: 'in scope' };
+}
+
+export async function send(
+  scope: Scope,
+  target: string,
+  record: (entry: object) => void,
+  resolve = (host: string): Promise<Address[]> => lookup(host, { all: true }),
+): Promise<IncomingMessage> {
+  const host = URL.canParse(target) ? new URL(target).hostname : '';
+  const addresses = await resolve(host).catch(() => []);
+  const verdict = check(scope, target, addresses, new Date());
+  record({ at: new Date().toISOString(), run: scope.runId, target, addresses, ...verdict });
+  if (!verdict.allowed) throw new Error(`Refused: ${verdict.reason}`);
+
+  const options: RequestOptions = {
+    headers: { 'x-test-run': scope.runId },
+    agent: false, // no old connection is used again
+    // Connect to the addresses that were checked. Do not ask for the name a second time.
+    lookup: (_host, _options, done) => done(null, addresses),
+  };
+  return new Promise((ok, fail) => request(target, options, ok).on('error', fail).end());
+}
+```
+
+`request` from `node:https` hands a redirect back to you and does not go there. `BlockList` was made for refusing addresses <Cite id="node-net" />, but it is a set of ranges, and here it holds the allowed ones. The `lookup` option replaces the second question to DNS with the answer that was checked <Cite id="node-net" />.
+
+A check that decides about permission needs tests, and most of them must expect a refusal. In these, `scope` holds one origin, the network `10.20.0.0/16` and two hours, and `home` is an address inside it:
+
+```ts
+test('the agreed target is allowed', () => {
+  assert.equal(check(scope, url, home, during).allowed, true);
+});
+
+const refused: [string, string, { address: string; family: number }[], Date][] = [
+  ['another host', 'https://bookings.example.com/trips', home, during],
+  ['a host under an agreed one', 'https://old.bookings.staging.example.com/', home, during],
+  [
+    'an agreed name inside another',
+    'https://bookings.staging.example.com.example.net/',
+    home,
+    during,
+  ],
+  ['another port', 'https://bookings.staging.example.com:8443/', home, during],
+  ['no encryption', 'http://bookings.staging.example.com/', home, during],
+  ['text that is not a URL', 'bookings', home, during],
+  ['a name that leads elsewhere', url, at('198.51.100.7'), during],
+  ['one address in, one out', url, [...home, ...at('198.51.100.7')], during],
+  ['an address of the other family', url, at('2001:db8::7', 6), during],
+  ['a name with no address', url, [], during],
+  ['one minute too early', url, home, new Date('2026-10-08T09:59:00Z')],
+  ['the moment it ends', url, home, scope.until],
+  ['a date that is not a date', url, home, new Date('soon')],
+];
+for (const [name, target, addresses, now] of refused)
+  test(`refused: ${name}`, () => {
+    assert.equal(check(scope, target, addresses, now).allowed, false);
+  });
+```
+
+All pass, and so does one more: an empty list refuses everything. The first test matters as much as the 13 after it, because a check that always says no would pass those 13.
+
+**What it cannot do.** A second tool, a shell or a library that opens its own connection does not ask it. It also asks DNS for a name before it refuses that name. So it is a seat belt, and not the wall.
+
+### The wall: the network says no as well
+
+In Kubernetes, a NetworkPolicy can close all ways out of a namespace except the ones that you list. This one covers all of staging, because the system under test can do harm too.
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: out-only-through-the-proxy
+  namespace: staging
+spec:
+  podSelector: {} # every pod in this namespace
+  policyTypes: [Egress] # from now on, what is not listed is refused
+  egress:
+    - to: # the other pods of staging
+        - podSelector: {}
+    - to: # names
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to: # the only way out
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: egress }
+          podSelector:
+            matchLabels: { app: egress-proxy }
+      ports:
+        - { protocol: TCP, port: 3128 }
+```
+
+The namespaces, labels and the port are examples. <Illustrative /> The documentation names the limits <Cite id="k8s-network-policies" />:
+
+- **It may do nothing.** The network plugin enforces it. Without a plugin that does, creating the policy “will have no effect”, and you get no error.
+- **It knows no host names.** It matches labels and address ranges. Suppliers change their addresses. Some plugins add rules by name: Cilium watches the answers of DNS and lets those addresses through <Cite id="cilium-l3" />.
+- **It writes no log.** Recording blocked connections is on the list of things that the API cannot do.
+- **It cannot take back another policy.** Policies only add permissions. One generous policy in the same namespace opens the door again.
+- **It may ignore some pods.** For pods that use the network of their machine, the behaviour is undefined, and most plugins do not apply it.
+
+That is why the only way out leads to a **proxy for outgoing traffic**. It compares the host name with a short list, and writes down each refusal with its source. The policy makes the proxy unavoidable, and the proxy makes the refusals visible. It also looks up the names for its traffic, so the check of the address belongs there too.
+
+**Prove that it works, each time.** “No refusals today” can mean that nobody tried, or that nothing was watching. So begin every run with one harmless request to a host that must be refused, such as a page of your own that is not on the list. Look for the refusal in the proxy’s log. If it is missing, the run does not start.
+
+### Accounts that end, people who do not exist
+
+**Accounts.** Make new ones for each test, at least two of each role, with the end date set at creation. Never lend a tester the account of a colleague: afterwards the log cannot say who did what.
+
+**Data.** Do not copy production and remove the names. Trips can point to one person even without a name. Invent the records, and make them harmless as well as false:
+
+- **Mail:** use addresses under `example.com`. The name is reserved, and nobody can register it <Cite id="rfc-6761" />.
+- **Telephone:** ten random digits may well be somebody’s number. Use numbers that your own team owns.
+- **Suppliers:** use their test mode. With Twilio’s test credentials, for example, a request does not “connect to real phone numbers”. In December 2026, its new console could no longer create them <Cite id="twilio-test" />, so ask what replaces them, or run a fake.
+
+### Proof without damage
+
+A <Term id="poc">proof of concept</Term> answers one question: is the flaw real? When it is answered, stop. CISA’s template for a disclosure policy puts it like this: “Only use exploits to the extent necessary to confirm a vulnerability’s presence” <Cite id="cisa-template" />.
+
+<Compare title="The smallest evidence that settles the question">
+
+| The question                                       | Enough                                                                         | Too much                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Can one member read the trips of another?          | One trip of a second invented account, with both account numbers in the report | Counting upwards to see how many there are      |
+| Does the server run input as a command or a query? | A harmless difference that only that can explain, such as a changed answer     | Reading tables, or looking around on the server |
+| Can a request make the service slow?               | The time for one request at two or three small sizes, and the curve            | Sending the large size and watching it fall     |
+| Is this secret valid?                              | The owner checks it, and replaces it in any case                               | Signing in with it to see what it opens         |
+
+</Compare>
+
+If real personal data appears anyway, the test ends there. Do not save it as evidence. Write down the request, the time and the kinds of field, and tell the person named in the rules at once.
+
+The report gives the owner what they need to repeat it: the request, the account, the time, the run ID, the expected answer and the real one.
+
+### A stop that anybody can use, and a log that nobody can edit
+
+NIST asks for “criteria for halting the information security testing” in the rules <Cite id="nist-800-115" />. Write two kinds:
+
+- **By people.** One command or button, linked in the channel where people complain. Support, the engineer on call and the owner of any service can use it, without asking and without giving a reason. A wrong stop costs an hour.
+- **By itself.** A refused connection that nobody expected. Errors above an agreed share. Real personal data. The end of the agreed time.
+
+**A worker that cannot read the switch stops.** Test the switch in the first minute of a run, not in the bad minute. “Chaos engineering and failure injection”, in the testing and deployment course, shows stop conditions for a fault. Here you must also stop what the test set in motion, such as messages in a queue.
+
+**The log.** For each request, the tester records the time, run ID, account, method, target, address, verdict and status. It is sent, line by line, to a place where the tester can add and not change. The same run ID travels in a header of each request.
+
+So the tester can show what was **not** done, the owner can clean up by run ID, and whoever is on call can ask about a strange request: is it ours? But the header is a label and no proof, because anybody can send it. Compare it with the tester’s log. And never switch off an alert for traffic with a run ID. Mark the alert instead.
+
+### Count before, count after
+
+Every test leaves something: rows, sessions, accounts, files in storage, messages in queues, entries in a search index. NIST wants the rules to say what happens to files that were installed or changed <Cite id="nist-800-115" />. A script that deletes by run ID is a good start, but **it removes only what its author thought of.**
+
+So count, in every store that the system has, before and after. This also ran on Node 24.19:
+
+```ts
+type Count = Record<string, number>;
+
+/** Everything that differs from the count before the run, in every place that was counted. */
+export function leftovers(before: Count, after: Count): Count {
+  const places = new Set([...Object.keys(before), ...Object.keys(after)]);
+  const changed: Count = {};
+  for (const place of places) {
+    const difference = (after[place] ?? NaN) - (before[place] ?? NaN);
+    if (difference !== 0) changed[place] = difference; // NaN: somebody forgot to count it
+  }
+  return changed;
+}
+```
+
+```text
+{ sessions: 12, 'failed messages': NaN }
+```
+
+In this example, 12 sessions are left, and nobody counted the failed messages the second time. <Illustrative /> A forgotten place must look like a problem, not like a zero.
+
+Take the list of places from the infrastructure, not from the test: every database, bucket, queue and index that staging owns. A row that was changed and not added has the same count, so compare a checksum for the few tables that matter. If staging can be rebuilt from nothing within an hour, do that instead.
+
+### Staging that is only partly separate
+
+Staging is usually copied from production, and some threads are never cut. Look for them before the test:
+
+- **The same account with a supplier.** Even a test mode can share settings. Stripe says that changes made in its older test mode “might also affect live mode”, and that its newer sandboxes keep their settings apart <Cite id="stripe-testing" />.
+- **Copied settings.** One address or one key in a block of 60 lines is a real supplier behind a test system.
+- **Shared sign-in.** One identity service for both. An account locked by a test in staging is locked everywhere.
+- **Incoming calls.** A supplier’s webhook that reports to both.
+
+Then look from the other side: list who connects to production. A source address that belongs to staging needs an explanation.
+
+### The rules of your suppliers
+
+Your permission ends where your supplier’s systems begin. The large clouds publish what a customer may do. This is what they said in December 2026:
+
+<Compare title="Three clouds, December 2026">
+
+|                           | AWS <Cite id="aws-pentest" />                                                        | Google Cloud <Cite id="google-pentest" />            | Microsoft Azure <Cite id="azure-pentest" />                       |
+| ------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| Ask before a normal test? | No, for a list of permitted services                                                 | No: “you are not required to contact us”             | No, not since June 2017                                           |
+| What you may test         | Your own resources, never AWS’s infrastructure or the services themselves            | Your own projects, not other customers’ applications | Resources that you own, or with the owner’s written authorisation |
+| Overload                  | Forbidden here, including floods of requests. Separate rules for load and DDoS tests | See its acceptable use policy                        | Forbidden. DDoS only through approved partners                    |
+| Special cases             | A form, at least two weeks before, for example for simulated phishing                | Report flaws in the platform to its reward programme | Must stop at the first proof against Microsoft’s own services     |
+
+</Compare>
+
+Smaller suppliers often say nothing. Silence is not permission. Ask them, or put a fake in their place.
+
+### When the tester is a stranger
+
+Someone you never hired will find a flaw one day. If they do not know whom to tell, or fear a lawsuit, you hear about it late. Three things help.
+
+**A file that says where to write.** RFC 9116 defines `security.txt`, served over HTTPS under `/.well-known/` <Cite id="rfc-9116" />:
+
+```text
+Contact: mailto:security@example.com
+Policy: https://example.com/disclosure-policy.html
+Preferred-Languages: en, es
+Expires: 2027-06-30T00:00:00Z
+```
+
+`Contact` and `Expires` are required, and the end date should be less than a year away. The file covers only the exact host that serves it, not its subdomains. It is also **no permission**: the RFC says that nobody should assume that its presence or absence “grants or denies permission for security testing” <Cite id="rfc-9116" />.
+
+**A policy that gives the permission.** It is a set of rules of engagement for people whom you do not know. CISA’s template names the systems, the forbidden methods and the way to report. It promises that research in good faith is authorised and will not lead to legal action, and that the arrival of a report is confirmed within three business days <Cite id="cisa-template" />. Without a vendor’s agreement, their system may not be in your scope. Publish such a policy only when somebody reads the mailbox, and ask your legal team first.
+
+**An agreement about time.** <Term id="coordinated-disclosure">Coordinated disclosure</Term> means that the finder and the owner agree on when the public hears about it. One coordination centre, which passes reports on to vendors, calls it “a process, not an event” <Cite id="cvd-guide" />. Its own policy is to publish 45 days after the first report, fixed or not, unless circumstances call for another date <Cite id="certcc-policy" />. If you need longer, say so early.
+
+### What coding agents change here
+
+An agent reads “never touch production” as text among other text. It can lose it in a long session, or follow a link in a page that it is testing. So the scope belongs in the tool that sends requests and in the network, not in the prompt. “Permissions, sandboxes and human gates”, in the harness engineering course, builds such walls in general, and “AI security testing agents”, later in this course, builds them for a tester.
+
+Agents also change settings, in many files at once, and a review sees 60 plausible lines. Let a check compare every host in the settings of staging with the allowed list, whoever wrote them.
+
+### Failure modes
+
+- **The list has a wildcard.** `*.staging.example.com` was easy to agree on. A new host under it belongs to a supplier.
+- **The proxy is optional.** The tool uses it only if a variable is set. One library does not read the variable, connects directly, and appears in no log. The network must close the direct way.
+- **A clean log beside an open door.** Someone removed the policy that forced traffic through it, “for now”. Zero refusals looked like good behaviour.
+- **The stop only stops the tester.** Four hundred jobs still wait in the queue.
+
+### When not to use it
+
+**On your own laptop.** A fuzzer against a function in memory, or a scanner on your own source code, has no target that belongs to somebody else. The repository’s normal rules are enough. The page becomes necessary when a request leaves the machine.
+
+**For each run of the same test.** A nightly job needs one agreement, with an owner and an end date. Sign again when the targets, the methods or the supplier change.
+
+**In place of a real separation.** If staging shares a database with production, no page of rules makes it safe to test there. Cut the thread first.
+
+## Production scenario
+
+<Hypothetical />
+
+A car-sharing service lets 300,000 members in 12 cities book and unlock 6,000 cars. Staging has its own cloud account, 2,000 invented members, a fake payment provider, and a fake supplier of text messages. Pods in staging can reach the internet only through a proxy with a short list of hosts. All numbers here are invented. <Illustrative />
+
+**What was allowed.** On Thursday 8 October 2026, from 10:00 to 12:00, run `run-0397` was to check one rule: a member can cancel only their own booking. One target, `https://bookings.staging.example.com`. At most 50 requests a second. Signed by the head of engineering. Any refused connection from staging stops the run.
+
+**What was seen.** The run signed in as 640 invented members and made one booking for each. Each member then tried to cancel the booking of the next one, and got a refusal, 640 times. From 10:07, the run cancelled bookings by their real owners, one every five seconds, to see that the allowed case works. All checks were green.
+
+At 10:16 an engineer from the `bookings` team pressed stop. She did not know about the test. She had seen a queue with failed messages growing.
+
+| Where                                                               | What it shows                            |
+| ------------------------------------------------------------------- | ---------------------------------------- |
+| The tester’s log                                                    | 2,023 requests, one origin, none refused |
+| The proxy: from `bookings` to `api.sms.example.net`                 | 412 refused, none allowed                |
+| The same line in the proxy’s log for the run a week before          | 0                                        |
+| The queue of failed messages                                        | 103 messages, each tried 4 times         |
+| The supplier’s own list for the company’s live account, 10:00–10:30 | 0 messages from staging                  |
+
+**What was ruled out.**
+
+- **The tester left the scope.** The 2,023 requests are complete: 640 to sign in, 640 bookings, 640 forbidden attempts and 103 cancellations. The refused connections came from the pod of `bookings`, not from the tester.
+- **Somebody had broken into `bookings`.** There was one destination, a supplier that the company knows. And the number is too regular: 103 cancellations, 103 messages, 4 attempts each, which is 412.
+- **It has always been like this.** The run of 1 October cancelled bookings too, and the fake supplier took every message.
+
+**The cause.** On Tuesday a text for the cancellation message was missing in staging. A coding agent repaired it by copying a block of 60 settings from production, where the text existed. One was the address of the real supplier. Another pointed to the live key, which somebody had put into staging’s secret store in spring. The review looked at the text.
+
+**Why it stayed harmless.** The network refused the wrong line 412 times, without knowing anything about the test. No member got a message, and neither did a stranger: the telephone numbers in staging were random digits, and some of them probably belong to somebody.
+
+**What the count found.** The clean-up script deleted everything with the run ID. Then the count compared every store:
+
+| Place                    | Before | After the run | After the script |
+| ------------------------ | ------ | ------------- | ---------------- |
+| Bookings                 | 5,120  | 5,760         | 5,120            |
+| Time slots held for cars | 0      | 537           | 0                |
+| Sessions                 | 0      | 640           | 0                |
+| Failed messages          | 0      | 103           | **103**          |
+
+The script did not know the queue. Those 103 messages were waiting for somebody to press “send again”. And a colleague had already proposed the friendly repair: “The tests need the supplier, so let us put it on the list.” Both together would have sent 103 messages to numbers that nobody in the team knows.
+
+**The fix, in this order.**
+
+1. The 103 messages were deleted. Their count, their times and the run ID stayed in the finding, without the numbers. A second count showed no difference.
+2. The live key was replaced and removed from staging.
+3. The address of the fake came back. In staging, a service now refuses to start if a supplier’s host is not on the allowed list, and the pipeline makes the same comparison.
+4. The invented members got telephone numbers that the company owns, and the queues are on the list of places to count.
+5. The rule “any refused connection stops the run” had been a sentence. For nine minutes, nothing acted on it. Now the proxy’s refusal sets the stop itself. Each run starts with one request that must be refused, to prove that this chain works.
+
+The page was signed again for Friday, and the run was repeated: 640 cancellations, 640 messages at the fake, and one refusal, the deliberate one. The rule about cancelling held for these 640 pairs of members. That says nothing yet about the other roles.
+
+**The trade-off to say aloud:** “We refuse everything that is not on the list, and that costs us. Each new supplier needs a change to the list and a fake that somebody maintains, and a test sometimes stops for a harmless reason. We also learn less about the real supplier, so we test that separately, with our own telephone. In return, a wrong line in the settings cost us nine minutes and 103 deleted messages, and not 103 apologies.”

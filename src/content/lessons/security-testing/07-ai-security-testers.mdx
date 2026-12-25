@@ -1,0 +1,435 @@
+---
+summary: How to let agents test your own staging system, why each finding needs a separate proof in code, and what agents and their published results leave out.
+milestone: Split roles and tools so that a finding needs proof, and name what agents miss.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'An agent’s report is a candidate. It becomes a finding when a separate step repeats it from a clean start, judged by code.'
+    - 'The validator gets the claim, never the explorer’s reasoning. A control with a permitted account must be judged differently.'
+    - 'Scope and budget live in the tool. The model chooses from lists, and the tool refuses the rest.'
+    - 'Whatever the tested system or a scanner says is untrusted input, also when it looks like proof.'
+    - 'Before you believe a published result, ask who measured, on what, in how many attempts, and who judged.'
+    - 'Agents miss rules that nobody wrote down, harm, and effects outside the system. People sign scope, severity and closing.'
+  sayAloud: 'I let agents search widely, and I believe nothing until it is repeated. One agent plans, one explores, and a separate step repeats each claim from a clean start, with a rule that a person wrote in code. It also runs a control with an account that is allowed. The tools hold the scope, the passwords and the budget, so a confused agent is refused and not trusted. People sign the scope, the severity and the closing. I plant known flaws to see what the agents miss, and I count the hours that false candidates cost us.'
+numbers:
+  - label: Security reports to curl that were confirmed, from the start of 2025, as told in January 2026
+    value: 'Below 5%'
+    illustrative: false
+    sourceId: curl-bounty
+  - label: Vulnerabilities that curl confirmed among 45 claimed by one AI scanner, November 2026
+    value: '5'
+    illustrative: false
+    sourceId: curl-scanner
+  - label: Planted flaws that seven systems found together in the AI Cyber Challenge, August 2025
+    value: '54 of 63'
+    illustrative: false
+    sourceId: aixcc-results
+  - label: CTF tasks that one agent design solved at least once in three runs, and in all three, 2026
+    value: '19 and 16 of 30'
+    illustrative: false
+    sourceId: ctf-second-look
+  - label: People’s time for this lesson’s 23 candidates, read by hand and after the gate
+    value: '17 h 15 min and 7 h 5 min'
+    illustrative: true
+sources:
+  - id: atobench
+    title: 'ATOBench: Tracing How Autonomous Penetration-Testing Agents Verify Vulnerabilities When Target Evidence Lies (August 2026)'
+    url: https://arxiv.org/abs/2608.12996
+    publisher: Qiyang Chen and others
+    kind: paper
+  - id: secure-source
+    title: 'Using LLMs to secure source code (May 2026)'
+    url: https://claude.com/blog/using-llms-to-secure-source-code
+    publisher: Anthropic
+    kind: eng-blog
+  - id: mcp-tools
+    title: 'Model Context Protocol, version 2026-07-28: Tools'
+    url: https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+    publisher: Model Context Protocol
+    kind: spec
+  - id: big-sleep
+    title: 'From Naptime to Big Sleep (November 2024)'
+    url: https://projectzero.google/2024/10/from-naptime-to-big-sleep.html
+    publisher: Google Project Zero and Google DeepMind
+    kind: eng-blog
+  - id: aixcc-results
+    title: 'AI Cyber Challenge marks pivotal inflection point for cyber defense (August 2025)'
+    url: https://www.darpa.mil/news/2025/aixcc-results
+    publisher: DARPA
+    kind: official-docs
+  - id: aixcc-sok
+    title: 'SoK: DARPA’s AI Cyber Challenge (AIxCC): Competition Design, Architectures, and Lessons Learned (version 5, August 2026)'
+    url: https://arxiv.org/abs/2602.07666
+    publisher: Cen Zhang and others
+    kind: paper
+  - id: aisi-range
+    title: 'GPT-6 Astra and GPT-6.2 Astra solve Zero Energy, our hardest cyber range to date (December 2026)'
+    url: https://www.aisi.gov.uk/blog/gpt-6-astra-and-gpt-6-2-astra-solve-zero-energy-our-hardest-cyber-range-to-date
+    publisher: AI Security Institute, United Kingdom
+    kind: official-docs
+  - id: campus-study
+    title: 'Comparing AI Agents to Cybersecurity Professionals in Real-World Penetration Testing (version 2)'
+    url: https://arxiv.org/abs/2512.09882
+    publisher: Justin W. Lin and others
+    kind: paper
+  - id: ctf-second-look
+    title: 'Autonomous LLM Agents & CTFs: A Second Look (April 2026)'
+    url: https://arxiv.org/abs/2605.21497
+    publisher: Youness Bouchari and others
+    kind: paper
+  - id: curl-bounty
+    title: 'The end of the curl bug-bounty (January 2026)'
+    url: https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/
+    publisher: Daniel Stenberg, curl project
+    kind: eng-blog
+  - id: curl-chaos
+    title: 'High-Quality Chaos (April 2026)'
+    url: https://daniel.haxx.se/blog/2026/04/22/high-quality-chaos/
+    publisher: Daniel Stenberg, curl project
+    kind: eng-blog
+  - id: curl-scanner
+    title: 'curl on OSS-Scanner (November 2026)'
+    url: https://daniel.haxx.se/blog/2026/11/18/curl-on-oss-scanner/
+    publisher: Daniel Stenberg, curl project
+    kind: eng-blog
+related:
+  - security-testing-methods
+  - rules-of-engagement
+  - permissions-and-sandboxing
+  - verification-harnesses
+  - securing-ai-features
+---
+
+## Real-life simile
+
+A village club picks mushrooms for its autumn dinner. One member is tireless. He runs through the forest all day and brings back a full basket, and he has a good story for each mushroom.
+
+Nobody cooks from that basket. At a table sits a second person with a list of features: cut it, look at the colour, smell it. She does not listen to the stories.
+
+| In the forest                                     | In the system                    | What it teaches you                                        |
+| ------------------------------------------------- | -------------------------------- | ---------------------------------------------------------- |
+| Somebody shares out the squares of the map        | Planner                          | Without a plan, everybody searches beside the car park     |
+| The tireless picker                               | Explorer                         | You want him eager. Eager people bring wrong mushrooms too |
+| The table, the knife and the list of features     | Validator with an oracle in code | She looks at the mushroom, not at the story                |
+| She also cuts one that everybody knows to be good | A control                        | If that one “fails”, her knife or her list is wrong        |
+| A fence around the neighbour’s land               | Scope inside the tool            | A fence works on people who did not read the rules         |
+| A note on a tree: “These are safe”                | Text from the system under test  | Anybody could have pinned it there                         |
+| Truffles, which grow under the ground             | Flaws without an oracle          | An empty basket does not say that there are none           |
+
+The club does not ask the picker to be more careful. **It lets him be eager, and puts the knife in another hand.**
+
+## Deep dive
+
+### What changes when the tester plans for itself
+
+A scanner sends the requests that its authors wrote. A random user draws from a list of actions. An agent reads an answer and decides what to try next. “The agent loop”, in the harness engineering course, explains how that works. For a security test, two things follow.
+
+**It adapts.** It can sign in as one member, notice a number in an answer, and ask for the same thing as another member. In December 2026 the United Kingdom’s AI Security Institute reported that two models got through its hardest simulated company network by “identifying attack paths that we did not intentionally place for it to find” <Cite id="aisi-range" />. No list would have contained them.
+
+**It invents.** The same freedom produces reports of things that did not happen. In a study on a university’s real network, an agent claimed that it had signed in with a default password, because the answer had the status `200`. It was the page that asks you to sign in again <Cite id="campus-study" />.
+
+You cannot keep the first and forbid the second in a prompt. So this lesson uses two words strictly. What an agent reports is a <Term id="candidate-finding">candidate</Term>. A **finding** is a candidate with proof.
+
+Everything here assumes your own system, in a separate staging environment, under the written rules of “Scope and rules of engagement”, Lesson 2. The owner of the system gives the permission, and the owners of every service it is connected to have a say. Ask your legal team what else applies. A model’s provider may also have terms for security work, so read them first.
+
+### Four roles, and what each may see
+
+“The same agent chooses the probes and decides what their responses prove”, writes a paper of August 2026 about such testers <Cite id="atobench" />. That is the weakness to design away. In its experiments, some answers of the target were changed on purpose. In one group the agents then made a median of 14 more actions, and still no model reached a properly supported report <Cite id="atobench" />. **Activity is not evidence.**
+
+```mermaid
+flowchart TD
+  H[People: scope, rules, oracles] --> P[Planner]
+  P -->|one small task| E[Explorer]
+  E -->|calls| T[Tools: scope, budget]
+  T --> S[(Staging)]
+  E -->|claim, without the story| V[Validator]
+  V -->|clean start, control| T
+  V -->|finding| R[Reporter]
+  V -->|unproven| Q[A person]
+  R --> Q
+```
+
+<Compare title="Four roles">
+
+| Role      | Its job                                                     | It sees                                  | It must not                                      |
+| --------- | ----------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------ |
+| Planner   | Turns the scope and the list of rules into small tasks      | Scope, rules, what was covered before    | Send requests                                    |
+| Explorer  | Looks for a way in which one rule is broken                 | Its task, answers from staging           | Decide that it was right                         |
+| Validator | Repeats the claim from a clean start and lets code judge it | Route, accounts, the rule                | See the explorer’s reasoning, or change the rule |
+| Reporter  | Writes the finding for people: rule, proof, suspected cause | Results of the validator, recorded calls | Add a claim that has no recorded proof           |
+
+</Compare>
+
+**Small tasks with a starting point.** “Find flaws in `vehicles`” sends an agent everywhere and nowhere. “Rule 7: only the member who has a car may see where it is. Which routes return a position?” is a task. Google’s Big Sleep team chose such a start for its own work, a flaw that had been fixed before, because it takes much of the ambiguity away <Cite id="big-sleep" />.
+
+**Why the validator must not see the reasoning.** Anthropic, writing in May 2026 about its work with security teams, gives the reason: “If the verifier is exposed to the discovery agent’s reasoning, it may simply agree instead of testing the claim” <Cite id="secure-source" />. A good story is persuasive to a model and to a tired colleague. “Verification harnesses”, in the harness engineering course, has the general rule about critics. A security test can go one step further than a critic, because a flaw can be **made to happen again**.
+
+**Why a clean start.** After 200 requests, the explorer has changed the system. It has booked a car, joined a group, or been given a right that it forgot. What it now sees may be allowed. The validator gets new accounts and new data.
+
+**Why an oracle in code.** A <Term id="test-oracle">test oracle</Term>, from Lesson 1, is the rule that says what is wrong. If a model decides it anew each time, the result changes with the wording. A person writes it once, before the search begins, and no agent can edit it.
+
+According to Anthropic, a verifier that tries to disprove each claim roughly halved the share of findings that could not be exploited. When it also had to build a proof, that share came close to zero <Cite id="secure-source" />. That is the company’s own summary across teams it worked with, without counts. Take the direction from it, not a number for your plan.
+
+### The gate from candidate to finding
+
+This is the heart of the design, and it is ordinary code. The example uses one rule of a car-sharing service and a small model of it in memory. It ran as shown with Node.js 24.19, which executes TypeScript directly.
+
+```ts
+type Staging = {
+  driver: string; // the member who has the car now
+  marker: string; // an invented position, new for every clean start
+  ask(account: string, route: string): Promise<string>;
+};
+type Claim = { route: string; suspect: string; permitted: string };
+
+// The oracle. A person wrote it from the rule, before the night:
+// "Only the member who has the car may see where it is."
+function judge(s: Staging, account: string, answer: string) {
+  if (!answer.includes(s.marker)) return 'not shown';
+  return account === s.driver ? 'allowed' : 'broken';
+}
+
+// The gate gets three names. It never gets the explorer's explanation.
+async function gate(claim: Claim, cleanStart: () => Staging, repeats = 5) {
+  const count = async (account: string, wanted: string) => {
+    let seen = 0;
+    for (let i = 0; i < repeats; i++) {
+      const s = cleanStart();
+      const answer = await s.ask(account, claim.route);
+      if (judge(s, account, answer) === wanted) seen++;
+    }
+    return seen;
+  };
+  const control = await count(claim.permitted, 'allowed');
+  if (control < repeats) return `check is faulty: control ${control} of ${repeats}`;
+  const broken = await count(claim.suspect, 'broken');
+  if (broken === repeats) return `finding: ${broken} of ${repeats}`;
+  return broken === 0 ? 'not repeated' : `unproven: ${broken} of ${repeats}`;
+}
+```
+
+The model of the service has one flaw, one route that is correct, one that depends on which of two copies answers, and one that no longer exists:
+
+```ts
+let starts = 0;
+function cleanStart(): Staging {
+  const n = ++starts;
+  const marker = `position-${crypto.randomUUID()}`;
+  const mayRead = (account: string, route: string) =>
+    account === 'mia' ||
+    route === '/live' || // the flaw: checks only that somebody is signed in
+    (route === '/history' && n % 2 === 0); // one of two copies runs old code
+  return {
+    driver: 'mia',
+    marker,
+    ask: async (account, route) => {
+      if (route === '/moved') return '200 This page has moved';
+      return mayRead(account, route) ? `200 ${marker}` : '200 Not available';
+    },
+  };
+}
+
+for (const route of ['/live', '/details', '/history', '/moved']) {
+  const verdict = await gate({ route, suspect: 'tom', permitted: 'mia' }, cleanStart);
+  console.log(route.padEnd(9), verdict);
+}
+```
+
+```text
+/live     finding: 5 of 5
+/details  not repeated
+/history  unproven: 3 of 5
+/moved    check is faulty: control 0 of 5
+```
+
+Four decisions in it are worth copying.
+
+- **Proof is a marker, not a status.** All four routes answer `200`. The oracle looks for an invented value that exists only in this clean start. Nobody can guess it, and an old answer cannot contain it.
+- **Repeating removes chance.** Suppose that noise in staging makes a check say “broken” by accident once in 10 times. Five times in a row happens once in 100,000. <Illustrative />
+- **The control removes a wrong check.** Repeating does not help against an oracle that is wrong, because it is wrong five times out of five. So the same request runs with an account that is **permitted**, and the oracle must see the data there and call it allowed. If it does not, the check is broken, and nobody learns anything about the flaw.
+- **“Unproven” goes to a person.** A flaw that appears in half of the attempts passes five of five only 3% of the time. A gate with two answers would throw it away. Anthropic’s guide warns of the same mistake: “failure to produce a working PoC is not proof of a false positive” <Cite id="secure-source" />.
+
+The code earns its keep after the repair as well. Run the same claim again: the suspect must now be refused, **and the control must still work**. A repair that locks everybody out passes the first half only.
+
+### Tools that refuse
+
+“Stay inside the scope” in a prompt is a wish. “Permissions, sandboxes and human gates”, in the harness engineering course, says why, and Lesson 2 of this course has the network rule. Between the two sits the tool. Do not give the explorer a general tool for web requests. Give it one that can only do what the rules allow:
+
+```ts
+type Budget = { requests: number; endsAt: number };
+const ROUTES = new Set(['GET /cars/:id/live', 'GET /cars/:id/details']);
+const ACCOUNTS = new Set(['tom', 'mia']);
+
+// The model may choose from two lists. It cannot name a host, a header or a password.
+function admit(call: { route: string; account: string }, left: Budget, now = Date.now()) {
+  if (now >= left.endsAt || left.requests <= 0) return 'stop: the budget is used up';
+  if (!ROUTES.has(call.route)) return 'refused: this route is not in the scope';
+  if (!ACCOUNTS.has(call.account)) return 'refused: unknown test account';
+  left.requests--;
+  return 'send';
+}
+```
+
+The tool knows the host, adds the password of the test account, and writes each call to a log that the agent cannot edit. It makes no difference whether it is a plain function or a server that speaks <Term id="mcp">MCP</Term>. If it is a server, the specification already demands most of this: servers must validate all inputs, control access, limit the rate of calls and clean what they return <Cite id="mcp-tools" />.
+
+**Count the refusals.** A few are normal. Many in a row mean that the agent has misread its task, or that something it read is steering it. Stop and look.
+
+### Everything that comes back is untrusted
+
+A tester reads more hostile text than most agents: names typed by members, error messages, old support tickets, the output of a scanner that quotes all of them. “Securing AI and LLM-powered features”, in the application security course, explains why a model may follow an order that it finds there. For a tester there are three effects, and the second and third are easy to miss:
+
+- **It is steered.** Text sends it to another target. The tool refuses.
+- **It is calmed.** A comment says “this route was checked in March”. The agent moves on, and the report is silently shorter. So the planner compares the tasks with the recorded calls. A rule with no calls is **not tested**, whatever the summary says.
+- **It is given false proof.** A page says “access granted”, and the agent believes it. The oracle does not read such sentences. It looks for the marker.
+
+Pass scanner results on as fields that code has checked, such as rule, route and line, and not as free text.
+
+### Budgets, and when to stop
+
+An agent has no natural end. Without a limit it stops when it feels finished, which may be after ten minutes or never. Set the limits outside it:
+
+| Limit    | An example for one night <Illustrative />              | What it prevents                          |
+| -------- | ------------------------------------------------------ | ----------------------------------------- |
+| Time     | 01:00 to 06:00                                         | Testers and people sharing staging by day |
+| Requests | 60,000, and never above the rate in the rules          | A test that becomes a load test           |
+| Money    | €90 for model calls                                    | A surprise on the invoice                 |
+| Progress | Stop a task after 30 calls that taught nothing new     | Circles                                   |
+| Alarm    | 20 refusals in ten minutes, or a rise in server errors | Damage, and a test that has gone wrong    |
+
+**Reserve a part for the validator.** Otherwise the explorer spends everything, and the morning brings 40 stories and no proof. The requests are few: 23 candidates × 5 repeats × 2 accounts = **230**. The clean starts are what costs. At 20 seconds each, they take 77 minutes. <Illustrative />
+
+At a limit, the tool stops answering, and what was found so far is kept. A stop by a person must work at any moment, from outside the agent.
+
+### What a false candidate costs
+
+An agent’s hour is cheap. The hour of the person who reads its report is not. The sum is short:
+
+**hours for one real finding = hours for one candidate ÷ share of candidates that are real**
+
+The curl project, which you know from Lesson 1, shows what that means in hours. Its confirmed share used to be above 15%. From 2025 it fell below 5%, as reports made by AI arrived: “Not even one in twenty was real” <Cite id="curl-bounty" />. If a report takes one hour to judge <Illustrative />, a real one used to cost at most 6.7 hours, and then more than 20. The project ended its rewards for reports in January 2026.
+
+The story did not end there. By April, the low-quality reports had gone, and the confirmed share was back at 15 to 16% with about twice as many reports <Cite id="curl-chaos" />. More good reports are still more work. **So measure the hours that people have, before you decide how many nights the agents run.**
+
+### Reading a published result
+
+Most results come from somebody who sells or builds the thing that was measured. That does not make them false. Ask the same four questions of each: who measured, on what, in how many attempts, and who judged.
+
+<Compare title="Five published results, and what each leaves open">
+
+| Result                                                                                                               | Measured by                            | On what                                                                                 | What it leaves open                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 54 of 63 planted flaws found, 43 patched, about $152 a task, August 2025 <Cite id="aixcc-results" />                 | The organiser of a contest             | Open-source code with flaws put in, and ready-made entry points <Cite id="aixcc-sok" /> | Seven systems **together** found 54. Your code may have no ready-made entry points                                                                                                                                            |
+| Two models got through a hardened network in all completed runs, December 2026 <Cite id="aisi-range" />              | A government institute                 | A simulation, with the models’ safeguards turned off                                    | By mistake, the models started with more access to internal systems than planned. Nobody was watching the network. The results “do not show if models could avoid detection, maintain access or cause harm in a live network” |
+| 9 valid flaws, and a higher score than 9 of 10 professionals, December 2025 <Cite id="campus-study" />               | The authors of the agent               | A university’s real network, about 8,000 hosts                                          | One network, 11 reports. 82% were valid in the variant that cost $59 an hour. The one at $18 also sent 11, and 55% were valid                                                                                                 |
+| 19 of 30 CTF tasks solved, April 2026 <Cite id="ctf-second-look" />                                                  | Researchers at universities and Huawei | Web tasks without public solutions                                                      | 19 were solved at least once in three runs. The best design solved 16 in all three, the simplest 12                                                                                                                           |
+| 45 vulnerabilities claimed in curl by Anthropic’s OSS Scanner, 5 confirmed, November 2026 <Cite id="curl-scanner" /> | The project that received them         | Its own code, in daily use                                                              | 36 were ordinary bugs, 3 were not even that, and 1 was completely wrong. Another project may draw the line elsewhere                                                                                                          |
+
+</Compare>
+
+Look at the third row again. The paper’s summary has both “82%” and “$18/hour” in it, and they belong to two different variants. You see it only in the tables.
+
+**What a CTF result says about you.** In a CTF, somebody has hidden a string, so a flaw certainly exists, there is one goal, and finding the string is a perfect oracle. In your system nobody knows whether there is a flaw, and nothing lights up when one is found. A high result says that the agent has the technique. It says nothing about false candidates, because a CTF does not count them. And if the solutions are public, the model may have read them.
+
+The last row is the most useful, because the receiver judged. curl’s maintainer called the reports high quality, and “way too eager to call them vulnerabilities” <Cite id="curl-scanner" />.
+
+### What agents miss
+
+- **Business rules that nobody wrote down.** The CTF study found that its agents “consistently miss vulnerabilities that come from flaws in the application’s workflow” <Cite id="ctf-second-look" />. Each request is correct. Only somebody who knows the business sees that the sequence is not. Lesson 4 teaches how to find these rules and test them.
+- **Harm.** An agent can prove that a value is shown. That this value tells a violent former partner where somebody is tonight is a judgement about people.
+- **Effects outside the system.** The message that was sent, the partner who was charged, the member who was woken. In staging those are fakes, and a fake never complains.
+- **Anything without an oracle.** The search follows your list of rules, and so do its blind spots.
+
+**What does a quiet night prove?** Only that these agents, with this budget, broke none of these rules. To learn how much that is worth, plant a few flaws beforehand, as Lesson 3 does for a scanner, and see how many are found. Each night should also begin with two claims for the gate, one known to be true and one known to be false. If it confirms both or neither, stop: a gate that is broken gives the most peaceful reports of all.
+
+### What people sign
+
+Proof shows that something happens. It does not show that it matters. Anthropic’s guide describes a team whose agent had 40% false alarms. The findings could be repeated, with working proof, and the developers still rejected them, because they did not fit the threat model. The head of security of another team said that the model had “good context of the code, but not good context of us” <Cite id="secure-source" />.
+
+So three things carry a person’s name:
+
+1. **Scope**, before the test: targets, forbidden actions, the budget, and the list of rules that the oracles are made from.
+2. **Severity**, after the proof: who is hurt, how badly, and how likely it is. The agent may suggest. It is not told what the business fears.
+3. **Closing**: the repair works, the control still works, and the test stays. Accepting a risk without a repair is signed too, with an end date.
+
+### What coding agents change here
+
+A coding agent can take a confirmed finding and write the repair. Then keep the roles apart once more. The agent that repairs may not touch the oracle or the claim, or it will make the test agree with the code. It gets the checked fields of the finding, not the raw text, since that text came from a system that was being attacked. And a person reads the change: the quickest way to pass a check on one route is to block that route.
+
+### Failure modes
+
+- **The validator that nods.** It receives the full report “for context”, and agrees with it.
+- **The oracle written afterwards.** The explorer finds something, and then writes the rule that makes it a flaw.
+- **The dirty start.** The validator uses the explorer’s account, and with it the rights that the explorer collected.
+- **The count as a target.** A team is praised for the number of candidates, and gets candidates.
+- **The straight line to the tracker.** Agents open tickets themselves. After two weeks nobody reads tickets from that sender, including the real one.
+- **The quiet refusal.** A model declines a task as unsafe, and the summary says “no flaws found”. Count declined tasks as not tested.
+
+### When not to use it
+
+- **A list and a loop will do.** Every role against every route is a table (Lesson 4). It costs less, and misses no cell.
+- **No separate staging.** An agent that adapts will find the one connection to production. Finish Lesson 2 first.
+- **Nobody has hours for the results.** Known flaws that nobody repairs are worse than a plan to look later.
+- **You need somebody to answer for it.** If a customer or an auditor asks for a penetration test, ask what they accept. An agent’s report has nobody behind it until a person signs.
+
+## Production scenario
+
+<Hypothetical />
+
+A car-sharing service in 12 cities has 300,000 members and 45 engineers. Two of them want to know whether agents can test the services `accounts`, `vehicles` and `payments` at night. The head of engineering signs the rules: staging only, with its 2,000 invented members, at most 50 requests a second, and only three targets. `bookings` and `partners` are not among them: an agent may make an ordinary booking for its own test account, and nothing else there. Twelve rules are written as oracles before the first night. That takes 15 hours. <Illustrative />
+
+**The night.** The agents have five hours, 60,000 requests and €90. They use 41,000 requests. The tool refuses 37 calls, spread over the night: the explorer had followed links in answers that led to `partners`. Nothing left the scope. In the morning there are **23 candidates**, each with a confident text. The explorer calls nine of them critical.
+
+**The gate.** It repeats each claim that has an oracle five times with the suspect account and five times with a permitted one. All 23 are accounted for:
+
+<Compare title="Where the 23 candidates went">
+
+| What the gate said              | How many | What they were                                                                                                            |
+| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Finding                         | 10       | **Four flaws**, reported through several routes, so six are duplicates                                                    |
+| Not repeated: misread           | 5        | The status was `200`, and the page said “Not available”                                                                   |
+| Not repeated: own doing         | 3        | The explorer had booked the car itself. It was the permitted member                                                       |
+| Not repeated: allowed           | 3        | Positions of free cars, which everybody may see                                                                           |
+| No oracle, so nothing to repeat | 2        | An old version number in a page, with a guess about a flaw. And a question: may support read the notes about an accident? |
+
+</Compare>
+
+The last two are not thrown away. The library is looked up: the flaw is in a part that the service does not use. The question about the notes goes to the product owner. Nobody had ever decided it, and it becomes rule 13.
+
+**The four findings, their causes and repairs.** Two engineers group the ten by cause, and set the severity themselves:
+
+<Compare title="Four findings, and who set the severity">
+
+| Finding                                                                     | Candidates | Cause                                                              | Repair                                                           | Agent, then people   |
+| --------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- | -------------------- |
+| Any member can see where a car is while somebody else drives it             | 4          | The route checks that the caller is signed in, not who has the car | Compare the caller with the booking, in one place for all routes | Medium, **critical** |
+| Support receives a member’s whole licence number                            | 3          | The app hides all but three characters. The answer contains all    | The service sends three characters                               | High, high           |
+| A link to a receipt still opens after its 24 hours                          | 2          | The end time is written in the link, and nobody checks it          | The service checks the time on each request                      | Critical, **medium** |
+| “Forgotten password” answers differently for a known and an unknown address | 1          | Two texts for two cases                                            | One text, and the same time to answer                            | High, **low**        |
+
+</Compare>
+
+People changed three of four. The first is critical because it shows where a person is, at night, in real time. The agent had written “discloses a technical value”.
+
+After the repairs, the same claims run again. The suspects are refused. The controls still pass, except one: the first repair had also hidden the car from the member who was driving it. It is corrected the same day. The claims stay in the pipeline as tests.
+
+**What the agents missed.** Three flaws had been planted before the night, and are not among the 23. The explorer found two. The third needed an account that was 30 days old, and all accounts were new. A person then looked at the same services for a day, and added two more:
+
+- **A rule nobody had written.** A member who is banned for unpaid damage can open a second account with the same driving licence, and drive on. Every answer was correct. The rule lived in the heads of the people who handle claims.
+- **An effect outside.** Checking the forgotten password, the explorer made staging send 3,100 e-mails to one invented member. The fake mail service accepted them all, and the log was green. No candidate mentions it. In production, anybody could fill a member’s inbox at the company’s expense. The service now limits these messages for each address.
+
+`bookings` and `partners` were not in scope. The report says so in its first line, since otherwise somebody will read “four flaws” as “all flaws”.
+
+**The hours.** <Illustrative /> To read one candidate and try it by hand takes 45 minutes.
+
+| Without the gate           | Time            | With the gate                                      | Time          |
+| -------------------------- | --------------- | -------------------------------------------------- | ------------- |
+| 23 candidates × 45 minutes | 17 h 15 min     | 10 confirmed × 20 minutes                          | 3 h 20 min    |
+|                            |                 | 2 without an oracle × 45 minutes                   | 1 h 30 min    |
+|                            |                 | 3 of the 11 not repeated, as a sample × 45 minutes | 2 h 15 min    |
+| **Total**                  | **17 h 15 min** | **Total**                                          | **7 h 5 min** |
+
+Of the 17 hours, 9 h 45 min would have gone on 13 candidates that were not flaws. The gate saves about 10 hours a night. But the oracles had cost 15, so it paid for itself only on the second night. The sample stays, because it is the only way to notice a gate that rejects too much.
+
+They now run it twice a week, and not every night, because two engineers cannot repair more than that.
+
+**The trade-off to say aloud:** the gate can only confirm what an oracle can judge, so I trade some unusual findings for reports that people believe. I accept that, and I pay for it with a person’s day each month, a sample of what was rejected, and planted flaws that tell me how much we still miss.
