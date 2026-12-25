@@ -150,6 +150,7 @@ for (const course of [
   'testing-deployment',
   'observability',
   'performance-finops',
+  'security-testing',
 ] as const) {
   test(`${course} opens at its own lesson 1, whatever is done elsewhere`, async ({ page }) => {
     const [first, second] = getCourse(course).lessons.map((l) => l.slug) as [string, string];

@@ -1,0 +1,502 @@
+---
+summary: How to test every role against every route from one table of expected answers, and how to find the flaws in business rules that no table can show.
+milestone: Test every role against every route, and find flaws that no scanner can know.
+minutes: 50
+cheatsheet:
+  bullets:
+    - 'In an access test, success is the failure. Write down who must be refused, and how, before you look at the code.'
+    - 'Take the list of routes from the application itself. A route without a row stops the build.'
+    - 'Two accounts of every role, in two different partners. With one partner, no test can see a leak.'
+    - 'A refusal is 403 or 404, an empty reply, no change in the data and no message sent. A 401 or a 500 proves nothing.'
+    - 'Write each business rule as one sentence with a number. Then ask: again, in another order, at the limit, with two accounts, through another door?'
+    - 'Remove one check on purpose now and then. If the matrix stays green, the matrix is broken.'
+  sayAloud: 'I test access with a table: every route, every role, my own partner’s record and another partner’s. The routes come from the application, so a new one without a row stops the build. For each refusal I check the answer, the body, the data and the messages. A green table proves that the code does what the table says. It does not prove that the rules are good. So for each rule about money or scarce things, I write a sentence with a number, and try to use it twice, out of order, at the limit and from two accounts. What I find becomes a test, or a risk that somebody accepted by name.'
+numbers:
+  - label: Weaknesses that CWE groups under “Business Logic Errors”, in version 5.1
+    value: '8'
+    illustrative: false
+    sourceId: cwe-840
+  - label: Time that npm needed to repair a flaw in its access checks, after the report in November 2021
+    value: 'Within 6 hours'
+    illustrative: false
+    sourceId: npm-2021
+  - label: Tests for 39 routes, five roles, two accounts each and two target partners, in this lesson’s scenario
+    value: '780'
+    illustrative: true
+  - label: Income lost in 90 days through the cancellation rule in the scenario
+    value: '€10,400'
+    illustrative: true
+sources:
+  - id: wstg-authz
+    title: 'Web Security Testing Guide, latest: Bypassing Authorization Schema (WSTG-ATHZ-02)'
+    url: https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/
+    publisher: OWASP
+    kind: official-docs
+  - id: wstg-logic
+    title: 'Web Security Testing Guide, latest: Introduction to Business Logic'
+    url: https://wstg.owasp.org/latest/14-Business_Logic/00-Introduction_to_Business_Logic/
+    publisher: OWASP
+    kind: official-docs
+  - id: wstg-limits
+    title: 'Web Security Testing Guide, latest: Number of Times a Function Can Be Used Limits (WSTG-BUSL-05)'
+    url: https://wstg.owasp.org/latest/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/
+    publisher: OWASP
+    kind: official-docs
+  - id: wstg-workflow
+    title: 'Web Security Testing Guide, latest: Circumvention of Work Flows (WSTG-BUSL-06)'
+    url: https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/
+    publisher: OWASP
+    kind: official-docs
+  - id: wstg-inventory
+    title: 'Web Security Testing Guide, latest: Denial of Inventory (WSTG-BUSL-11)'
+    url: https://wstg.owasp.org/latest/14-Business_Logic/11-Denial_of_Inventory/
+    publisher: OWASP
+    kind: official-docs
+  - id: matrix-cheatsheet
+    title: 'Authorization Testing Automation Cheat Sheet'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Testing_Automation_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: abuse-cheatsheet
+    title: 'Abuse Case Cheat Sheet (Historical)'
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Abuse_Case_Cheat_Sheet.html
+    publisher: OWASP Cheat Sheet Series
+    kind: official-docs
+  - id: api5
+    title: 'API5:2023 Broken Function Level Authorization'
+    url: https://api-security.owasp.org/editions/2023/en/0xa5-broken-function-level-authorization/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: api6
+    title: 'API6:2023 Unrestricted Access to Sensitive Business Flows'
+    url: https://api-security.owasp.org/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/
+    publisher: OWASP API Security Top 10
+    kind: official-docs
+  - id: top10-a06
+    title: 'A06:2025 Insecure Design'
+    url: https://top10.owasp.org/2025/A06_2025-Insecure_Design/
+    publisher: OWASP Top 10
+    kind: official-docs
+  - id: asvs-logic
+    title: 'Application Security Verification Standard 5.0.0, chapter V2: Validation and Business Logic (May 2025)'
+    url: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md
+    publisher: OWASP
+    kind: spec
+  - id: asvs-authz
+    title: 'Application Security Verification Standard 5.0.0, chapter V8: Authorization (May 2025)'
+    url: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md
+    publisher: OWASP
+    kind: spec
+  - id: cwe-840
+    title: 'CWE-840: Business Logic Errors (version 5.1, December 2026)'
+    url: https://cwe.mitre.org/data/definitions/840.html
+    publisher: MITRE
+    kind: official-docs
+  - id: cwe-837
+    title: 'CWE-837: Improper Enforcement of a Single, Unique Action'
+    url: https://cwe.mitre.org/data/definitions/837.html
+    publisher: MITRE
+    kind: official-docs
+  - id: cwe-841
+    title: 'CWE-841: Improper Enforcement of Behavioral Workflow'
+    url: https://cwe.mitre.org/data/definitions/841.html
+    publisher: MITRE
+    kind: official-docs
+  - id: npm-2021
+    title: 'GitHub’s commitment to npm ecosystem security (November 2021)'
+    url: https://blog.github.com/open-source/githubs-commitment-to-npm-ecosystem-security/
+    publisher: GitHub
+    kind: eng-blog
+  - id: caa-bug
+    title: '2020.02.29 CAA Rechecking Bug'
+    url: https://community.letsencrypt.org/t/2020-02-29-caa-rechecking-bug/114591
+    publisher: Let’s Encrypt
+    kind: eng-blog
+related:
+  - authorisation-and-access-control
+  - api-and-service-security
+  - security-testing-methods
+  - monkey-testing
+---
+
+## Real-life simile
+
+A block of 40 flats gets a new lock system. The fitter tests it with the manager: each tenant’s key opens the tenant’s own door. All 40 work, and he goes home. Nobody tried a key in a door that it should **not** open. One batch of keys opens every flat on the third floor, and no tenant notices, because no tenant tries.
+
+There is also a house rule: visitors may park free for two hours. One neighbour drives out after two hours, round the block and in again, all day long. Every lock works. The rule itself has a hole.
+
+| In the block of flats                            | In the system                       | What it teaches you                                            |
+| ------------------------------------------------ | ----------------------------------- | -------------------------------------------------------------- |
+| Each key opens its own door                      | The usual tests                     | They prove that the product works, not that it is closed       |
+| A plan with every key and every door             | The access matrix                   | The expected answer is written down before anybody tries       |
+| A key from the other floor, tried on purpose     | An account of another partner       | You need a second tenant to see a leak                         |
+| A new door that is not on the plan               | A route without a row               | Compare the plan with the building, not with an older plan     |
+| The door stays shut, but the bell rings upstairs | A refusal that still does something | Look at what happened behind the door too                      |
+| Round the block and in again                     | A rule used again and again         | Each step is allowed. Only the sum is wrong, and no lock knows |
+
+## Deep dive
+
+### When success is the failure
+
+Most tests say: this person does this, and it works. A security test of access says: this person does this, and **must be refused**. If the call succeeds, the test fails.
+
+Such flaws are quiet. No error is raised, nobody complains, and the log shows a 200. A test needs an <Term id="test-oracle">oracle</Term>, a rule that tells it what is wrong, and here the software cannot supply one. Only your company knows that one partner may not see another’s trips.
+
+“Authorisation and access control”, in the application security course, explains how <Term id="idor">IDOR</Term> and <Term id="bola">BOLA</Term> arise and how to prevent them. It ends with a route test: a rule for every route, two companies, and a check that a refused request changed nothing. This lesson starts from there. New are three expected answers in place of yes and no, messages that leave in spite of a refusal, caches and background jobs, and a check of the matrix itself. After that come the flaws that no table contains.
+
+All of it runs against your own code or your own staging system, with invented partners and members, and with the written permission that “Scope and rules of engagement” describes. For a system that somebody else runs, you need the owner’s permission as well. Ask your legal team.
+
+### The access matrix is data
+
+An <Term id="access-matrix">access matrix</Term> has a row for each route and a column for each role. That is not enough. The useful third dimension is **whose record** is asked for. OWASP’s guide to automating these tests names the same three: feature, role and data <Cite id="matrix-cheatsheet" />.
+
+This is a part of the matrix of a car-sharing service, whose partner companies lend it cars and use a portal: <Hypothetical />
+
+<Compare title="Each cell holds the answer that you expect">
+
+| Route                   | Clerk, own partner | Clerk, other partner | Manager, own partner | Manager, other partner | Support, any partner |
+| ----------------------- | ------------------ | -------------------- | -------------------- | ---------------------- | -------------------- |
+| List of trips           | allow              | hide                 | allow                | hide                   | allow                |
+| Export of trips         | forbid             | forbid               | allow                | hide                   | forbid               |
+| Take a car off the list | forbid             | forbid               | allow                | hide                   | forbid               |
+
+</Compare>
+
+Three words are enough. **Allow** is a success. **Forbid** is a 403: the role may never do this, so the answer gives nothing away. **Hide** is a 404: the role may do this, but this record belongs to a stranger, who should not learn that it exists.
+
+**Who fills it in?** The person who owns the product, and before the code exists. OWASP’s verification standard asks for documented rules about functions and data at its lowest level <Cite id="asvs-authz" />. If a developer reads the answers out of the code, the table can only confirm the code. An empty cell is not a “no”. It is a question that nobody has answered yet.
+
+**Why generate the tests?** Because the danger is in the changes. OWASP’s guide says that “most of the problems with authorizations occur because features are added/modified in updated releases without determining their effect on the application’s authorizations” <Cite id="matrix-cheatsheet" />. So the table must hear about each new route by itself.
+
+**Two accounts of every role, in two partners.** OWASP’s testing guide starts its check in the same way: “Register or generate two users with identical privileges”, and swap their sessions <Cite id="wstg-authz" />. With one partner, a missing check cannot be seen, because everybody is at home. With two managers in one partner, you test sharing among colleagues, and still no leak.
+
+### Generated from the list of routes
+
+Here is a portal in memory, small enough to read. It has two flaws. One is easy to see. The other is not.
+
+```ts
+// app.ts
+export type User = { id: string; role: 'clerk' | 'manager' | 'support'; partner: string };
+export type Reply = { status: number; body?: unknown };
+
+/** Two partners, A and B, with one car and one trip each. */
+export function createApp() {
+  const state = {
+    cars: [
+      { id: 'car-A', partner: 'A', listed: true },
+      { id: 'car-B', partner: 'B', listed: true },
+    ],
+    trips: [
+      { partner: 'A', note: 'only-for-A' },
+      { partner: 'B', note: 'only-for-B' },
+    ],
+    outbox: [] as string[],
+  };
+  const tripsOf = (partner: string) => state.trips.filter((t) => t.partner === partner);
+  const mayEnter = (user: User, partner: string) =>
+    user.role === 'support' || user.partner === partner;
+
+  const routes: Record<string, (user: User, p: Record<string, string>) => Reply> = {
+    'GET /partners/:partner/trips': (user, p) =>
+      mayEnter(user, p.partner) ? { status: 200, body: tripsOf(p.partner) } : { status: 404 },
+
+    'GET /partners/:partner/trips/export': (user, p) =>
+      user.role === 'manager' ? { status: 200, body: tripsOf(p.partner) } : { status: 403 },
+
+    'DELETE /partners/:partner/cars/:car': (user, p) => {
+      if (user.role !== 'manager') return { status: 403 };
+      const car = state.cars.find((c) => c.id === p.car && c.partner === p.partner);
+      if (!car) return { status: 404 };
+      state.outbox.push(`${car.id} was withdrawn`);
+      if (!mayEnter(user, car.partner)) return { status: 404 };
+      car.listed = false;
+      return { status: 204 };
+    },
+  };
+  return { routes, state };
+}
+```
+
+The test file holds the matrix as data and makes one test for each cell:
+
+```ts
+// matrix.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createApp, type User } from './app.ts';
+
+const STATUS = { allow: [200, 204], forbid: [403], hide: [404] };
+type Cells = { own: keyof typeof STATUS; other: keyof typeof STATUS };
+
+const never: Cells = { own: 'forbid', other: 'forbid' };
+const ownOnly: Cells = { own: 'allow', other: 'hide' };
+const always: Cells = { own: 'allow', other: 'allow' };
+
+const MATRIX: Record<string, Record<User['role'], Cells>> = {
+  'GET /partners/:partner/trips': { clerk: ownOnly, manager: ownOnly, support: always },
+  'DELETE /partners/:partner/cars/:car': { clerk: never, manager: ownOnly, support: never },
+};
+
+test('every route has a row, and every row has a route', () => {
+  assert.deepEqual(Object.keys(MATRIX).sort(), Object.keys(createApp().routes).sort());
+});
+
+// Two accounts of each role. Support belongs to no partner: its letter only tells the two apart.
+const ROLES = ['clerk', 'manager', 'support'] as const;
+const ACCOUNTS: User[] = ['A', 'B'].flatMap((partner) =>
+  ROLES.map((role) => ({ id: `${role}-${partner}`, role, partner })),
+);
+
+for (const [route, row] of Object.entries(MATRIX)) {
+  for (const user of ACCOUNTS) {
+    for (const target of ['A', 'B']) {
+      const expected = row[user.role][user.partner === target ? 'own' : 'other'];
+
+      test(`${route}: ${user.id} asks for ${target}, expect ${expected}`, () => {
+        const { routes, state } = createApp();
+        const before = structuredClone(state);
+        const reply = routes[route](user, { partner: target, car: `car-${target}` });
+
+        assert.ok(STATUS[expected].includes(reply.status), `answer was ${reply.status}`);
+        if (expected === 'allow') {
+          const stranger = target === 'A' ? 'B' : 'A';
+          assert.ok(!JSON.stringify(reply.body ?? '').includes(`only-for-${stranger}`));
+        } else {
+          assert.equal(reply.body, undefined);
+          assert.deepEqual(state, before, 'refused, but something changed');
+        }
+      });
+    }
+  }
+}
+```
+
+Run it with `node --test matrix.test.ts`. Node.js 24 needs no other package. This is the first run, shortened:
+
+```text
+✖ every route has a row, and every row has a route
+  -   'GET /partners/:partner/trips/export'
+✖ DELETE /partners/:partner/cars/:car: manager-A asks for B, expect hide
+  refused, but something changed
+✖ DELETE /partners/:partner/cars/:car: manager-B asks for A, expect hide
+  refused, but something changed
+```
+
+**The first failure** is the missing row. Nobody had to remember the export. Its author now has to write down who may use it, and that is a conversation, not a formality. With the row `{ clerk: never, manager: ownOnly, support: never }`, twelve more tests appear. Two of them fail, both with `answer was 200`: each manager can export the other partner’s trips. The handler checks the role, and never asks “whose?”.
+
+**The other two** have the right answer. The stranger gets a clean 404. But the handler had already written to the outbox, so the other partner is told that its car was withdrawn. A test that reads only the status is green.
+
+The repair is the same in both places: ask `mayEnter` first, before anything is read, written or sent.
+
+In a real service, the list comes from your framework’s router, or from the schema that the build produces from the code. Do not take it from a page that somebody maintains by hand. And count the methods, not the paths: OWASP warns about an access check that disappears when `GET` becomes `DELETE` <Cite id="api5" />.
+
+### What counts as a refusal
+
+<Compare title="Four things to look at, and what fools you">
+
+| Look at      | It must be                                                | What fools you                                                                                           |
+| ------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| The status   | Exactly the one in the cell: 403 or 404                   | “Anything but 200”. A 401 says that the account was not signed in. A 500 says that the code fell over    |
+| The body     | Nothing about the record                                  | “Trip 8812 belongs to partner B” in the error text. A 404 whose words differ from a real “not found”     |
+| The data     | The same as before, for **both** partners                 | The handler writes first and refuses afterwards                                                          |
+| The messages | No email, no push message, no event in the queue, no file | They leave through another service, so the test must look into the outbox or a fake of the mail provider |
+
+</Compare>
+
+The `allow` cells are the control: if everything is refused, the refusals mean nothing. They also check that the reply for partner A never contains the text of partner B.
+
+So put a **marker** into every invented record, such as `only-for-B`, in a field that all replies show. One text search then works for JSON, for a file and for an email.
+
+### The other ways to the same trip
+
+The matrix asks one question at one door. The same trip often leaves the house by others.
+
+<Compare title="Where a checked record gets out">
+
+| Way out                      | How it goes wrong                                                                            | What to test                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Lists, counts and search     | The rows are filtered, the total is not. A search suggestion shows a stranger’s name         | Look for the other partner’s marker, and compare the count with the number you created       |
+| Export, PDF, download link   | It was built later, by another team, with a query of its own                                 | A row like any other. Then open the finished link as the other partner’s account             |
+| Background job               | The request is checked, and the job runs later as “the system”, with all rights              | Let the job finish, then read the file. An early 202 (“accepted”) says nothing about content |
+| Cache                        | The key contains the month, but not the partner. Whoever comes second gets the first’s reply | Ask as the owner first, then as the stranger, without emptying the cache in between          |
+| Two names for the same thing | The check reads one, and the work uses the other                                             | Your own partner in the address, the other partner’s record in the body                      |
+
+</Compare>
+
+Two of these need more than a cell. The test above starts each time with a fresh application, which gives a clear result and is **blind to a cache**. So add a short second pass that keeps the state and asks in a fixed order.
+
+The last row happened to npm, the package registry that GitHub owns. In November 2021 it reported a flaw that would have let somebody publish a new version of any package, using an account without the right to do so. One service checked the user’s rights “based on data passed in request URL paths”. Another decided which package to publish “based on the contents of the uploaded package file” <Cite id="npm-2021" />. Each service did its own work well. Nobody had compared the two names. The repair, made within six hours of the report, was to use the same package for the check and for the work.
+
+The report is also honest about the limits of its evidence. GitHub found no misuse, with high confidence, back to September 2020. The flaw was older than its records. **A log answers only for the time that it covers.**
+
+### Is the matrix itself working?
+
+A green matrix is a claim about the code and a claim about the matrix. Test the second as well:
+
+- **Remove one check on purpose,** on a branch, and see which cells turn red. If none does, find out why. Do it each time you change the test’s own code.
+- **Count.** Routes × roles × accounts × targets is a number that you know in advance. Compare it with the number of tests that ran. A loop over an empty list is green too.
+- **Count the answers by kind.** So many 200s, 403s and 404s. A sudden shift without a change in the rules is a question.
+
+**What a clean result proves:** for these routes, roles and records, the code does what the table says. It does not say that the table is right. It does not see fields that a role should not read, unless you mark them. And it says nothing about a sequence of allowed calls.
+
+### Flaws that no matrix can find
+
+Take a member who holds a car, cancels in time, and holds it again. Every call is an `allow` cell. Every answer is correct. A <Term id="business-logic-flaw">business logic flaw</Term> is a rule that can be used in a way that harms the business or other people, although every step is permitted.
+
+<Term id="cwe">CWE</Term>, the public list of kinds of weakness, has a group for them. It says that
+they “can be difficult to find automatically, since they typically involve legitimate use of the
+application’s functionality” <Cite id="cwe-840" />. OWASP’s testing guide is stricter: “This type of
+vulnerability cannot be detected by a vulnerability scanner” <Cite id="wstg-logic" />. OWASP’s Top
+10 for 2025 places such flaws under insecure design, and gives the reason why better code does not
+help: “An insecure design cannot be fixed by a perfect implementation” <Cite id="top10-a06" />.
+
+You still do not need genius to find them. You need the rules on paper.
+
+**Step 1: one sentence, with a number.** “Members get a small credit for reporting damage” cannot be tested. “A member gets €5 for the first damage report on a trip, within two hours of its end” can. <Illustrative /> The verification standard asks for this: documented limits, “including both per-user and globally across the application” <Cite id="asvs-logic" />. If nobody can tell you the number, you have found the first problem.
+
+**Step 2: six questions for each sentence.**
+
+<Compare title="Six questions, asked of the credit for a damage report">
+
+| Question                                          | For this rule                                                                 | What the answer may show                             |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Again?** Can I do it twice?                     | Two reports for one trip. The same scratch on the next trip                   | “First” is not enforced, or not defined              |
+| **Another order?** Can I skip a step or undo one? | Report, get the credit, withdraw the report                                   | The credit stays when its reason is gone             |
+| **At the limit?** Exactly at it, just past it     | 2 hours, and 2 hours and 1 second. Which clock: the car’s or the telephone’s? | A limit that means something else in another service |
+| **Two accounts?** Or two cars, or two cards       | Two members report the same scratch                                           | The limit counts accounts, and people have several   |
+| **Another door?**                                 | Through support, the partner’s portal, or the AI assistant                    | The rule lives in one screen, not in the service     |
+| **What did it depend on?**                        | The trip is refunded afterwards. The price changes in between                 | Something was true when it was checked, and no more  |
+
+</Compare>
+
+The names in the literature match. CWE describes a system that should allow an action only once and does not enforce it <Cite id="cwe-837" />, and another that does not enforce the order or the time of the steps <Cite id="cwe-841" />. OWASP’s guide has a chapter for limits <Cite id="wstg-limits" /> and one for order, which now includes assistants that call tools without the checks of the ordinary form <Cite id="wstg-workflow" />. If two requests arrive **at the same moment**, the questions become harder. “Monkey testing under failure” teaches that.
+
+**Ask about two at once, even of a machine.** Let’s Encrypt issues certificates for websites. Its rule has a number: it must look at a domain’s `CAA` record, which says who may issue for it, at most 8 hours before it issues. In February 2020 it reported that for a request with several names to look at again, its software “would pick one domain name and check it N times” <Cite id="caa-bug" />. With one name, a test passes. With several names that were validated a minute ago, it passes too, because nothing has to be checked again. Only **two names and more than 8 hours** show the fault. Test the number and the “several” in the same case.
+
+**Step 3: what would it cost?** Not each hole deserves a repair. Estimate how often, how much, and whether one person can do it without end. OWASP’s testing guide says so about held stock: “A temporary hold is not necessarily a vulnerability if it follows the intended policy, expires within a reasonable period, and does not allow disproportionate allocation” <Cite id="wstg-inventory" />.
+
+### Write the abuse case beside the user story
+
+An <Term id="abuse-case">abuse case</Term> describes how somebody could use a feature in a way its authors did not expect. The best time to write it is before the feature exists, when the rule can still be changed for nothing:
+
+```text
+Story        As a member, I get €5 when I report damage after my trip.
+Rule         First report on a trip, within 2 hours of its end. €5.
+Abuse case   A member reports the same old scratch after every trip.
+Answer       Credit only for damage that is not yet in the car's file.
+Accepted     Somebody could scratch a car on purpose for €5. We do not expect it.
+Test         damage-credit.test.ts, "a known scratch pays nothing"
+```
+
+**The line “Accepted” is as useful as “Answer”.** It shows a tester that you know, and shows next year’s team that it was a choice.
+
+Keep it this small. OWASP has moved its own page about abuse cases to the archive, with the note that “abuse cases are rarely used in practice” <Cite id="abuse-cheatsheet" />. That page proposed a workshop and a spreadsheet with several sheets. I read the note as a warning about the ceremony, not about the question. Two or three lines in the story, for features that touch money, limits or scarce things, will survive.
+
+**Finding is manual. Keeping is not.** OWASP’s guide says that automating abuse cases “is not possible” <Cite id="wstg-logic" />. That is fair for the discovery. Once you have written the sentence, checking it again is an ordinary test, and it should run on every change.
+
+<Compare title="Two methods for two kinds of flaw">
+
+|                     | Access matrix                         | Questions about rules                                  |
+| ------------------- | ------------------------------------- | ------------------------------------------------------ |
+| Finds               | A call that should have been refused  | Allowed calls whose sum does harm                      |
+| Knows what is wrong | The table                             | A person who understands the business                  |
+| Work                | Once, then a row for each route       | An hour for each important rule, again when it changes |
+| Complete?           | Yes, for the routes and roles in it   | Never. You stop when the time is used                  |
+| The repair          | Usually a few lines, and nobody minds | A decision about the product, and somebody pays        |
+
+</Compare>
+
+### What coding agents change here
+
+An agent that adds a route will meet the red test, and do what turns it green: it writes the row as well, from the code that it has just written. The matrix then agrees with the flaw. **Let the code and the row need different approval.** Keep the matrix in a file of its own, and have the product’s owner review every change to it. A changed cell from `hide` to `allow` deserves more attention than 300 changed lines elsewhere. For rules, agents are useful in the other direction: give one the sentence and the six questions, and let it propose cases. A person decides which of them matter.
+
+### Failure modes
+
+- **One partner in the test data.** All cells pass, and no leak could ever show.
+- **“Not OK” counts as refused.** An expired session makes the refusals green, all at once.
+- **The list of exceptions.** A failing cell is marked “known” and forgotten. Give each exception an owner and an end date.
+- **The number lives only in the app.** The screen offers no second credit, and the service would pay it.
+- **The test repeats the code.** It calculates the limit with the same function, so both are wrong together. Write the expected answer as a plain value.
+- **Testing a rule on real members.** The effect of an abuse case is money or a blocked car. Use staging, invented accounts and a small sample.
+
+### When not to use it
+
+- **A handful of routes and one role.** Write the tests by hand. A generator is more code than the thing that it tests.
+- **Sharing of single records between people.** If access depends on who invited whom, “own” and “other” are too coarse. Test the relationships, as the access lesson of the application security course describes them.
+- **A public, read-only site.** One row, `allow` for everybody, is a true statement and a waste of time.
+- **Abuse cases for every story.** A change to a font has none. Ask only where there is money, a limit, something scarce, or another person’s data.
+- **In place of prevention.** A matrix finds the forgotten check. Rules in one function and “deny by default” make it harder to forget.
+
+## Production scenario
+
+<Hypothetical />
+
+The company of the matrix above is a car-sharing service with 300,000 members, 6,000 cars and 80 partner companies that lend some of the cars. The service has five roles, and the matrix tries all of them at the portal: member, support, partner clerk, partner manager and administrator. Coding agents write much of the code.
+
+**What was allowed.** The head of engineering signed a plan for one week. Two testers may use staging only, with ten invented accounts, two of each role, in two of the four invented partners, A and B. They may send at most 50 requests a second. A flaw is shown with one invented record, and then the test stops.
+
+**Monday: the list.** The documentation of the portal lists 38 routes. The router lists 39. The difference is an export of a partner’s trips, merged four days earlier and planned for release on Thursday. The product’s owner fills in the row in ten minutes: managers may export the trips of their own partner, and nobody else may export at all.
+
+**Tuesday: the run.** 39 routes × 5 roles × 2 accounts × 2 targets are 780 tests. <Illustrative /> 778 pass, and two fail:
+
+```text
+✖ GET /partners/:partner/trips/export: manager-A asks for B, expect hide
+  answer was 200
+✖ GET /partners/:partner/trips/export: manager-B asks for A, expect hide
+  answer was 200
+```
+
+What could it be, apart from a leak?
+
+- **A wrong request?** No. Each manager’s own export works, with the same form of address.
+- **An account with too many rights?** No. The same two managers get a 404 from the other routes of the other partner.
+- **A file from a cache?** No. The file has the marker of the partner that was asked for, also right after a restart.
+
+**The cause.** An agent wrote the handler. It checks that the caller is a manager, takes the partner from the address, and hands it to the report’s query. The older routes load the partner through one shared function that also checks membership. The export’s only test used a manager and that manager’s own partner. It passed, and so did the review. **The repair** is to use the shared function. The new file format needed nothing else. No member or partner was affected, because the route had never left staging.
+
+**Wednesday: the rules.** All 780 tests are green. One of the testers now sits down with the product’s owner, and they write the rules about money and cars as sentences. The third one reads: _“A member can hold a car for 2 hours. Cancelling is free until 30 minutes before the hold ends.”_
+
+- **At the limit?** 30 minutes before is free, 29 minutes before is not. Correct.
+- **Another door?** The AI assistant cancels through the same service, with the same limit. Correct.
+- **Again?** Nobody knows. The tester tries it in staging, with one simulated car. Hold at 08:00, cancel at 09:30, hold again at once. After eight rounds it is 20:00. The car was blocked for 12 hours, and the member has paid nothing.
+
+Each request was allowed, and each answer was right. There is no bug to repair: the code does what the sentence says. OWASP’s list for APIs has a close relative, an airline whose seats are booked and cancelled without a fee <Cite id="api6" />.
+
+**Thursday: is it real, and what does it cost?** Nobody tests this in production. The data team counts instead, in the bookings of the last 90 days, and hands over only totals. <Illustrative />
+
+- 140 members held the same car at least three times within 24 hours, and cancelled each time.
+- They blocked cars for 5,200 hours. If one hour in four would have been booked, at €8, that is 5,200 × 0.25 × €8 = **€10,400**.
+
+It is little for a service of this size. But most of it is in two districts, where support has a pile of messages that say “never a free car”.
+
+**The first proposal was too broad:** three free cancellations a week for each member. The data team counts again. That would touch 1,800 members, and most of them simply have changing plans. The second proposal follows the pattern: at most two free cancellations **for the same car** in 24 hours. It touches 190 members, among them the 140.
+
+```ts
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+type Cancelled = { card: string; car: string; at: number };
+
+/** Free until 30 minutes before the hold ends, and at most twice for one car in 24 hours. */
+export function isFree(
+  now: number,
+  holdEnds: number,
+  car: string,
+  card: string,
+  past: Cancelled[],
+) {
+  if (now > holdEnds - 30 * MINUTE) return false;
+  const recent = past.filter((c) => c.card === card && c.car === car && now - c.at < 24 * HOUR);
+  return recent.length < 2;
+}
+```
+
+It counts payment cards, not accounts, because a second account costs nothing. The tests are the questions, with plain values: free at 30 minutes and not at 29, free the second time and not the third, free again after 24 hours. One more test says that another car starts from zero. That is a gap, and the test’s name begins with “accepted:”.
+
+| #   | What stays                                                                 | What it catches                                     |
+| --- | -------------------------------------------------------------------------- | --------------------------------------------------- |
+| 1   | The matrix runs on every change, with the routes from the router           | The next route that nobody thought about            |
+| 2   | Only the product’s owner approves a change to the matrix                   | A row that was copied from the code                 |
+| 3   | Stories about money or cars have a line “Abuse case” and a line “Accepted” | The next rule without a number                      |
+| 4   | A weekly count: hours held and not paid, for each car                      | Members who move on to a second card or another car |
+
+**The trade-off to say aloud:** the narrow rule leaves two holes, and I know them. Somebody with two cards can still hold one car for six hours and pay nothing, and anybody can move on to another car. A limit for each member would close the second hole, but it would touch 1,800 members, of whom most did nothing wrong. I prefer to lose a few hundred euros and look at the weekly count. The leak in the export was different. There I would accept no remaining risk and no exception, and the release would have waited.

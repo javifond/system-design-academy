@@ -211,6 +211,39 @@ const PERFORMANCE_FINOPS: TaskDraft[] = [
   { id: 'p3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
 ];
 
+const SECURITY_TESTING: TaskDraft[] = [
+  {
+    id: 'a1-test-plan',
+    week: 1,
+    day: 6,
+    link: { lesson: 'rules-of-engagement' },
+    title:
+      'Write one page of rules for a security test of your own staging system: targets, forbidden actions, limits, who may stop it, and how you clean up',
+  },
+  { id: 'a1-say-aloud', week: 1, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'a1-cards', week: 1, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'a2-one-invariant',
+    week: 2,
+    day: 6,
+    link: { lesson: 'monkey-testing' },
+    title:
+      'Write down three rules that must always hold in a system of yours, and test one of them with random input or random actions, with a seed',
+  },
+  { id: 'a2-say-aloud', week: 2, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'a2-cards', week: 2, day: 7, link: { page: 'flashcards' }, title: CARDS },
+  {
+    id: 'a3-follow-one-event',
+    week: 3,
+    day: 6,
+    link: { lesson: 'attack-simulation' },
+    title:
+      'Take one harmless sign of an attack in your staging system and follow it: was it recorded, did an alert fire, and did a person see it?',
+  },
+  { id: 'a3-say-aloud', week: 3, day: 7, link: { page: 'cheatsheet' }, title: SAY_ALOUD },
+  { id: 'a3-cards', week: 3, day: 7, link: { page: 'flashcards' }, title: CARDS },
+];
+
 /** Three lessons a week, on days 1, 3 and 5; the days between are for practice and review. */
 const lessonDay = (index: number): number => 2 * index + 1;
 
@@ -222,6 +255,7 @@ export const PLAN_TASKS: readonly PlanTask[] = PlanTaskSchema.array().parse([
   ...TESTING_DEPLOYMENT.map((task) => ({ ...task, course: 'testing-deployment' })),
   ...OBSERVABILITY.map((task) => ({ ...task, course: 'observability' })),
   ...PERFORMANCE_FINOPS.map((task) => ({ ...task, course: 'performance-finops' })),
+  ...SECURITY_TESTING.map((task) => ({ ...task, course: 'security-testing' })),
 ]);
 
 /** Each week's lessons in curriculum order, then its practice tasks. */

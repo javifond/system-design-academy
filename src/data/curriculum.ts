@@ -7,6 +7,7 @@ export const COURSE_SLUGS = [
   'testing-deployment',
   'observability',
   'performance-finops',
+  'security-testing',
 ] as const;
 
 /** URL segment of a course, and its folder in `src/content/lessons/`. */
@@ -255,6 +256,41 @@ const DRAFT: readonly CourseDraft[] = [
           ['ai-and-gpu-cost', 'AI and GPU cost engineering'],
           ['finops-governance', 'FinOps governance and cost-aware design'],
           ['performance-cost-audit', 'Performance and cost audit capstone'],
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'security-testing',
+    title: 'Security testing',
+    description:
+      'Find out whether your defences work, with permission and with proof: scanners, access tests, random input, random users and AI testers in a safe staging system, and findings that stay fixed.',
+    weeks: [
+      {
+        number: 1,
+        title: 'Plan and scan',
+        lessons: [
+          ['security-testing-methods', 'What a security test can prove'],
+          ['rules-of-engagement', 'Scope and rules of engagement'],
+          ['security-scanning', 'Static and dynamic scanning'],
+        ],
+      },
+      {
+        number: 2,
+        title: 'Break it in staging',
+        lessons: [
+          ['access-and-logic-testing', 'Testing access rules and business logic'],
+          ['fuzzing', 'Fuzzing and property-based tests'],
+          ['monkey-testing', 'Monkey testing under failure'],
+        ],
+      },
+      {
+        number: 3,
+        title: 'AI and proof',
+        lessons: [
+          ['ai-security-testers', 'AI security testing agents'],
+          ['testing-ai-features', 'Testing your own AI features'],
+          ['attack-simulation', 'Attack simulation and the evidence loop'],
         ],
       },
     ],

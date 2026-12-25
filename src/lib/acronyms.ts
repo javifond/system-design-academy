@@ -16,6 +16,9 @@ const RFC_KEYWORDS = [
 // Byte units and ID are symbols every reader knows, not terms to teach, so they need no glossary entry.
 const SYMBOLS = ['KB', 'MB', 'GB', 'TB', 'ID'];
 
+/** The two halves of the name ATT&CK, which the token pattern splits at the ampersand. */
+const SPLIT_NAMES = ['ATT', 'CK'];
+
 export const ACRONYM_ALLOWLIST: ReadonlySet<string> = new Set([
   'OK',
   'Q1',
@@ -23,6 +26,7 @@ export const ACRONYM_ALLOWLIST: ReadonlySet<string> = new Set([
   'Q3',
   'TODO',
   ...SYMBOLS,
+  ...SPLIT_NAMES,
   ...RFC_KEYWORDS,
 ]);
 

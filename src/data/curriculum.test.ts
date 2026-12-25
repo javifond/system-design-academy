@@ -66,6 +66,7 @@ describe('academy', () => {
       course: 'performance-finops',
       number: 5,
     });
+    expect(lessonBySlug('fuzzing')).toMatchObject({ course: 'security-testing', number: 5 });
     expect(lessonBySlug('nope')).toBeUndefined();
   });
 

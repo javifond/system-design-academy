@@ -1,0 +1,504 @@
+---
+summary: What static, dynamic and interactive tools can see, how to turn 200 results into a short list, and how to notice that a scan never reached half of your routes.
+milestone: Place scanners in the pipeline, and turn 200 results into a short list.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Name the blind side of each tool. Static reads code that may never run. Dynamic sees only what it can reach. Interactive sees only what is used.'
+    - 'Count the routes that answered while signed in, not the routes that were asked. A 401 is quick, clean and worthless.'
+    - 'Sort in this order: same cause, part of what we run, true, urgent. Read results only after the first two.'
+    - 'Compare by rule, file and code, never by line number. Old results get a date, new ones get an answer today.'
+    - 'Block a merge only for new results of rules that are nearly always right. Show the others to somebody who can judge them.'
+    - 'Plant a flaw behind the sign-in, late in the list. If the scan is silent, the scan is broken.'
+  sayAloud: 'I run a static scan on each change and a signed-in dynamic scan each night, in staging. A change is stopped only by a new result from a rule that has earned it. Old results are in a baseline with owners and dates, and an exception ends on a day that is written down. For every scan I report how many routes it reached while signed in. And I keep a planted flaw in staging: as long as the scanner reports it, I believe the rest of its list.'
+numbers:
+  - label: Share of reports without a fix that Google accepts from a check in code review
+    value: 'Less than 10%'
+    illustrative: false
+    sourceId: google-static
+  - label: Fix rate of the same analysis at Facebook, as comments on a change
+    value: 'Over 70%, against near zero as a list'
+    illustrative: false
+    sourceId: facebook-static
+  - label: Test cases in version 1.2 of the OWASP Benchmark for Java
+    value: '2,740, real flaws and harmless look-alikes'
+    illustrative: false
+    sourceId: benchmark-cases
+  - label: Results that GitHub keeps from one run of a tool
+    value: 'The top 5,000, and it rejects a run with over 25,000'
+    illustrative: false
+    sourceId: github-sarif
+  - label: Routes that this lesson’s first scan reached while signed in
+    value: '60 of 120'
+    illustrative: true
+sources:
+  - id: codeql-about
+    title: 'About CodeQL'
+    url: https://codeql.github.com/docs/codeql-overview/about-codeql/
+    publisher: GitHub
+    kind: official-docs
+  - id: codeql-flow
+    title: 'About data flow analysis'
+    url: https://codeql.github.com/docs/writing-codeql-queries/about-data-flow-analysis/
+    publisher: GitHub
+    kind: official-docs
+  - id: semgrep-taint
+    title: 'Taint analysis overview'
+    url: https://docs.semgrep.dev/writing-rules/data-flow/taint-mode/overview
+    publisher: Semgrep
+    kind: official-docs
+  - id: semgrep-cross-file
+    title: 'Perform cross-file analysis'
+    url: https://docs.semgrep.dev/semgrep-code/semgrep-pro-engine-intro
+    publisher: Semgrep
+    kind: official-docs
+  - id: semgrep-tests
+    title: 'Test rules'
+    url: https://docs.semgrep.dev/writing-rules/testing-rules
+    publisher: Semgrep
+    kind: official-docs
+  - id: semgrep-ignore
+    title: 'Ignore files, folders, and code'
+    url: https://docs.semgrep.dev/ignoring-files-folders-code
+    publisher: Semgrep
+    kind: official-docs
+  - id: zap-spider
+    title: 'Spider'
+    url: https://www.zaproxy.org/docs/desktop/addons/spider/
+    publisher: ZAP
+    kind: official-docs
+  - id: zap-spider-job
+    title: 'Spider Automation Framework Support'
+    url: https://www.zaproxy.org/docs/desktop/addons/spider/automation/
+    publisher: ZAP
+    kind: official-docs
+  - id: zap-openapi
+    title: 'OpenAPI Automation Framework Support'
+    url: https://www.zaproxy.org/docs/desktop/addons/openapi-support/automation/
+    publisher: ZAP
+    kind: official-docs
+  - id: zap-active
+    title: 'Active Scan'
+    url: https://www.zaproxy.org/docs/desktop/start/features/ascan/
+    publisher: ZAP
+    kind: official-docs
+  - id: zap-verify
+    title: 'Authentication Verification Strategies'
+    url: https://www.zaproxy.org/docs/desktop/start/features/authstrategies/
+    publisher: ZAP
+    kind: official-docs
+  - id: zap-auth-stats
+    title: 'Authentication Statistics'
+    url: https://www.zaproxy.org/docs/desktop/addons/authentication-statistics/
+    publisher: ZAP
+    kind: official-docs
+  - id: nist-800-53
+    title: 'SP 800-53 Rev. 5: Security and Privacy Controls, SA-11(9)'
+    url: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf
+    publisher: NIST
+    kind: spec
+  - id: sarif
+    title: 'Static Analysis Results Interchange Format (SARIF) Version 2.1.0, with errata 01'
+    url: https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html
+    publisher: OASIS
+    kind: spec
+  - id: github-sarif
+    title: 'SARIF support for code scanning'
+    url: https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: github-merge
+    title: 'Code scanning merge protection'
+    url: https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection
+    publisher: GitHub Docs
+    kind: official-docs
+  - id: google-static
+    title: 'Lessons from Building Static Analysis Tools at Google (2018)'
+    url: https://research.google/pubs/lessons-from-building-static-analysis-tools-at-google/
+    publisher: Sadowski et al., Google (Communications of the ACM)
+    kind: paper
+  - id: facebook-static
+    title: 'Scaling Static Analyses at Facebook (2019)'
+    url: https://research.facebook.com/publications/scaling-static-analyses-at-facebook/
+    publisher: Distefano et al., Facebook (Communications of the ACM)
+    kind: paper
+  - id: benchmark-scoring
+    title: 'OWASP Benchmark: Scoring'
+    url: https://github.com/OWASP/www-project-benchmark/blob/master/tab_scoring.md
+    publisher: OWASP
+    kind: official-docs
+  - id: benchmark-cases
+    title: 'OWASP Benchmark: Java test cases'
+    url: https://github.com/OWASP/www-project-benchmark/blob/master/tab_java_test_cases.md
+    publisher: OWASP
+    kind: official-docs
+related:
+  - security-testing-methods
+  - ci-pipelines
+  - supply-chain-security
+  - access-and-logic-testing
+---
+
+## Real-life simile
+
+A school canteen offers 60 dishes and wants to know whether its food is safe. Three inspectors come.
+
+The first stays in the office and reads the recipes. He finds raw egg in a pudding that nobody has cooked for years. The second takes a tray, queues at the counter, and tastes. She cannot see the kitchen. The third puts thermometers into the pots, and learns a lot about the pots that are in use today.
+
+Together they hand in 90 notes. 40 of them say “too warm”, for 40 dishes from the same fridge.
+
+The cook had put far too much salt into dish 45 on purpose, and told nobody. The taster’s report says: “60 dishes asked for, nothing too salty.” Her lunch ticket was valid until one o’clock. From dish 31 on, the counter had answered “no ticket”, and she had written “no complaint”.
+
+| In the canteen           | In the system         | What it teaches you                                   |
+| ------------------------ | --------------------- | ----------------------------------------------------- |
+| Reading recipes          | Static analysis       | It sees everything that is written, also what is dead |
+| Tasting at the counter   | Dynamic scan          | It sees what is served, and never why                 |
+| Thermometers in the pots | Interactive testing   | It sees inside, but only the pots that somebody uses  |
+| 40 notes, one fridge     | Duplicates            | Count causes, not notes                               |
+| The ticket ended at one  | The scanner’s session | “Asked for” is not “tasted”                           |
+| Salt on purpose          | A planted flaw        | It tests the tester                                   |
+
+## Deep dive
+
+### Static: reading the code
+
+Static application security testing, or <Term id="sast">SAST</Term>, reads code without running it. There are two steps, and the second is much harder than the first.
+
+**Step one: patterns in the syntax.** The tool turns each file into a tree of statements and expressions, and looks for a shape. This also works for rules that only your company has. The car-sharing service of this course wants every route to state who may use it, with `allow(...)` as the first handler. No public rule can know that. This one does:
+
+```yaml
+rules:
+  - id: route-without-access-rule
+    languages: [typescript]
+    severity: ERROR
+    message: This route does not say who may use it. Add allow(...) as the first handler.
+    patterns:
+      - pattern: router.$METHOD($PATH, ...)
+      - pattern-not: router.$METHOD($PATH, allow(...), ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|patch|delete)$
+```
+
+The rule sees that a check is missing. It cannot see that `allow('member')` should have been `allow('support')`. That needs a table of who may do what, and “Testing access rules and business logic” builds it.
+
+**Step two: following data.** <Term id="taint-analysis">Taint analysis</Term> asks whether text from outside reaches a dangerous place. You name three things: the **source**, where the text comes in, the **sink**, where it does harm, and the **sanitiser**, which makes it harmless on the way <Cite id="semgrep-taint" />.
+
+```ts
+router.get('/trips', allow('member'), async (req, res) => {
+  const city = req.query.city; // source
+  res.json(await db.query(`SELECT id FROM trips WHERE city = '${city}'`)); // sink
+});
+
+router.get('/cars/:id/trips', allow('support'), async (req, res) => {
+  res.json(await tripsOfCar(req.params.id)); // source
+});
+
+function tripsOfCar(id: string) {
+  return db.query(`SELECT id FROM trips WHERE car_id = '${id}'`); // sink
+}
+```
+
+Both queries have the same flaw, and the same fix: `WHERE city = $1`, with the value passed separately. I ran a taint rule over this file with the free Semgrep Community Edition, version 1.190.0. **It reported the first and not the second.** That is not a fault. It analyses one function at a time, and says so <Cite id="semgrep-cross-file" />.
+
+How far a tool follows data decides what it finds, and what it costs. CodeQL builds a database of the code first, with its syntax tree, its data flow and its control flow <Cite id="codeql-about" />. Within one function, following data is fast and precise. Through the whole program, it takes “more time and energy”, and the queries need narrower sources and sinks <Cite id="codeql-flow" />. Ask each tool two questions:
+
+- **Does it cross functions and files, also in the scan of a pull request?** Semgrep’s commercial version does cross files, but in December 2026 not in the scan of a single change <Cite id="semgrep-cross-file" />.
+- **What does it do when it runs out of time or memory?** The same tool falls back to single files, by default above 5 GB or after 3 hours <Cite id="semgrep-cross-file" />. The scan ends normally, and has seen less.
+
+### Dynamic: asking the running system
+
+Dynamic application security testing, or <Term id="dast">DAST</Term>, knows nothing about the code. It works in four steps.
+
+```mermaid
+flowchart TD
+  L[Sign in] --> R[Make a list of routes<br/>crawl, or read the API description]
+  R --> S[Send a normal request,<br/>then changed ones]
+  S --> C{Does the answer differ<br/>as a rule expects?}
+  C -->|yes| F[A result, with request and answer]
+  C -->|no| Q[Silence]
+  S -.->|signed out| Q
+```
+
+The comparison is its <Term id="test-oracle">oracle</Term>. Text from the request comes back unchanged, an error page names a database table, an answer takes longer than it should. So its results come with a request that you can repeat, but without the line of code.
+
+The dotted arrow is the danger in this lesson. **A signed-out scan and a clean scan end in the same box.**
+
+**The list of routes.** <Term id="zap">ZAP</Term> is a widely used open-source scanner. Its traditional spider starts from known pages, follows the links in the HTML, and goes on as long as it finds new ones <Cite id="zap-spider" />. Its documentation calls it fast, and less effective with modern applications <Cite id="zap-spider-job" />, which build their pages in the browser. A route that no page links to is never found. If you have an OpenAPI description, give it to the scanner. ZAP recommends that over hoping to find it <Cite id="zap-openapi" />.
+
+**It really does things.** ZAP says it plainly: “Active scanning is an attack on those targets” <Cite id="zap-active" />. It sends forms, creates bookings and calls delete routes. So it runs in staging, with invented data, with written permission from whoever owns the system, and under a limit of requests a second (“Scope and rules of engagement”).
+
+**What it cannot know.** The same page says that logical flaws, “such as broken access control”, will not be found by any automated vulnerability scan <Cite id="zap-active" />. A perfectly normal answer to the wrong person looks normal.
+
+### Interactive: watching from inside
+
+Interactive application security testing, or <Term id="iast">IAST</Term>, puts sensors into the running application. NIST describes it as “observing applications as they run during testing”, with access to code, libraries and connections <Cite id="nist-800-53" />. While your ordinary tests run, the sensor sees that text from a request reached a query unchanged, in which line.
+
+It has a price. It must support your language and framework, it costs some speed, and it needs traffic. **It sees only what somebody uses,** so its coverage is the coverage of your tests.
+
+<Compare title="What each kind of tool can see">
+
+|                       | Static                                               | Dynamic                                                  | Interactive                                 |
+| --------------------- | ---------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------- |
+| Looks at              | Code                                                 | Requests and answers                                     | The running code, while it is used          |
+| Needs                 | The repository                                       | A running system, an account, a list of routes           | An agent in the process, and traffic        |
+| Finds well            | Text that reaches a query. Forbidden functions       | Missing headers, talkative errors, wrong server settings | The same as static, with proof that it runs |
+| Blind to              | Settings, the gateway, whether the code is ever used | Everything behind a route that it does not reach         | Code that no test touches                   |
+| Typical false alarm   | A check exists, and the tool does not know it        | An answer that looks odd and is meant to                 | A flow that happened and does no harm       |
+| Tells you where       | File and line                                        | Route and request                                        | Both                                        |
+| **It is broken when** | It read few files, or gave up on some                | It was signed out, or knew few routes                    | The sensor was not loaded, or no test ran   |
+
+</Compare>
+
+None replaces another. Lesson 1 shows how little their results overlap.
+
+### Measure what it reached
+
+A scan has three numbers: the routes that **exist**, the routes that it **asked**, and the routes that it **reached**, which means that at least one answer was a success. Most reports show the second.
+
+Take the first number from the router, and the other two from the log of your own gateway. Do not take them from the scanner. This is Node.js 24, which runs TypeScript directly:
+
+```ts
+type Answer = { route: string; status: number };
+
+export function coverage(routes: string[], answers: Answer[]) {
+  const asked = new Set(answers.map((a) => a.route));
+  const reached = new Set(answers.filter((a) => a.status < 300).map((a) => a.route));
+  return {
+    asked: routes.filter((route) => asked.has(route)).length,
+    reached: routes.filter((route) => reached.has(route)).length,
+    never: routes.filter((route) => !reached.has(route)),
+  };
+}
+
+// 120 routes, 30 seconds each. The session of the scanner ends after 30 minutes.
+const routes = Array.from({ length: 120 }, (_, i) => `route-${i + 1}`);
+const answers = routes.map((route, i) => ({ route, status: i * 30 < 30 * 60 ? 200 : 401 }));
+
+const { asked, reached, never } = coverage(routes, answers);
+console.log(`${routes.length} routes, ${asked} asked, ${reached} reached, first gap: ${never[0]}`);
+if (reached / routes.length < 0.95) process.exitCode = 1;
+```
+
+```text
+120 routes, 120 asked, 60 reached, first gap: route-61
+```
+
+A role that may not use a route gets a `403` there, so compare each role with the routes that it is allowed to use. And do the sum for time: 120 routes of 30 seconds are one hour for one role, and five hours for five roles. <Illustrative />
+
+A scanner can lose its session in many ways. It ends, it is limited to one device, a password is changed, or the crawler follows the link “Sign out”. ZAP’s spider has a setting to avoid that link, and it is off by default <Cite id="zap-spider-job" />. Good scanners can notice the loss: you give them a text or a route that shows whether they are signed in <Cite id="zap-verify" />. ZAP then counts signed-in and signed-out messages for each part of the scan <Cite id="zap-auth-stats" />. **Without such a sign, it cannot tell the two apart.**
+
+### From 214 results to a short list
+
+A **result** is what a tool says. A **finding** is a flaw with proof. Between them is work, and its order decides how much. Put the questions that a script can answer first.
+
+1. **Is it the same cause?** One missing header on 38 routes is one line in the gateway. Five ways into the same query are one query. Two tools often report one flaw, one by route and one by file.
+2. **Is it part of what we run?** Test data, scripts and code that is no longer deployed can go, by path. Write down the paths, because this is also how real code is lost from view.
+3. **Is it true?** Now a person reads. Often the tool does not know your own checking function. Then **teach the rule, and do not dismiss 22 results by hand**.
+4. **Who can reach it, and what would happen?** Anybody on the internet, a member, or an administrator only? For known flaws in dependencies there are public scores, and “Supply chain and dependency security”, in the application security course, uses them. For your own code there are none, so these two questions replace them.
+5. **Who does it, and by when?** A result without a name and a date is not on a list. It is in a heap.
+
+### A baseline: old results get a date, new ones get an answer
+
+A <Term id="findings-baseline">baseline of findings</Term> is the list of results that you already knew. With it, a scan can answer the useful question: what did **this change** add?
+
+The common format is <Term id="sarif">SARIF</Term>, a standard JSON format. It has a field for this comparison, with four values: `new`, `unchanged`, `updated` and `absent` <Cite id="sarif" />. The hard part is to decide when two results are “the same”. **A line number is a bad answer.** The standard gives the reason: somebody adds lines above, and an old result is reported as new <Cite id="sarif" />. GitHub compares fingerprints instead, and needs the rule’s ID and the file’s path to stay the same <Cite id="github-sarif" />.
+
+The script below compares rule, file and code. It is started with the last results of `main`, the results of the change, the file of exceptions and today’s date:
+
+```ts
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+type Place = { artifactLocation: { uri: string }; region: { snippet?: { text: string } } };
+type Result = { ruleId: string; locations: { physicalLocation: Place }[] };
+type Exception = { id: string; owner: string; reason: string; until: string };
+
+const PLANTED = 'src/scan-check/planted.ts';
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+
+/** Rule, file and code. Not the line number, which changes when somebody writes above it. */
+function load(path: string) {
+  const found = new Map<string, string>();
+  const seen = new Map<string, number>();
+  for (const { ruleId, locations } of read(path).runs.flatMap((r: any) => r.results) as Result[]) {
+    const { artifactLocation, region } = locations[0].physicalLocation;
+    if (!region.snippet) throw new Error(`${ruleId}: no code in the result, so nothing to compare`);
+    const same = [ruleId, artifactLocation.uri, region.snippet.text.replace(/\s+/g, ' ')].join('|');
+    const n = (seen.get(same) ?? 0) + 1; // the same code twice in one file is two results
+    seen.set(same, n);
+    const id = createHash('sha256').update(`${same}|${n}`).digest('hex').slice(0, 8);
+    found.set(id, `${ruleId} in ${artifactLocation.uri}`);
+  }
+  return found;
+}
+
+const [baselineFile, currentFile, exceptionsFile, today] = process.argv.slice(2);
+const baseline = load(baselineFile);
+const current = load(currentFile);
+const exceptions = read(exceptionsFile) as Exception[];
+
+const fresh = [...current].filter(([id]) => !baseline.has(id));
+const excused = (id: string) => exceptions.some((e) => e.id === id && today <= e.until);
+const problems = [
+  ...fresh.filter(([id]) => !excused(id)).map(([id, what]) => `new: ${id} ${what}`),
+  ...exceptions
+    .filter((e) => current.has(e.id) && today > e.until)
+    .map((e) => `exception ended ${e.until}: ${e.id}, ask ${e.owner}`),
+];
+if (![...current.values()].some((what) => what.endsWith(PLANTED)))
+  problems.push('the planted flaw was not reported: do not trust this scan');
+
+const gone = [...baseline.keys()].filter((id) => !current.has(id)).length;
+console.log(`new ${fresh.length}, known ${current.size - fresh.length}, gone ${gone}`);
+for (const problem of problems) console.log(problem);
+process.exitCode = problems.length > 0 ? 1 : 0;
+```
+
+I ran it on four scans by Semgrep:
+
+<Compare title="What the comparison says about four scans">
+
+| The scan                                  | Output                                                             | Exit code |
+| ----------------------------------------- | ------------------------------------------------------------------ | --------- |
+| Three lines added above an old result     | `new 0, known 4, gone 0`                                           | 0         |
+| A new route without `allow(...)`          | `new 1, known 4, gone 0`                                           | 1         |
+| The same, with an exception that is valid | `new 1, known 4, gone 0`                                           | 0         |
+| A folder that git ignores                 | `new 0, known 0, gone 4`, then “the planted flaw was not reported” | 1         |
+
+</Compare>
+
+The last row happened to me by accident. Semgrep leaves out files that git ignores, and my folder was on that list. Its summary said “✅ Scan completed successfully. Findings: 0”, and further down “Targets scanned: 0”.
+
+**“Gone” is not “fixed”.** The standard mentions a system that closes the issue when a result is `absent` <Cite id="sarif" />. With such a system, one broken scan closes your whole list.
+
+There was a second trap. Without an account, Semgrep 1.190.0 wrote the same words, `requires login`, into the fingerprint field of every result. A script that trusted the field would have seen one result instead of four. Look at the data before you build a gate on it.
+
+### Which result may stop a merge
+
+Google’s numbers are the best guide. A check that breaks the build must produce **no** false alarms. A check in code review may have up to 10%, and a correct report that nobody acts on counts as a false one. “CI pipeline architecture”, in the testing and deployment course, uses the same limit for ordinary checks. If a check’s share of “not useful” clicks passes 10%, it is switched off until its author has improved it <Cite id="google-static" />.
+
+The place matters as much as the rule. Facebook gave engineers a list with 20 to 30 issues, and almost nothing was fixed. The same analysis, with the same rate of false alarms, then wrote its results as comments on the change. The fix rate rose to over 70% <Cite id="facebook-static" />.
+
+And there is a path between “block” and “ignore”. Facebook’s security scanner Zoncolan comments on the change if a category has a very high signal. If not, the result goes to the security engineer on call. The rest goes to a list for reviews, so nothing is lost <Cite id="facebook-static" />.
+
+<Compare title="Where each scan runs, and what it may stop">
+
+| When                | What runs                                                  | What it stops                                                                            |
+| ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Each change**     | Static rules, in minutes                                   | The merge, for new results of rules that are nearly always right. Others become comments |
+| **Each night**      | Slow static analysis across files. Dynamic scan, each role | No merge. A serious new result opens a task for a named person in the morning            |
+| **Before release**  | A short dynamic scan of the changed routes, in staging     | The release, for a serious new finding, or for a scan that did not reach its routes      |
+| **After a finding** | A new rule for the same mistake, once over the whole code  | From then on, each merge                                                                 |
+
+</Compare>
+
+“CI pipeline architecture”, in the testing and deployment course, shows how to keep the first row fast.
+
+**Know the holes in your gate.** GitHub shows an alert on a pull request only if all of its lines are in the diff <Cite id="github-sarif" />. Somebody deletes a check in one file, and the flaw opens in another file that did not change. The pull request shows nothing. The nightly scan of everything must catch it. And GitHub’s rule that requires scan results does not apply to groups in a merge queue <Cite id="github-merge" />.
+
+**An exception ends.** It has an owner, a reason and a last day, and the script above fails on the day after. SARIF can store a suppression with its status and a justification <Cite id="sarif" />, but it has no field for an end date, so keep that in your own file. An exception for ever is a decision that nobody will look at again.
+
+### Test the scanner
+
+You test the code with the scanner. What tests the scanner?
+
+**For a rule, a small file.** Semgrep reads the comments `ruleid:` and `ok:` in a test file. The first marks a line that must be reported, the second one that must not <Cite id="semgrep-tests" />. Every rule of your own needs both.
+
+**For a product, a public test suite.** The OWASP Benchmark is an application with 2,740 cases in its Java version 1.2 <Cite id="benchmark-cases" />. Some are real flaws, and others only look like flaws. Its score is the share of real flaws that were found, minus the share of harmless cases that were reported. A tool that reports everything gets zero, like one that reports nothing. Its authors add that most real applications are “considerably harder” to analyse <Cite id="benchmark-scoring" />. The score does not say what your installation did last night.
+
+**For last night, a flaw of your own.** Put a harmless, known flaw where the scan should find it, and check that it is reported each time:
+
+- **Of a kind that you fear,** and that the tool claims to find.
+- **In a difficult place:** behind the sign-in, late in the list, one for each role. A flaw on the start page tests only the start page.
+- **Only in staging,** behind the network rule, returning nothing of value. The build for production must fail if it contains the flaw.
+- **With an owner,** and known to whoever might raise an alarm.
+
+One planted flaw proves that one rule reached one place. It does not give you a detection rate.
+
+### What coding agents change here
+
+An agent repeats a pattern quickly and everywhere, good or bad, so a rule in the first row of the table pays for itself sooner. After a finding, an agent can draft the rule and its test cases in minutes. The danger is on the other side. Asked to “make the scan green”, it may add the comment `nosemgrep`, which makes the tool ignore that line <Cite id="semgrep-ignore" />. The same is true for a new entry in the baseline or in the file of exceptions. **Let a person approve every change that makes a scanner quieter,** and count those changes. And an agent’s “false alarm” is a proposal, not a verdict.
+
+### Failure modes
+
+- **Green because nothing was scanned.** No files, no routes or no session. Show what was reached beside the number of results, and fail below a limit.
+- **Everything on at once.** 800 warnings on the first day, and nobody opens the page again. Start with few rules and add more.
+- **The heap.** Results are collected “for later”, without owners. That is Facebook’s list.
+- **Closing instead of teaching.** The same false alarm is dismissed 22 times, and comes back with the next file.
+- **A rename makes everything new.** A folder is moved, 90 old results are “new”, and somebody switches off the gate. Move the baseline in the same change.
+
+### When not to use it
+
+- **Before you have fixed the last scan.** A second tool adds results, not fixes.
+- **A dynamic scan of a system that you do not own,** or that shares data with production. Permission comes first.
+- **For flaws in your own rules,** such as free cancellation without an end. No tool has a pattern for them.
+- **Interactive testing without tests.** With little traffic there is little to watch. Write the tests first.
+- **For a prototype that will be thrown away,** beyond a few static rules. The check for leaked credentials stays on everywhere (“Secrets management and encryption”, in the application security course).
+
+## Production scenario
+
+<Hypothetical />
+
+A car-sharing service has 300,000 members and 45 engineers. In September it scans the whole system for the first time. Until then a scanner had only been tried on one portal.
+
+**What was allowed.** The head of engineering signed for it. Staging only, with its invented members and partners, from 02:00 to 05:00, below 50 requests a second. The gateway has 120 routes, and those of the partner portal are among them. The dynamic scanner signs in as an invented administrator who may use all of them, and staging is reset afterwards. <Illustrative />
+
+**Monday 21 September: 214 results.** 162 came from the static tool and 52 from the dynamic one. At ten minutes each, reading all of them would take 36 hours. Two engineers went through the questions instead:
+
+<Compare title="From 214 results to 11">
+
+| Question                 | What was taken out                                                                                              | Out | Left |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- | --- | ---- |
+| **Start**                | 162 static and 52 dynamic                                                                                       |     | 214  |
+| **Same cause?**          | 54 further ways into a query already listed, 37 further routes without the same header, 5 results of both tools | 96  | 118  |
+| **Part of what we run?** | 26 in test data and scripts, 15 in an old page that is no longer deployed                                       | 41  | 77   |
+| **True?**                | 22 where the rule did not know the function `parseCarId`, 7 others                                              | 29  | 48   |
+| **Urgent?**              | 37 of low harm, or open only to administrators. They go into the baseline, to be looked at again by 21 December | 37  | 11   |
+
+</Compare>
+
+A script answered the first two questions. People read 77, in 13 hours. One line in the rule removed the 22 false alarms.
+
+**The 11 got names and dates.** Two had to be fixed by Friday 25 September. One was a query in `vehicles` that was built from the text of a request. The other was in `accounts`: the server fetched a profile picture from any address that a member typed in, without checking the host. The remaining nine had until 21 October. Every later merge was compared with the baseline.
+
+On Monday 28 September, both urgent ones were fixed, and nine were open, each with an owner. The report to the management said: “All 120 routes scanned.”
+
+**The flaws put in on purpose.** One engineer did not believe the sentence. That day she and the head of engineering put three harmless flaws into the staging build, two of them on existing routes, and told the person on call. At 02:00 the next night the scans ran again.
+
+<Compare title="Three planted flaws">
+
+| Planted                                                       | Place               | Should be found by | Found? |
+| ------------------------------------------------------------- | ------------------- | ------------------ | ------ |
+| A query built from text                                       | Code of `bookings`  | Static             | Yes    |
+| A page that repeats text from the request without encoding it | Route 12, public    | Dynamic            | Yes    |
+| The same mistake again                                        | Route 97, signed in | Dynamic            | **No** |
+
+</Compare>
+
+**What was ruled out.**
+
+- **Is the rule switched off?** No. It had found the same mistake on route 12.
+- **Is route 97 missing from the list?** No. The gateway’s log showed 1,200 requests to it from the scanner.
+- **Did the gateway slow the scanner down?** No. Not one answer was a `429`.
+- **What did the route answer, then?** `401`, 1,200 times.
+
+She grouped the log by route. All 120 routes had been asked. 60 had given at least one successful answer. The scan began at 02:00, and the first `401` came just after 02:30. From then on there was nothing else: 72,000 of 144,000 requests. The log of the first scan, a week earlier, looked the same.
+
+**The cause.** An administrator’s session ends 30 minutes after signing in. The scanner signed in once, and needed an hour. It had been told how to sign in, but not how to recognise that it was signed out. So it compared one `401` with the next, found no difference, and went on to the next route.
+
+**The fix.** The scanner now asks for the route `/me` once a minute, and signs in again if the answer is not its own name, and repeats the requests that got a `401`. The job fails if fewer than 95% of the routes were reached.
+
+**The other half.** On Wednesday 30 September the scan reached all 120 routes, and the mistake on route 97 was reported. Apart from it, there were 31 new results. 22 of them were the known missing header. Of the other nine, four were false alarms and three went into the baseline. **Two joined the short list, and one was the most serious of all:** a note that a member writes about a car was shown to support staff without encoding, so a member’s text could have run as a program in their browser. The fix was to encode it when the page is built. It had been on a route in the second half all the time, under the sentence “All 120 routes scanned”.
+
+**What changed.**
+
+1. **Three numbers in each report:** 120 exist, 120 asked, 60 reached. The third one stands first.
+2. **The planted flaws stay in staging,** one for each role, and each night the scan signs in as another role. If the one for that role is missing from the results, the scan counts as failed, and nothing is closed.
+3. **The header is set once, in the gateway.** One line removed 60 results.
+4. **A rule of their own** for queries built from text, which stops a merge.
+5. **Results marked “gone” close only after a scan that reached its routes.**
+
+Neither scan said whether a clerk may open each of these routes. Lesson 4 tests that.
+
+**The trade-off to say aloud:** Every rule that stops a merge takes time from 45 people, so I let only a few do it, and accept that others are read a day later. I also pay for flaws that I put in myself, and for a scan that fails when it could have been green. That is the price for believing an empty list.

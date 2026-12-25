@@ -1,0 +1,551 @@
+---
+summary: How to build a random user that can be repeated, check rules after each step, slow a dependency, sort the results and shrink a failure to three steps.
+milestone: Build a repeatable random user, slow a dependency, and shrink a failure to a few steps.
+minutes: 55
+cheatsheet:
+  bullets:
+    - 'Give the random user a model of what is allowed, so that it goes deep. In some steps, let it do what is not allowed.'
+    - 'Check the rules about the state after every step. The worst failures answer 200.'
+    - 'A slow dependency does not create a race. It holds the window between check and use open long enough to see it.'
+    - 'A seed repeats the choices, not the order in which the system did the work. Record that order too.'
+    - 'Write down which refusals you expect under the fault before the run. Anything else is a result.'
+    - 'Shrink before you explain. Three steps can be discussed, and 100,000 cannot.'
+  sayAloud: 'I let a random user work on staging while one dependency is slow. It knows which steps are allowed, so it gets past the first page, and it sometimes breaks the order on purpose. The status codes are not my oracle. After every step I check a few rules, such as that a cancelled booking never comes back. I keep the seed, and also the order of events, because with many users at once the seed alone does not repeat a run. When a rule breaks, I shrink the run to a few steps, fix the cause, and play the same steps again.'
+numbers:
+  - label: Unexpected answers in this lesson’s run of 100,000 requests, and how many of them were serious
+    value: '1,300, and 24'
+    illustrative: true
+  - label: How much more often a cancellation falls into a wait of 3 seconds than into one of 0.2 (calculated)
+    value: 'About 15 times'
+    illustrative: true
+  - label: Calls to the interface that were enough to provoke a fault for which an engineer had searched for six weeks
+    value: '5 to 6'
+    illustrative: false
+    sourceId: hughes
+  - label: FoundationDB’s estimate of the simulated work done in its repeatable simulation
+    value: 'About one trillion CPU-hours'
+    illustrative: false
+    sourceId: fdb
+sources:
+  - id: android-monkey
+    title: 'UI/Application Exerciser Monkey'
+    url: https://developer.android.com/studio/test/other-testing-tools/monkey
+    publisher: Android Developers, Google
+    kind: official-docs
+  - id: choudhary
+    title: 'Automated Test Input Generation for Android: Are We There Yet? (2015)'
+    url: https://arxiv.org/abs/1503.07217
+    publisher: Shauvik Roy Choudhary, Alessandra Gorla and Alessandro Orso
+    kind: paper
+  - id: hughes
+    title: 'Experiences with QuickCheck: Testing the Hard Stuff and Staying Sane (2016)'
+    url: https://publications.lib.chalmers.se/records/fulltext/232550/local_232550.pdf
+    publisher: John Hughes, Chalmers University and Quviq
+    kind: paper
+  - id: pulse
+    title: 'Lightweight Verification of Functional Programs (2013), with the paper on QuickCheck and PULSE (2009)'
+    url: https://research.chalmers.se/publication/175492/file/175492_Fulltext.pdf
+    publisher: Nicholas Smallbone, Chalmers University
+    kind: paper
+  - id: fc-model
+    title: 'Model based testing'
+    url: https://fast-check.dev/docs/guides/model-based-testing/
+    publisher: fast-check
+    kind: official-docs
+  - id: fc-race
+    title: 'Race conditions'
+    url: https://fast-check.dev/docs/guides/race-conditions/
+    publisher: fast-check
+    kind: official-docs
+  - id: cwe-367
+    title: 'CWE-367: Time-of-check Time-of-use (TOCTOU) Race Condition'
+    url: https://cwe.mitre.org/data/definitions/367.html
+    publisher: MITRE
+    kind: spec
+  - id: fdb
+    title: 'Simulation and Testing'
+    url: https://apple.github.io/foundationdb/testing.html
+    publisher: Apple and the FoundationDB project
+    kind: official-docs
+  - id: pg-isolation
+    title: 'Transaction Isolation'
+    url: https://www.postgresql.org/docs/current/transaction-iso.html
+    publisher: PostgreSQL Global Development Group
+    kind: official-docs
+related:
+  - fuzzing
+  - access-and-logic-testing
+  - attack-simulation
+  - chaos-engineering
+  - deterministic-tests
+---
+
+## Real-life simile
+
+A small hotel opens next week. The owner asks her nephew to play guest for an afternoon. He rolls a dice for each step: book, ask for the key, cancel, bring the key back. He may go to either of the two desks, and he writes every step down. She asks the housekeeper, who confirms by telephone that a room is ready, to answer slowly today.
+
+At the first desk he asks for the key to room 7. The clerk looks in the book, sees the booking, and telephones the housekeeper. While the clerk waits, the nephew walks to the second desk and cancels. That clerk crosses out the booking. Then the housekeeper says “ready”, and the first clerk hands over the key.
+
+Everybody was polite, and nobody noticed a mistake. But the owner compares the keys with the book after every step, and one key is out for a room that nobody has booked.
+
+| In the hotel                                          | In the system                   | What it teaches you                                 |
+| ----------------------------------------------------- | ------------------------------- | --------------------------------------------------- |
+| The nephew with a dice                                | The random user                 | He tries orders that no test plan contains          |
+| He knows how a hotel works                            | A model of the allowed states   | Without it, he would press the bell all afternoon   |
+| His notes                                             | The seed and the recorded steps | The afternoon can be repeated                       |
+| The slow housekeeper                                  | A slow dependency               | There is time for something to happen in the middle |
+| “No key is out without a booking”                     | An invariant                    | It finds what no guest complained about             |
+| Two polite clerks                                     | Two answers with status `200`   | Each was right alone                                |
+| “Book, ask for the key, cancel while the clerk waits” | The shrunk sequence             | The rest of the afternoon had nothing to do with it |
+
+## Deep dive
+
+### From random taps to random users
+
+<Term id="monkey-testing">Monkey testing</Term> sends random actions to a system. “Fuzzing and
+property-based tests” varies the input of one call. A monkey varies **which** action comes next,
+**when**, and **from where**: two taps on the same button, “back” in the middle of a payment, a
+second device, a cancellation while something else is still open.
+
+Android’s documentation describes its own tool, the Monkey, as “random yet repeatable”. It reacts to three things: the app tries to leave the allowed packages, it crashes, or it stops responding <Cite id="android-monkey" />. So a run without a crash says nothing about a wrong price or a second charge.
+
+How deep does a random clicker get? If each of five screens has 20 things to tap, and one is right, five right taps in a row happen once in 20 × 20 × 20 × 20 × 20 = 3.2 million attempts. <Illustrative /> Real apps are kinder, because many paths lead forward. In a study of 68 Android apps in 2015, the plain Monkey reached more code on average than most of the cleverer tools. The same study notes that some behaviour needs specific input, such as a login form, and that much of a mail app stays closed without an account that already has mail <Cite id="choudhary" />. **Random taps are a cheap start. They stop at the first door that needs a key.**
+
+A **<Term id="model-based-testing">model</Term>** gives them the key: a short description of which action is possible in which state, and where it leads. For the car-sharing service in this course, whose members book and unlock cars in an app, it fits in a picture.
+
+```mermaid
+flowchart TD
+  R[reserved] -->|unlock| U[unlocked]
+  U -->|drive| D[driving]
+  D -->|return| T[returned]
+  T -->|pay| P[paid]
+  R -->|cancel| C[cancelled]
+```
+
+The model must stay much simpler than the system. The fast-check library, which has a runner for such tests, warns that the model “should not be a carbon copy of the system” <Cite id="fc-model" />. If you copy the code, you copy its mistakes.
+
+**The user must also do what the model forbids.** A monkey that only follows the picture never asks to drive a cancelled booking, so nobody knows whether the system would refuse. I ran the program from this lesson, with the flaw repaired and `payments` at 0.2 seconds, for three kinds of user:
+
+<Compare title="Three random users, 10,000 steps each, seed 4127">
+
+| User                                       | Steps refused | Trips that reached `paid` | What it leaves out                                     |
+| ------------------------------------------ | ------------- | ------------------------- | ------------------------------------------------------ |
+| Any of six actions, at random              | 8,095         | 271                       | Depth. Four of five steps are refused                  |
+| Only what the model allows                 | 468           | 1,345                     | Refusals on purpose. Its 468 come from bad timing only |
+| The model, but any action in 1 of 10 steps | 1,150         | 1,241                     | Little. It gives up 8% of the depth for the refusals   |
+
+</Compare>
+
+### The model as code
+
+The next blocks are one file, `monkey.mts`, which runs with `node monkey.mts`. I ran it with Node.js 24.19. It needs no package, no network and no real booking: the system under test is a small copy of the rules, in memory.
+
+```ts
+type State = 'reserved' | 'unlocked' | 'driving' | 'returned' | 'paid' | 'cancelled';
+type Action = 'reserve' | 'unlock' | 'drive' | 'return' | 'pay' | 'cancel';
+type Booking = { state: State; deposit: boolean; opening: boolean };
+type Step = { at: number; member: number; action: Action };
+
+const moves: Record<Exclude<Action, 'reserve'>, [from: State, to: State]> = {
+  unlock: ['reserved', 'unlocked'],
+  drive: ['unlocked', 'driving'],
+  return: ['driving', 'returned'],
+  pay: ['returned', 'paid'],
+  cancel: ['reserved', 'cancelled'],
+};
+const actions: Action[] = ['reserve', 'unlock', 'drive', 'return', 'pay', 'cancel'];
+
+// A member may reserve when no booking is open. The rest follows the table.
+const allowed = (action: Action, b?: Booking) =>
+  action === 'reserve'
+    ? !b || b.state === 'paid' || b.state === 'cancelled'
+    : b?.state === moves[action][0];
+```
+
+### The flaw: a check that is too old
+
+This is the system. Read `request` and `finishUnlock` as one piece of work with a wait in the middle.
+
+```ts
+type Version = 'flawed' | 'half fixed' | 'fixed';
+
+class Bookings {
+  now = 0; // virtual time, in milliseconds
+  waiting: { at: number; run: () => void }[] = [];
+  all: Booking[] = [];
+  current = new Map<number, Booking>();
+  answers = { 200: 0, 409: 0 };
+  version: Version;
+  paymentsMs: number;
+  constructor(version: Version, paymentsMs: number) {
+    this.version = version;
+    this.paymentsMs = paymentsMs;
+  }
+
+  request({ member, action }: Step) {
+    const b = this.current.get(member);
+    // The check. A second tap on “unlock” is refused while the first is open.
+    if (!allowed(action, b) || (action === 'unlock' && b!.opening)) {
+      this.answers[409] += 1;
+    } else if (action === 'unlock') {
+      b!.opening = true;
+      this.waiting.push({ at: this.now + this.paymentsMs, run: () => this.finishUnlock(b!) });
+    } else {
+      this.answers[200] += 1;
+      if (action === 'reserve') {
+        const fresh: Booking = { state: 'reserved', deposit: false, opening: false };
+        this.current.set(member, fresh);
+        this.all.push(fresh);
+      } else {
+        b!.state = moves[action][1];
+        if (action === 'pay') b!.deposit = false;
+      }
+    }
+  }
+
+  // The use: `payments` has answered, and holds the deposit.
+  finishUnlock(b: Booking) {
+    b.opening = false;
+    b.deposit = true;
+    if (this.version === 'flawed' || b.state === 'reserved') {
+      b.state = 'unlocked';
+      this.answers[200] += 1;
+    } else {
+      if (this.version === 'fixed') b.deposit = false;
+      this.answers[409] += 1;
+    }
+  }
+}
+```
+
+The program checks that the booking is `reserved`. Then it waits for the deposit. Then it relies on what it saw before the wait. This is a <Term id="toctou">TOCTOU</Term> flaw, from the check to the use. The catalogue of weaknesses says that the state “can change between the check and the use in a way that invalidates the results of the check” <Cite id="cwe-367" />. It is a kind of <Term id="race-condition">race condition</Term>: the result depends on who is faster.
+
+No line of it looks wrong. The mistake is in the time between two lines.
+
+### Invariants are the oracle
+
+What tells the monkey that something is wrong? It cannot know the right answer to each request, because with several users at once there are many right answers. John Hughes shows this with a machine that gives out numbered tickets: four requests for a ticket and one reset, spread over parallel users, already have 30 correct outcomes <Cite id="hughes" />.
+
+So do not predict the answers. State what must always be true. An **<Term id="invariant">invariant</Term>** is a rule about the state of the system that holds after every step, in whatever order the steps came.
+
+```ts
+function brokenRule(b: Booking, was: State | undefined): string | undefined {
+  const legal = Object.values(moves).some(([from, to]) => from === was && to === b.state);
+  if (was && was !== b.state && !legal) return `${was} became ${b.state}`;
+  const inUse = ['unlocked', 'driving', 'returned'].includes(b.state);
+  if (b.deposit !== inUse) return `deposit ${b.deposit ? 'held' : 'missing'} while ${b.state}`;
+}
+```
+
+There are two rules here: a booking moves only along the arrows of the picture, and a deposit is held exactly while a car is in use. Such rules work for three reasons.
+
+- **They remember.** After the flaw, the booking is `unlocked` with a deposit, which looks healthy. Only a comparison with the state before shows that it was `cancelled`. In a real system, read the history of changes, or compare with what the member was told.
+- **They run after every step.** A car that was open for a minute and is closed at the end is still a car that was open.
+- **They come from the business, not from the code.** “Nobody pays for a trip that they cancelled” needs no knowledge of tables.
+
+Status codes find crashes. Invariants find lies. A confirmed cancellation that does not hold is a `200` twice.
+
+### Run, check, repeat
+
+The runner keeps its own clock. Nobody waits three seconds, and nothing depends on the speed of the machine.
+
+```ts
+function run(version: Version, paymentsMs: number, next: (s: Bookings) => Step | undefined) {
+  const service = new Bookings(version, paymentsMs);
+  const seen = new Map<Booking, State>();
+  const failures = new Map<Booking, string>(); // the first broken rule of each booking
+  const steps: Step[] = [];
+
+  const check = () => {
+    for (const b of service.all) {
+      const rule = brokenRule(b, seen.get(b));
+      if (rule && !failures.has(b)) failures.set(b, rule);
+      seen.set(b, b.state);
+    }
+  };
+  // The delay is the same for all, so whoever began to wait first is answered first.
+  const advance = (to: number) => {
+    while (service.waiting[0] && service.waiting[0].at <= to) {
+      const answer = service.waiting.shift()!;
+      service.now = answer.at;
+      answer.run();
+      check();
+    }
+    service.now = to;
+  };
+
+  for (let step = next(service); step; step = next(service)) {
+    advance(step.at);
+    service.request(step);
+    check();
+    steps.push(step);
+  }
+  advance(Infinity);
+  return { service, steps, failures: [...failures.values()] };
+}
+```
+
+The monkey takes all its choices from one seeded generator.
+
+```ts
+// mulberry32, a small generator: the same seed gives the same numbers.
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+function monkey(seed: number, count: number, wild = 0.1) {
+  const dice = random(seed);
+  const pick = <T>(list: T[]) => list[Math.floor(dice() * list.length)]!;
+  let at = 0;
+  return (service: Bookings): Step | undefined => {
+    if (count-- === 0) return undefined;
+    at += Math.floor(dice() * 4_000);
+    const member = pick([1, 2, 3]);
+    const sensible = actions.filter((a) => allowed(a, service.current.get(member)));
+    return { at, member, action: pick(dice() < wild ? actions : sensible) };
+  };
+}
+```
+
+One detail matters: the monkey looks at the state in order to **choose** a step, as a member looks at the screen, and acts a moment later, when the screen may be out of date. It never uses the model to excuse an answer. Judging is the work of the invariants.
+
+### Why slow finds more than fast
+
+Why did nobody see the flaw before? Do the sum. Suppose that a member who has begun to unlock changes her mind at a random moment, on average once a minute. <Illustrative /> The chance that this falls into the wait is the length of the wait divided by 60 seconds.
+
+| `payments` answers after | Chance for one unlock | In 1,000 unlocks |
+| ------------------------ | --------------------- | ---------------- |
+| 0.2 seconds              | 0.33%                 | 3                |
+| 3 seconds                | 5%                    | 50               |
+
+**3 ÷ 0.2 = 15.** The window is 15 times as wide, so the flaw shows itself about 15 times as often, as long as cancellations are rare and spread evenly. How often they happen drops out of the sum. The real factor depends on the rhythm of the user, so count: in the program, seed 4127 breaks 3 bookings at 0.2 seconds and 37 at 3 seconds.
+
+So slowness did not create the flaw. It was there at 0.2 seconds too, and a slow evening at the payment provider would have shown it to members. That is why a monkey and a fault belong together: **the monkey brings the odd order, and the slow dependency brings the time.** How to add the delay, limit the damage and stop is in “Chaos engineering and failure injection”, in the testing and deployment course. For this purpose, a slow dependency is worth more than a dead one, which refuses at once and leaves no window.
+
+### Shrinking a sequence
+
+A failed run is a list of thousands of steps. Leave some out and run it again. If the same rule still breaks, keep the shorter list.
+
+```ts
+const replay = (steps: Step[]) => {
+  const rest = [...steps];
+  return () => rest.shift();
+};
+
+function shrink(steps: Step[], stillFails: (steps: Step[]) => boolean): Step[] {
+  for (let size = steps.length >> 1; size > 0; size >>= 1)
+    for (let i = 0; i < steps.length;) {
+      const fewer = steps.toSpliced(i, size);
+      if (stillFails(fewer)) steps = fewer;
+      else i += size;
+    }
+  return steps;
+}
+```
+
+Three rules for sequences, beyond what the fuzzing lesson says:
+
+- **Keep the original times.** Each step carries its own moment. If leaving out step 5 moved step 6, the race would close, and shrinking would stop too early.
+- **Demand the same rule.** Otherwise you start with a cancelled booking and end with another flaw.
+- **Shrink where runs repeat.** The makers of a test scheduler for Erlang, described below, saw simplified cases pass by chance. They reached the smallest case much more often when they kept the schedule of the original failure <Cite id="pulse" />.
+
+Is it worth it? Klarna, which sends invoices for web shops, had damaged files every other month in the database that comes with Erlang. An engineer from Ericsson had searched there for six weeks. The best theory was about files of around 1 GB. Hughes wrote a model of less than 100 lines, for more than 6,000 lines of code, and ran random calls in parallel. The faults showed up with at most one record in the database and “only 5–6 calls to the API”. With the shrunk case, each took less than a day to find and fix <Cite id="hughes" />.
+
+### It finds the flaw, and tests the fix
+
+```ts
+const night = run('flawed', 3_000, monkey(4127, 2_000));
+const rule = night.failures[0]!;
+console.log(night.service.answers, `${night.failures.length} × ${rule}`);
+
+const few = shrink(night.steps, (s) => run('flawed', 3_000, replay(s)).failures.includes(rule));
+console.log(few);
+
+for (const version of ['flawed', 'half fixed', 'fixed'] as const) {
+  const [three, recorded, seed] = [replay(few), replay(night.steps), monkey(4127, 2_000)].map(
+    (next) => run(version, 3_000, next).failures,
+  );
+  console.log(version, three![0], recorded!.length, seed!.length);
+}
+```
+
+```text
+{ '200': 1730, '409': 270 } 37 × cancelled became unlocked
+[
+  { at: 3756015, member: 2, action: 'reserve' },
+  { at: 3758910, member: 2, action: 'unlock' },
+  { at: 3760751, member: 2, action: 'cancel' }
+]
+flawed cancelled became unlocked 37 37
+half fixed deposit held while cancelled 37 41
+fixed undefined 0 0
+```
+
+The 2,000 steps cover 65 minutes of virtual time, and the whole program takes about half a second. Three steps remain: reserve, start to unlock, cancel 1.8 seconds later.
+
+The last lines try three versions with the three steps, the recorded 2,000 steps, and the seed.
+
+- **Flawed** writes `unlocked` without looking again.
+- **Half fixed** writes it only if the booking is still `reserved`. The car stays closed, and the second rule finds what was forgotten: the deposit of a cancelled booking is still held.
+- **Fixed** also releases the deposit when nothing was written. No rule breaks.
+
+In a database, the check moves into the write, so that there is no time between them:
+
+```sql
+UPDATE bookings SET state = 'unlocked'
+WHERE id = $1 AND state = 'reserved'
+RETURNING id;
+```
+
+If no row comes back, release the deposit and refuse. At PostgreSQL’s default isolation level, an update that had to wait for another one looks at its `WHERE` clause again, on the new version of the row <Cite id="pg-isolation" />. The car opens only after this statement has succeeded.
+
+<Compare title="Four repairs for a check that is too old">
+
+| Repair                                   | Is the flaw gone?                                                                | What it costs                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| A time limit of 1 second on `payments`   | No. The window is smaller, and members see more refusals                         | Nothing, and so it is tempting                          |
+| Read the state again before writing      | No. The wait is now perhaps a millisecond, between the second read and the write | A query, and a feeling of safety                        |
+| Lock the row from the check to the write | Yes                                                                              | A lock and a connection for the whole wait of 3 seconds |
+| Put the condition into the write         | Yes                                                                              | You must handle “no row changed”                        |
+
+</Compare>
+
+The catalogue is just as clear about the first two: less time between check and use “will not fix the problem” <Cite id="cwe-367" />. With a time limit of 1 second, the monkey would find the flaw less often, and that would look like progress.
+
+### Why a seed is not enough
+
+In the program, a seed repeats everything. On staging it repeats only the choices of the monkey. With 50 members at once, the network, the operating system and the database decide who is first, and none of them knows your seed. And as soon as one answer differs, the monkey sees another state and makes other choices. In the program, the flawed and the fixed version part ways after 62 steps of the same seed. **To prove a fix, play the recorded steps again, not only the seed.**
+
+<Compare title="How exactly can a run be repeated?">
+
+| You keep                                          | It repeats                                                   | It does not repeat                               | Effort                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------- |
+| The seed                                          | The choices, as long as the answers are the same             | Who came first                                   | One number                                              |
+| One seed for each member, from the main one       | The choices of one member, even if others are slower today   | Who came first                                   | Nearly none                                             |
+| Steps, with start, end and answer of each         | The order in which requests were sent                        | The order inside the services                    | A file for each run                                     |
+| The above, with a gate where the dependency waits | The order that matters: “answer only after the cancellation” | Races in other places                            | A fake dependency that you can hold and release         |
+| A scheduler under your control                    | Everything                                                   | What it does not control, such as a real network | High. The code must be written for it, or run inside it |
+
+</Compare>
+
+The fourth row is the best value for most teams. A shrunk failure usually has one wait that matters. Replace “3 seconds” with “until I say so”, and a failure that came in some runs comes in all of them.
+
+The last row is real too. For Erlang, a group with Hughes replaced the scheduler with one that chooses at random and writes its choices into a log. Given the log, it makes the same choices again <Cite id="pulse" />. FoundationDB runs a whole cluster as a “deterministic simulation” in one process with one thread, with failed machines and slow networks, and estimates that it has simulated about one trillion hours of processor time <Cite id="fdb" />. In TypeScript, fast-check has a small version: a scheduler that decides which waiting promise goes on next. Its guide warns that work started by something outside, such as `fetch`, stays out of its control <Cite id="fc-race" />.
+
+### Expected, a flaw, or serious
+
+Break a dependency, and things fail. That is the plan. Read them all, and you give up after a day. Ignore them all, and you miss the few that matter. So write down **before** the run what a correct system may do under this fault.
+
+An answer is expected only if all of these hold:
+
+1. **The place is right.** The route needs the slow dependency.
+2. **The time is right.** The fault was on. The same answer ten minutes later is a flaw.
+3. **It is honest.** The member hears “not now”, quickly, and not after 30 seconds.
+4. **Nothing was left behind.** The state is as before the request, and no rule broke.
+
+What remains is grouped by route, status and error, and one example of each group is read by a person. Then ask who is hurt, and whether anybody would have noticed. **Do not sort by size.** The largest group is usually the fault itself. The group that broke a rule about money, safety or access comes first, even if it has two members.
+
+A warning about the list of expected answers: it only ever grows. “`503` is fine” hides a `503` that comes after the money was taken. Write “`503` from this route, while this fault is on, with nothing changed”.
+
+### Through the screen, or through the API?
+
+<Compare title="Two places for the same monkey">
+
+|                      | Through the user interface                                               | Through the API                                                      |
+| -------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| It finds             | A button that can be pressed twice, “back” to an old page, a lost basket | Races, broken rules, missing checks on the server                    |
+| It misses            | What the screen hides, but the server would accept                       | What members cannot do, or see wrongly, on the screen                |
+| Steps                | Few, each needs a drawn page                                             | Many, from one machine                                               |
+| Repeats              | Badly: animations, loading order                                         | Better, with the steps above                                         |
+| Its own false alarms | Many: a page that was not ready                                          | Few                                                                  |
+| Choose it when       | The logic lives in the client: offline use, baskets, forms in steps      | The state lives on the server, and more than one device can reach it |
+
+</Compare>
+
+Start with the API, with two devices for one member. Add a small run through the screen for the client’s own state. A disabled button is not a rule: the second device does not have it.
+
+**Where it may run.** Only on a system that you own, with written permission, and in a staging environment that cannot reach real people. A random user is creative with any button that sends a message or moves money. The Android study complains that none of the tools blocked harmful actions, such as mails from a real account <Cite id="choudhary" />. “Scope and rules of engagement” shows how the network enforces the limits.
+
+### What a clean run proves
+
+It proves that these steps, in this order, with this delay, broke none of the rules that you wrote. Before you believe even that, check that the monkey was alive:
+
+- **Count the states that it reached.** Hughes prints how often each call was made, and once saw in this way that one function had never been tested <Cite id="hughes" />. No trip in `paid` means that the end was never tested.
+- **Count the refusals.** A monkey that breaks the order on purpose must be refused. Zero refusals is an alarm.
+- **Put a flaw in on purpose,** such as the write without the condition, in staging. If the run stays clean, the oracle is broken.
+
+### What coding agents change here
+
+An agent writes “read, check, call, write” because each line is right, and its tests use a fake dependency that answers at once. So the window has a width of zero in the tests and three seconds in the world. In a review, look for each `await` between a check and a write, and ask what may change during it. When an agent repairs such a flaw, give it the shrunk steps as a failing test, and ask which of the four repairs it chose. Agents are also good at writing the first model from the documentation. A person who knows the business should write the invariants, because an agent that reads the code will take today’s behaviour for the rule.
+
+### Failure modes
+
+- **The crash is the only oracle.** “100,000 requests, 0 errors”, and nobody checked a rule.
+- **The monkey lives on the first page.** Its login failed at 02:01, and it was busy until 02:40.
+- **The model is a copy of the code.** Both have the same mistake, and agree.
+- **One seed for ever.** The run in the pipeline repeats last month’s steps. Keep old failures as tests, and give the nightly run a new seed, which it prints.
+- **“Could not reproduce, closed.”** A race that happened once has happened. Look for the wait, and hold it open.
+- **Everything is random at once.** Three faults and ten kinds of user, and no result can be explained.
+
+### When not to use it
+
+- **When you know the order that worries you.** Write that test. It takes ten lines, and it fails every time.
+- **When nobody can name an invariant.** Then the monkey only finds crashes. Spend the time on the rules first.
+- **On shared staging in working hours.** It fills the data of other teams with nonsense. Take a night, or a separate copy.
+- **As proof of absence.** For a protocol where a mistake is a disaster, a formal model can check every order. A monkey samples them.
+
+## Production scenario
+
+<Hypothetical />
+
+The car-sharing service has 300,000 members in 12 cities. A booking goes `reserved → unlocked → driving → returned → paid`, and it can be cancelled only from `reserved`. Coding agents wrote much of `bookings`, and all its tests are green. In those tests, the fake `payments` answers at once. The team wants to know what happens on an evening when it does not.
+
+**What was allowed.** The team has written permission for its own staging: invented members, simulated cars, a fake payment provider, and at most 50 requests a second. `run-0412` is planned for Wednesday 14 October 2026, from 02:00 to 02:40, with seed `4127`.
+
+- **Users:** 50 simulated members at once. Some have two devices. One step in ten ignores the model.
+- **Fault:** `payments` answers after 3 seconds instead of 0.2. Nothing else is changed.
+- **Expected, written on Tuesday:** `503` from `bookings`, while the fault is on, quickly, with nothing changed.
+- **Rules after every step:** a booking moves only along the arrows. A car is open only for a booking in use. A deposit is held only for a booking in use.
+
+**What was seen.** 100,000 requests in 40 minutes, 41.7 a second, and every state was reached. 1,300 answers were not what the model expected without a fault. <Illustrative /> That is 1.3%, and on Wednesday morning they are three groups.
+
+<Compare title="The 1,300 unexpected answers">
+
+| Answer | How many | Seen in    | Cause                                                              | Verdict         |
+| ------ | -------- | ---------- | ------------------------------------------------------------------ | --------------- |
+| `503`  | 1,180    | `bookings` | All connections to `payments` are waiting                          | Expected        |
+| `500`  | 96       | `bookings` | `vehicles` raises an error for a returned car that has no position | A flaw          |
+| `200`  | 24       | `bookings` | A car unlocks after its booking was cancelled                      | The serious one |
+
+</Compare>
+
+**The 1,180.** Nobody reads them one by one. A query tests the four conditions: right route, inside the 40 minutes, quick, nothing changed. All pass.
+
+**The 96.** They have nothing to do with the slow payments. A car returned in an underground car park has no position, `vehicles` raises an error, and the car stays blocked. Members see this one, so it gets an owner on the same day.
+
+**The 24.** No status, no log entry and no graph shows them. The first rule does: “cancelled became unlocked”. This is the smallest group, less than 2% of the 1,300, and it is the first on the list.
+
+**What was ruled out.** Three simpler explanations are tested before anybody touches the code.
+
+- _The rule is wrong, or reads old data._ The history in the main database shows both changes, in this order, for all 24.
+- _The cancellation was lost._ No: each was confirmed to the member before the car opened.
+- _A retry unlocked the car a second time._ No: each booking has exactly one request to unlock.
+
+**The cause.** For all 24, the cancellation lies inside the 3 seconds between the request for the deposit and its answer. Unlocking reads `reserved`, asks `payments`, waits, and writes `unlocked` without looking again.
+
+**Repeat and shrink.** The same seed would break other bookings, because 50 members never line up twice in the same way. So the team takes the recorded steps of one booking, and makes the fake `payments` wait for a signal instead of 3 seconds. Now it fails every time. Leaving out steps ends with three: **reserve, start to unlock, cancel before the deposit answers.**
+
+**Why had no test found it?** With an answer after 0.2 seconds, the window is 15 times narrower. The same run would then have shown 24 ÷ 15 = 1.6 cases on average. By chance alone, one such run in five shows none at all.
+
+**The fix.** The write sets `unlocked` only where the state is still `reserved`. If no row changed, the deposit is released, and the member reads “This booking was cancelled”.
+
+**The proof.** The three steps, with the gate, failed before the change and pass after it. Then the recorded steps are played again, and then seed `4127`, with `payments` at 3 seconds: no rule breaks. The expected `503` answers are still there, which shows that the fault was on. And some unlocks were refused because the member had cancelled during the wait, which shows that the dangerous moment came.
+
+**What it did not prove.** The run says nothing about a release of the deposit that fails, about other slow neighbours, or about orders that the model does not contain. And nobody would have noticed the 24 in production. How the finding is traced, guarded and turned into an alarm is in “Attack simulation and the evidence loop”.
+
+**The trade-off to say aloud:** a random run costs a night, a morning of sorting and a model that somebody must keep up to date, and it never proves that a flaw is absent. I accept that, because it found an order that none of us had thought of. Once we knew the three steps, I stopped relying on luck: they are now a small test that fails every time, and the monkey is free to look for the next one.
