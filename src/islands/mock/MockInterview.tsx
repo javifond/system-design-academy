@@ -122,8 +122,9 @@ export default function MockInterview({ mocks, pageUrl }: Props) {
         {mocks.map(({ mock, html }) => (
           <li key={mock.id}>
             <article
+              id={mock.id}
               data-mock={mock.id}
-              className="mock-card border-border grid gap-3 rounded-lg border p-5"
+              className="mock-card border-border grid scroll-mt-20 gap-3 rounded-lg border p-5"
             >
               <p className="text-muted text-sm">
                 {KIND_LABEL[mock.kind]} interview, {MOCK_MINUTES} minutes. Best after Week{' '}
@@ -146,6 +147,15 @@ export default function MockInterview({ mocks, pageUrl }: Props) {
                   Start interview
                 </button>
               </div>
+              <p className="text-sm">
+                <a
+                  href={`${pageUrl}/${mock.id}`}
+                  className="text-accent underline underline-offset-2"
+                >
+                  Read the phases, rubric and follow-up questions
+                  <span className="sr-only"> of {mock.title}</span>
+                </a>
+              </p>
             </article>
           </li>
         ))}

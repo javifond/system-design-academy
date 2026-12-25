@@ -12,6 +12,8 @@ import remarkMermaid from './src/plugins/remark-mermaid';
 import remarkTerms from './src/plugins/remark-terms';
 
 export default defineConfig({
+  // The site's address, for canonical links, the sitemap, robots.txt and link previews.
+  site: 'https://www.systemdesignacademy.es',
   // Astro 7 defaults to 'jsx' whitespace handling, which glues inline elements
   // (e.g. glossary <abbr> terms) to neighbouring words.
   compressHTML: true,

@@ -15,7 +15,7 @@ Greenfield, empty directory (no git). Goal: static study site taking a senior fr
 | Acronym rule | Acronym = token matching `[A-Z][A-Z0-9]+s?` (DNS, L4, APIs) **or** any glossary term/alias (gRPC, PACELC). Scanned in MDX prose, quiz, flashcard, mock and cheat-sheet text; code blocks/URLs skipped; small allowlist (OK, etc.). Unknown → build error with file:line. | "Build fails if acronym has no glossary entry" needs a precise definition. |
 | Term tooltips | Remark plugin auto-wraps acronyms; tooltip on **first occurrence per section** (not every occurrence). Non-acronym terms via explicit `<Term id>`. Headings checked but not wrapped. | Every occurrence = visual noise. |
 | Quiz markdown | Quiz/model-answer strings are Markdown, rendered **at build** through the same remark pipeline (tooltips + acronym check), passed to the Quiz island as HTML. Answers are in page source, hidden in UI only. | One pipeline; fine for self-study. |
-| Lock | Client-side only: locked lesson still routable, shows overlay with link to the blocking lesson. "Skip lock" setting bypasses. | Static site, no backend. |
+| Lock | Off by default since December 2026: a reader arriving from a search must be able to read the lesson. The "Strict order" setting turns it on. Client-side only: a locked lesson is still routable, and shows an overlay with a link to the blocking lesson. | Static site, no backend. |
 | Cross-island state | `nanostores` + `@nanostores/react`, persisted through safe-storage wrapper; `storage` event syncs tabs. | Astro-recommended way to share state between islands. |
 | Sidebar ticks / lock icons | Static Astro markup + ~1 KB vanilla script reading the same store. No React. | Spec: React islands only for widgets; sidebar on every page. |
 | Search | Pagefind (`astro-pagefind`), Cmd/Ctrl+K palette island lazy-loads index. Indexes lessons, glossary, cheatsheet. | Static, zero backend, build-time index. Caveat: in `pnpm dev`, index = last build. |
@@ -25,7 +25,7 @@ Greenfield, empty directory (no git). Goal: static study site taking a senior fr
 | Flashcards | SM-2 scheduler, in-house pure function (tested). Deck = per-lesson typed cards + auto cards from glossary, only for submitted lessons. Again/Hard/Good/Easy. | No dependency; well-documented algorithm. |
 | Mock interviews | Engine + phased 45-min timer (survives reload via `startedAt`), per-phase notes, rubric self-score, Copy for review. Engine + first HLD + LLD prompts in Week 2 phase, more each week → ~5 HLD + 3 LLD total, each tagged "best after week N". | Prompts match material covered. |
 | L25 LLD exercises | Prompt + TS starter code + collapsible reference solution + rubric + Copy for review. No in-browser code runner. | No backend; runner adds weight for little gain. |
-| Settings & data | Panel on dashboard (skip lock, theme, export/import JSON, reset). No extra route. | Keeps spec'd IA. |
+| Settings & data | Panel on dashboard (strict order, theme, export/import JSON, reset). No extra route. | Keeps spec'd IA. |
 | Links | All internal hrefs via base-aware helper. | Deploy target (Vercel / Netlify / GitHub Pages subpath) can be chosen at the end. |
 | Concept granularity | One simile + one production scenario **per lesson**; the simile maps each sub-concept (as the §8 restaurant does). Deep dive has a `<Compare>` table for each sub-concept that has a common confusion; ≥1 required. | Matches §8 reference depth without bloating lessons. |
 | Primary source | Counts: RFC/spec, official docs, company engineering blog (about its own systems), peer-reviewed/original paper (Dynamo, Spanner, Raft). Books (e.g. DDIA) and third-party blogs = "further reading", never sole verification → claim gets `<Verify>`. | Brief lists RFCs, official docs, company eng blogs. |
@@ -182,10 +182,10 @@ Flow: draft answers autosave → Submit (needs all three) → Q1 graded with eve
   cards: { [cardId]: { ef, interval, reps, due } },
   mocks: [{ id, startedAt, endedAt?, notes: { [phase]: string }, selfScore?: rubricId[] }],
   plan: { startDate?: 'YYYY-MM-DD', manualChecked: string[] },
-  settings: { skipLock: boolean, theme: 'system'|'light'|'dark' },
+  settings: { skipLock: boolean /* unused, kept for old saves */, strictOrder?: boolean, theme: 'system'|'light'|'dark' },
 }
 ```
-Unlock: lesson n open if n = 1, lesson n−1 submitted, or `skipLock`. Storage unavailable → banner "progress won't persist; export before closing". Import validates with zod + `migrate()`, confirms before replacing.
+Unlock: every lesson is open unless `strictOrder` is on; then lesson n is open if n = 1 or lesson n−1 is submitted. Storage unavailable → banner "progress won't persist; export before closing". Import validates with zod + `migrate()`, confirms before replacing.
 
 ## Build-time checks (fail `pnpm build`)
 

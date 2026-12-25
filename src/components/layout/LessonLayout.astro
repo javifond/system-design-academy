@@ -1,6 +1,11 @@
 ---
 import { getCourse, type CurriculumLesson } from '../../data/curriculum';
 import type { LessonFrontmatter } from '../../data/schemas';
+import { lessonTitle } from '../../data/seo';
+import { courseHref } from '../../lib/routes';
+import { canonicalUrl } from '../../lib/seo';
+import { articleData } from '../../lib/structured-data';
+import { href } from '../../lib/url';
 import CheatSheet from '../lesson/CheatSheet.astro';
 import LessonHeader from '../lesson/LessonHeader.astro';
 import LockOverlay from '../lesson/LockOverlay.astro';
@@ -16,9 +21,27 @@ interface Props {
 
 const { lesson, previous, data } = Astro.props;
 const course = getCourse(lesson.course);
+const title = lessonTitle(lesson);
+const url = (path: string): string => canonicalUrl(path, Astro.site, import.meta.env.BASE_URL);
+const article = articleData({
+  home: url(href('/')),
+  url: url(Astro.url.pathname),
+  headline: title,
+  description: data.summary,
+  image: url(href(`/og/${lesson.course}.png`)),
+  minutes: data.minutes,
+});
 ---
 
-<BaseLayout title={lesson.title} description={data.summary} course={lesson.course} currentSlug={lesson.slug}>
+<BaseLayout
+  title={title}
+  description={data.summary}
+  course={lesson.course}
+  currentSlug={lesson.slug}
+  ogType="article"
+  trail={[{ name: lesson.title, path: Astro.url.pathname }]}
+  data={[article]}
+>
   <div class="lesson-shell">
     {previous && <LockOverlay previous={previous} />}
     <article
@@ -45,6 +68,10 @@ const course = getCourse(lesson.course);
       </section>
       <Sources sources={data.sources} />
     </article>
+    <p class="lesson-revise">
+      Revise this lesson:
+      <a href={`${courseHref(lesson.course, 'questions')}#${lesson.slug}`}>questions and answers on {lesson.title}</a>
+    </p>
     <PrevNext lesson={lesson} />
   </div>
 </BaseLayout>

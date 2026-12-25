@@ -1,0 +1,95 @@
+---
+import BaseLayout from '../../../components/layout/BaseLayout.astro';
+import { COURSES, type Course } from '../../../data/curriculum';
+import { FLASHCARDS } from '../../../data/load';
+import { COURSE_SEO, courseSeo } from '../../../data/seo';
+import { renderMarkdown } from '../../../lib/markdown';
+import { lessonHref } from '../../../lib/routes';
+import { flashcardData } from '../../../lib/structured-data';
+import { href } from '../../../lib/url';
+import { isWritten } from '../../../lib/written-lessons';
+
+export function getStaticPaths() {
+  return COURSES.map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+
+interface Props {
+  course: Course;
+}
+
+const { course } = Astro.props;
+const seo = courseSeo(course.slug, 'questions');
+
+const groups = await Promise.all(
+  course.lessons
+    .filter((lesson) => isWritten(lesson.slug))
+    .map(async (lesson) => ({
+      lesson,
+      cards: await Promise.all(
+        (FLASHCARDS[lesson.slug] ?? []).map(async (card) => {
+          const source = `flashcards/${card.id}`;
+          return {
+            id: card.id,
+            question: await renderMarkdown(card.front, { source, inline: true, tooltips: false }),
+            answer: await renderMarkdown(card.back, { source }),
+          };
+        }),
+      ),
+    })),
+);
+const cards = groups.flatMap((group) => group.cards);
+---
+
+<BaseLayout
+  title={seo.title}
+  description={seo.description}
+  course={course.slug}
+  trail={[{ name: 'Questions and answers', path: Astro.url.pathname }]}
+  data={[flashcardData({ name: seo.title, about: COURSE_SEO[course.slug].topic, cards })]}
+>
+  <div class="mx-auto grid max-w-[48rem] grid-cols-[minmax(0,1fr)] gap-10">
+    <header class="grid gap-3">
+      <h1 class="text-3xl font-semibold tracking-tight">Questions and answers</h1>
+      <p class="font-serif text-lg text-muted">
+        {cards.length} short questions on {course.title}, with answers, grouped by lesson. Say your answer aloud
+        before you read ours. To be asked at growing intervals instead, use the
+        <a class="text-accent underline underline-offset-2" href={href('/flashcards')}>flashcards</a>, which hold
+        the same questions.
+      </p>
+    </header>
+
+    <nav aria-labelledby="qa-lessons">
+      <h2 id="qa-lessons" class="mb-2 text-lg font-semibold">On this page</h2>
+      <ol class="grid list-inside list-decimal gap-1">
+        {groups.map(({ lesson }) => (
+          <li>
+            <a class="text-accent underline-offset-2 hover:underline" href={`#${lesson.slug}`}>
+              {lesson.title}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+
+    {
+      groups.map(({ lesson, cards }) => (
+        <section class="qa-group" style={`--line: var(--line-${String(lesson.week)})`} aria-labelledby={lesson.slug}>
+          <h2 id={lesson.slug} class="qa-group-title">
+            {lesson.title}
+          </h2>
+          <p class="text-sm">
+            <a class="text-accent underline underline-offset-2" href={lessonHref(lesson.slug)}>
+              Read Lesson {lesson.number}: {lesson.title}
+            </a>
+          </p>
+          {cards.map((card) => (
+            <article class="qa-card">
+              <h3 set:html={card.question} />
+              <div class="prose prose-sda max-w-none font-serif" set:html={card.answer} />
+            </article>
+          ))}
+        </section>
+      ))
+    }
+  </div>
+</BaseLayout>

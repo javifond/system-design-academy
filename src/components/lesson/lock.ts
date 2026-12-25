@@ -1,4 +1,5 @@
-// Locks the lesson article until the previous lesson's quiz is submitted (or Skip lock is on).
+// In strict order (a setting, off by default), locks the lesson article until the previous
+// lesson's quiz is submitted.
 // Client-side only: a study aid, not access control.
 import { $state, initProgress, isUnlocked } from '../../lib/progress';
 

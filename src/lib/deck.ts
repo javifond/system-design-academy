@@ -12,7 +12,7 @@ export interface DeckCard {
 
 type Records = AppState['cards'];
 
-/** Cards from lessons whose quiz has been submitted. Skip lock opens lessons, not cards. */
+/** Cards from lessons whose quiz has been submitted. An open lesson does not add its cards. */
 export function cardsForState(all: readonly DeckCard[], state: AppState): DeckCard[] {
   return all.filter((card) => state.lessons[card.lesson]?.submitted !== undefined);
 }

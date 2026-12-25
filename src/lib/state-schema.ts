@@ -39,7 +39,10 @@ const LldProgressSchema = z.object({
 });
 
 const SettingsSchema = z.object({
+  /** Read by nothing since `strictOrder`. Kept, because every older save and export has it. */
   skipLock: z.boolean(),
+  /** Lock each lesson until the one before it is done. Added after version 1 shipped; absent is off. */
+  strictOrder: z.optional(z.boolean()),
   theme: z.enum(['system', 'light', 'dark']),
 });
 

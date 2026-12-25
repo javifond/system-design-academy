@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../../components/layout/BaseLayout.astro';
 import { COURSES, type Course, type CurriculumLesson } from '../../../data/curriculum';
+import { courseSeo } from '../../../data/seo';
 import type { LessonFrontmatter } from '../../../data/schemas';
 import { renderMarkdown } from '../../../lib/markdown';
 import { lessonHref } from '../../../lib/routes';
@@ -23,6 +24,7 @@ interface Props {
 }
 
 const { course } = Astro.props;
+const seo = courseSeo(course.slug, 'cheatsheet');
 
 const entries = await getCollection('lessons');
 const blocks: Block[] = [];
@@ -53,9 +55,10 @@ const numbers = await Promise.all(
 ---
 
 <BaseLayout
-  title={`Cheatsheet: ${course.title}`}
-  description={`Points and numbers from every written lesson of ${course.title}, on one page.`}
+  title={seo.title}
+  description={seo.description}
   course={course.slug}
+  trail={[{ name: 'Cheatsheet', path: Astro.url.pathname }]}
 >
   <div class="cheatsheet-page mx-auto grid max-w-[52rem] grid-cols-[minmax(0,1fr)] gap-10" data-pagefind-body data-pagefind-meta={`type:Cheatsheet, course:${course.title}`}>
     <header class="flex flex-wrap items-end justify-between gap-4">
