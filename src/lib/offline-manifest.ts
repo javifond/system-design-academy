@@ -9,6 +9,13 @@ export const SERVICE_WORKER_FILE = 'sw.js';
  */
 export const NOT_FOUND_FILE = '404.html';
 
+/**
+ * Files at the root of the build that only crawlers and link previews ask for. Never precached:
+ * a learner never opens them, online or off.
+ */
+const CRAWLER_FILES: ReadonlySet<string> = new Set(['robots.txt', 'sitemap.xml', 'llms.txt']);
+const SOCIAL_CARDS = 'og/';
+
 /** Placeholders in `src/offline/sw.js`, replaced at build. */
 export const SERVICE_WORKER_TOKENS = [
   '__SDA_VERSION__',
@@ -26,7 +33,8 @@ export function withSlashes(base: string): string {
 /**
  * Every built file as the URL the worker caches it under, base-prefixed and sorted. A page's
  * `index.html` is listed at its clean URL (`/lessons/dns`, and `/` for the home page), the URL the
- * site links to; other files keep their own path. The worker itself and source maps are left out.
+ * site links to; other files keep their own path. The worker itself, source maps and what only crawlers
+ * read are left out.
  */
 export function precacheList(files: readonly string[], base: string): string[] {
   const prefix = withSlashes(base);
@@ -34,6 +42,7 @@ export function precacheList(files: readonly string[], base: string): string[] {
   for (const raw of files) {
     const file = raw.replaceAll('\\', '/').replace(/^\/+/, '');
     if (file === SERVICE_WORKER_FILE || file === NOT_FOUND_FILE || file.endsWith('.map')) continue;
+    if (CRAWLER_FILES.has(file) || file.startsWith(SOCIAL_CARDS)) continue;
     if (file === 'index.html') urls.add(prefix);
     else if (file.endsWith('/index.html')) urls.add(prefix + file.slice(0, -'/index.html'.length));
     else urls.add(prefix + file);

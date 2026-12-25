@@ -1,0 +1,67 @@
+---
+// Links to every hub of the site, from every page: a way on for a reader who landed on one page
+// from a search, and for crawlers.
+import { COURSES } from '../../data/curriculum';
+import { mocksFor } from '../../data/mocks';
+import { COURSE_SEO, mockQuestion } from '../../data/seo';
+import { mockHref } from '../../lib/mock-routes';
+import { courseHref } from '../../lib/routes';
+import { SITE_NAME } from '../../lib/seo';
+import { href } from '../../lib/url';
+
+const topic = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+const columns = [
+  {
+    id: 'courses',
+    title: 'Courses',
+    links: COURSES.map((course) => ({ href: courseHref(course.slug), label: course.title })),
+  },
+  {
+    id: 'design',
+    title: 'Design interview questions',
+    links: COURSES.flatMap(({ slug }) =>
+      mocksFor(slug).map((mock) => ({ href: mockHref(slug, mock.id), label: mockQuestion(mock.id) })),
+    ),
+  },
+  {
+    id: 'questions',
+    title: 'Questions and answers',
+    links: COURSES.map(({ slug }) => ({
+      href: courseHref(slug, 'questions'),
+      label: `${topic(COURSE_SEO[slug].topic)} questions`,
+    })),
+  },
+  {
+    id: 'reference',
+    title: 'Reference',
+    links: [
+      { href: href('/glossary'), label: 'Glossary of terms' },
+      { href: href('/flashcards'), label: 'Flashcard deck' },
+      ...COURSES.map(({ slug }) => ({
+        href: courseHref(slug, 'cheatsheet'),
+        label: `${topic(COURSE_SEO[slug].topic)} cheat sheet`,
+      })),
+    ],
+  },
+];
+---
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    {
+      columns.map((column) => (
+        <nav aria-labelledby={`footer-${column.id}`}>
+          <h2 id={`footer-${column.id}`}>{column.title}</h2>
+          <ul>
+            {column.links.map((link) => (
+              <li>
+                <a href={link.href}>{link.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
+  </div>
+  <p class="site-footer-note">{SITE_NAME}. Free, with no account: your progress stays in this browser.</p>
+</footer>

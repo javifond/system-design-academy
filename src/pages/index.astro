@@ -2,10 +2,26 @@
 import BaseLayout from '../components/layout/BaseLayout.astro';
 import CourseCards from '../islands/dashboard/CourseCards';
 import SettingsPanel from '../islands/dashboard/SettingsPanel';
+import { COURSES } from '../data/curriculum';
+import { mocksFor } from '../data/mocks';
+import { COURSE_SEO, PAGE_SEO, mockQuestion } from '../data/seo';
+import { mockHref } from '../lib/mock-routes';
+import { courseHref } from '../lib/routes';
+import { canonicalUrl } from '../lib/seo';
+import { websiteData } from '../lib/structured-data';
+import { href } from '../lib/url';
 import { WRITTEN_SLUGS } from '../lib/written-lessons';
+
+const { title, description } = PAGE_SEO.home;
+const url = (path: string): string => canonicalUrl(path, Astro.site, import.meta.env.BASE_URL);
+const data = websiteData({ home: url(href('/')), description, logo: url(href('/icons/icon-512.png')) });
+const designQuestions = COURSES.flatMap(({ slug }) =>
+  mocksFor(slug).map((mock) => ({ href: mockHref(slug, mock.id), label: mockQuestion(mock.id) })),
+);
+const link = 'text-accent underline-offset-2 hover:underline';
 ---
 
-<BaseLayout title="System Design Academy">
+<BaseLayout title={title} description={description} data={data}>
   <div class="mx-auto grid max-w-[56rem] gap-10">
     <header class="grid gap-3">
       <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">System Design Academy</h1>
@@ -17,6 +33,31 @@ import { WRITTEN_SLUGS } from '../lib/written-lessons';
     <section aria-labelledby="courses-heading" class="grid gap-4">
       <h2 id="courses-heading" class="text-xl font-semibold">Courses</h2>
       <CourseCards client:load writtenSlugs={WRITTEN_SLUGS} />
+    </section>
+    <section aria-labelledby="popular-heading" class="grid gap-4">
+      <h2 id="popular-heading" class="text-xl font-semibold">Popular interview questions</h2>
+      <div class="grid gap-6 sm:grid-cols-2">
+        <div class="grid content-start gap-2">
+          <h3 class="font-semibold">Design interviews, step by step</h3>
+          <ul class="grid gap-1">
+            {designQuestions.map((question) => <li><a class={link} href={question.href}>{question.label}</a></li>)}
+          </ul>
+        </div>
+        <div class="grid content-start gap-2">
+          <h3 class="font-semibold">Short questions with answers</h3>
+          <ul class="grid gap-1">
+            {
+              COURSES.map(({ slug }) => (
+                <li>
+                  <a class={link} href={courseHref(slug, 'questions')}>
+                    Interview questions on {COURSE_SEO[slug].topic}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
     </section>
     <section id="settings" aria-labelledby="settings-heading" class="grid gap-5 border-t border-border pt-8">
       <h2 id="settings-heading" class="text-xl font-semibold">Settings</h2>

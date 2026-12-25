@@ -43,6 +43,23 @@ worker. A worker registered before these checks, or by another project on the sa
 still serve old pages to `pnpm dev`. Clear it in Chrome DevTools: **Application → Service workers →
 Unregister**, then **Application → Storage → Clear site data**, and reload.
 
+## Search engines
+
+`site` in `astro.config.ts` is the only place that holds the site's address. Canonical links, link
+previews, `/sitemap.xml`, `/robots.txt` and `/llms.txt` are all built from it.
+
+- **Titles and descriptions** for search results are in `src/data/seo.ts`. A lesson's description
+  is its `summary`. A title may promise only what the page teaches.
+- **A new kind of page** goes into `indexablePages()` in `src/lib/site-pages.ts`; the browser tests
+  compare that list with the built site.
+- **Link preview pictures** are in `public/og/`. After adding a course or renaming one, run
+  `node scripts/make-og.ts`.
+
+In [Search Console](https://search.google.com/search-console), use a **Domain** property for
+`systemdesignacademy.es`. The DNS record that proves ownership must stay in place. Submit
+`https://www.systemdesignacademy.es/sitemap.xml` once, under **Sitemaps**; Google reads it again on
+its own. Bing Webmaster Tools can import the property from there.
+
 ## Deploy
 
 The site is plain static files, hosted on Vercel at the domain root. `vercel.json` sets the build

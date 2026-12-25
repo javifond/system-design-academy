@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../../../components/layout/BaseLayout.astro';
 import { COURSES, type Course } from '../../../data/curriculum';
 import { mocksFor } from '../../../data/mocks';
+import { courseSeo } from '../../../data/seo';
 import Dashboard from '../../../islands/dashboard/Dashboard';
 
 export function getStaticPaths() {
@@ -14,13 +15,18 @@ interface Props {
 }
 
 const { course } = Astro.props;
+const seo = courseSeo(course.slug, 'home');
 
 const lessons = (await getCollection('lessons')).filter((entry) => course.lessons.some((l) => l.slug === entry.id));
 const writtenSlugs = lessons.map((lesson) => lesson.id);
 const milestones = Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson.data.milestone]));
 ---
 
-<BaseLayout title={course.title} description={course.description} course={course.slug}>
+<BaseLayout
+  title={seo.title}
+  description={seo.description}
+  course={course.slug}
+>
   <div class="mx-auto grid max-w-[56rem] gap-10">
     <header class="grid gap-3">
       <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{course.title}</h1>

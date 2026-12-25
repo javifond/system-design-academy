@@ -36,6 +36,7 @@ test('the header links to the course’s own pages, and to mocks only where ther
   await expect(labels()).toHaveText([
     'Plan',
     'Cheatsheet',
+    'Questions',
     'Mock interviews',
     'Flashcards',
     'Glossary',
@@ -43,7 +44,7 @@ test('the header links to the course’s own pages, and to mocks only where ther
   await labels().filter({ hasText: 'Plan' }).click();
   await expect(page).toHaveURL(`${FOUNDATIONS}/plan`);
   await page.goto(HARNESS);
-  await expect(labels()).toHaveText(['Plan', 'Cheatsheet', 'Flashcards', 'Glossary']);
+  await expect(labels()).toHaveText(['Plan', 'Cheatsheet', 'Questions', 'Flashcards', 'Glossary']);
   await page.goto('/');
   await expect(labels()).toHaveText(['Flashcards', 'Glossary']);
 });
@@ -75,3 +76,15 @@ test('mobile menu opens the curriculum in a dialog and Escape closes it', async 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+for (const width of [768, 1024]) {
+  test(`the header stays on one line at ${String(width)} px, with the most links it can have`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${FOUNDATIONS}/mock`);
+    const name = page.getByRole('banner').getByRole('link', { name: 'System Design Academy' });
+    const box = await name.boundingBox();
+    expect(box?.height).toBeLessThan(30);
+  });
+}

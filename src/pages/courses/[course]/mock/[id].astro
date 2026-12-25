@@ -1,0 +1,132 @@
+---
+import BaseLayout from '../../../../components/layout/BaseLayout.astro';
+import { COURSES, type Course } from '../../../../data/curriculum';
+import { MOCK_TOTAL_MINUTES } from '../../../../data/constants';
+import { mocksFor } from '../../../../data/mocks';
+import type { Mock } from '../../../../data/schemas';
+import { mockQuestion, mockSeo } from '../../../../data/seo';
+import { mockHref } from '../../../../lib/mock-routes';
+import { renderMock } from '../../../../lib/render-mock';
+import { courseHref, lessonHref } from '../../../../lib/routes';
+import { isWritten } from '../../../../lib/written-lessons';
+
+export function getStaticPaths() {
+  return COURSES.flatMap((course) =>
+    mocksFor(course.slug).map((mock) => ({
+      params: { course: course.slug, id: mock.id },
+      props: { course, mock },
+    })),
+  );
+}
+
+interface Props {
+  course: Course;
+  mock: Mock;
+}
+
+const { course, mock } = Astro.props;
+const { html } = await renderMock(mock);
+const seo = mockSeo(mock);
+const question = mockQuestion(mock.id);
+const others = mocksFor(course.slug).filter((other) => other.id !== mock.id);
+const lessons = course.lessons.filter((lesson) => lesson.week === mock.bestAfterWeek && isWritten(lesson.slug));
+const link = 'text-accent underline underline-offset-2';
+---
+
+<BaseLayout
+  title={seo.title}
+  description={seo.description}
+  course={course.slug}
+  trail={[
+    { name: 'Mock interviews', path: courseHref(course.slug, 'mock') },
+    { name: question, path: Astro.url.pathname },
+  ]}
+>
+  <article
+    class="mx-auto grid max-w-[48rem] grid-cols-[minmax(0,1fr)] gap-10"
+    data-pagefind-body
+    data-pagefind-meta={`type:Mock interview, course:${course.title}`}
+  >
+    <header class="grid gap-3">
+      <p class="text-sm text-muted">
+        {mock.kind === 'hld' ? 'System design' : 'Low-level design'} interview question, {MOCK_TOTAL_MINUTES} minutes
+      </p>
+      <h1 class="text-3xl font-semibold tracking-tight">{question}</h1>
+      <div class="prose prose-sda max-w-none font-serif" set:html={html.prompt} />
+      {html.scale && <div class="prose prose-sda max-w-none font-serif text-muted" set:html={html.scale} />}
+      <div class="next-stop mt-2">
+        <p>Try it before you read on: the timed mock keeps the clock and your notes, and hides the rubric until the end.</p>
+        <a class="next-stop-button" href={`${courseHref(course.slug, 'mock')}#${mock.id}`}>Start the timed mock</a>
+      </div>
+    </header>
+
+    <section class="grid gap-4" aria-labelledby="phases">
+      <h2 id="phases" class="text-xl font-semibold">How to spend the {MOCK_TOTAL_MINUTES} minutes</h2>
+      <ol class="grid gap-4">
+        {
+          mock.phases.map((phase) => (
+            <li class="qa-card">
+              <h3>
+                {phase.name} <span class="font-normal text-muted">({phase.minutes} minutes)</span>
+              </h3>
+              <p class="font-serif" set:html={html.guidance[phase.id]} />
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="grid gap-4" aria-labelledby="rubric">
+      <h2 id="rubric" class="text-xl font-semibold">What a strong answer covers</h2>
+      <ul class="grid list-disc gap-2 pl-5 font-serif">
+        {
+          mock.rubric.map((item) => (
+            <li>
+              <span set:html={html.rubric[item.id]} />
+              <span class="text-sm text-muted">
+                ({item.points} {item.points === 1 ? 'point' : 'points'})
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="grid gap-4" aria-labelledby="follow-ups">
+      <h2 id="follow-ups" class="text-xl font-semibold">Follow-up questions</h2>
+      <ul class="grid list-disc gap-2 pl-5 font-serif">
+        {html.followUps.map((followUp) => <li set:html={followUp} />)}
+      </ul>
+    </section>
+
+    <section class="grid gap-3" aria-labelledby="read-first">
+      <h2 id="read-first" class="text-xl font-semibold">Lessons to read first</h2>
+      <ul class="grid list-disc gap-1 pl-5">
+        {
+          lessons.map((lesson) => (
+            <li>
+              <a class={link} href={lessonHref(lesson.slug)}>
+                Lesson {lesson.number}: {lesson.title}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <nav class="grid gap-3" aria-labelledby="more-questions">
+      <h2 id="more-questions" class="text-xl font-semibold">More design questions</h2>
+      <ul class="grid list-disc gap-1 pl-5">
+        {
+          others.map((other) => (
+            <li>
+              <a class={link} href={mockHref(course.slug, other.id)}>
+                {mockQuestion(other.id)}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </article>
+</BaseLayout>

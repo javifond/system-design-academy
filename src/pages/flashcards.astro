@@ -3,6 +3,7 @@ import BaseLayout from '../components/layout/BaseLayout.astro';
 import { COURSES, LESSONS, getCourse } from '../data/curriculum';
 import { GLOSSARY } from '../data/glossary';
 import { FLASHCARDS } from '../data/load';
+import { PAGE_SEO } from '../data/seo';
 import FlashcardDeck from '../islands/flashcards/FlashcardDeck';
 import type { DeckCard } from '../lib/deck';
 import { glossaryCards } from '../lib/glossary-cards';
@@ -37,7 +38,7 @@ const lessons = LESSONS.map((lesson) => ({
 const courses = COURSES.map(({ slug, title }) => ({ slug, title }));
 ---
 
-<BaseLayout title="Flashcards" description="Spaced-repetition review of each finished lesson’s cards and glossary terms.">
+<BaseLayout title={PAGE_SEO.flashcards.title} description={PAGE_SEO.flashcards.description}>
   <div class="mx-auto grid max-w-[44rem] gap-6">
     <header class="grid gap-2">
       <h1 class="text-3xl font-semibold tracking-tight">Flashcards</h1>

@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { COURSES, LESSONS } from '../data/curriculum';
+import { mockHref } from './mock-routes';
 import { courseHref, lessonHref } from './routes';
 
 afterEach(() => {
@@ -18,6 +19,12 @@ test('an unknown lesson slug throws, so a bad link fails the build', () => {
 test('a course has a dashboard and its own pages', () => {
   expect(courseHref('foundations')).toBe('/courses/foundations');
   expect(courseHref('foundations', 'plan')).toBe('/courses/foundations/plan');
+});
+
+test('a design question lives under its course’s mock interviews', () => {
+  expect(mockHref('foundations', 'url-shortener')).toBe('/courses/foundations/mock/url-shortener');
+  expect(() => mockHref('foundations', 'nope')).toThrow(/Unknown mock interview: nope/);
+  expect(() => mockHref('observability', 'url-shortener')).toThrow(/Unknown mock interview/);
 });
 
 test('every link follows the base path', () => {

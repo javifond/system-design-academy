@@ -15,6 +15,7 @@ export function navLinks(course: CourseSlug | undefined): NavLink[] {
       ? [
           { href: courseHref(course, 'plan'), label: 'Plan' },
           { href: courseHref(course, 'cheatsheet'), label: 'Cheatsheet' },
+          { href: courseHref(course, 'questions'), label: 'Questions' },
           ...(mocksFor(course).length > 0
             ? [{ href: courseHref(course, 'mock'), label: 'Mock interviews' }]
             : []),

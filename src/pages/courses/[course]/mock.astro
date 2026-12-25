@@ -2,6 +2,7 @@
 import BaseLayout from '../../../components/layout/BaseLayout.astro';
 import { COURSES, type Course } from '../../../data/curriculum';
 import { mocksFor } from '../../../data/mocks';
+import { courseSeo } from '../../../data/seo';
 import MockInterview from '../../../islands/mock/MockInterview';
 import { renderMock } from '../../../lib/render-mock';
 import { courseHref } from '../../../lib/routes';
@@ -16,14 +17,16 @@ interface Props {
 }
 
 const { course } = Astro.props;
+const seo = courseSeo(course.slug, 'mock');
 
 const mocks = await Promise.all(mocksFor(course.slug).map((mock) => renderMock(mock)));
 ---
 
 <BaseLayout
-  title={`Mock interviews: ${course.title}`}
-  description="Timed 45-minute system design and code design mock interviews, with phases, notes and a rubric."
+  title={seo.title}
+  description={seo.description}
   course={course.slug}
+  trail={[{ name: 'Mock interviews', path: Astro.url.pathname }]}
 >
   <div class="mx-auto grid max-w-[60rem] gap-6">
     <header class="grid max-w-[44rem] gap-2">

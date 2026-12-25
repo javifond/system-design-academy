@@ -2,6 +2,7 @@
 import BaseLayout from '../components/layout/BaseLayout.astro';
 import { getCourse, lessonBySlug } from '../data/curriculum';
 import { GLOSSARY } from '../data/glossary';
+import { PAGE_SEO } from '../data/seo';
 import { renderMarkdown } from '../lib/markdown';
 import { lessonHref } from '../lib/routes';
 import { isWritten } from '../lib/written-lessons';
@@ -17,7 +18,7 @@ const entries = await Promise.all(
 );
 ---
 
-<BaseLayout title="Glossary" description="Every acronym and term used in the lessons, linked to where it is taught.">
+<BaseLayout title={PAGE_SEO.glossary.title} description={PAGE_SEO.glossary.description}>
   <div class="max-w-3xl" data-pagefind-body data-pagefind-meta="type:Glossary">
     <h1 class="text-3xl font-semibold tracking-tight">Glossary</h1>
     <p class="mt-2 text-muted">

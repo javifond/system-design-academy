@@ -19,6 +19,8 @@ const ROUTES = [
   '/flashcards',
   `${FOUNDATIONS}/plan`,
   `${FOUNDATIONS}/mock`,
+  `${FOUNDATIONS}/mock/url-shortener`,
+  `${HARNESS}/questions`,
   '/offline',
   '/nope',
 ];
@@ -145,7 +147,7 @@ for (const theme of THEMES) {
       skipUntilWritten('capacity-and-scaling');
       await seed(
         page,
-        submittedState([], { settings: { skipLock: false, theme } }),
+        submittedState([], { settings: { skipLock: false, strictOrder: true, theme } }),
         lessonPath('capacity-and-scaling'),
       );
       await expect(page.locator('[data-lock-overlay]')).toBeVisible();

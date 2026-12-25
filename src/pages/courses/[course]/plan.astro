@@ -2,6 +2,7 @@
 import BaseLayout from '../../../components/layout/BaseLayout.astro';
 import { COURSES, lessonBySlug, type Course } from '../../../data/curriculum';
 import { PLAN_TASKS, planWeeks } from '../../../data/plan';
+import { courseSeo } from '../../../data/seo';
 import type { PlanTask } from '../../../data/schemas';
 import PlanChecklist, { type PlanWeekProps } from '../../../islands/plan/PlanChecklist';
 import { renderMarkdown } from '../../../lib/markdown';
@@ -18,6 +19,7 @@ interface Props {
 }
 
 const { course } = Astro.props;
+const seo = courseSeo(course.slug, 'plan');
 
 /** Where a practice task links to, and the link's text. A lesson not written yet gets no link. */
 function taskLink(link: PlanTask['link']): { href: string | undefined; linkLabel: string } {
@@ -71,9 +73,10 @@ const weeks: PlanWeekProps[] = await Promise.all(
 ---
 
 <BaseLayout
-  title={`Three-week plan: ${course.title}`}
-  description={`A three-week checklist for ${course.title}, with a day for every lesson and practice task.`}
+  title={seo.title}
+  description={seo.description}
   course={course.slug}
+  trail={[{ name: 'Three-week plan', path: Astro.url.pathname }]}
 >
   <div class="mx-auto grid max-w-[48rem] gap-6">
     <header class="grid gap-2">

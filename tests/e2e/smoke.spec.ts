@@ -17,6 +17,8 @@ const ROUTES = [
   '/flashcards',
   `${FOUNDATIONS}/plan`,
   `${FOUNDATIONS}/mock`,
+  `${FOUNDATIONS}/mock/url-shortener`,
+  `${FOUNDATIONS}/questions`,
   '/offline',
   '/nope',
 ];

@@ -2,7 +2,7 @@ import { lessonBySlug, type CourseSlug } from '../data/curriculum';
 import { href } from './url';
 
 /** The pages a course can have besides its dashboard and lessons. */
-export type CoursePage = 'plan' | 'cheatsheet' | 'mock';
+export type CoursePage = 'plan' | 'cheatsheet' | 'questions' | 'mock';
 
 /** A course's dashboard, or one of its pages. */
 export function courseHref(course: CourseSlug, page?: CoursePage): string {

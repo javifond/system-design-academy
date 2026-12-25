@@ -70,6 +70,15 @@ describe('precacheList', () => {
     );
   });
 
+  test('leaves out what only crawlers and link previews ask for', () => {
+    const forCrawlers = ['robots.txt', 'sitemap.xml', 'llms.txt', 'og/default.png'];
+    for (const base of ['/', '/sda/']) {
+      expect(precacheList([...DIST, ...forCrawlers], base)).toEqual(precacheList(DIST, base));
+    }
+    // Only at the root of the build: the same name deeper down is an ordinary file.
+    expect(precacheList(['_astro/og/x.png', '_astro/robots.txt'], '/')).toHaveLength(2);
+  });
+
   test('leaves out the service worker itself and source maps', () => {
     const list = precacheList(DIST, '/');
     expect(list).not.toContain('/sw.js');

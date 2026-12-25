@@ -27,6 +27,7 @@ This is the only instruction file. Other tools read it through a symlink or poin
 - React is for interactive islands and widgets only. Other behaviour is static Astro markup with a small script.
 - There is no backend. Progress lives in the browser's `localStorage`, always through `src/lib/storage.ts`.
 - `src/offline/sw.js` is a template. `src/integrations/offline.ts` fills it in at build, and it precaches every built file.
+- Search titles and descriptions live in `src/data/seo.ts`; every lesson, course and mock interview needs an entry. Canonical links, the sitemap, `robots.txt` and `llms.txt` follow from `site` in `astro.config.ts`.
 - Content rules (lesson structure, citations, acronyms) are checked by `src/lib/content-integrity.ts` and `src/plugins/`, and fail the build.
 
 ## Hard rules
